@@ -55,10 +55,14 @@
 - Caixas suspensas (só no ar), 3 atalhos opcionais, salto obrigatório do viaduto para a rodovia
 - Editor de mapa e `tools/balance.js` aceitam a pista
 
+## Farm Jump (plano 0.3)
+- Pista `farm` (~7,4 mil u): terra batida e cascalho entre lavouras de milho, trigo e girassol, pasto com vacas, quatro rampas em reta, morros suaves e ponte de madeira sobre o açude
+- Terreiro com celeiro, silos, moinho girando, casa e tratores (sólidos); fardos de feno que quebram; céu de fim de tarde
+- Lavouras determinísticas (`sim/farm.js`), render em `public/host/render/farm.js`; editor e `tools/balance.js` aceitam a pista
+
 ## Próximos passos
 - Gerador de pistas com ~5 min por volta
-- Water Hill, Death Mountain, Farm Jump (cenário rico por bioma)
-- Farm Jump (rampas e estado aéreo já existem na base)
+- Water Hill, Death Mountain (cenário rico por bioma)
 - Seleção de copa e circuito polida
 - Ajuste fino de física e IA de bots por dificuldade
 - Testes em celulares reais (iOS Safari / Android Chrome)

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { thumbSvg, thumbUri } from '../shared/thumb.js';
 import testCircuit from '../sim/tracks/testcircuit.js';
 import mountain from '../sim/tracks/mountain.js';
+import farm from '../sim/tracks/farm.js';
 
 test('miniatura: SVG valido com o traçado dentro da caixa', () => {
-  for (const def of [testCircuit, mountain]) {
+  for (const def of [testCircuit, mountain, farm]) {
     const svg = thumbSvg(def.points, { w: 200, h: 120 });
     assert.match(svg, /^<svg [^>]*viewBox="0 0 200 120"/);
     assert.match(svg, /<path d="M[\d.,\-L]+Z"/);

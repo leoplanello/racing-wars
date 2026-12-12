@@ -13,6 +13,7 @@ import { buildTerrainView, GROUND_COLOR } from './terrain.js';
 import { makeWaterMaterial } from './water.js';
 import { buildDetails } from './details.js';
 import { PROPS } from '/sim/scenery.js';
+import { buildFarm, gravelTexture } from './farm.js';
 
 const RIVER_HALF = 34; // meia-largura do rio em volta da ponte
 const WATER_Y = -1.1;
@@ -85,7 +86,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     wood: new THREE.MeshStandardMaterial({ map: TX.woodTexture(), roughness: 0.85 }),
     asphalt: new THREE.MeshStandardMaterial({ map: TX.asphaltTexture(), roughness: 0.92 }),
     dirt: new THREE.MeshStandardMaterial({ map: TX.dirtTexture(), roughness: 1 }),
-    cobble: new THREE.MeshStandardMaterial({ map: TX.cobbleTexture(), roughness: 0.9 }),
+    cobble: new THREE.MeshStandardMaterial({ map: theme.kind === 'farm' ? gravelTexture() : TX.cobbleTexture(), roughness: 0.9 }),
     sand: new THREE.MeshStandardMaterial({ map: TX.sandTexture(), roughness: 1 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: 0.45, metalness: 0.6 }),
     steel: new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4 }),
@@ -96,6 +97,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   };
   const skirtDirt = new THREE.MeshStandardMaterial({ map: TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide });
   for (const k of ['wood', 'asphalt', 'dirt', 'cobble', 'sand', 'logs']) M[k].side = THREE.DoubleSide;
+  if (theme.kind === 'farm') M.steel = M.logs; // fazenda: ponte (treliça, pilares) toda de madeira
 
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
@@ -634,6 +636,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (!fast && city) buildCity(track, { group, decor, rng, low, EDGEf });
   if (!fast) buildStructures(track, decor, { low });
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
+  const farmView = !fast && theme.kind === 'farm' ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
   if (!fast && !city) {
   // montanhas rochosas laranja ao fundo
   {
@@ -646,7 +649,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const peaks = [];
     for (let i = 0; i < (low ? 8 : 16); i++) {
       const a = (i / (low ? 8 : 16)) * Math.PI * 2 + rng() * 0.3, r = Math.max(520, span + (mountain ? 200 : 300)) + rng() * 140;
-      const h = mountain ? 180 + rng() * 170 : 90 + rng() * 120, w = mountain ? 130 + rng() * 90 : 110 + rng() * 80;
+      const h = mountain ? 180 + rng() * 170 : theme.kind === 'farm' ? 28 + rng() * 26 : 90 + rng() * 120, w = mountain ? 130 + rng() * 90 : theme.kind === 'farm' ? 240 + rng() * 140 : 110 + rng() * 80;
       peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, h, w]);
     }
     const mg = mergeGeometries(peaks.map(([x, z, h, w], i) => {
@@ -660,6 +663,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         for (let k = 0; k < cp.count; k++) if (cp.getY(k) > h * 0.62) cc.setXYZ(k, 0.95, 0.97, 1);
         return c;
       }
+      if (theme.kind === 'farm') return colored(g, [0x4f6b4a, 0x5c7553, 0x465f45][i % 3]); // serras baixas e verdes ao longe
       return colored(g, [0xc98a3c, 0xb8742f, 0xd89b4a][i % 3]);
     }));
     decor.add(new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })));
@@ -756,6 +760,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         f.mat.opacity = f.op * (f.name === 'near' ? 0.55 + 0.45 * Math.sin(t * 1.4) : 0.8 + 0.2 * Math.sin(t * 0.8 + 1));
       }
       propsView?.update(t);
+      farmView?.update(t);
       const broke = [];
       for (const c of cars) {
         if (!(c.alive || c.state === 'wreck') || c.speed < 4) continue;
@@ -818,6 +823,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       if (d < clear + minD || d > maxD) continue;
       if (bridgeRuns.length && dist(x, z, true) < W + 4) continue;
       if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue;
+      if (track.scenery?.inField?.(x, z)) continue; // lavouras da fazenda
       out.push([x, z]);
     }
     return out;
@@ -868,7 +874,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       parts.push(colored(leaf, i % 2 ? 0x2f9e3f : 0x3dae4a));
     }
     const palmG = mergeGeometries(parts);
-    const palms = mtn ? [] : spots(Math.round(70 * f), 0, edge + 60);
+    const palms = mtn || track.theme?.kind === 'farm' ? [] : spots(Math.round(70 * f), 0, edge + 60);
     if (mtn) { // praia: so palmeiras (sem arvores comuns): fileiras junto da areia e um coqueiral mais para dentro
       const sand = [];
       for (let i = 0; i < N; i += 3) if (SURFACE[i] === 8) sand.push(i);
@@ -934,6 +940,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       if (dist(x, z) < edge + 2.2) continue;
       if (bridgeRuns.length && dist(x, z, true) < W + 2) continue;
       if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z)) || track.nearSurface(x, z, 8, 260)) continue;
+      if (track.scenery?.inField?.(x, z)) continue;
       tufts.push([x, z]);
     }
     const im = new THREE.InstancedMesh(cross, mat, tufts.length);
@@ -959,14 +966,14 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
         const o = (edge + 6) * sg;
         const x0 = X[i] + NX[i] * o, z0 = Z[i] + NZ[i] * o, x1 = X[j] + NX[j] * o, z1 = Z[j] + NZ[j] * o;
         const yaw = Math.atan2(z1 - z0, x1 - x0), len = Math.hypot(x1 - x0, z1 - z0);
-        breakables.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: 0, kind: 'wood', broken: false, parts: [['wposts', posts.length], ['wposts', posts.length + 1], ['wrailsA', railsA.length], ['wrailsB', railsB.length]] });
+        breakables.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: 0, kind: track.theme?.kind === 'farm' ? 'rustic' : 'wood', broken: false, parts: [['wposts', posts.length], ['wposts', posts.length + 1], ['wrailsA', railsA.length], ['wrailsB', railsB.length]] });
         posts.push(matrix(x0, 0.85, z0, yaw, 0.28, 1.7, 0.16));
         posts.push(matrix((x0 + x1) / 2, 0.75, (z0 + z1) / 2, yaw, 0.22, 1.5, 0.12));
         railsA.push(matrix((x0 + x1) / 2, 0.55, (z0 + z1) / 2, yaw, len, 0.14, 0.1));
         railsB.push(matrix((x0 + x1) / 2, 1.2, (z0 + z1) / 2, yaw, len, 0.14, 0.1));
       }
     }
-    const white = new THREE.MeshStandardMaterial({ color: 0xf6f3ea, roughness: 0.7 });
+    const white = track.theme?.kind === 'farm' ? new THREE.MeshStandardMaterial({ map: TX.woodTexture(), color: 0xb08a66, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ color: 0xf6f3ea, roughness: 0.7 });
     const box = new THREE.BoxGeometry(1, 1, 1);
     group.add((meshes.wposts = instanced(box, white, posts, { receive: false })));
     group.add((meshes.wrailsA = instanced(box, white, railsA, { receive: false })));

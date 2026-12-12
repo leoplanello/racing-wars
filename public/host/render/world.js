@@ -663,10 +663,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         for (let k = 0; k < cp.count; k++) if (cp.getY(k) > h * 0.62) cc.setXYZ(k, 0.95, 0.97, 1);
         return c;
       }
-      if (theme.kind === 'farm') return colored(g, [0x4f6b4a, 0x5c7553, 0x465f45][i % 3]); // serras baixas e verdes ao longe
+      if (theme.kind === 'farm') return colored(g, [0x7a8a8c, 0x6e8086, 0x86938f][i % 3]); // serras baixas azuladas ao longe (ja com a bruma: sem nevoa)
       return colored(g, [0xc98a3c, 0xb8742f, 0xd89b4a][i % 3]);
     }));
-    decor.add(new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })));
+    decor.add(new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, fog: theme.kind !== 'farm' })));
     void mats;
   }
 

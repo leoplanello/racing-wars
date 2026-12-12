@@ -172,6 +172,23 @@ const strawTexture = () => once('straw', () => {
   return toTex(c);
 });
 
+const stalkTexture = () => once('stalk', () => {
+  // um pe de milho alto (milharal da estrada): colmo, folhas compridas, espiga e pendao
+  const rng = makeRng(71);
+  const [c, g] = canvas(128, 256);
+  g.strokeStyle = '#6f8d2e'; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(64, 256); g.lineTo(62, 26); g.stroke();
+  for (let j = 0; j < 11; j++) { // folhas compridas e largas, arqueadas para os dois lados
+    const y = 240 - j * 19, sg = j % 2 ? 1 : -1, len = 44 + rng() * 18 - j * 1.5;
+    g.strokeStyle = ['#557a22', '#6a9130', '#7ea13a', '#4c6e1d'][j % 4]; g.lineWidth = 9 - j * 0.45;
+    g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + sg * len * 0.6, y - 30, 64 + sg * len, y + 14 + rng() * 10); g.stroke();
+  }
+  g.fillStyle = '#c9a54a'; g.beginPath(); g.ellipse(74, 130, 6, 20, 0.35, 0, 6.3); g.fill();
+  g.strokeStyle = '#e6c46a'; g.lineWidth = 2.5;
+  for (let j = 0; j < 7; j++) { g.beginPath(); g.moveTo(62, 28); g.lineTo(62 + (j - 3) * 7, 4 + rng() * 10); g.stroke(); }
+  return toTex(c);
+});
+
 const baleEndTexture = () => once('baleEnd', () => {
   const [c, g] = canvas(128, 128);
   g.fillStyle = '#d6b264'; g.fillRect(0, 0, 128, 128);
@@ -649,8 +666,155 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     group.add(m);
   }
 
+  const corn = cornfield(track, group, { low, rng, gy });
   return {
     group,
-    update(t) { for (const f of fans) f.rotation.z = -t * 2.2; },
+    /** Algum carro dentro do milharal (a musica de orgao toca). */
+    get occupied() { return corn?.occupied || false; },
+    update(t, cars = []) {
+      for (const f of fans) f.rotation.z = -t * 2.2;
+      corn?.update(t, cars);
+    },
+    /** Rodada nova: o milharal volta a ficar de pe. */
+    restore() { corn?.restore(); },
   };
+}
+
+// ------------------------------------------------------------------ milharal que os carros derrubam
+const CELL = 4, KNOCK_R = 2.6, FALL_T = 0.45, PARTS = 700;
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();
+
+/** Pes de milho (instancias) na faixa `def.farm.cornfield`, inclusive sobre a pista; cada carro derruba os pes que toca. */
+function cornfield(track, group, { low, rng, gy }) {
+  const cf = track.def.farm?.cornfield;
+  if (!cf) return null;
+  const { N, X, Z, NX, NZ, ELEV } = track;
+  const a = Math.floor(cf.from * N), b = Math.ceil(cf.to * N), step = low ? 2.2 : 1.5;
+  // grade em (s, deslocamento lateral) com jitter: pes na estrada e alem dela
+  const stalks = [];
+  for (let i = a; i <= b; i += Math.max(1, Math.round(step / track.ds))) {
+    for (let o = -cf.width; o <= cf.width; o += step) {
+      const k = i % N, oo = o + (rng() - 0.5) * step * 0.8, along = (rng() - 0.5) * step * 0.8;
+      const x = X[k] + NX[k] * oo - NZ[k] * along, z = Z[k] + NZ[k] * oo + NX[k] * along;
+      if (track.terrain?.waterAt(x, z)) continue;
+      const onRoad = Math.abs(oo) <= track.HW[k] + track.verge;
+      // nas bordas do milharal o milho rareia (sem degrau reto)
+      if (Math.abs(oo) > cf.width - 12 && rng() < (Math.abs(oo) - (cf.width - 12)) / 12) continue;
+      stalks.push({ x, z, y: onRoad ? ELEV[k] : gy(x, z), yaw: rng() * 6.28, h: 4.2 + rng() * 1.2, s: 0.9 + rng() * 0.3, state: 0, t0: 0, dx: 1, dz: 0 });
+    }
+  }
+  // geometria: dois planos cruzados (as duas faces, normal para cima como as fileiras), base na origem
+  const quad = (rot) => {
+    const g = new THREE.PlaneGeometry(2.4, 1, 1, 1).translate(0, 0.5, 0).rotateY(rot);
+    const back = g.clone();
+    const idx = back.getIndex().array;
+    for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+    return [g, back];
+  };
+  const geo = mergeGeometries([...quad(0), ...quad(Math.PI / 3), ...quad((2 * Math.PI) / 3)]);
+  const nn = geo.getAttribute('normal');
+  for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
+  const mat = std({ map: stalkTexture(), alphaTest: 0.45, roughness: 0.9 });
+  const im = new THREE.InstancedMesh(geo, mat, stalks.length);
+  im.castShadow = !low;
+  im.frustumCulled = false;
+  const tint = new THREE.Color();
+  const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  const mtx = new THREE.Matrix4();
+  // pe em pe (ang = 0) ou tombando/caido na direcao (dx, dz)
+  const place = (st, i, ang) => {
+    qy.setFromAxisAngle(UP, st.yaw);
+    if (ang > 0) { AX.set(st.dz, 0, -st.dx); q.setFromAxisAngle(AX, ang).multiply(qy); } else q.copy(qy);
+    im.setMatrixAt(i, mtx.compose(p.set(st.x, st.y - 0.05 - (ang > 1 ? 0.25 : 0), st.z), q, sc.set(st.s, st.h, st.s)));
+  };
+  stalks.forEach((st, i) => { place(st, i, 0); tint.setHSL(0.24 + rng() * 0.06, 0.3, 0.78 + rng() * 0.2); im.setColorAt(i, tint); });
+  group.add(im);
+  // grade espacial
+  const grid = new Map();
+  const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
+  stalks.forEach((st, i) => { const k = key(Math.floor(st.x / CELL), Math.floor(st.z / CELL)); let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(i); });
+
+  // folhas e palha voando (pool de instancias)
+  const pg = new THREE.PlaneGeometry(0.5, 0.18);
+  const pim = new THREE.InstancedMesh(pg, std({ side: THREE.DoubleSide, roughness: 1 }), PARTS);
+  pim.frustumCulled = false;
+  const parts = Array.from({ length: PARTS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0 }));
+  for (let i = 0; i < PARTS; i++) { pim.setMatrixAt(i, ZERO); pim.setColorAt(i, tint.setHex(i % 3 ? 0x6f9530 : 0xd9b85c)); }
+  group.add(pim);
+  let pNext = 0, livePart = 0;
+  const spawn = (st, sp) => {
+    for (let n = 0; n < (low ? 1 : 3); n++) {
+      const pp = parts[pNext]; pNext = (pNext + 1) % PARTS;
+      if (pp.life <= 0) livePart++;
+      pp.life = 0.9 + Math.random() * 0.7;
+      pp.x = st.x + (Math.random() - 0.5); pp.y = st.y + 1 + Math.random() * 2.5; pp.z = st.z + (Math.random() - 0.5);
+      const k = 0.25 + Math.random() * 0.35;
+      pp.vx = st.dx * sp * k + (Math.random() - 0.5) * 4; pp.vz = st.dz * sp * k + (Math.random() - 0.5) * 4; pp.vy = 2 + Math.random() * 4;
+      pp.r = Math.random() * 6; pp.w = (Math.random() - 0.5) * 14;
+    }
+  };
+
+  const falling = new Set();
+  let last = null, dirty = false;
+  const view = {
+    occupied: false,
+    update(t, cars) {
+      const dt = last === null ? 0 : Math.min(0.1, Math.max(0, t - last));
+      last = t;
+      view.occupied = false;
+      for (const c of cars) {
+        if (!c.alive || !c.near) continue;
+        const f = c.near.idx / N;
+        if (f < cf.from - 0.004 || f > cf.to + 0.004 || Math.abs(c.near.d) > cf.width) continue;
+        view.occupied = true;
+        const sp = Math.hypot(c.vx || 0, c.vz || 0);
+        if (sp < 2 || (c.y || 0) > gy(c.x, c.z) + 2.6) continue; // no ar por cima do milho
+        const cx = Math.floor(c.x / CELL), cz = Math.floor(c.z / CELL);
+        for (let da = -1; da <= 1; da++) for (let db = -1; db <= 1; db++) {
+          const l = grid.get(key(cx + da, cz + db));
+          if (l) for (const i of l) {
+            const st = stalks[i];
+            if (st.state || Math.hypot(st.x - c.x, st.z - c.z) > KNOCK_R) continue;
+            st.state = 1; st.t0 = t; st.dx = c.vx / sp; st.dz = c.vz / sp;
+            st.fallTo = 1.32 + Math.random() * 0.22;
+            falling.add(i);
+            spawn(st, sp);
+          }
+        }
+      }
+      for (const i of falling) {
+        const st = stalks[i], u = Math.min(1, (t - st.t0) / FALL_T);
+        place(st, i, st.fallTo * u * u); // acelera ate o chao
+        if (u >= 1) { st.state = 2; falling.delete(i); }
+        dirty = true;
+      }
+      if (dirty) { im.instanceMatrix.needsUpdate = true; dirty = false; }
+      if (livePart > 0 && dt > 0) {
+        livePart = 0;
+        for (let i = 0; i < PARTS; i++) {
+          const pp = parts[i];
+          if (pp.life <= 0) continue;
+          pp.life -= dt;
+          if (pp.life <= 0) { pim.setMatrixAt(i, ZERO); continue; }
+          livePart++;
+          pp.vy -= 9 * dt; pp.vx *= 1 - 1.5 * dt; pp.vz *= 1 - 1.5 * dt;
+          pp.x += pp.vx * dt; pp.y = Math.max(gy(pp.x, pp.z) + 0.05, pp.y + pp.vy * dt); pp.z += pp.vz * dt; pp.r += pp.w * dt;
+          eu.set(pp.r, pp.r * 0.7, pp.r * 0.3);
+          pim.setMatrixAt(i, mtx.compose(p.set(pp.x, pp.y, pp.z), q.setFromEuler(eu), sc.set(1, 1, 1)));
+        }
+        pim.instanceMatrix.needsUpdate = true;
+      }
+    },
+    restore() {
+      falling.clear();
+      stalks.forEach((st, i) => { st.state = 0; place(st, i, 0); });
+      im.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < PARTS; i++) { parts[i].life = 0; pim.setMatrixAt(i, ZERO); }
+      livePart = 0;
+      pim.instanceMatrix.needsUpdate = true;
+    },
+    count: stalks.length,
+  };
+  return view;
 }

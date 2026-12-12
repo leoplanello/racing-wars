@@ -719,6 +719,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     },
     /** Arvore/pedra destruida por um poder: some do cenario. */
     props: propsView,
+    farm: farmView, // Farm Jump: `farm.occupied` = algum carro no milharal (musica)
     /** Bomba de combustivel explodiu: troca pelo modelo queimado. */
     burnPump(idx) { propsView?.burn(idx); },
     hideScenery(kind, idx) {
@@ -739,6 +740,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     /** Nova rodada: tudo volta ao lugar (arvores, pedras, cores). Cercas quebradas continuam quebradas. */
     restoreScenery() {
       propsView?.restore();
+      farmView?.restore(); // milharal de pe de novo
       const s = meshes.scn;
       if (!s) return;
       s.tree.forEach((o, i) => { s.crown.setMatrixAt(i, o.m); s.trunk.setMatrixAt(i, o.m); s.crown.setColorAt(i, o.c); });
@@ -760,7 +762,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         f.mat.opacity = f.op * (f.name === 'near' ? 0.55 + 0.45 * Math.sin(t * 1.4) : 0.8 + 0.2 * Math.sin(t * 0.8 + 1));
       }
       propsView?.update(t);
-      farmView?.update(t);
+      farmView?.update(t, cars);
       const broke = [];
       for (const c of cars) {
         if (!(c.alive || c.state === 'wreck') || c.speed < 4) continue;

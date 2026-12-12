@@ -2,7 +2,7 @@
 // Volta horaria. Reta de largada ao norte com a 1a rampa; curva nordeste por cima de um morro; reta leste com a 2a rampa;
 // reta sul com a 3a rampa e a PONTE de madeira sobre o acude; volta pelo oeste e entra no miolo da fazenda: reta do
 // TERREIRO (cascalho) com a 4a rampa passando entre o celeiro, os silos, o moinho e a casa; grampo no morro, retorno pelo
-// meio das lavouras e cascalho no morro oeste ate a largada. As rampas de salto ficam sempre em reta.
+// meio das lavouras (atravessando o MILHARAL alto, que os carros derrubam) e cascalho no morro oeste ate a largada. As rampas de salto ficam sempre em reta.
 // Lavouras (milho, trigo, girassol, terra arada, pasto) sao retangulos fixos (`farm.fields`, coordenadas do mundo): a
 // simulacao nao poe arvores nem pedras dentro delas (`keepOut`) e o render (public/host/render/farm.js) desenha as plantas.
 const S = 3.1; // escala dos pontos
@@ -61,7 +61,7 @@ export default {
     { from: 0.8, to: 0.82, height: 9, rise: 90, fall: 80, rails: false }, // morro oeste
     { from: 0.905, to: 0.912, height: 5, rise: 60, fall: 60, rails: false },
   ],
-  boxGroups: [0.035, 0.112, 0.168, 0.24, 0.33, 0.45, 0.53, 0.63, 0.72, 0.775, 0.86, 0.94],
+  boxGroups: [0.035, 0.112, 0.168, 0.24, 0.33, 0.45, 0.53, 0.63, 0.705, 0.785, 0.86, 0.94],
   objects: [...yard, ...bales],
   scenery: { trees: 520, rocks: 70, houses: 0 },
   terrain: {
@@ -79,6 +79,9 @@ export default {
     ],
   },
   farm: {
+    // MILHARAL: a estrada atravessa um milharal alto (pes na pista e ate `width` u da linha central); os carros derrubam
+    // cada pe ao passar (so visual, render/farm.js) e entra a musica de orgao (audio.js)
+    cornfield: { from: 0.715, to: 0.775, width: 62 },
     // lavouras: {x, z, w, d, yaw, crop: corn|wheat|sunflower|plowed|pasture} (coordenadas do mundo; preenchido abaixo)
     fields: [],
   },

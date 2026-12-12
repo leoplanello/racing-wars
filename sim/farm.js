@@ -4,6 +4,15 @@ import { makeRng } from './rng.js';
 
 const CROPS = [['corn', 0.3], ['wheat', 0.28], ['sunflower', 0.14], ['plowed', 0.12], ['pasture', 0.16]];
 
+/** (x, z) dentro do milharal que a estrada atravessa (`def.farm.cornfield`: {from, to, width})? */
+export function inCornfield(track, x, z) {
+  const c = track.def.farm?.cornfield;
+  if (!c) return false;
+  const a = Math.floor(c.from * track.N), b = Math.ceil(c.to * track.N);
+  for (let i = a; i <= b; i += 3) if (Math.hypot(x - track.X[i], z - track.Z[i]) < c.width) return true;
+  return false;
+}
+
 /** dist(x, z): distancia ate a linha central (Infinity longe dela). Retorna [{x, z, w, d, crop}]. */
 export function farmFields(track, dist) {
   const T = track.terrain;
@@ -24,7 +33,7 @@ export function farmFields(track, dist) {
     for (const [yx, yz] of yard) if (Math.abs(yx - cx) < w / 2 + 30 && Math.abs(yz - cz) < d / 2 + 30) return false;
     for (let a = 0; a <= 6; a++) for (let b = 0; b <= 5; b++) {
       const x = cx - w / 2 - 4 + ((w + 8) * a) / 6, z = cz - d / 2 - 4 + ((d + 8) * b) / 5;
-      if (dist(x, z) < edge + 14) return false;
+      if (dist(x, z) < edge + 14 || inCornfield(track, x, z)) return false;
       const h = T.heightAt(x, z);
       if (h < -0.15 || h > 6.5) return false;
       if (Math.hypot(T.heightAt(x + 6, z) - T.heightAt(x - 6, z), T.heightAt(x, z + 6) - T.heightAt(x, z - 6)) / 12 > 0.22) return false;

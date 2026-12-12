@@ -741,6 +741,7 @@ function tick(dt, now) {
         audio.play('wall', 0.4);
       }
     }
+    audio.setCornfield(!!world?.farm?.occupied && !S.paused); // Farm Jump: musica de orgao no milharal
     ui.updateHud(g);
     let fovV = CAMERA.fov, hFrac = 1;
     if (split) {

@@ -96,3 +96,35 @@ test('garra: errou volta vazia; carro preso nao usa item', () => {
   a.hooked = true; a.item = 'missile';
   assert.equal(game.items.use(a, game), null);
 });
+
+test('laser e garra na ponte alta da montanha (estrada por cima dela mesma): o progresso segue o trecho de cima', async () => {
+  const mountain = (await import('../sim/tracks/mountain.js')).default;
+  const mt = buildTrack(mountain);
+  const L = mt.length;
+  // acha o ponto da ponte alta que passa bem em cima de outro trecho da estrada (bem mais baixo)
+  const { N, X, Z, ELEV } = mt;
+  let sTop = -1;
+  for (let i = 0; i < N && sTop < 0; i++) for (let j = 0; j < N; j++) {
+    if (Math.min(Math.abs(i - j), N - Math.abs(i - j)) * (L / N) < 200) continue;
+    if (Math.hypot(X[i] - X[j], Z[i] - Z[j]) < 6 && ELEV[i] - ELEV[j] > 10) { sTop = (i / N) * L; break; }
+  }
+  for (const item of ['laser', 'claw']) for (const lane of [-6, -3, 0, 3, 6]) {
+    const game = new Game(players(3), { track: mt, cup: 'fast' });
+    game.state = 'RACING'; game.time = 5;
+    const at = [sTop - 25, sTop + 15];
+    game.cars.forEach((c, i) => {
+      const s = at[i] ?? 100 + i * 30;
+      placeCar(c, mt, s, i < 2 ? lane : 0);
+      // como chegaria dirigindo: o trecho da pista vem da dica (placeCar busca sem dica e pode pegar o trecho de baixo)
+      mt.nearest(c.x, c.z, Math.round((s / L) * N) % N, c.near); c.prevS = c.near.s; c.progress = s;
+      c.locked = false; c.state = 'run';
+    });
+    const [a, b] = game.cars;
+    const pa = a.progress, pb = b.progress;
+    a.item = item;
+    game.items.use(a, game);
+    for (let i = 0; i < 240 && game.items.claws.length; i++) game.items.update(DT, game);
+    for (const c of [a, b]) assert.ok(Math.abs(c.progress - sTop) < 60, `${item} faixa ${lane}: progresso continua na ponte (${Math.round(c.progress)} vs ${Math.round(sTop)})`);
+    if (item === 'laser') assert.ok(Math.abs(a.progress - pb) < 1 && Math.abs(b.progress - pa) < 1, 'laser trocou o progresso');
+  }
+});

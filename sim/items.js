@@ -33,11 +33,13 @@ const grabbable = (c) => c.alive && !c.hooked && (c.state === 'run' || c.state =
  * Move o carro para (x, y, z) com rumo h e mantem a volta coerente: o progresso anda pela distancia na pista (desenrolada,
  * no maximo meia volta), entao cruzar a linha de chegada nao ganha nem perde volta. Os pontos seguros antigos nao valem mais.
  */
-export function relocate(car, track, x, y, z, h) {
+export function relocate(car, track, x, y, z, h, hint = car.near ? car.near.idx : -1) {
   const oldS = car.near ? car.near.s : car.prevS;
   car.x = x; car.y = y; car.z = z; car.h = h;
   if (!car.near) car.near = track.newNear();
-  track.nearest(x, z, -1, car.near);
+  // `hint` = indice da pista perto do destino: sem ele a busca e so no plano e, onde a estrada passa por cima dela mesma
+  // (ponte sobre a espiral da montanha), pode cair no trecho de baixo
+  track.nearest(x, z, hint, car.near);
   car.progress += wrapDelta(car.near.s - oldS, track.length);
   car.prevS = car.near.s;
   car.q = orient(h, 0, 0, car.q);
@@ -389,7 +391,7 @@ export class Items {
         const nx = k.sx + (dst.x - k.sx) * e, nz = k.sz + (dst.z - k.sz) * e;
         const ny = k.sy + (dst.y - k.sy) * e + Math.sin(Math.PI * k.t) * CLAW.lift;
         tgt.vx = (nx - tgt.x) / dt; tgt.vz = (nz - tgt.z) / dt; tgt.vy = 0;
-        relocate(tgt, tr, nx, ny, nz, k.sh + wrapDelta(o.h - k.sh, Math.PI * 2) * e);
+        relocate(tgt, tr, nx, ny, nz, k.sh + wrapDelta(o.h - k.sh, Math.PI * 2) * e); // passo pequeno: a dica do proprio alvo vale
         tgt.air = true; tgt.grounded = false;
         k.x = nx; k.y = ny + 1.2; k.z = nz;
         if (k.t >= 1) {
@@ -436,7 +438,7 @@ export class Items {
     tgt.hooked = false;
     if (!landed) { tgt.vx *= 0.3; tgt.vz *= 0.3; return; }
     const o = game.carById(k.owner);
-    relocate(tgt, this.track, dst.x, dst.y + 0.15, dst.z, o.h);
+    relocate(tgt, this.track, dst.x, dst.y + 0.15, dst.z, o.h, o.near ? o.near.idx : -1);
     tgt.vx = o.vx * 0.95; tgt.vz = o.vz * 0.95; tgt.vy = -1;
     tgt.w = 0; tgt.air = true;
     tgt.destab = Math.max(tgt.destab || 0, 0.4);
@@ -466,10 +468,10 @@ export class Items {
   /** Troca o lugar de dois carros: posicao, altura, rumo, velocidade e estado de voo. O progresso segue o lugar. */
   swapCars(a, b) {
     const K = ['vx', 'vz', 'vy', 'w', 'air', 'grounded', 'upY'];
-    const sa = { x: a.x, y: a.y, z: a.z, h: a.h }, sb = { x: b.x, y: b.y, z: b.z, h: b.h };
+    const sa = { x: a.x, y: a.y, z: a.z, h: a.h, i: a.near ? a.near.idx : -1 }, sb = { x: b.x, y: b.y, z: b.z, h: b.h, i: b.near ? b.near.idx : -1 };
     for (const k of K) { const t = a[k]; a[k] = b[k]; b[k] = t; }
-    relocate(a, this.track, sb.x, sb.y, sb.z, sb.h);
-    relocate(b, this.track, sa.x, sa.y, sa.z, sa.h);
+    relocate(a, this.track, sb.x, sb.y, sb.z, sb.h, sb.i);
+    relocate(b, this.track, sa.x, sa.y, sa.z, sa.h, sa.i);
   }
 
   /** Poder que acerta o mundo: destroi arvores/pedras no raio e avisa o render (cercas quebram, cenario some). */
@@ -547,7 +549,9 @@ export class Items {
     } else if (item === 'whomp') {
       this.shocks.push({ x: car.x, z: car.z, r: 0, owner: car.id, hit: new Set() });
     } else if (item === 'claw') {
-      this.claws.push({ id: this.nextId++, owner: car.id, x: car.x + fx * 1.2, y: car.y + 2.6, z: car.z + fz * 1.2, h: car.h, dist: 0, age: 0, phase: 'fly', target: -1, t: 0, near: null });
+      const near = this.track.newNear();
+      if (car.near) Object.assign(near, car.near); // a garra parte do trecho do dono (nao do trecho de baixo num cruzamento)
+      this.claws.push({ id: this.nextId++, owner: car.id, x: car.x + fx * 1.2, y: car.y + 2.6, z: car.z + fz * 1.2, h: car.h, dist: 0, age: 0, phase: 'fly', target: -1, t: 0, near });
     } else if (item === 'laser') {
       this.fireLaser(car, game);
     }

@@ -11,6 +11,7 @@ import { makeBrain, think, DIFFICULTY_LABEL, DIFFICULTY_ORDER } from '/sim/ai.js
 import { makeRng } from '/sim/rng.js';
 import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
+import ice from '/sim/tracks/ice.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -36,6 +37,7 @@ const CUPS = [
 const TRACKS = [
   { id: 'test', icon: '🧪', name: 'Ponte do Rio (teste)', desc: 'Circuito de teste (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
   { id: 'mountain', icon: '⛰️', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
+  { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { icon: '🌊', name: 'Water Hill', desc: 'Em breve.', locked: true },
   { icon: '🏜️', name: 'Death Mountain', desc: 'Em breve.', locked: true },
   { icon: '🌽', name: 'Farm Jump', desc: 'Em breve.', locked: true },

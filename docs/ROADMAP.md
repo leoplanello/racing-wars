@@ -55,6 +55,10 @@
 - Caixas suspensas (só no ar), 3 atalhos opcionais, salto obrigatório do viaduto para a rodovia
 - Editor de mapa e `tools/balance.js` aceitam a pista
 
+## Geleira (pista de neve)
+- Pista `ice` (~7,4 mil u): estrada de neve compactada, lago congelado e geleira de gelo liso (`SURF.ICE`), desfiladeiro com ponte, fenda, precipícios e duas rampas de salto
+- Render próprio (`render/snow.js`): terreno nevado com brilho, gelo reflexivo, lago e rio congelados, pinheiros e pedras com neve, seracs, cabanas de pesca, balizas e neve caindo
+
 ## Próximos passos
 - Gerador de pistas com ~5 min por volta
 - Water Hill, Death Mountain, Farm Jump (cenário rico por bioma)

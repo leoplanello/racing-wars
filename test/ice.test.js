@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTrack, SURF } from '../sim/track.js';
+import ice from '../sim/tracks/ice.js';
+import { Game } from '../sim/game.js';
+import { placeCar, stepCar, DT } from '../sim/car.js';
+import { makeBrain, think } from '../sim/ai.js';
+import { makeRng } from '../sim/rng.js';
+
+const track = buildTrack(ice);
+const L = track.length;
+const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
+
+test('geleira: pista fecha, ~7,4 mil u e trechos distantes nao se encostam', () => {
+  assert.ok(L > 7000 && L < 8000, 'comprimento ' + L);
+  assert.ok(track.minRadius() > 16, 'raio minimo ' + track.minRadius());
+  for (let i = 0; i < track.N; i += 4) for (let j = i + 1; j < track.N; j += 4) {
+    if (Math.min(j - i, track.N - (j - i)) * track.ds < 250) continue;
+    assert.ok(Math.hypot(track.X[i] - track.X[j], track.Z[i] - track.Z[j]) >= 60, `trechos colados em ${i}/${j}`);
+  }
+});
+
+test('geleira: gelo liso no lago e na geleira, so em retas e curvas abertas', () => {
+  const iceRuns = ice.surfaces.filter((s) => s.type === SURF.ICE);
+  assert.equal(iceRuns.length, 2);
+  let n = 0;
+  for (let i = 0; i < track.N; i++) {
+    if (track.SURFACE[i] !== SURF.ICE) continue;
+    n++;
+    // raio local por variacao de rumo em ~40 u
+    const a = (i - 20 + track.N) % track.N, b = (i + 20) % track.N;
+    let dh = Math.atan2(track.TZ[b], track.TX[b]) - Math.atan2(track.TZ[a], track.TX[a]);
+    dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh)));
+    assert.ok(40 * track.ds / (dh || 1e-9) > 200, `gelo em curva fechada (${(i / track.N).toFixed(3)})`);
+  }
+  assert.ok(n * track.ds > 1500, 'gelo total ' + n * track.ds);
+});
+
+test('geleira: rampas em reta lancam o carro e ele pousa na estrada', () => {
+  const ramps = ice.hills.filter((h) => h.fall === 0);
+  assert.ok(ramps.length >= 2);
+  for (const h of ramps) {
+    const g = new Game(players(1), { track: buildTrack(ice), cup: 'fast', seed: 3 });
+    const car = g.cars[0];
+    placeCar(car, g.track, h.from * L - 90, 0);
+    car.locked = false; car.state = 'run';
+    car.vx = Math.cos(car.h) * 38; car.vz = Math.sin(car.h) * 38;
+    let maxD = 0, air = false;
+    for (let i = 0; i < 120 * 5; i++) {
+      stepCar(car, g.track, DT, []);
+      car.steer = 0;
+      maxD = Math.max(maxD, Math.abs(car.near.d));
+      air = air || car.air;
+    }
+    assert.ok(air, `rampa ${h.from} nao lanca o carro`);
+    assert.ok(maxD < g.track.hwAt(car.near.idx) + 2, `rampa ${h.from}: carro saiu da estrada (d=${maxD.toFixed(1)})`);
+    assert.notEqual(car.state, 'wreck');
+  }
+});
+
+test('geleira: bots dao a volta inteira sem cair no gelo', () => {
+  const g = new Game(players(4), { track: buildTrack(ice), cup: 'fast', seed: 5 });
+  const rng = makeRng(7);
+  const br = new Map(g.cars.map((c) => [c.id, makeBrain(rng, 0.8)]));
+  const best = new Map();
+  const dt = 1 / 60;
+  for (let t = 0; t < 150 && g.state !== 'MATCH_END'; t += dt) {
+    for (const c of g.cars) if (c.alive && c.near) { const r = think(br.get(c.id), c, g, dt); g.setInput(c.id, r.steer, 0); }
+    g.update(dt);
+    for (const e of g.drainEvents()) assert.ok(!(e.type === 'dead' && (e.cause === 'fall' || e.cause === 'offroad')), 'bot caiu: ' + e.cause);
+    for (const c of g.cars) if (c.near) best.set(c.id, Math.max(best.get(c.id) || 0, c.near.idx));
+  }
+  for (const [id, idx] of best) assert.ok(idx > track.N * 0.95, `bot ${id} parou em ${(idx / track.N).toFixed(2)}`);
+});

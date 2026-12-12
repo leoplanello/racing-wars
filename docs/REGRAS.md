@@ -74,7 +74,7 @@ Caixotes de madeira com símbolo azul brilhante (grupos de 5 na War Cup e de 3 n
 ## Pistas
 Itens: nitro, mina, míssil, magnético e gelo (sorteio uniforme entre os cinco).
 
-Pistas disponíveis: **Ponte do Rio** (teste) e **Passo da Montanha**, mais a pasta **Pistas Sonic** (SRB2Kart). Planejadas: Water Hill, Death Mountain, Farm Jump.
+Pistas disponíveis: **Ponte do Rio** (teste), **Passo da Montanha** e **Geleira**, mais a pasta **Pistas Sonic** (SRB2Kart). Planejadas: Water Hill, Death Mountain, Farm Jump.
 
 ### Ponte do Rio (teste)
 ~1,5 min por volta: ponte de madeira com vigas de aço sobre o rio, estrada de terra com sulcos entre cercas de ferro, um zigue-zague de **curvas fechadas** na praça de paralelepípedo, **2 rampas de salto** uma **área alta (plateau) sem guardrails** de onde é possível cair e um **precipício** ao lado da pista (fosso fundo, sem cerca, na parte externa da curva grande do leste): sem cercas na beira. Quem cai **não morre na hora**: despenca (visível) e é eliminado ao **sair do enquadramento** da câmera (ou após `RULES.chasmFallMax` = 3 s).
@@ -84,6 +84,15 @@ Mesmo estilo da Ponte do Rio, numa serra (tema `kind:'mountain'`: céu frio, pic
 1. **Praia e costa oeste**: reta de areia (`SURF.SAND`, um pouco menos de aderência) com o **mar à esquerda**; o **oceano cobre todo o lado oeste do mapa** (do sul da borda oeste até o noroeste), com fundo que desce da areia ao azul-escuro e **ondas** (espuma animada) que sobem até a areia. Cair no mar (ou em qualquer água) elimina o carro. Só palmeiras e sem arbustos na praia. Na planicie noroeste corre um **rio** que desagua no mar.
 2. **Montanha A**: uma montanha de verdade, com **pico** (~100 u). A estrada sobe em **espiral de 2 voltas à esquerda** (piso de 0 a ~58 u): **montanha (parede sólida) à esquerda**, **queda à direita** (falésia: quem sai da estrada cai no terreno de baixo e é eliminado por sair da pista) e **caixas na beirada da queda** (`boxRows`).
 3. **Ponte alta e montanha B**: do cume a ponte reta segue por cima das voltas de baixo e de um desfiladeiro (com rio) até o topo da **montanha B**; curva larga, **descida reta sem voltas** com uma **rampa de salto** e a curva final para a largada.
+
+### Geleira (~3,2 min por volta, ~7,4 mil u)
+Serra nevada (tema `kind:'snow'`: céu frio, sol baixo, neve caindo, pinheiros com neve). Volta **horária**. A estrada é de **neve compactada** (física de terra) e tem dois trechos de **gelo liso** (`SURF.ICE`, aderência 0,25: o carro desliza e demora a frear e a virar), só em retas e curvas abertas, nunca em grampo. Em ordem:
+1. Reta de largada no vale e curva longa para o sul.
+2. **Lago congelado**: a estrada de gelo atravessa o lago num aterro, com o lago dos dois lados. Quem sai do aterro quebra o gelo e afunda (eliminado, como na água). A curva de saída do lago já é de neve.
+3. **Rampa de salto** em reta e **serpentina** que sobe até uma mesa, com **precipícios** por fora das curvas.
+4. **Ponte** sobre o **desfiladeiro** do rio congelado.
+5. **Geleira**: subida longa de gelo liso para o norte, com o **maciço** (parede sólida) à esquerda e uma **fenda** (precipício) à direita; caixas na beirada da fenda (`boxRows`).
+6. Cume numa cumeeira, **descida** com um grampo (precipício por fora), **rampa de salto** em reta e a curva final para a largada.
 
 ## Modo corrida (pistas do SRB2Kart)
 - As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha) seguem na sobrevivência.

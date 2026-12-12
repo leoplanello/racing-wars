@@ -26,6 +26,7 @@ export class FX {
     scene.add(this.points);
     this.scene = scene;
     this.flashes = [];
+    this.beams = [];
     this.burstMat = new THREE.SpriteMaterial({ map: starburstTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     this.p = Array.from({ length: MAX }, () => ({ life: 0 }));
     this.next = 0;
@@ -178,6 +179,45 @@ export class FX {
     }
   }
 
+  /** Feixe do laser: nucleo branco fino e halo magenta largo entre dois pontos, com centelhas ao longo dele. */
+  beam(x0, y0, z0, x1, y1, z1, life = 0.4) {
+    const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1);
+    const len = Math.max(0.01, a.distanceTo(b));
+    const dir = b.clone().sub(a).divideScalar(len);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false };
+    const grp = new THREE.Group();
+    const layers = [[0.12, 0xffffff, 1], [0.35, 0xff6ae8, 0.8], [0.9, 0xb020ff, 0.35]].map(([r, color, op]) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10, 1, true).translate(0, len / 2, 0), new THREE.MeshBasicMaterial({ color, opacity: op, ...add }));
+      m.userData.op = op;
+      grp.add(m);
+      return m;
+    });
+    grp.position.copy(a);
+    grp.quaternion.copy(q);
+    this.scene.add(grp);
+    this.beams.push({ grp, layers, t: 0, life });
+    for (let i = 0; i < 40; i++) {
+      const k = Math.random();
+      this.emit({ x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, y: y0 + (y1 - y0) * k, vx: (Math.random() - 0.5) * 4, vz: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 3, g: 3, life: 0.3 + Math.random() * 0.4, s0: 0.9, s1: 0.1, c0: [1, 0.75, 1], c1: [0.7, 0.2, 1], a0: 1, a1: 0 });
+    }
+    this.flash(x0, z0, 0.45, y0, 0xff5ae0);
+    this.flash(x1, z1, 0.6, y1, 0xff5ae0);
+  }
+  /** Troca de lugar (laser): coluna de energia magenta subindo de onde o carro sumiu e onde apareceu. */
+  warp(x, z, y0 = 0) {
+    this.flash(x, z, 0.9, y0 + 1.6, 0xd65cff);
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * 6.283, r = 1 + Math.random() * 2.2;
+      this.emit({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: y0 + 0.3 + Math.random() * 1.5, vx: -Math.sin(a) * 4, vz: Math.cos(a) * 4, vy: 5 + Math.random() * 9, g: -2, life: 0.5 + Math.random() * 0.5, s0: 1.1, s1: 0.2, c0: [1, 0.8, 1], c1: [0.55, 0.15, 1], a0: 1, a1: 0, drag: 1.5 });
+    }
+  }
+  /** Garra: tranco de metal (faiscas brancas) no ponto onde ela agarrou ou largou. */
+  clang(x, z, y0 = 0) {
+    this.flash(x, z, 0.4, y0 + 1.6, 0xfff1c0);
+    this.sparks(x, z, 14, 0, 0, y0 + 0.4);
+  }
+
   /** scale = altura do buffer em px / (2 * tan(fov/2)); o tamanho do ponto diminui com a distancia. */
   update(dt, scale) {
     for (let i = this.flashes.length - 1; i >= 0; i--) {
@@ -194,6 +234,19 @@ export class FX {
       fl.spr.material.opacity = 1 - k * k;
       fl.ring.scale.setScalar(2 + 14 * k * fl.big);
       fl.ring.material.opacity = 0.9 * (1 - k);
+    }
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const bm = this.beams[i];
+      bm.t += dt;
+      const k = bm.t / bm.life;
+      if (k >= 1) {
+        this.scene.remove(bm.grp);
+        for (const l of bm.layers) { l.geometry.dispose(); l.material.dispose(); }
+        this.beams.splice(i, 1);
+        continue;
+      }
+      const w = (1 - k) * (0.85 + Math.random() * 0.3);
+      for (const l of bm.layers) { l.material.opacity = l.userData.op * (1 - k * k); l.scale.set(w + 0.15, 1, w + 0.15); }
     }
     this.mat.uniforms.uScale.value = scale;
     if (this.lightT > 0) { this.lightT -= dt; this.light.intensity = Math.max(0, this.lightT / 0.45) * 900; } else this.light.intensity = 0;

@@ -111,6 +111,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.steer = car.steerSm = 0;
   car.boost = car.stun = car.freeze = 0;
   car.fall = 0;
+  car.hooked = false;
   car.alive = true;
   car.state = 'grid';
   car.locked = true;
@@ -168,6 +169,7 @@ const TILT = { pitch: 0, roll: 0 };
 /** Um passo de fisica. `events` recebe eventos de parede/queda/pouso. */
 export function stepCar(car, track, dt, events) {
   if (car.state === 'dead') return;
+  if (car.hooked) return; // preso na garra: quem move o carro e o cabo (sim/items.js)
   if (car.state === 'falling') {
     car.fall += dt;
     car.vy -= CAR.gravity * dt;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLORS } from '/shared/protocol.js';
-import { buildTruck, buildMine, buildWheel, buildIceCube } from './models.js';
+import { buildTruck, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
 import { TRAIL } from '/sim/items.js';
 
 import { crateTexture, softShadowTexture, glowTexture } from './textures.js';
@@ -26,6 +26,7 @@ export class Actors {
     this.trails = [];
     this.wheelViews = [];
     this.mortarViews = [];
+    this.clawViews = [];
     this.flameMat = new THREE.SpriteMaterial({ map: glowTexture('255,150,40'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 });
     this.blobMat = new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.boxGeo = new RoundedBoxGeometry(2.4, 2.4, 2.4, 2, 0.12);
@@ -36,7 +37,7 @@ export class Actors {
   clear() {
     this.root.clear();
     this.cars.clear();
-    this.boxes.length = this.mines.length = this.missiles.length = this.shocks.length = this.trails.length = this.wheelViews.length = this.mortarViews.length = 0;
+    this.boxes.length = this.mines.length = this.missiles.length = this.shocks.length = this.trails.length = this.wheelViews.length = this.mortarViews.length = this.clawViews.length = 0;
   }
 
   setup(game) {
@@ -100,7 +101,9 @@ export class Actors {
       }
       truck.setWreck(c.state === 'wreck');
       // turbina e aerofolio ficam montados enquanto o nitro estiver ativo, mesmo depois de usado
-      truck.setItem(c.alive ? (c.boost > 0 ? 'nitro' : c.item) : null, time);
+      // garra disparada: a base fica no teto enquanto o cabo estiver fora
+      const clawOut = game.items.claws.some((k) => k.owner === c.id);
+      truck.setItem(c.alive ? (c.boost > 0 ? 'nitro' : clawOut ? 'clawOut' : c.item) : null, time);
       v.cube.visible = c.freeze > 0 && c.state !== 'wreck';
       if (v.cube.visible) v.cube.userData.setOpacity(c.freeze < 0.7 ? 0.55 + 0.27 * Math.abs(Math.sin(time * 28)) : 1); // pisca antes de quebrar
       truck.setSteer(c.steerSm);
@@ -168,6 +171,41 @@ export class Actors {
       g.position.set(m.x, m.y, m.z);
       g.rotation.y = m.age * 5;
     }, (g) => { this.root.remove(g); });
+    // garras: cabo de aco do carretel no teto do dono ate a garra (aberta voando, fechada quando agarra)
+    sync(this.clawViews, game.items.claws, () => {
+      const g = new THREE.Group();
+      const head = buildClawHead();
+      head.scale.setScalar(CAR_SCALE * 1.5);
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1, 6).translate(0, 0.5, 0), std(0xc8ced6, { roughness: 0.35, metalness: 0.5 }));
+      cable.castShadow = true;
+      const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('255,220,140'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+      spark.scale.setScalar(3);
+      g.add(head, cable, spark);
+      g.userData = { head, cable, spark, open: 0.9 };
+      this.root.add(g);
+      return g;
+    }, (g, k) => {
+      const u = g.userData, ov = this.cars.get(k.owner);
+      const tip = this._tip || (this._tip = new THREE.Vector3());
+      const anchor = this._anc || (this._anc = new THREE.Vector3());
+      tip.set(k.x, k.y, k.z);
+      if (ov) { ov.truck.group.updateMatrixWorld(); anchor.set(-1.45, 3.55, 0); ov.truck.group.localToWorld(anchor); } else anchor.copy(tip);
+      const dir = this._dir || (this._dir = new THREE.Vector3());
+      dir.subVectors(tip, anchor);
+      const len = Math.max(0.01, dir.length());
+      dir.divideScalar(len);
+      // a garra aponta para longe do carretel; o cabo vai do carretel ate o olhal da garra
+      u.head.position.copy(tip);
+      u.head.quaternion.setFromUnitVectors(this._x || (this._x = new THREE.Vector3(1, 0, 0)), dir);
+      u.cable.position.copy(anchor);
+      u.cable.quaternion.setFromUnitVectors(this._y || (this._y = new THREE.Vector3(0, 1, 0)), dir);
+      u.cable.scale.set(1, Math.max(0.01, len - 0.55), 1);
+      const want = k.phase === 'pull' ? 0 : k.phase === 'back' ? 0.35 : 1;
+      u.open += (want - u.open) * Math.min(1, dt * 18);
+      u.head.userData.setOpen(u.open);
+      u.spark.position.copy(tip);
+      u.spark.material.opacity = k.phase === 'pull' ? 0.5 + Math.random() * 0.4 : 0;
+    }, (g) => this.root.remove(g));
     // misseis
     sync(this.missiles, game.items.missiles, () => {
       const g = new THREE.Group();

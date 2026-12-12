@@ -543,6 +543,11 @@ function handleEvents(events) {
         break;
       }
       case 'hit': vib(e.car, [250]); break;
+      case 'clawHit': fx.clang(e.x, e.z, e.y); audio.play('clawHit'); vib(e.target, [80, 40, 160]); vib(e.car, [40]); cam.shake = Math.max(cam.shake, 1.2); break;
+      case 'clawMiss': audio.play('clawDrop'); break;
+      case 'clawDrop': fx.clang(e.x, e.z, e.y); fx.dust(e.x, e.z, undefined, e.y); audio.play('clawDrop'); cam.shake = Math.max(cam.shake, 0.8); break;
+      case 'laser': fx.beam(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break;
+      case 'laserSwap': fx.warp(e.ax, e.az, e.ay); fx.warp(e.bx, e.bz, e.by); audio.play('laserSwap'); vib(e.car, [60]); vib(e.target, [60, 30, 60]); break;
       case 'blast': {
         // poderes quebram as cercas no raio
         for (const b of world?.breakFencesIn(e.x, e.z, e.radius) || []) {

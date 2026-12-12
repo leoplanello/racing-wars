@@ -1,6 +1,7 @@
 // Caixas de item, minas, misseis e ondas Whomp.
 import { ITEMS } from '../shared/protocol.js';
 import { CAR, HULL, hullPos, impulseCar } from './car.js';
+import { orient } from './body.js';
 
 // parametros gerais dos poderes (editaveis no F4). speedScale multiplica a velocidade de missil, onda whomp e morteiro
 export const POWER = { boxRadius: 2.3, boxRespawn: 6, mineRadius: 1.0, mineTouch: 0.4, mineReachY: 2.2, speedScale: 1 };
@@ -16,7 +17,34 @@ export const WHOMP = { radius: 30, speed: 55, push: 160, lambda: 8, lift: 14, li
 // congelado esta em CAR.iceKeep / CAR.iceDecel
 export const ICE = { range: 45, flight: 0.02, radius: 13, time: 4, gravity: 200, lob: 14 };
 
+// garra: dispara presa ao cabo; se pega um carro, arrasta ele pelo ar ate `ahead` u A FRENTE de quem atirou em `pull` s
+export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, ahead: 7, lift: 2.6, back: 2.2 };
+// laser: tiro instantaneo; o primeiro carro na linha troca de lugar (posicao, rumo, velocidade, progresso) com quem atirou
+export const LASER = { range: 140, width: 3, dy: 4, beam: 0.4 };
+
 export const CUP_BOX_DENSITY = { fast: 0, super: 1, war: 2 };
+
+const wrapDelta = (d, L) => (d > L / 2 ? d - L : d < -L / 2 ? d + L : d);
+const smooth = (k) => k * k * (3 - 2 * k);
+/** Carro que pode ser preso pela garra ou trocado pelo laser. */
+const grabbable = (c) => c.alive && !c.hooked && (c.state === 'run' || c.state === 'stun' || c.state === 'grid') && !c.locked;
+
+/**
+ * Move o carro para (x, y, z) com rumo h e mantem a volta coerente: o progresso anda pela distancia na pista (desenrolada,
+ * no maximo meia volta), entao cruzar a linha de chegada nao ganha nem perde volta. Os pontos seguros antigos nao valem mais.
+ */
+export function relocate(car, track, x, y, z, h) {
+  const oldS = car.near ? car.near.s : car.prevS;
+  car.x = x; car.y = y; car.z = z; car.h = h;
+  if (!car.near) car.near = track.newNear();
+  track.nearest(x, z, -1, car.near);
+  car.progress += wrapDelta(car.near.s - oldS, track.length);
+  car.prevS = car.near.s;
+  car.q = orient(h, 0, 0, car.q);
+  car.pitch = car.roll = car.ox = car.oz = 0;
+  car.safes = [];
+  car.watchT = 0; car.watchP = car.progress;
+}
 
 /** Intensidade (0..1) do Whomp a uma distancia d do carro que o soltou. */
 export function whompFactor(d) {
@@ -78,6 +106,7 @@ export class Items {
     this.shocks = [];
     this.mortars = [];
     this.trails = [];
+    this.claws = [];
     this.lastTrail = new Map();
     this.nextId = 1;
     this.buildBoxes();
@@ -136,6 +165,7 @@ export class Items {
     this.shocks.length = 0;
     this.mortars.length = 0;
     this.trails.length = 0;
+    this.claws.length = 0;
     this.lastTrail.clear();
   }
 
@@ -241,6 +271,7 @@ export class Items {
         this.iceBurst(game, m.x, Math.max(gy, 0), m.z, m.owner);
       }
     }
+    this.updateClaws(dt, game);
     // rastro do nitro: quem aciona deixa fogo no chao; outros carros que cruzarem explodem
     for (const c of cars) {
       if (!c.alive || c.state === 'falling' || !(c.boost > 0)) continue;
@@ -300,6 +331,147 @@ export class Items {
     }
   }
 
+  /**
+   * Garras: 'fly' (vai reta presa ao cabo), 'pull' (prendeu um carro e o arrasta pelo ar ate a frente do dono),
+   * 'back' (errou: o cabo recolhe a garra vazia). O alvo preso (`hooked`) fica sem controle e sem fisica propria.
+   */
+  updateClaws(dt, game) {
+    const tr = this.track;
+    for (let i = this.claws.length - 1; i >= 0; i--) {
+      const k = this.claws[i];
+      const o = game.carById(k.owner);
+      k.age += dt;
+      const tgt = k.target >= 0 ? game.carById(k.target) : null;
+      // dono morreu: o cabo solta (o alvo cai onde esta e volta a dirigir)
+      if (!o || !o.alive || o.state === 'falling' || o.state === 'wreck') {
+        if (tgt) this.releaseClaw(k, tgt, game, false);
+        this.claws.splice(i, 1);
+        continue;
+      }
+      if (k.phase === 'fly') {
+        const step = CLAW.speed * POWER.speedScale * dt;
+        k.x += Math.cos(k.h) * step;
+        k.z += Math.sin(k.h) * step;
+        k.dist += step;
+        k.near = tr.nearest(k.x, k.z, k.near ? k.near.idx : -1, k.near || tr.newNear());
+        k.y = tr.groundAt(k.x, k.z, k.near.idx, this._cg || (this._cg = { y: 0, nx: 0, ny: 1, nz: 0 })).y + 1.6;
+        let hit = null;
+        for (const c of game.cars) {
+          if (c.id === k.owner || !grabbable(c) || c.freeze > 0 || Math.abs(c.y - k.y) > 3.2) continue;
+          if (hullDist(c, k.x, k.z) < CLAW.hit) { hit = c; break; }
+        }
+        if (hit) {
+          k.phase = 'pull'; k.target = hit.id; k.t = 0;
+          k.sx = hit.x; k.sy = hit.y; k.sz = hit.z; k.sh = hit.h;
+          hit.hooked = true; hit.boost = 0; hit.stun = 0; hit.revIn = false;
+          game.events.push({ type: 'clawHit', car: k.owner, target: hit.id, x: hit.x, y: hit.y, z: hit.z });
+          continue;
+        }
+        let miss = k.dist > CLAW.range;
+        if (!miss && tr.scenery) for (const s of tr.scenery.query(k.x, k.z, 4, this._sq || (this._sq = []))) if (Math.hypot(s.x - k.x, s.z - k.z) < s.r + 0.4) { miss = true; break; }
+        if (!miss && tr.edgeAt && Math.abs(k.near.d) > tr.edgeAt(k.near.idx) + 6) miss = true;
+        if (miss) { k.phase = 'back'; game.events.push({ type: 'clawMiss', car: k.owner, x: k.x, y: k.y, z: k.z }); }
+      } else if (k.phase === 'back') {
+        const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz);
+        const step = CLAW.speed * CLAW.back * dt;
+        if (d <= step + 1.5) { this.claws.splice(i, 1); continue; }
+        k.x += (dx / d) * step; k.z += (dz / d) * step; k.y += (o.y + 2.4 - k.y) * Math.min(1, dt * 8);
+      } else {
+        // pull: o alvo voa num arco do lugar dele ate a frente do dono (destino recalculado a cada passo: o dono continua andando)
+        if (!tgt || !tgt.alive || tgt.state === 'falling' || tgt.state === 'wreck') {
+          if (tgt) tgt.hooked = false;
+          k.phase = 'back'; k.target = -1;
+          continue;
+        }
+        k.t = Math.min(1, k.t + dt / CLAW.pull);
+        const dst = this.clawDest(o, tgt, game);
+        const e = smooth(k.t);
+        const nx = k.sx + (dst.x - k.sx) * e, nz = k.sz + (dst.z - k.sz) * e;
+        const ny = k.sy + (dst.y - k.sy) * e + Math.sin(Math.PI * k.t) * CLAW.lift;
+        tgt.vx = (nx - tgt.x) / dt; tgt.vz = (nz - tgt.z) / dt; tgt.vy = 0;
+        relocate(tgt, tr, nx, ny, nz, k.sh + wrapDelta(o.h - k.sh, Math.PI * 2) * e);
+        tgt.air = true; tgt.grounded = false;
+        k.x = nx; k.y = ny + 1.2; k.z = nz;
+        if (k.t >= 1) {
+          this.releaseClaw(k, tgt, game, true, dst);
+          this.claws.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  /**
+   * Onde a garra larga o alvo: `CLAW.ahead` u a frente do dono, no rumo dele. Se o ponto cai fora da estrada, num abismo,
+   * na agua, em cenario ou em cima de outro carro, vale a linha da pista a frente do dono (mantendo a faixa dele).
+   */
+  clawDest(o, tgt, game) {
+    const tr = this.track, out = this._cd || (this._cd = { x: 0, y: 0, z: 0 });
+    const n = this._cn || (this._cn = tr.newNear());
+    const gp = this._cgp || (this._cgp = { y: 0, nx: 0, ny: 1, nz: 0 });
+    const ok = (x, z) => {
+      tr.nearest(x, z, o.near ? o.near.idx : -1, n);
+      if (tr.edgeAt && Math.abs(n.d) > tr.edgeAt(n.idx) - 1.5) return false;
+      if ((tr.hasChasm && tr.chasmAt(n)) || (tr.inWater && tr.inWater(n))) return false;
+      if (tr.scenery && tr.scenery.query(x, z, 4, this._sq || (this._sq = [])).some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 2.2)) return false;
+      if (game.cars.some((c) => c !== o && c !== tgt && c.alive && Math.hypot(c.x - x, c.z - z) < 4.5)) return false;
+      return game.groundOk(x, z, o.y);
+    };
+    let x = o.x + Math.cos(o.h) * CLAW.ahead, z = o.z + Math.sin(o.h) * CLAW.ahead;
+    if (!ok(x, z)) {
+      const lane = o.near ? Math.max(-4, Math.min(4, o.near.d)) : 0;
+      for (const ahead of [CLAW.ahead, CLAW.ahead + 5, CLAW.ahead + 10, CLAW.ahead + 16]) {
+        const p = tr.pointAt(o.progress + ahead);
+        x = p.x + p.nx * lane; z = p.z + p.nz * lane;
+        if (ok(x, z)) break;
+      }
+    }
+    out.x = x; out.z = z;
+    out.y = tr.groundAt(x, z, n.idx, gp).y;
+    if (tr.map) out.y = Math.max(out.y, o.y); // pistas de mapa: o chao do ponto pode ser outro andar
+    return out;
+  }
+
+  /** Solta o carro preso. `landed` = chegou ao destino: pousa no rumo e na velocidade do dono. */
+  releaseClaw(k, tgt, game, landed, dst) {
+    tgt.hooked = false;
+    if (!landed) { tgt.vx *= 0.3; tgt.vz *= 0.3; return; }
+    const o = game.carById(k.owner);
+    relocate(tgt, this.track, dst.x, dst.y + 0.15, dst.z, o.h);
+    tgt.vx = o.vx * 0.95; tgt.vz = o.vz * 0.95; tgt.vy = -1;
+    tgt.w = 0; tgt.air = true;
+    tgt.destab = Math.max(tgt.destab || 0, 0.4);
+    game.events.push({ type: 'clawDrop', car: k.owner, target: tgt.id, x: tgt.x, y: tgt.y, z: tgt.z });
+  }
+
+  /** Laser: o primeiro carro na linha de tiro troca de lugar com quem atirou. */
+  fireLaser(car, game) {
+    const fx = Math.cos(car.h), fz = Math.sin(car.h);
+    let best = null, bestA = LASER.range;
+    for (const c of game.cars) {
+      if (c === car || !grabbable(c) || Math.abs(c.y - car.y) > LASER.dy) continue;
+      const dx = c.x - car.x, dz = c.z - car.z;
+      const a = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx);
+      if (a > 2 && a < bestA && lat < LASER.width) { best = c; bestA = a; }
+    }
+    const y0 = car.y + 2.6;
+    if (!best) {
+      game.events.push({ type: 'laser', car: car.id, hit: -1, x0: car.x, y0, z0: car.z, x1: car.x + fx * LASER.range, y1: y0, z1: car.z + fz * LASER.range });
+      return;
+    }
+    game.events.push({ type: 'laser', car: car.id, hit: best.id, x0: car.x, y0, z0: car.z, x1: best.x, y1: best.y + 1.4, z1: best.z });
+    this.swapCars(car, best);
+    game.events.push({ type: 'laserSwap', car: car.id, target: best.id, ax: car.x, ay: car.y, az: car.z, bx: best.x, by: best.y, bz: best.z });
+  }
+
+  /** Troca o lugar de dois carros: posicao, altura, rumo, velocidade e estado de voo. O progresso segue o lugar. */
+  swapCars(a, b) {
+    const K = ['vx', 'vz', 'vy', 'w', 'air', 'grounded', 'upY'];
+    const sa = { x: a.x, y: a.y, z: a.z, h: a.h }, sb = { x: b.x, y: b.y, z: b.z, h: b.h };
+    for (const k of K) { const t = a[k]; a[k] = b[k]; b[k] = t; }
+    relocate(a, this.track, sb.x, sb.y, sb.z, sb.h);
+    relocate(b, this.track, sa.x, sa.y, sa.z, sa.h);
+  }
+
   /** Poder que acerta o mundo: destroi arvores/pedras no raio e avisa o render (cercas quebram, cenario some). */
   blastWorld(game, x, z, radius, kind) {
     game.events.push({ type: 'blast', x, z, radius, kind });
@@ -339,7 +511,7 @@ export class Items {
 
   /** Usa o item guardado pelo carro. Retorna o tipo usado ou null. */
   use(car, game) {
-    if (!car.item || !car.alive || car.locked || car.state === 'falling' || car.state === 'stun' || car.freeze > 0) return null;
+    if (!car.item || !car.alive || car.locked || car.hooked || car.state === 'falling' || car.state === 'stun' || car.freeze > 0) return null;
     const item = car.item;
     car.item = null;
     const fx = Math.cos(car.h), fz = Math.sin(car.h);
@@ -374,6 +546,10 @@ export class Items {
       });
     } else if (item === 'whomp') {
       this.shocks.push({ x: car.x, z: car.z, r: 0, owner: car.id, hit: new Set() });
+    } else if (item === 'claw') {
+      this.claws.push({ id: this.nextId++, owner: car.id, x: car.x + fx * 1.2, y: car.y + 2.6, z: car.z + fz * 1.2, h: car.h, dist: 0, age: 0, phase: 'fly', target: -1, t: 0, near: null });
+    } else if (item === 'laser') {
+      this.fireLaser(car, game);
     }
     game.events.push({ type: 'use', car: car.id, item });
     return item;

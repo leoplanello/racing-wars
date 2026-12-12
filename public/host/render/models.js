@@ -217,6 +217,94 @@ export function buildTruck(hex) {
     mine.position.set(-0.45, 3.3, 0);
     grp.add(mine);
   }
+  // garra no teto: base giratoria, lanca hidraulica, carretel de cabo e a garra de tres dedos apontada para a frente
+  let clawHead = null;
+  {
+    const grp = holder('claw');
+    const steel = std(0xd3d8e0, { roughness: 0.32, metalness: 0.5 });
+    const yellow = std(0xf2b705, { roughness: 0.45, metalness: 0.3 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.85, 0.32, 16), m.dark);
+    base.position.set(-0.45, 3.12, 0);
+    const turret = new THREE.Mesh(rbox(1.2, 0.5, 1.0, 0.12), yellow);
+    turret.position.set(-0.45, 3.5, 0);
+    // carretel atras, com cabo enrolado e abas laterais
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 16).rotateX(Math.PI / 2), m.dark);
+    drum.position.set(-1.45, 3.55, 0);
+    for (let i = -3; i <= 3; i++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.05, 6, 16), steel);
+      coil.position.set(-1.45, 3.55, i * 0.11);
+      grp.add(coil);
+    }
+    for (const z of [0.5, -0.5]) {
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.08, 18).rotateX(Math.PI / 2), yellow);
+      flange.position.set(-1.45, 3.55, z);
+      grp.add(flange);
+    }
+    // lanca em dois trechos (braco + antebraco) com pistao hidraulico
+    const arm = new THREE.Mesh(rbox(1.5, 0.32, 0.42, 0.08), yellow);
+    arm.position.set(0.1, 4.05, 0); arm.rotation.z = 0.55;
+    const fore = new THREE.Mesh(rbox(1.1, 0.26, 0.36, 0.07), yellow);
+    fore.position.set(1.0, 4.42, 0); fore.rotation.z = -0.12;
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.75, 8), steel);
+    piston.position.set(0.3, 4.0, 0.3); piston.rotation.z = -0.57;
+    const pistonBody = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.45, 8), m.dark);
+    pistonBody.position.set(0.1, 3.75, 0.3); pistonBody.rotation.z = -0.57;
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.55, 6).rotateZ(Math.PI / 2 + 0.14), std(0x9aa1ab, { roughness: 0.4, metalness: 0.5 }));
+    cable.position.set(-0.2, 4.17, 0);
+    clawHead = buildClawHead();
+    clawHead.position.set(1.65, 4.32, 0);
+    clawHead.scale.setScalar(0.95);
+    grp.add(base, turret, drum, arm, fore, piston, pistonBody, cable, clawHead);
+  }
+  // arminha de laser no teto: suporte, corpo com aletas de dissipacao, cano com aneis que pulsam, lente e celula de energia
+  const laserGlow = [];
+  {
+    const grp = holder('laser');
+    const gun = new THREE.MeshStandardMaterial({ color: 0x3b4150, roughness: 0.35, metalness: 0.5 });
+    const trim = std(0xe8ecf2, { roughness: 0.3, metalness: 0.6 });
+    const energy = () => new THREE.MeshStandardMaterial({ color: 0xff4fd8, emissive: 0xe02cff, emissiveIntensity: 2.2, roughness: 0.2, toneMapped: false });
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.3, 14), m.dark);
+    mount.position.set(-0.45, 3.1, 0);
+    const yoke = new THREE.Mesh(rbox(0.5, 0.6, 1.0, 0.08), gun);
+    yoke.position.set(-0.45, 3.5, 0);
+    const body = new THREE.Mesh(rbox(1.9, 0.72, 0.78, 0.16), gun);
+    body.position.set(-0.3, 3.98, 0);
+    const stripe = new THREE.Mesh(rbox(1.92, 0.12, 0.8, 0.04), trim);
+    stripe.position.set(-0.3, 4.12, 0);
+    grp.add(mount, yoke, body, stripe);
+    for (let i = 0; i < 5; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 1.05), trim);
+      fin.position.set(-0.95 + i * 0.2, 3.98, 0);
+      grp.add(fin);
+    }
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.7, 14).rotateZ(Math.PI / 2), gun);
+    barrel.position.set(1.35, 3.98, 0);
+    const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.25, 14).rotateZ(Math.PI / 2), trim);
+    shroud.position.set(2.2, 3.98, 0);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), energy());
+    lens.position.set(2.32, 3.98, 0);
+    laserGlow.push(lens.material);
+    grp.add(barrel, shroud, lens);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.06, 8, 18).rotateY(Math.PI / 2), energy());
+      ring.position.set(0.75 + i * 0.42, 3.98, 0);
+      ring.userData.phase = i;
+      laserGlow.push(ring.material);
+      grp.add(ring);
+    }
+    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.7, 12).rotateZ(Math.PI / 2), energy());
+    cell.position.set(-1.3, 3.98, 0);
+    laserGlow.push(cell.material);
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.9, 10).rotateZ(Math.PI / 2), m.dark);
+    scope.position.set(0.0, 4.48, 0);
+    const scopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.11, 12).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3060 }));
+    scopeLens.position.set(0.46, 4.48, 0);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('230,90,255'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
+    glow.position.set(2.35, 3.98, 0);
+    glow.scale.setScalar(1.6);
+    laserGlow.glow = glow;
+    grp.add(cell, scope, scopeLens, glow);
+  }
   let curItem = null;
   const charred = std(0x1c1b1d, { roughness: 1, metalness: 0 });
   const orig = new Map();
@@ -229,6 +317,14 @@ export function buildTruck(hex) {
     /** Mostra o poder guardado montado no carro (null = nenhum). */
     setItem(kind, time = 0) {
       if (wrecked) kind = null;
+      // garra disparada: a base e o carretel ficam no teto, a garra voa (desenhada por Actors)
+      if (clawHead) clawHead.visible = kind !== 'clawOut';
+      if (kind === 'clawOut') kind = 'claw';
+      if (kind === 'laser') {
+        const k = 1.6 + Math.sin(time * 7) * 0.9;
+        for (const mt of laserGlow) mt.emissiveIntensity = k;
+        laserGlow.glow.material.opacity = 0.45 + Math.sin(time * 7) * 0.3;
+      }
       if (kind !== curItem) {
         curItem = kind;
         for (const k of Object.keys(items)) items[k].visible = k === kind;
@@ -263,6 +359,51 @@ export function buildTruck(hex) {
 }
 
 /** Mina: disco achatado com espinhos e LED vermelho piscando (grupo com filho 'led'). */
+/**
+ * Garra de tres dedos de aco apontada para +x: cubo com olhal do cabo, dedos articulados (falange + ponta curva) e
+ * `userData.setOpen(0..1)` para abrir (voando) ou fechar (agarrou).
+ */
+export function buildClawHead() {
+  const m = mats();
+  const steel = std(0xdde2e9, { roughness: 0.3, metalness: 0.55 });
+  const dark = std(0x3a3d46, { roughness: 0.45, metalness: 0.5 });
+  const g = new THREE.Group();
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.55, 12).rotateZ(Math.PI / 2), dark);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), steel);
+  cap.position.x = -0.32;
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 6, 12).rotateY(Math.PI / 2), steel);
+  eye.position.x = -0.62;
+  const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 6).rotateZ(Math.PI / 2), m.hubMat);
+  bolt.position.x = 0.3;
+  g.add(hub, cap, eye, bolt);
+  const fingers = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const root = new THREE.Group(); // gira em volta do eixo x (posicao do dedo) e abre em volta do eixo local z
+    root.rotation.x = a;
+    const knuckle = new THREE.Group();
+    knuckle.position.set(0.25, 0.3, 0);
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 0.2).translate(0.37, 0, 0), steel);
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), dark);
+    const tipPivot = new THREE.Group();
+    tipPivot.position.x = 0.74;
+    tipPivot.rotation.z = -0.9; // ponta curvada para dentro
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.13, 0.17).translate(0.27, 0, 0), steel);
+    const nail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 6).rotateZ(-Math.PI / 2).translate(0.62, 0, 0), dark);
+    tipPivot.add(p2, nail, new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), dark));
+    knuckle.add(p1, joint, tipPivot);
+    root.add(knuckle);
+    g.add(root);
+    fingers.push({ knuckle, tipPivot });
+  }
+  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.userData.setOpen = (f) => {
+    for (const fi of fingers) { fi.knuckle.rotation.z = 0.15 + f * 0.75; fi.tipPivot.rotation.z = -0.9 - f * 0.1 + (1 - f) * -0.35; }
+  };
+  g.userData.setOpen(0.15);
+  return g;
+}
+
 export function buildMine() {
   const g = new THREE.Group();
   const shell = std(0x2b2e38, { roughness: 0.4, metalness: 0.5 });

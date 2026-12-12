@@ -30,9 +30,9 @@ export const COLORS = [
   { name: 'Turquesa', hex: '#2ee6b8' },
 ];
 
-export const ITEMS = ['nitro', 'mine', 'missile', 'whomp', 'ice'];
-export const ITEM_LABEL = { nitro: 'NITRO', mine: 'MINA', missile: 'MÍSSIL', whomp: 'WHOMP', ice: 'GELO' };
-export const ITEM_ICON = { nitro: '🚀', mine: '💣', missile: '🎯', whomp: '🧲', ice: '❄️' };
+export const ITEMS = ['nitro', 'mine', 'missile', 'whomp', 'ice', 'claw', 'laser'];
+export const ITEM_LABEL = { nitro: 'NITRO', mine: 'MINA', missile: 'MÍSSIL', whomp: 'WHOMP', ice: 'GELO', claw: 'GARRA', laser: 'LASER' };
+export const ITEM_ICON = { nitro: '🚀', mine: '💣', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫' };
 
 /** Codifica o input do celular em 4 bytes: [tipo, steer(int8), botoes, seq]. */
 export function encodeInput(steer, buttons, seq, out = new Uint8Array(4)) {

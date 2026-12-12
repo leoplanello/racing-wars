@@ -3,7 +3,7 @@
 // Tres dificuldades; no Facil o bot que esta na frente comete erros de vez em quando e alivia o ritmo se disparar
 // (mais de `rubber.after` s na frente) ate o grupo chegar perto.
 import { CAR } from './car.js';
-import { ICE } from './items.js';
+import { ICE, CLAW, LASER } from './items.js';
 import { SURF_MU } from './track.js';
 
 export const DIFFICULTY_LABEL = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
@@ -128,7 +128,7 @@ export function think(brain, car, game, dt) {
   brain.wobbleT += dt;
   // renasceu: o volante, a faixa e os erros de antes nao valem mais
   if (brain.rc !== (car.respawns || 0)) { brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.blockT = 0; brain.revT = 0; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
-  if (car.freeze > 0 || (car.state !== 'run' && car.state !== 'grid')) { brain.steerCmd = 0; return { steer: 0, fire: false }; }
+  if (car.freeze > 0 || car.hooked || (car.state !== 'run' && car.state !== 'grid')) { brain.steerCmd = 0; return { steer: 0, fire: false }; }
   const racing = game.state === 'RACING';
   if (!racing) { brain.steerCmd = 0; if (brain.round !== game.round) { brain.round = game.round; brain.spawnT = AI.spawnTime; brain.lane = clamp(near.d / hw, -0.7, 0.7); brain.mistake = null; } return { steer: 0, fire: false }; } // na grade/contagem fica parado
 
@@ -396,6 +396,16 @@ export function think(brain, car, game, dt) {
           const ahead = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx);
           return ahead > 6 && ahead < 70 && lat < 2.4;
         });
+      } else if (car.item === 'claw' || car.item === 'laser') {
+        // garra (curta) e laser (longo) vao retos: so com alguem na linha; o laser so vale com o alvo a frente na corrida
+        const far = car.item === 'claw' ? CLAW.range * 0.85 : LASER.range * 0.9;
+        ok = rank.some((c) => {
+          if (c.id === car.id || c.hooked || Math.abs(c.y - car.y) > 3) return false;
+          const dx = c.x - car.x, dz = c.z - car.z;
+          const ahead = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx);
+          return ahead > 8 && ahead < far && lat < 2.8 && (car.item === 'claw' || c.progress > car.progress + 8);
+        }) || brain.holdT > brain.hold + 5; // segurou demais sem alvo: gasta o tiro para poder pegar outra caixa
+
       } else if (car.item === 'whomp') ok = rank.some((c) => c.id !== car.id && Math.hypot(c.x - car.x, c.z - car.z) < 13);
       else if (car.item === 'ice') {
         // o morteiro cai ICE.range u a frente: atira se ha carros por la (raio de 9 u)

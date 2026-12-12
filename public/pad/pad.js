@@ -72,7 +72,7 @@ function applyState(m) {
   if (m.mode === 'drive') {
     $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
     const [label, id] = (m.item || '').split('|');
-    if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️' }[id] || '';
+    if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫' }[id] || '';
     $('itl').textContent = label || '';
     $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM ITEM';
     $('act').style.opacity = m.item ? 1 : 0.6;

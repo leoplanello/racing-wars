@@ -153,6 +153,11 @@ export class GameAudio {
       case 'ice': this.tone(300, 900, 0.25, 'triangle', 0.3); this.noise(t, 0.35, 5000, 1500, 0.3, 'highpass'); break;
       case 'iceBurst': this.noise(t, 0.5, 6000, 800, 0.5, 'highpass'); [1800, 2400, 3000].forEach((x, i) => this.tone(x, x * 0.5, 0.25, 'triangle', 0.18, i * 0.04)); break;
       case 'shatter': this.noise(t, 0.3, 7000, 1500, 0.45, 'highpass'); this.tone(2200, 700, 0.15, 'triangle', 0.2); break;
+      case 'claw': this.noise(t, 0.25, 900, 2500, 0.35, 'bandpass'); this.tone(160, 90, 0.12, 'square', 0.3); this.tone(600, 1400, 0.35, 'sawtooth', 0.08, 0.05); break;
+      case 'clawHit': this.tone(1150, 420, 0.25, 'triangle', 0.35); this.tone(1720, 640, 0.2, 'triangle', 0.2); this.noise(t, 0.12, 4000, 900, 0.4, 'bandpass'); this.tone(300, 900, 0.55, 'sawtooth', 0.1, 0.08); break;
+      case 'clawDrop': this.tone(140, 60, 0.18, 'square', 0.3); this.noise(t, 0.2, 1500, 200, 0.35); break;
+      case 'laser': this.tone(2600, 220, 0.32, 'sawtooth', 0.22); this.tone(1300, 160, 0.4, 'sine', 0.3); this.noise(t, 0.15, 6000, 2000, 0.2, 'highpass'); break;
+      case 'laserSwap': this.tone(180, 1500, 0.35, 'sine', 0.3, 0.05); this.tone(1500, 180, 0.35, 'triangle', 0.18, 0.05); break;
       case 'whomp': this.tone(180, 30, 0.7, 'sine', 0.8); this.noise(t, 0.5, 900, 80, 0.5); break;
       case 'explode': this.noise(t, arg > 1 ? 1.0 : 0.7, 2200, 60, 0.9); this.tone(110, 30, 0.6, 'sine', 0.8); break;
       case 'wall': this.noise(t, 0.12, 2500, 300, 0.25 + 0.4 * (arg || 0)); break;

@@ -77,7 +77,7 @@ Caixotes de madeira com símbolo azul brilhante (grupos de 5 na War Cup e de 3 n
 ## Pistas
 Itens: nitro, mina, míssil, magnético, gelo, garra e laser (sorteio uniforme entre os sete).
 
-Pistas disponíveis: **Ponte do Rio** (teste), **Passo da Montanha** e **Geleira**, mais a pasta **Pistas Sonic** (SRB2Kart). Planejadas: Water Hill, Death Mountain, Farm Jump.
+Pistas disponíveis: **Ponte do Rio** (teste), **Passo da Montanha**, **Geleira** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart). Planejadas: Water Hill, Death Mountain.
 
 ### Ponte do Rio (teste)
 ~1,5 min por volta: ponte de madeira com vigas de aço sobre o rio, estrada de terra com sulcos entre cercas de ferro, um zigue-zague de **curvas fechadas** na praça de paralelepípedo, **2 rampas de salto** uma **área alta (plateau) sem guardrails** de onde é possível cair e um **precipício** ao lado da pista (fosso fundo, sem cerca, na parte externa da curva grande do leste): sem cercas na beira. Quem cai **não morre na hora**: despenca (visível) e é eliminado ao **sair do enquadramento** da câmera (ou após `RULES.chasmFallMax` = 3 s).
@@ -97,8 +97,15 @@ Serra nevada (tema `kind:'snow'`: céu frio, sol baixo, neve caindo, pinheiros c
 5. **Geleira**: subida longa de gelo liso para o norte, com o **maciço** (parede sólida) à esquerda e uma **fenda** (precipício) à direita; caixas na beirada da fenda (`boxRows`).
 6. Cume numa cumeeira, **descida** com um grampo (precipício por fora), **rampa de salto** em reta e a curva final para a largada.
 
+### Farm Jump (~3,2 min por volta, ~7,4 mil u)
+Estrada de terra batida numa fazenda no fim de tarde (tema `kind:'farm'`: céu laranja, sol baixo, morros suaves). Volta **horária**, terreno aberto (dá para sair da estrada e cortar pelas lavouras; plantas não seguram o carro). Em ordem: reta de largada com a **rampa 1**; curva nordeste por cima de um morro; reta leste com a **rampa 2** e uma lombada; reta sul com a **rampa 3** e a **ponte de madeira sobre o açude** (cair na água elimina); curva sudoeste e a reta do **terreiro de cascalho** (`SURF.STONE`) com a **rampa 4**, passando entre celeiro, silos, moinho, casa e trator; grampo num morro, volta pelo meio das lavouras e cascalho no morro oeste.
+- Celeiro, silos, moinho, casa e tratores são **sólidos e indestrutíveis**.
+- **Fardos de feno** (barreiras do lado de fora das curvas e pilhas no terreiro) quebram ao toque e tiram 15% da velocidade; voltam na rodada nova.
+- As cercas de madeira do pasto, a alguns metros da estrada, quebram como as cercas brancas.
+- **Milharal alto** (de ~72% a ~78% da volta, depois do terreiro): a estrada atravessa um milharal mais alto que o carro, de borda a borda. Cada pé tomba na direção de quem passa e fica caído; os corredores abertos ficam até a rodada seguinte, quando o milho volta de pé. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock dá lugar a uma trilha própria de órgão com tique-taque de relógio (`setCornfield` em `public/host/audio.js`).
+
 ## Modo corrida (pistas do SRB2Kart)
-- As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha) seguem na sobrevivência.
+- As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha, Farm Jump) seguem na sobrevivência.
 - **Chegada**: quem completa as voltas ganha a colocação (evento `finish`). A corrida acaba quando todos chegam ou 30 s depois do primeiro (`RULES.finishCountdown`); quem não chegou fica por progresso.
 - **Pontos da corrida** (`RACE_POINTS`): 10, 8, 6, 5, 4, 3, 2, 1 do 1º ao 8º; depois, 0.
 - **Câmera**: a mesma câmera compartilhada da sobrevivência: enquadra o pelotão (média dos carros vivos que não estão despencando, zoom até `hMax`) e segue o rumo da pista pelo progresso médio. Quem sai da área da câmera (por trás ou pelos lados) **explode** (`cut`), exceto o líder, depois de `cutGrace` segundos do GO; o reinício geral que se segue põe todo mundo junto de novo.

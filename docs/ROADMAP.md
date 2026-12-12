@@ -59,10 +59,15 @@
 - Pista `ice` (~7,4 mil u): estrada de neve compactada, lago congelado e geleira de gelo liso (`SURF.ICE`), desfiladeiro com ponte, fenda, precipícios e duas rampas de salto
 - Render próprio (`render/snow.js`): terreno nevado com brilho, gelo reflexivo, lago e rio congelados, pinheiros e pedras com neve, seracs, cabanas de pesca, balizas e neve caindo
 
+## Farm Jump (plano 0.3)
+- Pista `farm` (~7,4 mil u): terra batida e cascalho entre lavouras de milho, trigo e girassol, pasto com vacas, quatro rampas em reta, morros suaves e ponte de madeira sobre o açude
+- Terreiro com celeiro, silos, moinho girando, casa e tratores (sólidos); fardos de feno que quebram; céu de fim de tarde
+- Lavouras determinísticas (`sim/farm.js`), render em `public/host/render/farm.js`; editor e `tools/balance.js` aceitam a pista
+- Milharal alto derrubável pé a pé (corredores até a rodada seguinte, só visual) com trilha original de órgão e tique-taque enquanto há carro nele
+
 ## Próximos passos
 - Gerador de pistas com ~5 min por volta
-- Water Hill, Death Mountain, Farm Jump (cenário rico por bioma)
-- Farm Jump (rampas e estado aéreo já existem na base)
+- Water Hill, Death Mountain (cenário rico por bioma)
 - Seleção de copa e circuito polida
 - Ajuste fino de física e IA de bots por dificuldade
 - Testes em celulares reais (iOS Safari / Android Chrome)

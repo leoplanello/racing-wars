@@ -1,6 +1,7 @@
 // Cenario solido determinístico: arvores, pedras e casas viram colisores circulares.
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
+import { farmFields, inCornfield } from './farm.js';
 
 const CELL = 24;
 
@@ -22,6 +23,13 @@ export const PROPS = {
   crate: { r: 1.3, top: 2.6, solid: true, blast: true }, // caixote/lixeira grande
   bldg: { r: 4.6, top: 40, solid: true, immune: true }, // trecho de predio (cadeia de circulos)
   fountain: { r: 2.7, top: 2.4, solid: true, immune: true }, // fonte da praca
+  // fazenda (Farm Jump): modelos em public/host/render/farm.js
+  barn: { r: 7, top: 16, solid: true, immune: true, circles: [-6.5, 0, 6.5] }, // celeiro
+  silo: { r: 3.8, top: 20, solid: true, immune: true },
+  windmill: { r: 2.2, top: 14, solid: true, immune: true }, // moinho (base da torre)
+  farmhouse: { r: 5.5, top: 12, solid: true, immune: true, circles: [-4, 4] },
+  tractor: { r: 1.9, top: 3.4, solid: true, immune: true, circles: [-1.2, 1.2] },
+  hay: { r: 1.25, top: 1.9, knock: true, soft: 0.15 }, // fardo de feno redondo
 };
 /** Bomba de combustivel: raio da explosao que mata carros, alcance da reacao em cadeia, atraso e velocidade minima do toque. */
 export const PUMP = { radius: 9, chain: 7, fuse: 0.16, first: 0.04, minSpeed: 4 };
@@ -60,6 +68,9 @@ export function buildScenery(track, seed = 99) {
   const river = track.riverHalf ?? 34;
   const hasBridge = track.BRIDGE.some((v) => v);
   const clear = edge + 9;
+  // lavouras da fazenda: sem arvores nem pedras dentro (o render planta as lavouras)
+  const fields = track.def.farm ? (track.fields ||= farmFields(track, dist)) : [];
+  const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 4 && Math.abs(z - f.z) < f.d / 2 + 4) || inCornfield(track, x, z);
   const spots = (n, minD, maxD = Infinity) => {
     const out = [];
     let guard = n * 60;
@@ -69,6 +80,7 @@ export function buildScenery(track, seed = 99) {
       if (d < clear + minD || d > maxD) continue;
       if (hasBridge && dist(x, z, true) < river + 4) continue;
       if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue; // nada no precipicio, na encosta, na agua nem em encostas ingremes
+      if (fields.length && inField(x, z)) continue;
       out.push([x, z]);
     }
     return out;
@@ -169,7 +181,7 @@ export function buildScenery(track, seed = 99) {
   });
 
   return {
-    trees, rocks, houses, props, pumps, ignite, colliders, dist,
+    trees, rocks, houses, props, pumps, ignite, colliders, dist, inField,
     /** Colisores num raio em torno de (x,z). */
     query(x, z, r, out = []) {
       out.length = 0;

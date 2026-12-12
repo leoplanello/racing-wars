@@ -36,7 +36,7 @@ O logo é o único asset binário do projeto: `public/host/logo.png` (256x256, P
 server/index.js        http estático + WebSocket relay + /api/lan
 shared/protocol.js     mensagens, codec binário de input, cores
 sim/                   rng, track, car, body (corpo rígido 3D), items, game (rodadas/pontos/pneus), ai, camera, scenery (colisores do cenário)
-sim/tracks/            definição das pistas (testcircuit, mountain, ice)
+sim/tracks/            definição das pistas (testcircuit, mountain, ice, farm)
 public/editor/         editor de mapa (pontos, rampas, materiais, objetos)
 public/host/           tela principal (main, net, ui, audio, kbd, debug, debug-editor)
 public/host/render/    Three.js: scene (tema), world (pista/cenário), city (prédios/skyline), props, structures, models (picape, semáforo), cars, fx, textures (canvas), water (material de água), snow (Geleira: texturas de neve/gelo, terreno nevado, lago congelado, pinheiros com neve, detalhes), details (fauna, flores, placas, bandeirinhas, névoa... só visual, sem colisão)

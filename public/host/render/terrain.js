@@ -35,6 +35,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const [x0, z0, x1, z1] = T.box;
   let pk = 1;
   for (let i = 0; i < H.length; i++) if (H[i] > pk && H[i] < 200) pk = H[i];
+  if (track.theme?.kind === 'farm') pk = 400; // fazenda: so pasto e capim (sem floresta, rocha nem neve nos morros baixos)
 
   const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), rockA = new Float32Array(nx * nz);
   const c = new THREE.Color();
@@ -168,7 +169,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     const pineA = mkPine(0x23472c, 0x2a5333, 0x2f5c38), pineB = mkPine(0x31602f, 0x3a7137, 0x468443);
     // pinheiros em manchas (bosques), nos taludes e planicies sem chegar perto da pista
     const sand = (x, z) => track.nearSurface(x, z, 8, 120);
-    const want = low ? 700 : 2400, listA = [], listB = [];
+    const want = track.theme?.kind === 'farm' ? 0 : low ? 700 : 2400, listA = [], listB = []; // fazenda: arvores so as do cenario
     let guard = want * 30;
     while (listA.length + listB.length < want && guard-- > 0) {
       const jx = 2 + Math.floor(rng() * (nx - 5)), jz = 2 + Math.floor(rng() * (nz - 5)), k = jz * nx + jx, h = H[k];
@@ -213,7 +214,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     // rochas e pedregulhos nos taludes e nas margens
     const rockList = [];
     guard = (low ? 200 : 700) * 30;
-    while (rockList.length < (low ? 200 : 700) && guard-- > 0) {
+    while (rockList.length < (track.theme?.kind === 'farm' ? 60 : low ? 200 : 700) && guard-- > 0) {
       const jx = 2 + Math.floor(rng() * (nx - 5)), jz = 2 + Math.floor(rng() * (nz - 5)), k = jz * nx + jx, h = H[k];
       if (h < -0.2 || h > pk * 0.75 || CORR[k]) continue;
       const x = x0 + (jx + rng() - 0.5) * cell, z = z0 + (jz + rng() - 0.5) * cell;

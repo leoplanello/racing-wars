@@ -8,10 +8,11 @@ import { buildTrack } from '/sim/track.js';
 import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
+import farm from '/sim/tracks/farm.js';
 
 const LS_TRACK = 'rw-debug-track';
 const qs = new URLSearchParams(location.search);
-const BASES = { [testCircuit.id]: testCircuit, [mountain.id]: mountain, [ice.id]: ice }; // ?track=<id> escolhe a pista
+const BASES = { [testCircuit.id]: testCircuit, [mountain.id]: mountain, [ice.id]: ice, [farm.id]: farm }; // ?track=<id> escolhe a pista
 const TRACK_ID = BASES[qs.get('track')] ? qs.get('track') : testCircuit.id;
 const BASE = BASES[TRACK_ID];
 const quality = qs.get('q') === 'high' ? 'high' : 'low';

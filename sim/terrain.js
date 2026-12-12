@@ -3,13 +3,14 @@
 //   box: [x0, z0, x1, z1], cell: 7, reach: 70, noise: 4,
 //   rolling: { amp, scale },                                        // colinas suaves nas planicies (longe da pista)
 //   peaks: [{ x, z, h, plateau?, r1, power?, spire?, spireH? }],   // massas (cones); altura = h·(1−t)^power, t = (r−plateau)/(r1−plateau)
-//   zones: [{ from, to, mode: 'ridge', slope }],                   // fracoes da volta; padrao = 'cut' (estrada cortada na encosta)
+//   zones: [{ from, to, mode: 'ridge'|'hill', slope }],            // fracoes da volta; padrao = 'cut' (estrada cortada na encosta)
 //   ocean: { shore: [[x,z]...], polygon: [[x,z]...] },             // mar: poligono (shore = a margem; o resto fecha o poligono)
 //   rivers: [{ points: [[x,z]...], width, bank, depth }],          // rios (leito escavado)
 // }
 // Estrada embutida: perto da pista (ate `reach`) a altura segue o piso (ELEV):
 //  cut:   lado da montanha (solidWalls) sobe com o talude (1,1·a) ate a massa; o outro lado cai como falesia (1,2·a);
-//  ridge: nos dois lados cai com `slope` (estrada no alto de uma cumeeira), sempre acima da massa.
+//  ridge: nos dois lados cai com `slope` (estrada no alto de uma cumeeira), sempre acima da massa;
+//  hill:  nos dois lados cai com `slope` ate o chao (morro suave em volta da estrada) e so depois volta ao relevo.
 // Agua = terreno abaixo de -1 (mar, rios, desfiladeiro sob as pontes): `waterAt`. Fossos (`chasms`) viram buracos fundos.
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
@@ -66,7 +67,7 @@ export function buildTerrain(track) {
     const a = Math.floor(z.from * N);
     let b = Math.ceil(z.to * N);
     if (z.to < z.from) b += N;
-    for (let i = a; i < b; i++) { MODE[i % N] = z.mode === 'ridge' ? 1 : 0; SLOPE[i % N] = z.slope ?? 0.7; }
+    for (let i = a; i < b; i++) { MODE[i % N] = z.mode === 'ridge' ? 1 : z.mode === 'hill' ? 2 : 0; SLOPE[i % N] = z.slope ?? 0.7; }
   }
 
   const roll = def.rolling;
@@ -150,6 +151,7 @@ export function buildTerrain(track) {
             let hr;
             if (a <= 0) { hr = deck; ROAD[kk] = 1; }
             else if (MODE[bi] === 1) hr = Math.max(base, Math.max(0, deck - SLOPE[bi] * a));
+            else if (MODE[bi] === 2) hr = Math.max(0, deck - SLOPE[bi] * a);
             else if (SOLID[bi] & (sg > 0 ? 2 : 1)) hr = Math.max(deck, Math.min(base, deck + 1.1 * a)); // lado da montanha
             else hr = Math.max(0, Math.min(base, deck - 1.2 * a)); // falesia
             h = hr + (base - hr) * smooth(reach * 0.75, reach, d);

@@ -1,4 +1,4 @@
-// Audio procedural (WebAudio): motor, pneus, efeitos e um riff de rock em loop. Sem arquivos.
+// Audio procedural (WebAudio): motor, pneus, efeitos, um riff de rock em loop e a musica de orgao do milharal (Farm Jump). Sem arquivos.
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -55,7 +55,13 @@ export class GameAudio {
     for (let i = 0; i < 1024; i++) { const x = (i / 512) - 1; curve[i] = Math.tanh(x * 6); }
     this.dist.curve = curve;
     this.gtrF = ctx.createBiquadFilter(); this.gtrF.type = 'lowpass'; this.gtrF.frequency.value = 2600;
-    this.dist.connect(this.gtrF); this.gtrF.connect(this.music);
+    // riff passa por um ganho proprio (abaixa quando a musica do milharal entra)
+    this.riffBus = ctx.createGain(); this.riffBus.connect(this.music);
+    this.dist.connect(this.gtrF); this.gtrF.connect(this.riffBus);
+    // musica do milharal (Farm Jump): orgao, tique-taque e arpejos; entra e sai em fade
+    this.cornBus = ctx.createGain(); this.cornBus.gain.value = 0;
+    this.cornF = ctx.createBiquadFilter(); this.cornF.type = 'lowpass'; this.cornF.frequency.value = 2400;
+    this.cornBus.connect(this.cornF); this.cornF.connect(this.music);
     this.applyMute();
     this.timer = setInterval(() => this.tick(), 25);
   }
@@ -74,12 +80,30 @@ export class GameAudio {
     this.sqG.gain.setTargetAtTime(Math.min(0.09, v * 0.09), this.ctx.currentTime, 0.05);
   }
   setMusic(on) { this.musicOn = on; }
+  /** Algum carro no milharal: fade-in da musica de orgao (e o riff abaixa); fade-out ao sair. */
+  setCornfield(on) {
+    if (!this.ctx || !!on === !!this.cornOn) return;
+    this.cornOn = !!on;
+    const t = this.ctx.currentTime;
+    if (on && !(this.cornUntil > t)) { this.cornNext = t + 0.05; this.cornStep = 0; this.cornHeat = 0; }
+    this.cornBus.gain.setTargetAtTime(on ? 0.85 : 0, t, on ? 1.4 : 1.2);
+    this.riffBus.gain.setTargetAtTime(on ? 0.3 : 1, t, 1.2);
+    if (!on) this.cornUntil = t + 5; // continua tocando enquanto o fade-out acontece
+  }
 
   // ---------- musica ----------
   tick() {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; return; }
+    if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); return; }
+    if (this.cornOn || this.cornUntil > ctx.currentTime) {
+      const s16 = 60 / 66 / 4; // semicolcheia a 66 bpm
+      while (this.cornNext < ctx.currentTime + 0.15) {
+        this.cornPlay(this.cornStep, this.cornNext, s16);
+        this.cornStep++;
+        this.cornNext += s16;
+      }
+    }
     const spb = 60 / 158 / 2; // colcheia
     while (this.nextT < ctx.currentTime + 0.12) {
       this.playStep(this.step, this.nextT, spb);
@@ -102,6 +126,50 @@ export class GameAudio {
     // if (i === 2 || i === 6) this.snare(t);
     // this.hat(t, i % 2 ? 0.4 : 0.8);
   }
+  // ---------- milharal: composicao original (mi menor dorico, 66 bpm, 4/4, ciclo de 8 compassos) ----------
+  cornPlay(step, t, s16) {
+    const bar = Math.floor(step / 16), i = step % 16, cyc = Math.floor(bar / 8);
+    // acordes em semitons acima de E2 (82,4 Hz): Em, C, G/B, D, Em, Am, C, B7sus4
+    const CH = [[0, 7, 12, 15, 19], [-4, 8, 12, 15, 19], [-5, 7, 12, 15, 19], [-2, 10, 14, 17, 22], [0, 7, 12, 14, 19], [5, 12, 15, 19, 24], [-4, 8, 15, 19, 22], [-5, 7, 12, 17, 21]];
+    const ch = CH[bar % 8], hz = (n) => 82.41 * Math.pow(2, n / 12);
+    if (i === 0) { // orgao: acorde do compasso inteiro (baixo + vozes)
+      this.organ(hz(ch[0] - 12), t, s16 * 16, 0.5);
+      for (const n of ch) this.organ(hz(n), t, s16 * 16, 0.22);
+    }
+    if (i % 4 === 0) this.clock(t, (i / 4) % 2 === 0); // tique-taque em cada tempo
+    // arpejo em colcheias que vai ficando mais denso e mais alto a cada ciclo
+    this.cornHeat = Math.min(1, (this.cornHeat || 0) + 1 / 256);
+    const dense = cyc >= 1 || this.cornHeat > 0.5;
+    if (i % 2 === 0 && (dense || i % 4 === 0)) {
+      const up = [1, 2, 3, 4, 3, 2, 4, 1][(i / 2) % 8] + (cyc % 2 && i >= 8 ? 1 : 0);
+      const n = ch[Math.min(ch.length - 1, up)] + 12;
+      this.organ(hz(n), t, s16 * 1.8, 0.12 + 0.16 * this.cornHeat, true);
+    }
+  }
+  /** Tubo de orgao: soma de harmonicos (registros 8', 4', 2 2/3', 2') com ataque e soltura lentos; `pluck` = nota curta. */
+  organ(f, t, dur, vol, pluck = false) {
+    const ctx = this.ctx, g = ctx.createGain();
+    const att = pluck ? 0.02 : 0.35, rel = pluck ? 0.25 : 0.9;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + att);
+    g.gain.setValueAtTime(vol, t + Math.max(att, dur - 0.05));
+    g.gain.linearRampToValueAtTime(0, t + dur + rel);
+    g.connect(this.cornBus);
+    for (const [h, a] of [[1, 0.6], [2, 0.32], [3, 0.16], [4, 0.12]]) {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.value = f * h; o.detune.value = (h - 2) * 2; og.gain.value = a;
+      o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + rel + 0.05);
+    }
+  }
+  /** Relogio: clique curto agudo (tique) ou um pouco mais grave (taque). */
+  clock(t, tick) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = tick ? 2100 : 1500;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g); g.connect(this.cornBus); o.start(t); o.stop(t + 0.07);
+  }
   guitar(f, t, dur, vol) {
     const ctx = this.ctx;
     const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
@@ -118,7 +186,7 @@ export class GameAudio {
     const o = ctx.createOscillator(); const g = ctx.createGain();
     o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
     g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.25);
+    o.connect(g); g.connect(this.riffBus); o.start(t); o.stop(t + 0.25);
   }
   snare(t) { this.noise(t, 0.14, 1800, 5000, 0.7, 'highpass'); }
   hat(t, v) { this.noise(t, 0.04, 7000, 7000, 0.22 * v, 'highpass', this.music); }

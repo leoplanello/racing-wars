@@ -67,7 +67,7 @@ test('geleira: bots dao a volta inteira sem cair no gelo', () => {
   for (let t = 0; t < 150 && g.state !== 'MATCH_END'; t += dt) {
     for (const c of g.cars) if (c.alive && c.near) { const r = think(br.get(c.id), c, g, dt); g.setInput(c.id, r.steer, 0); }
     g.update(dt);
-    for (const e of g.drainEvents()) assert.ok(!(e.type === 'dead' && (e.cause === 'fall' || e.cause === 'offroad')), 'bot caiu: ' + e.cause);
+    for (const e of g.drainEvents()) assert.ok(!(e.type === 'dead' && ['fall', 'offroad', 'chasm', 'stuck'].includes(e.cause)), 'bot caiu/travou: ' + e.cause);
     for (const c of g.cars) if (c.near) best.set(c.id, Math.max(best.get(c.id) || 0, c.near.idx));
   }
   for (const [id, idx] of best) assert.ok(idx > track.N * 0.95, `bot ${id} parou em ${(idx / track.N).toFixed(2)}`);

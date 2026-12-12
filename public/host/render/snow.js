@@ -229,7 +229,7 @@ const PAL = {
  * Terreno nevado: recolore a malha de buildTerrainView (neve, rocha exposta nas paredes, gelo azul na geleira, fendas azuis),
  * troca o material (detalhe de neve com brilho) e congela a agua (lago e rio viram gelo reflexivo). Retorna a vegetacao propria.
  */
-export function snowTerrain(view, track, { low = false } = {}) {
+export function snowTerrain(view, track, { low = false, fast = false } = {}) {
   const T = track.terrain;
   const { nx, nz, cell, H, RD } = T;
   const [x0, z0] = T.box;
@@ -325,7 +325,7 @@ export function snowTerrain(view, track, { low = false } = {}) {
   }
   view.water.position.y = 0.15; // o gelo cobre a lamina e quase encosta no aterro
 
-  return snowDecor(track, { low, pk });
+  return fast ? null : snowDecor(track, { low, pk }); // editor (reconstrucao rapida): sem vegetacao
 }
 
 // ---------------------------------------------------------------- vegetacao e pedras (sem colisao)

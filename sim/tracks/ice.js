@@ -46,8 +46,8 @@ export default {
   ],
   solidWalls: [{ from: 0.585, to: 0.77, side: -1 }], // macico da geleira: parede solida a esquerda da subida
   widths: [{ from: 0.13, to: 0.235, hw: 16 }], // estrada do lago mais larga (gelo)
-  boxGroups: [0.03, 0.095, 0.19, 0.33, 0.45, 0.555, 0.82, 0.935],
-  boxRows: [{ from: 0.6, to: 0.73, every: 110, side: 'R', inset: 4 }], // caixas na beirada da fenda
+  boxGroups: [0.03, 0.095, 0.19, 0.255, 0.33, 0.38, 0.45, 0.555, 0.745, 0.82, 0.935, 0.965],
+  boxRows: [{ from: 0.6, to: 0.73, every: 80, side: 'R', inset: 4 }], // caixas na beirada da fenda
   terrain: {
     box: [-1600, -2300, 1400, 1500],
     cell: 8,

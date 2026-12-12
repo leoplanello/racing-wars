@@ -12,6 +12,7 @@ import { buildStructures } from './structures.js';
 import { buildTerrainView, GROUND_COLOR } from './terrain.js';
 import { makeWaterMaterial } from './water.js';
 import { buildDetails } from './details.js';
+import * as SNOW from './snow.js';
 import { PROPS } from '/sim/scenery.js';
 
 const RIVER_HALF = 34; // meia-largura do rio em volta da ponte
@@ -70,7 +71,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const HWf = (k) => HWa[k % N], EDGEf = (k) => HWa[k % N] + vg;
   const theme = track.theme || {};
   const city = theme.kind === 'city';
-  const mountain = theme.kind === 'mountain';
+  const snow = theme.kind === 'snow'; // Geleira: relevo de montanha com neve e gelo (snow.js)
+  const mountain = theme.kind === 'mountain' || snow;
   const useTerrain = !!track.terrain;
   let maxHW = 0;
   for (let i = 0; i < N; i++) maxHW = Math.max(maxHW, HWa[i]);
@@ -96,10 +98,11 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   };
   const skirtDirt = new THREE.MeshStandardMaterial({ map: TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide });
   for (const k of ['wood', 'asphalt', 'dirt', 'cobble', 'sand', 'logs']) M[k].side = THREE.DoubleSide;
+  if (snow) Object.assign(M, SNOW.snowRoadMaterials()); // neve compactada e gelo liso
 
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
-  const classOf = (i) => (BRIDGE[i] ? 'wood' : HSK[i] === 1 ? 'steel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const classOf = (i) => (BRIDGE[i] ? 'wood' : HSK[i] === 1 ? 'steel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -148,7 +151,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       add(strip(r.a, r.b, (k) => -EDGEf(k), (k) => -HWf(k), 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : M.verge);
     }
     // linhas laterais brancas (a estrada de terra nao tem)
-    if (r.cls === 'dirt' || r.cls === 'steel' || r.cls === 'sand') continue;
+    if (r.cls === 'dirt' || r.cls === 'steel' || r.cls === 'sand' || r.cls === 'ice') continue;
     add(strip(r.a, r.b, (k) => HWf(k) - 1.3, (k) => HWf(k) - 0.8, 0.06, 1, 1, 2), M.paint, { receive: false });
     add(strip(r.a, r.b, (k) => -HWf(k) + 0.8, (k) => -HWf(k) + 1.3, 0.06, 1, 1, 2), M.paint, { receive: false });
   }
@@ -221,7 +224,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const gv = build((k) => HSK[k] === 2, (k) => Math.max(0, ELEV[k] - 1.4));
     const gb = build((k) => BRIDGE[k] === 1 && ELEV[k] < 6, () => -1.3);
     const gt = build((k) => HSK[k] === 1, () => 0.4);
-    if (gd) add(gd, city ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }) : mountain ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0x8b8e98, roughness: 1, side: THREE.DoubleSide }) : skirtDirt);
+    if (gd) add(gd, snow ? M.skirt : city ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }) : mountain ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0x8b8e98, roughness: 1, side: THREE.DoubleSide }) : skirtDirt);
     if (gv) add(gv, new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }));
     if (gb) add(gb, new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
     if (gt) add(gt, new THREE.MeshStandardMaterial({ map: TX.steelTexture(), color: 0xff9a3c, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }), { cast: true });
@@ -422,7 +425,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const uv = gg.getAttribute('uv'), gp = gg.getAttribute('position');
     for (let i = 0; i < uv.count; i++) uv.setXY(i, gp.getX(i) / 11, gp.getZ(i) / 11);
     const dt = TX.rockDetailTexture();
-    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: dt, color: GROUND_COLOR, roughness: 1 }));
+    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: snow ? SNOW.snowDetailTexture() : dt, color: snow ? 0xf2f6fa : GROUND_COLOR, roughness: 1 }));
     ground.position.y = -0.05;
     ground.receiveShadow = true;
     group.add(ground);
@@ -439,7 +442,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // montanhas: malha do terreno (sim/terrain.js) cobrindo o mapa + agua (mar, rios, desfiladeiro) + vegetacao decorativa
   let terrainView = null;
   if (useTerrain) {
-    terrainView = buildTerrainView(track, { low, fast });
+    terrainView = buildTerrainView(track, { low, fast: fast || snow });
+    if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
     group.add(terrainView.mesh, terrainView.water);
     if (terrainView.decor) decor.add(terrainView.decor);
   }
@@ -657,7 +661,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       if (mountain) {
         // rocha cinza-azulada com capa de neve no terco de cima
         const c = colored(g, [0x6f7684, 0x5f6675, 0x7a8190][i % 3]), cp = c.getAttribute('position'), cc = c.getAttribute('color');
-        for (let k = 0; k < cp.count; k++) if (cp.getY(k) > h * 0.62) cc.setXYZ(k, 0.95, 0.97, 1);
+        for (let k = 0; k < cp.count; k++) if (cp.getY(k) > h * (snow ? 0.22 : 0.62)) cc.setXYZ(k, 0.95, 0.97, 1);
         return c;
       }
       return colored(g, [0xc98a3c, 0xb8742f, 0xd89b4a][i % 3]);
@@ -822,7 +826,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     }
     return out;
   };
-  const mtn = track.theme?.kind === 'mountain';
+  const mtn = track.theme?.kind === 'mountain' || track.theme?.kind === 'snow';
   const gy = (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0); // altura do chao (montanhas)
   const f = low ? 0.4 : 1;
   const tint = new THREE.Color();
@@ -916,6 +920,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     });
     rk.castShadow = true;
     decor.add(rk);
+    if (track.theme?.kind === 'snow') SNOW.snowScenery(scn, bush); // neve nas arvores, gelo nas pedras
   }
 
   // tufos de grama (planos cruzados com alfa)

@@ -7,10 +7,11 @@ import { buildWorld } from '/host/render/world.js';
 import { buildTrack } from '/sim/track.js';
 import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
+import ice from '/sim/tracks/ice.js';
 
 const LS_TRACK = 'rw-debug-track';
 const qs = new URLSearchParams(location.search);
-const BASES = { [testCircuit.id]: testCircuit, [mountain.id]: mountain }; // ?track=<id> escolhe a pista
+const BASES = { [testCircuit.id]: testCircuit, [mountain.id]: mountain, [ice.id]: ice }; // ?track=<id> escolhe a pista
 const TRACK_ID = BASES[qs.get('track')] ? qs.get('track') : testCircuit.id;
 const BASE = BASES[TRACK_ID];
 const quality = qs.get('q') === 'high' ? 'high' : 'low';
@@ -409,7 +410,7 @@ function field(path, label, kind = 'num', opt = {}) {
   else inp = `<input type="number" step="${opt.step ?? 1}" data-p="${path}" data-t="n" value="${v ?? opt.def ?? ''}">`;
   return `<div class="row"><label>${esc(label)}</label>${inp}</div>`;
 }
-const SURF_OPTS = SURF_NAME.map((n, i) => [i, n]);
+const SURF_OPTS = [...SURF_NAME.map((n, i) => [i, n]), [7, 'gelo']];
 const LISTS = {
   hills: { title: 'Rampas / colinas', add: { from: 0.4, to: 0.45, height: 3.4, rise: 20, fall: 0, rails: true }, f: (p) => field(p + '.from', 'início', 'frac') + field(p + '.to', 'fim', 'frac') + field(p + '.height', 'altura') + field(p + '.rise', 'subida (u)') + field(p + '.fall', 'descida (u, 0=lábio)') + field(p + '.rails', 'grades', 'bool', { def: true }) },
   chasms: { title: 'Precipícios', add: { from: 0.5, to: 0.6, side: -1, width: 55 }, f: (p) => field(p + '.from', 'início', 'frac') + field(p + '.to', 'fim', 'frac') + field(p + '.side', 'lado', 'select', { num: true, options: [[-1, 'esquerda'], [1, 'direita'], [0, 'os dois']] }) + field(p + '.width', 'largura') },

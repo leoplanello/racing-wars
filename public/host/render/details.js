@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
+import { buildSnowDetails } from './snow.js';
 
 const WATER_Y = -1.1;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -664,6 +665,12 @@ export function buildDetails(track, { low = false } = {}) {
     windParticles({ kind: 'snow' });
   }
 
+  // ======================================================================== GELEIRA (snow.js) e neve caindo
+  if (T && track.theme?.kind === 'snow') {
+    buildSnowDetails(track, { group, rng, low, side, EDGE, gy, okGround });
+    windParticles({ kind: 'snow', heavy: true });
+  }
+
   // ======================================================================== utilidades que usam o estado acima
   /** Manchas de flores (haste + cabeca colorida, instanciadas). */
   function scatterFlowers({ patches, perPatch, near, palette, hMax = 46 }) {
@@ -691,8 +698,8 @@ export function buildDetails(track, { low = false } = {}) {
   }
 
   /** Particulas levadas pelo vento ao redor dos carros: folhas (Ponte) ou neve/poeira (Montanha, neve cresce com a altitude). */
-  function windParticles({ kind }) {
-    const n = count(kind === 'snow' ? 260 : 120), B = 130, HH = 24;
+  function windParticles({ kind, heavy = false }) {
+    const n = count(heavy ? 700 : kind === 'snow' ? 260 : 120), B = 130, HH = 24;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ph = new Float32Array(n);
     const palette = kind === 'leaves' ? [0x86b84a, 0xd9a43a, 0xc9692e, 0xa4c95a] : [0xffffff];
     const c = new THREE.Color();
@@ -716,7 +723,7 @@ export function buildDetails(track, { low = false } = {}) {
       if (k) { sx /= k; sy /= k; sz /= k; } else { sx = X[0]; sy = ELEV[0]; sz = Z[0]; }
       if (!init) { cx = sx; cy = sy; cz = sz; init = true; } else { cx += (sx - cx) * Math.min(1, dt * 3); cy += (sy - cy) * Math.min(1, dt * 3); cz += (sz - cz) * Math.min(1, dt * 3); }
       const base = T ? Math.max(gy(cx, cz), 0) : cy;
-      if (kind === 'snow') { const f = sm(18, 38, base); m.color.copy(dust).lerp(white, f); m.opacity = 0.35 + 0.55 * f; m.size = 0.38 + 0.2 * f; }
+      if (kind === 'snow') { const f = heavy ? 1 : sm(18, 38, base); m.color.copy(dust).lerp(white, f); m.opacity = 0.35 + 0.55 * f; m.size = 0.38 + 0.2 * f; }
       const wx = kind === 'snow' ? 5.5 : 2.2, wz = kind === 'snow' ? 1.8 : 0.9, fall = kind === 'snow' ? -1.3 : -0.35;
       const a = g.getAttribute('position');
       for (let i = 0; i < n; i++) {

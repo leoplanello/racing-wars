@@ -6,7 +6,7 @@ celulares (/pad) --WebSocket--> servidor Node <--WebSocket-- host (/ , tela prin
 ```
 
 - **Host autoritativo**: a simulação roda no navegador da tela principal. O servidor só cria salas, atribui `deviceId` e repassa mensagens.
-- **Stack**: Node ESM, `ws`, `three`, `qrcode-generator`. Sem bundler: módulos ES + importmap; libs servidas de `node_modules` (funciona offline na LAN).
+- **Stack**: Node ESM, `ws`, `three`, `qrcode-generator`, `jsqr` (leitor de QR do celular quando o navegador não tem `BarcodeDetector`, baixado só ao abrir a câmera). Sem bundler: módulos ES + importmap; libs servidas de `node_modules` (funciona offline na LAN).
 - **`sim/` e `shared/`** são JS puro (sem DOM/Three) e rodam no navegador e no Node, por isso são testados com `node --test`.
 - **Física realista** (`sim/car.js`: bicicleta dinâmica no plano + corpo rígido de 3 círculos para colisões) com **altitude absoluta** (`car.y`): o carro segue o chão da pista (`track.groundAt`: tabuleiro/rampa/plateau ou terreno), decola quando o chão some mais rápido que a gravidade e pousa. O que sai do chão (carros atingidos, carcaças, pneus soltos) usa **corpo rígido 3D** (`sim/body.js`: quaternion, inércia de caixa/cilindro, contatos por impulso com atrito). Renderizada em 3D com câmera de perseguição (`sim/camera.js`: enquadramento, zoom e regra de corte são matemática pura e testável). Limites da pista via distância assinada até a linha central (sem malhas de colisão, sem tunelamento). Passo fixo de 1/120 s. Aleatoriedade da simulação só via `game.rng`.
 - **Casco de colisão** (`HULL` em `sim/car.js`): 6 círculos que cobrem corpo e rodas; os contatos de uma batida são resolvidos juntos por impulsos acumulados (8 iterações).

@@ -37,6 +37,7 @@ put(nm('three', 'build', 'three.core.js'), 'three/three.core.js'); // three.modu
 put(nm('three', 'examples', 'jsm', 'geometries', 'RoundedBoxGeometry.js'), 'three-addons/geometries/RoundedBoxGeometry.js');
 put(nm('three', 'examples', 'jsm', 'utils', 'BufferGeometryUtils.js'), 'three-addons/utils/BufferGeometryUtils.js');
 put(nm('qrcode-generator', 'dist', 'qrcode.mjs'), 'qrcode.mjs');
+put(nm('jsqr', 'dist', 'jsQR.js'), 'jsqr.js'); // leitor de QR do celular sem BarcodeDetector (iPhone); carregado so ao abrir a camera
 
 const config = { static: true, relay: RELAY };
 const page = (srcFile, prefix) => renderPage(fs.readFileSync(srcFile, 'utf8'), prefix, config);

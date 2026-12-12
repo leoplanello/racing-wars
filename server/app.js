@@ -77,6 +77,9 @@ export function resolveFile(urlPath) {
   } else if (p.startsWith('/vendor/three-addons/')) {
     base = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
     rel = p.slice('/vendor/three-addons'.length);
+  } else if (p === '/vendor/jsqr.js') {
+    base = path.join(ROOT, 'node_modules', 'jsqr', 'dist');
+    rel = '/jsQR.js';
   } else if (p === '/vendor/qrcode.mjs') {
     base = path.join(ROOT, 'node_modules', 'qrcode-generator', 'dist');
     rel = '/qrcode.mjs';

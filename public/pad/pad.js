@@ -293,12 +293,131 @@ function join() {
 }
 $('go').addEventListener('click', join);
 $('code').addEventListener('keydown', (e) => e.key === 'Enter' && join());
+
+// casas do codigo: o input fica invisivel por cima delas, e elas so mostram as letras
+function paintCode() {
+  const inp = $('code');
+  const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (inp.value !== v) inp.value = v;
+  const focused = document.activeElement === inp;
+  document.querySelectorAll('.codebox .cell').forEach((c, i) => {
+    c.textContent = v[i] || '';
+    c.classList.toggle('full', !!v[i]);
+    c.classList.toggle('cur', focused && i === Math.min(v.length, 3));
+  });
+}
+['input', 'focus', 'blur'].forEach((e) => $('code').addEventListener(e, paintCode));
+$('code').addEventListener('input', () => { if ($('code').value.length === 4) $('name').focus(); });
+
+// ------------------------------------------------------------------ leitor de QR
+// BarcodeDetector nativo (Chrome no Android); sem ele (iPhone), o jsQR, baixado so quando a camera abre.
+const SCAN = { stream: null, raf: 0, detector: null, jsqr: null, canvas: null, busy: false };
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = new URL('../vendor/jsqr.js', import.meta.url).href;
+    s.onload = () => (window.jsQR ? ok(window.jsQR) : fail(new Error('jsQR')));
+    s.onerror = fail;
+    document.head.appendChild(s);
+  });
+}
+/** Le o texto do QR: link do controle (?room=ABCD) ou so o codigo. Devolve { room, url } ou null. */
+function parseScan(text) {
+  const t = String(text || '').trim();
+  if (/^[A-Za-z0-9]{4}$/.test(t)) return { room: t.toUpperCase(), url: null };
+  let u;
+  try { u = new URL(t); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const room = (u.searchParams.get('room') || '').toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(room) || !/\/pad\/?$/.test(u.pathname)) return null;
+  return { room, url: u.origin === location.origin ? null : u.href };
+}
+function scanMsg(t) { $('scanmsg').textContent = t; }
+function stopScan() {
+  cancelAnimationFrame(SCAN.raf);
+  if (SCAN.stream) SCAN.stream.getTracks().forEach((t) => t.stop());
+  SCAN.stream = null;
+  $('cam').srcObject = null;
+  $('scanner').hidden = true;
+  $('scanner').classList.remove('ok');
+}
+function scanHit(text) {
+  const r = parseScan(text);
+  if (!r) { scanMsg('Esse QR Code não é de uma sala do Racing Wars.'); return false; }
+  $('scanner').classList.add('ok');
+  scanMsg(`Sala ${r.room} encontrada!`);
+  if (navigator.vibrate) navigator.vibrate(40);
+  setTimeout(() => {
+    stopScan();
+    // a tela mostra o endereco da rede local (outro servidor): abre o controle de la
+    if (r.url) { location.href = r.url; return; }
+    $('code').value = r.room; paintCode();
+    join();
+  }, 350);
+  return true;
+}
+async function scanFrame() {
+  const v = $('cam');
+  if (!SCAN.stream) return;
+  if (!SCAN.busy && v.readyState >= 2 && v.videoWidth) {
+    SCAN.busy = true;
+    try {
+      let text = null;
+      if (SCAN.detector) {
+        const codes = await SCAN.detector.detect(v);
+        text = codes[0]?.rawValue || null;
+      } else if (SCAN.jsqr) {
+        const w = Math.min(640, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth);
+        const c = SCAN.canvas || (SCAN.canvas = document.createElement('canvas'));
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(v, 0, 0, w, h);
+        text = SCAN.jsqr(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data || null;
+      }
+      if (text && scanHit(text)) { SCAN.busy = false; return; }
+    } catch {}
+    SCAN.busy = false;
+  }
+  SCAN.raf = requestAnimationFrame(scanFrame);
+}
+async function startScan() {
+  $('err').textContent = '';
+  if (!navigator.mediaDevices?.getUserMedia) {
+    $('err').textContent = window.isSecureContext ? 'Este navegador não abre a câmera. Use a câmera do celular ou digite o código.' : 'A câmera só abre em https. Use a câmera do celular ou digite o código.';
+    return;
+  }
+  scanMsg('Abrindo a câmera…');
+  $('scanner').hidden = false;
+  try {
+    if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats?.() || ['qr_code']).includes('qr_code')) {
+      SCAN.detector = new BarcodeDetector({ formats: ['qr_code'] });
+    } else {
+      SCAN.jsqr = await loadJsQR();
+    }
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    if ($('scanner').hidden) { stopScan(); return; } // cancelou enquanto pedia permissao
+    const v = $('cam');
+    v.srcObject = SCAN.stream;
+    await v.play();
+    scanMsg('');
+    SCAN.raf = requestAnimationFrame(scanFrame);
+  } catch (e) {
+    stopScan();
+    $('err').textContent = e && e.name === 'NotAllowedError' ? 'Sem permissão para a câmera. Libere nas configurações ou digite o código.' : 'Não deu para abrir a câmera. Digite o código.';
+  }
+}
+$('scan').addEventListener('click', startScan);
+$('scanclose').addEventListener('click', stopScan);
+document.addEventListener('visibilitychange', () => { if (document.hidden && SCAN.stream) stopScan(); });
 $('name').value = store('rw-name') || '';
 let saved = null;
 try { saved = sessionStorage.getItem('rw-room'); } catch {}
 const urlRoom = (params.get('room') || '').toUpperCase();
 $('code').value = urlRoom || saved || '';
+paintCode();
 if (urlRoom.length === 4 || (saved && saved.length === 4)) join();
+else if (params.has('scan')) startScan(); // veio do botao "Escanear" da pagina principal aberta no celular
 
 // heartbeat de entrada + ping
 // reenvio periodico: o canal P2P nao retransmite, entao um pacote perdido se corrige no proximo

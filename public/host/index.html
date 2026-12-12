@@ -32,16 +32,22 @@
 <div id="screen"></div>
 <div id="banner"></div>
 <div id="debug" hidden></div>
-<div id="phone-gate" hidden style="position:fixed;inset:0;z-index:1000;overflow:auto;background:#0b0f1a;color:#fff;font:16px/1.5 system-ui,sans-serif;padding:24px 16px">
-  <div style="max-width:440px;margin:0 auto">
-    <h1 style="font-size:28px;margin:12px 0 8px">Abra no computador</h1>
-    <p>Esta é a <b>tela principal</b> do jogo, feita para um computador ou TV. Celular serve de controle, não de tela.</p>
-    <ol style="padding-left:20px">
-      <li>No computador, abra o endereço:<br><b id="phone-gate-url" style="word-break:break-all"></b></li>
-      <li>Clique em <b>Clique para começar</b>.</li>
-      <li>Escaneie o QR Code que aparece na tela com este celular para entrar como controle.</li>
-    </ol>
-    <p style="opacity:.7;font-size:14px">Já está no computador e chegou aqui? Use um navegador de computador, não o modo de celular.</p>
+<div id="phone-gate" hidden>
+  <div class="pg-bg" aria-hidden="true"></div>
+  <div class="pg">
+    <img class="pg-logo" src="/host/logo.png" alt="" width="256" height="256">
+    <h1>RACING <span>WARS</span></h1>
+    <p class="pg-sub">A corrida passa na tela grande. O celular é o volante.</p>
+    <a class="pg-scan" id="pg-scan">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 16V6a2 2 0 0 1 2-2h10M32 4h10a2 2 0 0 1 2 2v10M44 32v10a2 2 0 0 1-2 2H32M16 44H6a2 2 0 0 1-2-2V32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><rect x="13" y="13" width="9" height="9" rx="1.5" fill="currentColor"/><rect x="26" y="13" width="9" height="9" rx="1.5" fill="currentColor"/><rect x="13" y="26" width="9" height="9" rx="1.5" fill="currentColor"/></svg>
+      <span><b>ESCANEAR QR CODE</b><small>entrar como controle</small></span>
+    </a>
+    <a class="pg-code">Prefiro digitar o código da sala</a>
+    <div class="pg-steps">
+      <div><i>1</i><span>No computador ou na TV, abra <b id="phone-gate-url"></b></span></div>
+      <div><i>2</i><span>Clique em <b>Clique para começar</b></span></div>
+      <div><i>3</i><span>Escaneie o QR Code da tela com este celular</span></div>
+    </div>
   </div>
 </div>
 <div id="mutes">
@@ -51,7 +57,10 @@
 <script type="module">
   // celular nao e a tela principal: mostra como abrir no computador e nao carrega o jogo
   if (/Mobi|iPhone|iPod/i.test(navigator.userAgent)) {
-    document.getElementById('phone-gate-url').textContent = location.href.split(/[?#]/)[0];
+    var root = document.baseURI.replace(/host\/(index\.html)?([?#].*)?$/, '').split(/[?#]/)[0];
+    document.getElementById('phone-gate-url').textContent = root.replace(/^https?:\/\//, '');
+    document.getElementById('pg-scan').href = new URL('pad/?scan=1', root).href;
+    document.querySelector('.pg-code').href = new URL('pad/', root).href;
     document.getElementById('phone-gate').hidden = false;
   } else {
     import('/host/main.js');

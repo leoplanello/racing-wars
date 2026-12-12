@@ -47,10 +47,12 @@ export class UI {
   splash() {
     // o editor de mapa so aparece com o debug ligado (F3 ou ?debug)
     this.screen.innerHTML = `<div class="scr splash" data-nav="ok">
+      <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="logo"><img src="${LOGO}" alt="" width="256" height="256">RACING<br>WARS<small>ATÉ 15 JOGADORES · CELULAR É O CONTROLE</small></div>
-      <button class="btn" data-nav="ok">▶ CLIQUE PARA COMEÇAR</button>
+      <button class="btn go" data-nav="ok">▶ CLIQUE PARA COMEÇAR</button>
       ${this.debug ? '<a class="btn btn2" href="editor/" onclick="event.stopPropagation()">🗺 EDITOR DE MAPA</a>' : ''}
-      <div class="hint">Isto libera o som. Depois escaneie o QR Code com o celular.</div></div>`;
+      <div class="how"><div><i>🖥️</i>Esta tela mostra a corrida</div><div><i>📱</i>Escaneie o QR Code com o celular</div><div><i>🏁</i>Celular vira volante</div></div>
+      <div class="hint">O clique libera o som do jogo.</div></div>`;
   }
 
   /** Liga/desliga o debug: na tela inicial, mostra ou esconde o editor de mapa. */
@@ -65,12 +67,16 @@ export class UI {
       const tag = s.kind === 'phone' ? (s.master ? '👑 MASTER' : '📱') : s.kind === 'bot' ? '🤖 BOT' : '⌨ TECLADO';
       return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}${esc(s.name)}<span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
     }).join('');
-    this.screen.innerHTML = `<div class="scr">
-      <div class="logo" style="font-size:min(7vw,70px)"><img src="${LOGO}" alt="" width="256" height="256" style="display:inline-block;height:1.1em;margin:0 .3em -.15em 0">RACING WARS</div>
+    const cells = [...String(o.code)].map((ch) => `<span>${esc(ch)}</span>`).join('');
+    this.screen.innerHTML = `<div class="scr lobbyscr">
+      <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="ltitle"><img src="${LOGO}" alt="" width="256" height="256">RACING WARS</div>
       <div class="lobby">
-        <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+        <div class="joincard">
+          <div class="jhead"><i>📱</i>APONTE A CÂMERA DO CELULAR</div>
           <div class="qr">${o.qr}</div>
-          <div class="hint">Sala</div><div class="code">${o.code}</div>
+          <div class="or">ou digite o código</div>
+          <div class="code" aria-label="Código da sala">${cells}</div>
           <div class="url">${esc(o.padUrl)}</div>
           ${o.ips > 1 ? `<div class="hint">IP errado? Aperte <b>I</b> para trocar (${o.ipIdx + 1}/${o.ips})</div>` : ''}
         </div>

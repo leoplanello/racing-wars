@@ -26,12 +26,31 @@
 </head>
 <body>
 <div id="join" class="view">
+  <div class="jbg" aria-hidden="true"><i></i><i></i><i></i></div>
   <img class="logo" src="/host/logo.png" alt="Racing Wars" width="256" height="256">
-  <p>Digite o código que aparece na tela</p>
-  <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD">
-  <input id="name" maxlength="14" autocomplete="off" placeholder="Seu nome (opcional)">
-  <button id="go">ENTRAR</button>
-  <div id="err"></div>
+  <div class="jtitle">RACING WARS<small>seu celular é o controle</small></div>
+  <div class="jcard">
+    <button id="scan" class="scanbtn" type="button">
+      <svg class="sico" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 16V6a2 2 0 0 1 2-2h10M32 4h10a2 2 0 0 1 2 2v10M44 32v10a2 2 0 0 1-2 2H32M16 44H6a2 2 0 0 1-2-2V32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><rect x="13" y="13" width="9" height="9" rx="1.5" fill="currentColor"/><rect x="26" y="13" width="9" height="9" rx="1.5" fill="currentColor"/><rect x="13" y="26" width="9" height="9" rx="1.5" fill="currentColor"/><path d="M27 27h3v3h-3zM32 32h3v3h-3zM27 32h3M32 27h3" stroke="currentColor" stroke-width="3"/></svg>
+      <span><b>ESCANEAR QR CODE</b><small>aponte para a tela do jogo</small></span>
+    </button>
+    <div class="or"><span>ou digite o código da sala</span></div>
+    <label class="codebox" for="code">
+      <span class="cell"></span><span class="cell"></span><span class="cell"></span><span class="cell"></span>
+      <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Código da sala">
+    </label>
+    <input id="name" maxlength="14" autocomplete="off" placeholder="Seu nome (opcional)" aria-label="Seu nome">
+    <button id="go" type="button">ENTRAR <span aria-hidden="true">▶</span></button>
+    <div id="err" role="alert"></div>
+  </div>
+</div>
+
+<div id="scanner" class="view" hidden>
+  <video id="cam" playsinline muted></video>
+  <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><div class="beam"></div></div>
+  <div class="scantop">Aponte para o <b>QR Code</b> na tela do jogo</div>
+  <div id="scanmsg" class="scanmsg" role="status"></div>
+  <button id="scanclose" type="button">✕ Cancelar</button>
 </div>
 
 <div id="pad" class="view" hidden>

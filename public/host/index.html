@@ -33,13 +33,23 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="teaser-bg" hidden>
+  <video class="teaser" id="bg-teaser" muted loop playsinline preload="auto" poster="/host/teaser/poster-16x9.jpg" aria-hidden="true"><source src="/host/teaser/teaser-16x9.mp4" type="video/mp4"><source src="/host/teaser/teaser-16x9.webm" type="video/webm"><track kind="metadata" src="/host/teaser/teaser.vtt"></video>
+</div>
 <div id="labels"></div>
 <div id="hud"></div>
 <div id="screen"></div>
+<div id="teaser-cap" class="teaser-cap" hidden aria-hidden="true"></div>
+<div id="loader">
+  <img src="/host/logo.png" alt="" width="256" height="256">
+  <div class="ld-title">RACING WARS</div>
+  <div class="ld-bar"><i></i></div>
+  <div class="ld-txt">Carregando…</div>
+</div>
 <div id="banner"></div>
 <div id="debug" hidden></div>
 <div id="phone-gate" hidden>
-  <video class="teaser" id="pg-teaser" muted loop playsinline preload="none" aria-hidden="true"><source src="/host/teaser/teaser-9x16.webm" type="video/webm"><source src="/host/teaser/teaser-9x16.mp4" type="video/mp4"><track kind="metadata" src="/host/teaser/teaser.vtt"></video>
+  <video class="teaser" id="pg-teaser" muted loop playsinline preload="none" aria-hidden="true"><source src="/host/teaser/teaser-9x16.mp4" type="video/mp4"><source src="/host/teaser/teaser-9x16.webm" type="video/webm"><track kind="metadata" src="/host/teaser/teaser.vtt"></video>
   <div class="teaser-cap" aria-hidden="true"></div>
   <div class="pg-bg" aria-hidden="true"></div>
   <div class="pg">
@@ -58,27 +68,31 @@
     </div>
   </div>
 </div>
-<div id="mutes">
+<div id="mutes" hidden>
   <button id="mute-music" type="button" title="Mutar música">🎵</button>
   <button id="mute-sfx" type="button" title="Mutar sons">🔊</button>
 </div>
 <script type="module">
   // celular nao e a tela principal: mostra como abrir no computador e nao carrega o jogo
   if (/Mobi|iPhone|iPod/i.test(navigator.userAgent)) {
+    var ld = document.getElementById('loader');
+    if (ld) ld.hidden = true;
     var root = document.baseURI.replace(/host\/(index\.html)?([?#].*)?$/, '').split(/[?#]/)[0];
     document.getElementById('phone-gate-url').textContent = root.replace(/^https?:\/\//, '');
     document.getElementById('pg-scan').href = new URL('pad/?scan=1', root).href;
     document.querySelector('.pg-code').href = new URL('pad/', root).href;
     document.getElementById('phone-gate').hidden = false;
-    // o teaser so baixa aqui (no PC a tela do celular fica escondida); movimento reduzido ou economia de dados: so o poster
+    // o teaser so baixa aqui (no PC a tela do celular fica escondida)
     var tz = document.getElementById('pg-teaser');
-    tz.poster = tz.querySelector('source').src.replace(/teaser-9x16\.webm$/, 'poster-9x16.jpg'); // src ja reescrito para o subcaminho
-    // letreiros em HTML (mesma logica do teaserCaptions em ui.js)
+    tz.poster = tz.querySelector('source').src.replace(/teaser-9x16\.(mp4|webm)$/, 'poster-9x16.jpg');
     var tt = tz.textTracks[0], cap = document.querySelector('#phone-gate > .teaser-cap');
     tt.mode = 'hidden';
     tt.oncuechange = function () { var c = tt.activeCues[0]; if (c) cap.textContent = c.text; cap.classList.toggle('on', !!c); };
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
-      tz.preload = 'auto'; tz.play().catch(function () {});
+    if (!(navigator.connection && navigator.connection.saveData)) {
+      tz.muted = true; tz.defaultMuted = true; tz.playsInline = true; tz.preload = 'auto';
+      var tryPlay = function () { if (tz.paused) tz.play().catch(function () {}); };
+      tz.addEventListener('canplay', tryPlay);
+      tryPlay();
     }
   } else {
     import('/host/main.js');

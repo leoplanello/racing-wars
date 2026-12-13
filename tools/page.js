@@ -6,7 +6,7 @@
 export function renderPage(html, prefix, config, ver) {
   const base = ver ? `${prefix}_v/${ver}/` : prefix;
   html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '');
-  html = html.replace(/(href|src)="\/(host|pad|editor)\//g, (_, a, d) => `${a}="${base}${d}/`);
+  html = html.replace(/(href|src|poster)="\/(host|pad|editor)\//g, (_, a, d) => `${a}="${base}${d}/`);
   const map = {
     imports: {
       three: `${base}vendor/three/three.module.js`,

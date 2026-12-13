@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { renderPage } from '../tools/page.js';
@@ -24,6 +25,7 @@ const MIME = {
   '.webm': 'video/webm',
   '.vtt': 'text/vtt; charset=utf-8',
 };
+const GZIP_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.vtt']);
 const RESERVE_MS = 5 * 60 * 1000;
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
 const WINDOW_MS = 60 * 1000;
@@ -157,6 +159,16 @@ export function start(port = 3000) {
         }
         status = 206;
         headers['content-range'] = `bytes ${from}-${to}/${st.size}`;
+      }
+      const ext = path.extname(file);
+      const canGzip = status === 200 && st.size > 512 && GZIP_EXT.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+      if (canGzip) {
+        headers['content-encoding'] = 'gzip';
+        headers['vary'] = 'accept-encoding';
+        res.writeHead(200, headers);
+        if (req.method === 'HEAD') return res.end();
+        fs.createReadStream(file).on('error', () => res.destroy()).pipe(zlib.createGzip({ level: 6 })).pipe(res);
+        return;
       }
       headers['content-length'] = st.size ? to - from + 1 : 0;
       res.writeHead(status, headers);

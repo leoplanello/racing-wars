@@ -3,14 +3,6 @@ import qrcode from 'qrcode';
 import { COLORS, ITEM_ICON, cleanAvatar } from '/shared/protocol.js';
 
 const LOGO = new URL('./logo.png', import.meta.url).href;
-const TEASER = new URL('./teaser/', import.meta.url).href;
-/** Letreiros do teaser em HTML (fora do video: sem o escurecimento e sem o corte do object-fit). Mesma logica no index.html. */
-function teaserCaptions(v) {
-  const tt = v.textTracks[0], cap = v.parentNode.querySelector('.teaser-cap');
-  tt.mode = 'hidden';
-  tt.oncuechange = () => { const c = tt.activeCues[0]; if (c) cap.textContent = c.text; cap.classList.toggle('on', !!c); };
-  return v;
-}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Foto (data URL) ou emoji do perfil do celular; '' sem avatar. Revalida porque vem da rede. */
@@ -32,6 +24,11 @@ export class UI {
     this.hud = $('hud');
     this.bannerEl = $('banner');
     this.labelsEl = $('labels');
+    this.loaderEl = $('loader');
+    this.teaserWrap = $('teaser-bg');
+    this.teaserVid = $('bg-teaser');
+    this.teaserCap = $('teaser-cap');
+    this._teaserInit = false;
     this.nav = () => {};
     this.chips = new Map();
     this.labelEls = new Map();
@@ -50,23 +47,63 @@ export class UI {
     }
   }
 
-  clear() { this.screen.innerHTML = ''; }
+  /** Esconde o loader inicial (index.html) ou exibe com mensagem customizada. */
+  setLoading(on, text = 'Carregando…') {
+    if (!this.loaderEl) return;
+    const t = this.loaderEl.querySelector('.ld-txt');
+    if (t) t.textContent = text;
+    this.loaderEl.hidden = !on;
+  }
+
+  /** Liga/desliga o video teaser persistente no fundo (continua tocando do splash para o lobby sem reiniciar). */
+  setTeaser(show, { captions = false } = {}) {
+    const wrap = this.teaserWrap, v = this.teaserVid;
+    if (!wrap || !v) return;
+    if (!show) {
+      wrap.hidden = true;
+      if (this.teaserCap) this.teaserCap.classList.remove('on');
+      if (!v.paused) v.pause();
+      return;
+    }
+    wrap.hidden = false;
+    if (this.teaserCap) this.teaserCap.hidden = !captions;
+    if (navigator.connection?.saveData) return;
+    v.muted = true;
+    v.defaultMuted = true;
+    v.loop = true;
+    v.playsInline = true;
+    if (!this._teaserInit) {
+      this._teaserInit = true;
+      const tt = v.textTracks?.[0];
+      if (tt && this.teaserCap) {
+        tt.mode = 'hidden';
+        tt.oncuechange = () => {
+          const c = tt.activeCues?.[0];
+          if (c) this.teaserCap.textContent = c.text;
+          this.teaserCap.classList.toggle('on', !!c && !this.teaserCap.hidden);
+        };
+      }
+      const tryPlay = () => { if (!wrap.hidden && v.paused) v.play().catch(() => {}); };
+      v.addEventListener('canplay', tryPlay);
+      v.addEventListener('loadeddata', tryPlay);
+      ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, tryPlay, { passive: true }));
+    }
+    if (v.paused) v.play().catch(() => {});
+  }
+
+  clear() { this.setLoading(false); this.setTeaser(false); this.screen.innerHTML = ''; }
 
   splash() {
+    this.setLoading(false);
+    this.setTeaser(true, { captions: true });
     // o editor de mapa so aparece com o debug ligado (F3 ou ?debug)
-    // teaser em loop no fundo; com movimento reduzido ou economia de dados fica so o poster
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
     this.screen.innerHTML = `<div class="scr splash" data-nav="ok">
-      <video class="teaser" muted loop playsinline ${still ? 'preload="none"' : 'autoplay'} poster="${TEASER}poster-16x9.jpg" aria-hidden="true"><source src="${TEASER}teaser-16x9.webm" type="video/webm"><source src="${TEASER}teaser-16x9.mp4" type="video/mp4"><track kind="metadata" src="${TEASER}teaser.vtt"></video>
-      <div class="teaser-cap" aria-hidden="true"></div>
       <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="logo"><img src="${LOGO}" alt="" width="256" height="256">RACING<br>WARS<small>ATÉ 15 JOGADORES · CELULAR É O CONTROLE</small></div>
       <button class="btn go" data-nav="ok">▶ CLIQUE PARA COMEÇAR</button>
       ${this.debug ? '<a class="btn btn2" href="editor/" onclick="event.stopPropagation()">🗺 EDITOR DE MAPA</a>' : ''}
       <div class="how"><div><i>🖥️</i>Esta tela mostra a corrida</div><div><i>📱</i>Escaneie o QR Code com o celular</div><div><i>🏁</i>Celular vira volante</div></div>
       <div class="hint">O clique libera o som do jogo.</div></div>`;
-    const v = teaserCaptions(this.screen.querySelector('.teaser'));
-    if (!still) v.play().catch(() => {}); // autoplay vindo de innerHTML nem sempre dispara
   }
 
   /** Liga/desliga o debug: na tela inicial, mostra ou esconde o editor de mapa. */
@@ -76,14 +113,15 @@ export class UI {
   }
 
   lobby(o) {
+    this.setLoading(false);
+    this.setTeaser(true, { captions: false });
     const slots = o.slots.map((s, i) => {
       if (!s) return `<div class="slot" style="--c:${COLORS[i].hex}"><span class="dot" style="opacity:.25"></span><span style="opacity:.4">livre</span></div>`;
-      const tag = s.kind === 'phone' ? (s.master ? '👑 MASTER' : '📱') : s.kind === 'bot' ? '🤖 BOT' : '⌨ TECLADO';
-      return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}${esc(s.name)}<span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
+      const tag = s.kind === 'phone' ? (s.master ? '👑' : '📱') : s.kind === 'bot' ? '🤖' : '⌨';
+      return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}<span class="sname">${esc(s.name)}</span><span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
     }).join('');
     const cells = [...String(o.code)].map((ch) => `<span>${esc(ch)}</span>`).join('');
     this.screen.innerHTML = `<div class="scr lobbyscr">
-      <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="ltitle"><img src="${LOGO}" alt="" width="256" height="256">RACING WARS</div>
       <div class="lobby">
         <div class="joincard">
@@ -92,21 +130,24 @@ export class UI {
           <div class="or">ou digite o código</div>
           <div class="code" aria-label="Código da sala">${cells}</div>
           <div class="url">${esc(o.padUrl)}</div>
-          ${o.ips > 1 ? `<div class="hint">IP errado? Aperte <b>I</b> para trocar (${o.ipIdx + 1}/${o.ips})</div>` : ''}
+          ${o.ips > 1 ? `<div class="hint">IP errado? Aperte <b>I</b> (${o.ipIdx + 1}/${o.ips})</div>` : ''}
         </div>
-        <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+        <div class="lobby-right">
           <div class="slots">${slots}</div>
-          <div class="hint">Bots: <b>${o.bots}</b> &nbsp; <button class="btn" style="font-size:16px;padding:6px 16px" data-nav="left">−</button> <button class="btn" style="font-size:16px;padding:6px 16px" data-nav="right">+</button>
-            &nbsp; Teclado (<b>K</b>): <b>${o.kbd ? 'ligado' : 'desligado'}</b></div>
-          <div class="hint">Dificuldade dos bots (<b>G</b> ou ▲▼): <button class="btn" style="font-size:16px;padding:6px 16px" data-nav="up">${o.difficulty} ▸</button></div>
-          <div class="hint">Câmera (<b>C</b>): <button class="btn" style="font-size:16px;padding:6px 16px" data-nav="cam">${o.cam === 'split' ? '🎮 Tela dividida (kart) ▸' : '🎥 Estilo atual ▸'}</button></div>
-          <button class="btn" data-nav="ok">ESCOLHER COPA ▶</button>
-          <div class="hint">${o.masterName ? `<b>${esc(o.masterName)}</b> (Master) controla os menus pelo celular.` : 'Conecte um celular para ser o Master, ou use o teclado (Enter).'}</div>
+          <div class="lobby-ctrls">
+            <span class="hint">Bots: <b>${o.bots}</b> <button class="btn sm" data-nav="left">−</button> <button class="btn sm" data-nav="right">+</button></span>
+            <span class="hint">Teclado (<b>K</b>): <b>${o.kbd ? 'ligado' : 'off'}</b></span>
+            <span class="hint">IA (<b>G</b>): <button class="btn sm" data-nav="up">${o.difficulty} ▸</button></span>
+            <span class="hint">Câmera (<b>C</b>): <button class="btn sm" data-nav="cam">${o.cam === 'split' ? '🎮 Dividida ▸' : '🎥 Atual ▸'}</button></span>
+          </div>
+          <button class="btn go-lobby" data-nav="ok">ESCOLHER COPA ▶</button>
+          <div class="hint">${o.masterName ? `<b>${esc(o.masterName)}</b> (Master) controla os menus pelo celular.` : 'Conecte um celular para ser o Master, ou aperte Enter.'}</div>
         </div>
       </div></div>`;
   }
 
   cups(list, sel) {
+    this.setTeaser(false);
     this.screen.innerHTML = `<div class="scr"><h2>Escolha a copa</h2>
       <div class="cards">${list.map((c, i) => `<div class="card ${i === sel ? 'sel' : ''}" data-nav="pick" data-i="${i}"><h3>${c.icon} ${c.name}</h3><p>${c.desc}</p></div>`).join('')}</div>
       <div class="hint"><b>◀ ▶</b> escolher · <b>OK</b> confirmar · <b>VOLTAR</b> lobby</div>

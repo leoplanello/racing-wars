@@ -17,15 +17,7 @@ import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
 import { Keyboard } from './kbd.js';
-import { createScene } from './render/scene.js';
-import { buildWorld } from './render/world.js';
-import { buildMapWorld, preloadMapAssets } from './render/mapworld.js';
 import { buildMapTrack } from '/sim/maptrack.js';
-import { Actors } from './render/cars.js';
-import { FX } from './render/fx.js';
-import { Debris } from './render/debris.js';
-import { DebugTools } from './debug.js';
-import { DebugEditor } from './debug-editor.js';
 
 const qs = new URLSearchParams(location.search);
 const quality = qs.get('q') === 'low' ? 'low' : 'high';
@@ -89,7 +81,7 @@ async function loadRemoteTracks() {
 }
 
 /** Pistas visiveis no menu: a raiz (sem `group`) ou o conteudo da pasta aberta (`S.folder`). */
-const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group && (!t.folder || dbg.on)));
+const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group && (!t.folder || dbg?.on)));
 /** Seleciona uma pista pelo id, abrindo a pasta dela se for o caso. */
 function selectTrack(id) {
   const i = TRACKS.findIndex((t) => t.id === id);
@@ -107,36 +99,51 @@ const ui = new UI();
 const audio = new GameAudio();
 const kbd = new Keyboard();
 
+const mutesEl = document.getElementById('mutes');
+/** Mostra os botoes de musica/som apenas quando ha musica ou som tocando (durante a corrida). */
+const syncMutes = () => { if (mutesEl) mutesEl.hidden = capture || S.phase !== 'game'; };
 for (const [id, kind, on, off] of [['mute-music', 'music', '🎵', '🔇'], ['mute-sfx', 'sfx', '🔊', '🔈']]) {
   const b = document.getElementById(id);
   const sync = () => { const m = audio.mute[kind]; b.classList.toggle('off', m); b.textContent = m ? off : on; b.setAttribute('aria-pressed', m); };
   b.addEventListener('click', () => { audio.setMuted(kind, !audio.mute[kind]); sync(); b.blur(); });
   sync();
 }
-const sc = createScene(document.getElementById('gl'), quality);
-const fx = new FX(sc.scene);
-const actors = new Actors(sc.scene, { shadows: sc.shadows });
-const debris = new Debris(sc.scene);
-const dbg = new DebugTools(sc);
-const editor = new DebugEditor({
-  dbg, sc,
-  getGame: () => S.game,
-  getTrackId: () => TRACKS[S.trackIdx].id,
-  baseDef: (id) => TRACKS.find((t) => t.id === id).def,
-  applyTrack: () => { if (S.game) startGame(); }, // a pista editada fica salva; reinicia a partida com ela
-});
-dbg.onEditor = () => editor.toggle();
-dbg.onSelectMode = () => editor.toggleSelect();
-dbg.onToggle = (on) => {
-  ui.setDebug(on);
-  if (!on) {
-    editor.hide();
-    // a pasta Sonic so existe com o debug ligado: se estava aberta/selecionada, volta para a raiz
-    const cur = TRACKS[S.trackIdx];
-    if (S.phase === 'tracks' && (S.folder || cur?.folder || cur?.group)) { S.folder = null; selectTrack('test'); }
+
+// Motor 3D (Three.js + render/*) carregado em segundo plano depois que a tela inicial aparece, para abrir o site rapido
+let sc = null, fx = null, actors = null, debris = null, dbg = null, editor = null;
+let buildWorld = null, buildMapWorld = null, preloadMapAssets = null;
+let engPromise = null;
+function ensureEngine() {
+  if (sc) return Promise.resolve(sc);
+  if (!engPromise) {
+    engPromise = import('./render/engine.js').then(({ createEngine }) => {
+      const e = createEngine(document.getElementById('gl'), quality, {
+        getGame: () => S.game,
+        getTrackId: () => TRACKS[S.trackIdx].id,
+        baseDef: (id) => TRACKS.find((t) => t.id === id).def,
+        applyTrack: () => { if (S.game) startGame(); },
+      });
+      ({ sc, fx, actors, debris, dbg, editor, buildWorld, buildMapWorld, preloadMapAssets } = e);
+      debris.probe = debrisProbe;
+      dbg.onToggle = (on) => {
+        ui.setDebug(on);
+        if (!on) {
+          editor.hide();
+          const cur = TRACKS[S.trackIdx];
+          if (S.phase === 'tracks' && (S.folder || cur?.folder || cur?.group)) { S.folder = null; selectTrack('test'); }
+        }
+        if (S.phase === 'tracks') refresh();
+      };
+      ui.debug = dbg.on;
+      window.__sc = sc;
+      window.__dbg = dbg;
+      window.__ed = editor;
+      if (dbg.on && S.phase === 'splash') ui.splash();
+      return sc;
+    });
   }
-  if (S.phase === 'tracks') refresh();
-};
+  return engPromise;
+}
 let world = null;
 
 const S = {
@@ -332,6 +339,7 @@ function refresh() {
 
 function goto(phase) {
   S.phase = phase;
+  syncMutes();
   refresh();
 }
 
@@ -419,7 +427,7 @@ function preloadNext() {
   if (!entry || !entry.remote || (S.preload && S.preload.id === id)) return;
   const p = fetch(entry.remote).then((r) => r.json());
   S.preload = { id, p };
-  p.then((d) => preloadMapAssets(d, REMOTE_BASE)).catch(() => { if (S.preload && S.preload.id === id) S.preload = null; });
+  p.then((d) => preloadMapAssets?.(d, REMOTE_BASE)).catch(() => { if (S.preload && S.preload.id === id) S.preload = null; });
 }
 
 /** Proxima pista do campeonato (botao PROXIMA da tela de resultados). */
@@ -432,6 +440,11 @@ function nextRace() {
 }
 
 async function startGame(opts = {}) {
+  if (!sc) {
+    ui.setLoading(true, 'Carregando motor 3D…');
+    await ensureEngine();
+    ui.setLoading(false);
+  }
   if (participants().length < 2) while (participants().length < 4 && freeColor() >= 0) addBot();
   const list = participants();
   const entry = TRACKS[S.trackIdx];
@@ -473,6 +486,7 @@ async function startGame(opts = {}) {
   ui.clear();
   ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';
+  syncMutes();
   audio.setMusic(true);
   handleEvents(game.drainEvents());
   syncPhones();
@@ -486,9 +500,9 @@ function quitToLobby() {
   audio.setSqueal(0);
   ui.bannerClear();
   ui.clearHud();
-  actors.clear();
-  debris.clear();
-  fx.clearScorch();
+  actors?.clear();
+  debris?.clear();
+  fx?.clearScorch();
   S.game = null;
   S.champ = null;
   S.preload = null;
@@ -517,7 +531,6 @@ function debrisProbe(x, z, out) {
   const nr = t._gn;
   out.pit = !!nr && out.y <= 0.3 && (t.inWater(nr) || (t.hasChasm && t.chasmAt(nr)));
 }
-debris.probe = debrisProbe;
 
 function handleEvents(events) {
   const g = S.game;
@@ -680,6 +693,7 @@ function showResults() {
   rows.sort((a, b) => (b.win - a.win) || (b.points - a.points) || (b.prog - a.prog));
   ui.bannerClear();
   S.phase = 'results';
+  syncMutes();
   ui.results(rows, `${rows[0].name} venceu!`, g.endReason);
   syncPhones();
 }
@@ -692,6 +706,7 @@ function showRaceResults(g) {
   const track = TRACKS.find((t) => t.id === (champ ? champ.trackId : TRACKS[S.trackIdx].id));
   ui.bannerClear();
   S.phase = 'results';
+  syncMutes();
   ui.raceResults({ race, total, trackName: track ? track.name : '', round: champ ? champ.round : 1, rounds: champ ? champ.tracks.length : 1, last: !champ || champ.isLast });
   syncPhones();
 }
@@ -708,6 +723,7 @@ function frame(now) {
 }
 
 function tick(dt, now, runAi = true) {
+  if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   const g = S.game;
@@ -869,14 +885,15 @@ function ambient(g, dt) {
 }
 
 requestAnimationFrame(frame);
-ui.debug = dbg.on; // ?debug liga o debug antes do dbg.onToggle existir
+syncMutes();
 ui.splash();
 window.__rw = S; // depuracao
 window.__tracks = TRACKS;
-window.__sc = sc;
-window.__dbg = dbg;
-window.__ed = editor;
 window.__start = startGame;
-loadRemoteTracks().then(() => { if (qs.has('autostart')) startGame(); }); // atalho de teste: /?debug&track=...&autostart
+// carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
+const boot3d = capture || qs.has('debug') || qs.has('autostart')
+  ? ensureEngine()
+  : new Promise((ok) => setTimeout(() => ensureEngine().then(ok), 150));
+loadRemoteTracks().then(async () => { if (qs.has('autostart')) { await boot3d; startGame(); } }); // atalho de teste: /?debug&track=...&autostart
 let clock = 0; // relogio virtual do S.tick: a gravacao nao depende da velocidade da maquina
 S.tick = (dt = 1 / 60, n = 1, runAi = true) => { for (let i = 0; i < n; i++) withSim(() => tick(dt, capture ? (clock += dt * 1000) : performance.now(), runAi)); };

@@ -233,7 +233,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const gt = build((k) => HSK[k] === 1, () => 0.4);
     if (gd) add(gd, snow ? M.skirt : city ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }) : mountain ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0x8b8e98, roughness: 1, side: THREE.DoubleSide }) : skirtDirt);
     if (gv) add(gv, new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }));
-    if (gb) add(gb, new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
+    if (gb) add(gb, theme.kind === 'farm' || coast ? M.logs : new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
     if (gt) add(gt, new THREE.MeshStandardMaterial({ map: TX.steelTexture(), color: 0xff9a3c, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }), { cast: true });
   }
 
@@ -963,12 +963,14 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
         const i = sand[q];
         if (rng() < 0.2) continue;
         const o = track.HW[i] + track.verge + 5 + rng() * 9;
-        palms.push([X[i] + NX[i] * o, Z[i] + NZ[i] * o]);
+        const x = X[i] + NX[i] * o, z = Z[i] + NZ[i] * o;
+        if ((track.terrain && (track.terrain.heightAt(x, z) < 0.25 || track.terrain.waterAt(x, z))) || dist(x, z) < edge + 5) continue;
+        palms.push([x, z]);
       }
       for (let n = Math.round(160 * f); n > 0 && sand.length; n--) { // coqueiral no lado de terra
         const i = sand[Math.floor(rng() * sand.length)], o = track.HW[i] + track.verge + 16 + rng() * 120;
         const x = X[i] + NX[i] * o, z = Z[i] + NZ[i] * o;
-        if ((track.terrain && track.terrain.heightAt(x, z) < -0.3) || dist(x, z) < edge + 6) continue;
+        if ((track.terrain && (track.terrain.heightAt(x, z) < 0.25 || track.terrain.waterAt(x, z))) || dist(x, z) < edge + 6) continue;
         palms.push([x, z]);
       }
     }

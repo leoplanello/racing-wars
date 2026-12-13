@@ -881,7 +881,13 @@ function ambient(g, dt) {
     if (c.boost > 0) fx.fire(c.x - fx0 * 2.6, c.z - fz0 * 2.6, fx0, fz0, c.y);
     const onGround = c.state === 'run' && !c.air;
     if (onGround && c.slip > 4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
-    if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2) && Math.random() < dt * 30) fx.dust(c.x - fx0 * 1.6, c.z - fz0 * 1.6, undefined, c.y);
+    if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2 || c.surf === 8 || c.surf === 10) && Math.random() < dt * 30) {
+      const col = c.surf === 8 ? [0.88, 0.78, 0.56] : c.surf === 10 ? [0.76, 0.52, 0.36] : undefined;
+      fx.dust(c.x - fx0 * 1.6, c.z - fz0 * 1.6, col, c.y);
+    }
+    if (onGround && c.speed > 5 && c.surf === 9 && Math.random() < dt * 38) {
+      for (const sg of [-0.9, 0.9]) fx.emit({ x: c.x - fx0 * 1.2 - fz0 * sg, z: c.z - fz0 * 1.2 + fx0 * sg, y: c.y + 0.35, vx: -c.vx * 0.15 + (Math.random() - 0.5) * 4, vz: -c.vz * 0.15 + (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 3.5, g: 24, life: 0.4, s0: 0.9, s1: 0.3, c0: [0.85, 0.96, 1], a0: 0.85, a1: 0 });
+    }
     if (c.freeze > 0 && c.speed > 2 && Math.random() < dt * Math.min(90, 20 + c.speed * 2.5)) fx.meltWater(c.x, c.z, c.y, c.vx, c.vz);
     if (c.state === 'stun' && Math.random() < dt * 40) fx.smoke(c.x, c.z, 1, c.y);
     if (c.state === 'stun' && c.stun > 0.3 && Math.random() < dt * 30) fx.arcs(c.x, c.z, 2, c.y);

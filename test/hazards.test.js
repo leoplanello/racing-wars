@@ -74,4 +74,7 @@ test('perigos: a onda só cobre a faixa do mar, a faixa de cima fica segura', ()
   g.hazards.update(t, null);
   assert.ok(h.lo <= -15 && h.hi <= -2 + 1e-9, `faixa ${h.lo}..${h.hi}`);
   assert.ok(h.safe > -2, 'lado seguro');
+  // bot ja no lado seguro nao e puxado de volta para a onda
+  assert.equal(g.hazards.avoidTarget(h, 15), null);
+  assert.ok(g.hazards.avoidTarget(h, -10) > -2);
 });

@@ -97,8 +97,10 @@ function waveUpdate(v, h, gy, t) {
   const wp = v.wave.geometry.getAttribute('position'), fp = v.foam.geometry.getAttribute('position'), lp = v.flood.geometry.getAttribute('position');
   const C = PROFILE.length;
   v.pts.forEach((p, k) => {
+    const endU = Math.min(1, Math.min(k, v.n - 1 - k) / Math.max(2, v.n * 0.14));
+    const endFade = endU * endU * (3 - 2 * endU);
     const wob = Math.sin(k * 0.55 + t * 3) * 0.8 + Math.sin(k * 0.21 - t * 1.7) * 1.4;
-    const hk = height * (0.85 + 0.15 * Math.sin(k * 0.4 + t * 2));
+    const hk = height * endFade * (0.85 + 0.15 * Math.sin(k * 0.4 + t * 2));
     for (let c = 0; c < C; c++) {
       const [o, yk] = PROFILE[c];
       const d = front + wob + o * dir * (0.6 + height / 10);

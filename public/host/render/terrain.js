@@ -170,7 +170,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const decor = new THREE.Group();
   if (!fast) {
     const rng = makeRng(417);
-    const flat = (geo, hex) => { const gg = geo.toNonIndexed(); const cc = new THREE.Color(hex); const n = gg.getAttribute('position').count; const arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = cc.r; arr[i * 3 + 1] = cc.g; arr[i * 3 + 2] = cc.b; } gg.setAttribute('color', new THREE.BufferAttribute(arr, 3)); gg.deleteAttribute('uv'); return gg; };
+    const flat = (geo, hex) => { const gg = geo.index ? geo.toNonIndexed() : geo.clone(); const cc = new THREE.Color(hex); const n = gg.getAttribute('position').count; const arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = cc.r; arr[i * 3 + 1] = cc.g; arr[i * 3 + 2] = cc.b; } gg.setAttribute('color', new THREE.BufferAttribute(arr, 3)); gg.deleteAttribute('uv'); return gg; };
     const mkPine = (c1, c2, c3) => mergeGeometries([
       flat(new THREE.CylinderGeometry(0.5, 0.8, 4, 6).translate(0, 2, 0), 0x6a4528),
       flat(new THREE.ConeGeometry(4.2, 6, 7).translate(0, 6.5, 0), c1),

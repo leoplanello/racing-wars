@@ -242,9 +242,12 @@ export function think(brain, car, game, dt) {
   for (const w of game.wheels) if (!w.dead) avoid(w.x, w.z, 0.7, 0.8);
   for (const m of game.items.mines) avoid(m.x, m.z, 2.1, 1.1);
   // perigos com hora marcada (onda, lava, pedras): puxa o volante para o lado seguro enquanto avisa/está ativo
-  if (game.hazards) for (const h of game.hazards.ahead(near.s, range * 1.4)) {
-    const pull = clamp((h.safe - near.d) * 0.09, -0.7, 0.7) * d.avoid;
-    steer += pull;
+  if (game.hazards) {
+    for (const h of game.hazards.ahead(near.s, range * 1.4)) {
+      const tgt = game.hazards.avoidTarget(h, near.d);
+      if (tgt !== null) steer += clamp((tgt - near.d) * 0.09, -0.7, 0.7) * d.avoid;
+    }
+    for (const o of game.hazards.obstacles) if (o.active && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
   }
   if (track.scenery) {
     const list = track.scenery.query(car.x + fx * 8, car.z + fz * 8, 12, buf);

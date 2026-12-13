@@ -213,22 +213,36 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
     anims.push((t) => { tex.offset.y = t * 1.6; mist.scale.set(1 + 0.1 * Math.sin(t * 3), 0.45 + 0.08 * Math.sin(t * 4), 1 + 0.1 * Math.cos(t * 3)); });
   }
 
-  // ---- 7. Mangue: lamina de agua rasa sobre a trilha, raizes aereas e garcas
+  // ---- 7. Mangue: lamina de agua rasa sobre a trilha, bordas suaves, raizes aereas e garcas
   for (const m of liv.mangrove || []) {
-    const a = Math.floor(m.from * N), b = Math.ceil(m.to * N);
-    const pos = [], idx = [];
+    const a = Math.floor(m.from * N), b = Math.ceil(m.to * N), span = Math.max(1, b - a);
+    const pos = [], idx = [], col = [];
+    const cEdge = new THREE.Color(0x6e8c72), cMid = new THREE.Color(0x3f7b6a), tmpC = new THREE.Color();
     let v = 0;
     for (let i = a; i <= b; i += 2) {
-      const k = i % N, w = HW[k] + 10;
-      for (const s of [-1, 1]) { const x = X[k] + NX[k] * w * s, z = Z[k] + NZ[k] * w * s; pos.push(x, Math.max(gy(x, z), 0) + 0.12, z); }
-      if (v) idx.push(v - 2, v - 1, v, v - 1, v + 1, v);
-      v += 2;
+      const k = i % N, u = (i - a) / span;
+      const taper = Math.sin(Math.min(1, Math.max(0, u)) * Math.PI);
+      const endFade = Math.min(1, taper * 2.5);
+      const wob = Math.sin(i * 0.28) * 3.5 + Math.cos(i * 0.65) * 1.8;
+      const w = (HW[k] + 8 + wob) * (0.25 + 0.75 * endFade);
+      for (const s of [-1, 0, 1]) {
+        const lat = w * s + (s === 0 ? 0 : Math.sin(i * 0.4 + s) * 1.4);
+        const x = X[k] + NX[k] * lat, z = Z[k] + NZ[k] * lat;
+        const h = Math.max(gy(x, z), 0);
+        pos.push(x, h + (s === 0 ? 0.14 : -0.15) * endFade + 0.02, z);
+        tmpC.copy(s === 0 ? cMid : cEdge);
+        col.push(tmpC.r, tmpC.g, tmpC.b);
+      }
+      if (v) idx.push(v - 3, v - 2, v, v - 2, v + 1, v, v - 2, v - 1, v + 1, v - 1, v + 2, v + 1);
+      v += 3;
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5b8f7a, transparent: true, opacity: 0.62, roughness: 0.1, metalness: 0.2 }));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.68, roughness: 0.12, metalness: 0.25 }));
     group.add(water);
-    anims.push((t) => { water.material.opacity = 0.58 + 0.06 * Math.sin(t * 1.3); });
+    anims.push((t) => { water.material.opacity = 0.62 + 0.06 * Math.sin(t * 1.3); });
     const tree = mergeGeometries([
       ...[0, 1, 2, 3, 4].map((r) => colored(cyl(0.08, 0.12, 2.6, 5).rotateZ(0.5).rotateY((r / 5) * 6.28).translate(Math.cos((r / 5) * 6.28) * 0.8, 1, Math.sin((r / 5) * 6.28) * 0.8), 0x5b4636)),
       colored(cyl(0.3, 0.35, 3.5, 6).translate(0, 3.2, 0), 0x6a5040),
@@ -357,5 +371,32 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
     towels.forEach((m, i) => { tim.setMatrixAt(i, m); tim.setColorAt(i, col.setHex(pal[(i * 3 + 1) % pal.length])); });
     bim.count = boards.length; tim.count = towels.length;
     group.add(bim, tim);
+
+    // redes de pesca secando em varais de madeira na vila de pescadores
+    const netCv = document.createElement('canvas'); netCv.width = netCv.height = 64;
+    const ng = netCv.getContext('2d');
+    ng.strokeStyle = 'rgba(220,210,185,0.85)'; ng.lineWidth = 2;
+    for (let x = 0; x < 64; x += 8) { ng.beginPath(); ng.moveTo(x, 0); ng.lineTo(x + 64, 64); ng.stroke(); ng.beginPath(); ng.moveTo(x + 64, 0); ng.lineTo(x, 64); ng.stroke(); }
+    const netTex = new THREE.CanvasTexture(netCv); netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping; netTex.repeat.set(3, 1.5);
+    const netMat = new THREE.MeshStandardMaterial({ map: netTex, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, roughness: 0.9 });
+    const postG = mergeGeometries([
+      colored(cyl(0.08, 0.1, 2.4, 5).translate(-2.2, 1.2, 0), 0x6b4a2c),
+      colored(cyl(0.08, 0.1, 2.4, 5).translate(2.2, 1.2, 0), 0x6b4a2c),
+      colored(cyl(0.06, 0.06, 4.6, 5).rotateZ(Math.PI / 2).translate(0, 2.25, 0), 0x7c5836),
+    ]);
+    const netG = new THREE.PlaneGeometry(4.2, 1.8).translate(0, 1.3, 0);
+    const racks = [];
+    for (let k = 0; k < (low ? 3 : 6); k++) {
+      const f = 0.815 + k * 0.011;
+      const p = atFrac(f, (k % 2 ? 1 : -1) * 23);
+      if (sea(p.x, p.z)) continue;
+      E.set(0, -p.yaw + (rng() - 0.5) * 0.5, 0); Q.setFromEuler(E);
+      racks.push(M4.compose(P.set(p.x, gy(p.x, p.z), p.z), Q, SC.setScalar(1)).clone());
+    }
+    if (racks.length) {
+      const rp = new THREE.InstancedMesh(postG, flatMat, racks.length), rn = new THREE.InstancedMesh(netG, netMat, racks.length);
+      racks.forEach((m, i) => { rp.setMatrixAt(i, m); rn.setMatrixAt(i, m); });
+      group.add(rp, rn);
+    }
   }
 }

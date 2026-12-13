@@ -724,11 +724,12 @@ export function buildDetails(track, { low = false } = {}) {
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
       last = t;
       for (const f of anims) f(t, dt, cars);
-      // ondulacao quando um carro cai na agua
+      // ondulacao quando um carro cai na agua ou passa no mangue raso
       for (const c of cars) {
-        if (c.y === undefined || c.y > 0.6 || (rippleT.get(c) || 0) > t) continue;
-        const wet = T ? T.waterAt(c.x, c.z) : c.near && track.inWater(c.near);
-        if (wet) { ripple(c.x, WATER_Y, c.z, 5, 1.6); rippleT.set(c, t + 0.3); }
+        if (c.y === undefined || (rippleT.get(c) || 0) > t) continue;
+        const shallow = c.surf === 9 && c.alive && !c.air && c.speed > 5;
+        const wet = shallow || (c.y <= 0.6 && (T ? T.waterAt(c.x, c.z) : c.near && track.inWater(c.near)));
+        if (wet) { ripple(c.x, shallow ? c.y + 0.06 : WATER_Y, c.z, shallow ? 3.4 : 5, shallow ? 0.9 : 1.6); rippleT.set(c, t + (shallow ? 0.16 : 0.3)); }
       }
     },
   };

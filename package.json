@@ -1,12 +1,14 @@
 {
   "name": "racing-wars",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "description": "Racing Wars - corrida top-down para ate 15 jogadores com celulares como controle.",
   "type": "module",
   "private": true,
   "scripts": {
     "build": "node tools/build.js",
+    "prestart": "node tools/legacy.js",
     "start": "node server/index.js",
+    "legacy": "node tools/legacy.js",
     "test": "node --test \"test/*.test.js\"",
     "smoke": "node tools/smoke.js",
     "phones": "node tools/fake-phones.js",
@@ -21,5 +23,8 @@
     "qrcode-generator": "^2.0.4",
     "three": "^0.186.1",
     "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

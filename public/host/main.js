@@ -20,7 +20,8 @@ import { Keyboard } from './kbd.js';
 import { buildMapTrack } from '/sim/maptrack.js';
 
 const qs = new URLSearchParams(location.search);
-const quality = qs.get('q') === 'low' ? 'low' : 'high';
+// TV (GPU fraca puxando tela grande) abre no modo leve; ?q=high forca o normal
+const quality = qs.get('q') === 'low' || (document.documentElement.classList.contains('tv') && qs.get('q') !== 'high') ? 'low' : 'high';
 // Gravacao do teaser (so desenvolvimento): ?capture tira o jogo do requestAnimationFrame (o roteiro avanca com
 // S.tick) e esconde a interface; ?seed=N troca o Math.random por um gerador fixo para a partida se repetir igual.
 const capture = qs.has('capture');
@@ -718,7 +719,7 @@ function showRaceResults(g) {
 }
 
 // ---------------------------------------------------------------- laco principal
-let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0, slow = 0;
 const scr = { x: 0, y: 0 };
 
 function frame(now) {
@@ -732,6 +733,8 @@ function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
+  // FPS baixo por 2 s na corrida (TV, tablet, PC fraco): baixa a resolucao interna um degrau
+  if (fpsAcc === 0 && S.phase === 'game' && !S.paused && !capture) { slow = fps < 40 ? slow + 1 : 0; if (slow >= 4) { slow = 0; sc.lowerRes(); } }
   const g = S.game;
   let drawn = false; // a tela dividida ja desenhou este quadro
 

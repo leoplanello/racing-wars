@@ -9,3 +9,5 @@ other-games/
 local-assets/
 public/tracks/srb2kart/
 roms/
+public/host/legacy.*
+public/pad/legacy.*

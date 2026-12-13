@@ -88,6 +88,21 @@
   </div>
 </div>
 <div id="rotate"><div class="ph">📱</div>Gire o celular<br>para o modo paisagem</div>
-<script src="/pad/pad.js" type="module"></script>
+<script id="rw-pad" type="text/plain" src="/pad/pad.js"></script>
+<script>
+  // Versao moderna (modulo + importmap) ou compativel (legacy.js de tools/legacy.js) para celulares antigos
+  (function () {
+    var src = document.getElementById('rw-pad').src, s = document.createElement('script');
+    var modern = false;
+    try { modern = !!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')) && !/[?&]legacy\b/.test(location.search); } catch (e) {}
+    if (modern) { s.type = 'module'; s.src = src; }
+    else {
+      s.src = src.replace(/pad\.js$/, 'legacy.js');
+      var css = document.querySelector('link[rel=stylesheet][href*="pad.css"]');
+      if (css) css.href = css.href.replace(/pad\.css$/, 'legacy.css');
+    }
+    document.body.appendChild(s);
+  })();
+</script>
 </body>
 </html>

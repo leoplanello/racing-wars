@@ -72,31 +72,65 @@
   <button id="mute-music" type="button" title="Mutar música">🎵</button>
   <button id="mute-sfx" type="button" title="Mutar sons">🔊</button>
 </div>
-<script type="module">
-  // celular nao e a tela principal: mostra como abrir no computador e nao carrega o jogo
-  if (/Mobi|iPhone|iPod/i.test(navigator.userAgent)) {
-    var ld = document.getElementById('loader');
-    if (ld) ld.hidden = true;
-    var root = document.baseURI.replace(/host\/(index\.html)?([?#].*)?$/, '').split(/[?#]/)[0];
-    document.getElementById('phone-gate-url').textContent = root.replace(/^https?:\/\//, '');
-    document.getElementById('pg-scan').href = new URL('pad/?scan=1', root).href;
-    document.querySelector('.pg-code').href = new URL('pad/', root).href;
-    document.getElementById('phone-gate').hidden = false;
-    // o teaser so baixa aqui (no PC a tela do celular fica escondida)
-    var tz = document.getElementById('pg-teaser');
-    tz.poster = tz.querySelector('source').src.replace(/teaser-9x16\.(mp4|webm)$/, 'poster-9x16.jpg');
-    var tt = tz.textTracks[0], cap = document.querySelector('#phone-gate > .teaser-cap');
-    tt.mode = 'hidden';
-    tt.oncuechange = function () { var c = tt.activeCues[0]; if (c) cap.textContent = c.text; cap.classList.toggle('on', !!c); };
-    if (!(navigator.connection && navigator.connection.saveData)) {
-      tz.muted = true; tz.defaultMuted = true; tz.playsInline = true; tz.preload = 'auto';
-      var tryPlay = function () { if (tz.paused) tz.play().catch(function () {}); };
-      tz.addEventListener('canplay', tryPlay);
-      tryPlay();
+<script>
+  // Script classico (roda ate em TV antiga): decide entre tela do celular, versao moderna (modulos + importmap)
+  // e versao compativel (public/host/legacy.js, gerada por tools/legacy.js) e mostra o motivo se nada abrir.
+  (function () {
+    var ua = navigator.userAgent, de = document.documentElement;
+    var tv = /SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|VIDAA|Roku|PhilipsTV|Hisense|DTV/i.test(ua);
+    if (tv) de.className += ' tv';
+    var ldTxt = function (t) { var l = document.getElementById('loader'), x = l && l.querySelector('.ld-txt'); if (x && !l.hidden) { x.innerHTML = t; l.querySelector('.ld-bar').style.display = 'none'; } };
+    var site = location.host + location.pathname.replace(/host\/(index\.html)?$/, '');
+    var help = 'Abra <b>' + site + '</b> no Chrome ou Edge de um PC, numa TV com Android TV/Google TV, Fire TV ou Chromecast, ou espelhe a tela do PC/celular na TV.';
+    var fail = function (why) { ldTxt('<span style="display:block;max-width:640px;padding:0 24px;text-align:center;line-height:1.5;font-size:18px">' + why + '<br>' + help + '</span>'); };
+    window.__rwFail = fail;
+    if (/Mobi|iPhone|iPod/i.test(ua) && !tv) {
+      window.__rwPhone = 1;
+      document.addEventListener('DOMContentLoaded', function () {
+        var ld = document.getElementById('loader');
+        if (ld) ld.hidden = true;
+        var root = document.baseURI.replace(/host\/(index\.html)?([?#].*)?$/, '').split(/[?#]/)[0];
+        document.getElementById('phone-gate-url').textContent = root.replace(/^https?:\/\//, '');
+        document.getElementById('pg-scan').href = new URL('pad/?scan=1', root).href;
+        document.querySelector('.pg-code').href = new URL('pad/', root).href;
+        document.getElementById('phone-gate').hidden = false;
+        // o teaser so baixa aqui (no PC a tela do celular fica escondida)
+        var tz = document.getElementById('pg-teaser');
+        tz.poster = tz.querySelector('source').src.replace(/teaser-9x16\.(mp4|webm)$/, 'poster-9x16.jpg');
+        var tt = tz.textTracks[0], cap = document.querySelector('#phone-gate > .teaser-cap');
+        if (tt) { tt.mode = 'hidden'; tt.oncuechange = function () { var c = tt.activeCues[0]; if (c) cap.textContent = c.text; cap.classList.toggle('on', !!c); }; }
+        if (!(navigator.connection && navigator.connection.saveData)) {
+          tz.muted = true; tz.defaultMuted = true; tz.playsInline = true; tz.preload = 'auto';
+          var tryPlay = function () { if (tz.paused) { var p = tz.play(); if (p && p.catch) p.catch(function () {}); } };
+          tz.addEventListener('canplay', tryPlay);
+          tryPlay();
+        }
+      });
+      return;
     }
-  } else {
-    import('/host/main.js');
-  }
+    var gl = null;
+    try { var c = document.createElement('canvas'); gl = c.getContext('webgl2'); } catch (e) {}
+    if (!gl) { document.addEventListener('DOMContentLoaded', function () { fail('Este navegador não tem WebGL 2, que o jogo precisa para desenhar a pista.'); }); return; }
+    var modern = false;
+    try { modern = !!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')) && (new Function('class A{static{}}; return 1'))() === 1; } catch (e) {}
+    if (/[?&]legacy\b/.test(location.search)) modern = false; // teste da versao compativel num navegador novo
+    window.__rwModern = modern;
+    // se o jogo nao abrir (erro de script ou demora demais), troca o "Carregando..." pela explicacao
+    var errs = 0;
+    window.addEventListener('error', function (e) { if (e && e.target && e.target.tagName === 'SCRIPT' || /legacy\.js|main\.js|\/sim\/|\/shared\//.test(e && e.filename || '')) errs++; }, true);
+    var up = function () { var sc = document.getElementById('screen'); return sc && sc.children.length > 0; }; // tela inicial ja apareceu
+    setTimeout(function () { if (errs && !up()) fail('O jogo não conseguiu abrir neste navegador.'); }, 8000);
+    setTimeout(function () { if (!up()) fail('O jogo está demorando para abrir. Se continuar assim, este navegador pode não ser compatível.'); }, 30000);
+    if (!modern) document.addEventListener('DOMContentLoaded', function () {
+      var pre = document.querySelector('link[rel=modulepreload]'), css = document.querySelector('link[rel=stylesheet]');
+      if (css) css.href = css.href.replace(/host\.css$/, 'legacy.css');
+      var s = document.createElement('script');
+      s.src = pre.href.replace(/main\.js$/, 'legacy.js');
+      s.onerror = function () { fail('Não foi possível baixar a versão compatível do jogo.'); };
+      document.body.appendChild(s);
+    });
+  })();
 </script>
+<script type="module">if (!window.__rwPhone && window.__rwModern) import('/host/main.js');</script>
 </body>
 </html>

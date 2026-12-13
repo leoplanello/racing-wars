@@ -7,7 +7,7 @@ export function createScene(canvas, quality = 'high') {
   const debug = qs.has('debug');
   const capture = qs.has('capture');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: debug });
-  const maxDpr = quality === 'low' ? 1 : capture ? 2 : 1.5;
+  let maxDpr = quality === 'low' ? 1 : capture ? 2 : 1.5; // lowerRes() reduz se a GPU nao der conta
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -54,6 +54,13 @@ export function createScene(canvas, quality = 'high') {
   }
   resize();
   window.addEventListener('resize', resize);
+  /** Um degrau a menos de resolucao interna (minimo 0,5x); chamado pelo host quando o FPS cai. */
+  function lowerRes() {
+    const cur = Math.min(window.devicePixelRatio || 1, maxDpr);
+    if (cur <= 0.5) return;
+    maxDpr = Math.max(0.5, cur - 0.25);
+    resize();
+  }
 
   /** Posiciona a camera Three a partir da ChaseCamera da simulacao. */
   function frame(cam) {
@@ -179,5 +186,5 @@ export function createScene(canvas, quality = 'high') {
     return out;
   }
 
-  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render: () => renderer.render(scene, camera), renderViews, toScreenView, setSunShadow, quality, shadows };
+  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render: () => renderer.render(scene, camera), lowerRes, renderViews, toScreenView, setSunShadow, quality, shadows };
 }

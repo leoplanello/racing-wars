@@ -103,7 +103,7 @@ Estrada de terra batida numa fazenda no fim de tarde (tema `kind:'farm'`: céu l
 - Celeiro, silos, moinho, casa e tratores são **sólidos e indestrutíveis**.
 - **Fardos de feno** (barreiras do lado de fora das curvas e pilhas no terreiro) quebram ao toque e tiram 15% da velocidade; voltam na rodada nova.
 - As cercas de madeira do pasto, a alguns metros da estrada, quebram como as cercas brancas.
-- **Milharal alto** (de ~72% a ~78% da volta, depois do terreiro): a estrada atravessa um milharal mais alto que o carro, de borda a borda. Cada pé tomba na direção de quem passa e fica caído; os corredores abertos ficam até a rodada seguinte, quando o milho volta de pé. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock dá lugar a uma trilha própria de órgão com tique-taque de relógio (`setCornfield` em `public/host/audio.js`).
+- **Milharal alto** (de ~69% a ~84% da volta, depois do terreiro, com 58 u para cada lado): a estrada atravessa um milharal mais alto que o carro, de borda a borda. Cada pé tomba na direção de quem passa e fica caído; os corredores abertos ficam até a rodada seguinte, quando o milho volta de pé. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock fica muda e toca em loop a faixa do milharal (`public/host/cornfield.mp3`). Se o MP3 não carregar, entra a trilha procedural de órgão com tique-taque (`setCornfield` em `public/host/audio.js`).
 
 ### Water Hill (~2 min por volta, ~5,2 mil u)
 Orla tropical no fim da tarde (tema `kind:'coast'`), volta **horária** com o mar ao sul. A maior parte da volta (64%) fica fora de estrada marcada. Em ordem:

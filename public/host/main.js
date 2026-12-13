@@ -49,7 +49,10 @@ const CHAMP_LENS = [1, 3, 5]; // pistas por campeonato (corrida)
 
 // Pistas importadas do SRB2Kart (opcionais): tools/srb2kart/build.js gera public/tracks/srb2kart/index.json a partir do jogo instalado.
 const REMOTE_BASE = (document.baseURI.includes('/host/') ? '../' : '') + 'tracks/srb2kart/';
+// So existem no PC (a pasta esta no .gitignore): no site publico nao pedir, para nao dar 404 no console de quem joga.
+const LOCAL_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(location.hostname);
 async function loadRemoteTracks() {
+  if (!LOCAL_HOST && !qs.has('track') && !qs.has('debug')) return;
   try {
     const r = await fetch(REMOTE_BASE + 'index.json');
     if (!r.ok) return;

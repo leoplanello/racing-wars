@@ -236,6 +236,13 @@ export class GameAudio {
       case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.22, 'square', 0.22, i * 0.11)); break;
       case 'lose': [400, 330, 262].forEach((f, i) => this.tone(f, f * 0.98, 0.25, 'sawtooth', 0.2, i * 0.13)); break;
       case 'fanfare': [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.3, 'square', 0.22, i * 0.14)); break;
+      // perigos (sim/hazards.js): aviso e evento de cada tipo
+      case 'waveWarn': this.noise(t, 1.6, 300, 1400, 0.35); this.tone(220, 180, 0.3, 'triangle', 0.12, 0.2); this.tone(220, 180, 0.3, 'triangle', 0.12, 0.8); break;
+      case 'wave': this.noise(t, 2.2, 2200, 250, 0.75); this.noise(t + 0.15, 1.6, 600, 120, 0.5); break;
+      case 'rockWarn': this.noise(t, 1.2, 180, 90, 0.5); this.tone(60, 45, 1.2, 'sine', 0.4); break;
+      case 'rock': this.noise(t, 1.4, 900, 60, 0.8); this.tone(70, 30, 0.9, 'sine', 0.6); break;
+      case 'lavaWarn': this.tone(45, 70, 1.4, 'sawtooth', 0.25); this.noise(t, 1.4, 120, 400, 0.45); break;
+      case 'lava': this.noise(t, 1.1, 2600, 90, 0.85); this.tone(90, 28, 0.8, 'sine', 0.7); this.noise(t + 0.2, 1.5, 4000, 1500, 0.25, 'highpass'); break;
       case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;
     }

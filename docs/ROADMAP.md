@@ -65,12 +65,17 @@
 - Lavouras determinísticas (`sim/farm.js`), render em `public/host/render/farm.js`; editor e `tools/balance.js` aceitam a pista
 - Milharal alto derrubável pé a pé (corredores até a rodada seguinte, só visual) com trilha original de órgão e tique-taque enquanto há carro nele
 
+## Water Hill (plano 0.4, versão 0.3.9)
+- Sistema de perigos com hora marcada (`sim/hazards.js`): repouso, aviso e ativo, por semente; bots desviam; render em `render/hazards.js`
+- Pista `water` (~5,2 mil u, tema `coast`): praias com ondas gigantes, cabo do farol sem grade, píer sem guarda-corpo, corredor de contêineres, vila de pescadores e mangue
+- Vida da orla em `render/coast.js` e `critters.js`: golfinhos, baleia, veleiros, guindaste, cachoeira, garças, gaivotas, caranguejos, tartarugas e castelos de areia
+
 ## Próximos passos
 - Gerador de pistas com ~5 min por volta
-- Water Hill, Death Mountain (cenário rico por bioma)
+- Death Mountain (0.4.0) e Vulcão (0.4.1), com desmoronamentos e lava; plano em `docs/PLANO-0.4.md`
 - Seleção de copa e circuito polida
 - Ajuste fino de física e IA de bots por dificuldade
 - Testes em celulares reais (iOS Safari / Android Chrome)
 
 ## Fora do escopo
-Modelo comercial da AirConsole (Hero, anúncios, limite de jogadores), Unity/IL2CPP, WebRTC P2P, Android Automotive real, Ice Circuit e Volcano (removidos do jogo original).
+Modelo comercial da AirConsole (Hero, anúncios, limite de jogadores), Unity/IL2CPP, WebRTC P2P, Android Automotive real e Ice Circuit (removido do jogo original). O Volcano volta como mapa novo (Vulcão) no plano 0.4.

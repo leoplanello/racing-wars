@@ -5,6 +5,7 @@ import { ChaseCamera } from './camera.js';
 import { Items } from './items.js';
 import { buildScenery, PUMP } from './scenery.js';
 import { makeRng } from './rng.js';
+import { Hazards } from './hazards.js';
 
 const BOXCG = 1.1; // altura do centro de massa do carro (sim/body.js BOX.cg)
 const CLW = { pen: 0, nx: 0, nz: 0 };
@@ -81,6 +82,7 @@ export class Game {
     this.cars = players.map((p) => makeCar(p.id, p));
     this.points = new Map(this.cars.map((c) => [c.id, this.mode === 'race' ? 0 : RULES.startPoints]));
     this.items = new Items(this.track, this.cup, this.rng);
+    this.hazards = new Hazards(this.track, opts.seed ?? 1234); // onda, desmoronamento, lava (sim/hazards.js)
     this.camera = new ChaseCamera(opts.aspect || 16 / 9);
     this.camera.track = this.track;
     this.events = [];
@@ -128,6 +130,7 @@ export class Game {
       placeCar(car, this.track, frontProgress - slot.back, slot.side * this.track.halfWidth * 0.36);
     });
     this.items.reset();
+    this.hazards?.update(0, null); // perigos voltam ao repouso
     if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     this.wheels.length = 0;
     this.deaths = [];
@@ -406,6 +409,7 @@ export class Game {
       for (let j = i + 1; j < live.length; j++) collideCars(live[i], live[j], this.events);
     }
     this.items.update(dt, this);
+    this.hazards.update(this.time, this);
     this.updatePumps(dt);
 
     this.frameCamera();
@@ -453,6 +457,7 @@ export class Game {
       for (let j = i + 1; j < live.length; j++) collideCars(live[i], live[j], this.events);
     }
     this.items.update(dt, this);
+    this.hazards.update(this.time, this);
     this.frameCamera();
     this.sinceGo += dt;
     // sair da area da camera explode o carro (o lider nunca e cortado)

@@ -4,10 +4,10 @@ import { buildTerrain } from './terrain.js';
 // Rumo h: frente = (cos h, sin h); aumentar h = virar para a direita. Normal "direita" = (-tz, tx).
 
 // OFF1..OFF3 = fora de pista do SRB2Kart (forca 1-3: velocidade x0,5 / x0,33 / x0,25); ICE = gelo (so pistas de mapa)
-export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8 };
+export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8, SHALLOW: 9 }; // SHALLOW = agua rasa (mangue): freia um pouco e espirra
 // coeficiente de atrito por superficie (escala a aderencia dos pneus) e fator da velocidade de cruzeiro
-export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8];
-export const SURF_SPEED = [1, 0.98, 0.97, 1, 0.5, 0.34, 0.25, 1, 0.97];
+export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8, 0.72];
+export const SURF_SPEED = [1, 0.98, 0.97, 1, 0.5, 0.34, 0.25, 1, 0.97, 0.8];
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t;
@@ -301,13 +301,13 @@ export function buildTrack(def, spacing = 1) {
     },
     /** A pista tem trechos acima do chao (rampas, plateau, ponte)? */
     hasElev: ELEV.some((v) => v > 0.05),
-    wallStyle(i) { return BRIDGE[i] ? 'truss' : WALLS[WALL[i]]; },
+    wallStyle(i) { return BRIDGE[i] ? (def.bridgeWalls === false ? 'none' : 'truss') : WALLS[WALL[i]]; },
     /**
      * Muro solido neste ponto? Em pistas com `openLand`, so a ponte tem muro; em terra da para sair.
      * Nas `openZones` o lado aberto (d>=0 direita) nao tem muro.
      */
     hardWall(i, d = 0) {
-      if (def.openLand) return BRIDGE[i] === 1 || (SOLID[i] & (d >= 0 ? 2 : 1)) !== 0;
+      if (def.openLand) return (BRIDGE[i] === 1 && def.bridgeWalls !== false) || (SOLID[i] & (d >= 0 ? 2 : 1)) !== 0;
       const o = OPEN[i];
       if (!o) return true;
       return !(o & (d >= 0 ? 2 : 1));

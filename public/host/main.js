@@ -13,6 +13,7 @@ import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
+import water from '/sim/tracks/water.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -45,7 +46,7 @@ const TRACKS = [
   { id: 'test', icon: '🧪', name: 'Ponte do Rio (teste)', desc: 'Circuito de teste (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
   { id: 'mountain', icon: '⛰️', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
-  { icon: '🌊', name: 'Water Hill', desc: 'Em breve.', locked: true },
+  { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { icon: '🏜️', name: 'Death Mountain', desc: 'Em breve.', locked: true },
   { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras no fim de tarde (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
 ];
@@ -603,7 +604,7 @@ function handleEvents(events) {
       case 'propHit': {
         world?.hideScenery(e.kind, e.idx);
         const sp = Math.hypot(e.vx, e.vz) || 1, g0 = gnd(e.x, e.z);
-        const col = { cone: 0xff6a1a, sign: 0xd3221f, hydrant: 0xd8392b, busstop: 0x9bd8ff, hay: 0xd6b264 }[e.kind] ?? 0xcccccc;
+        const col = { cone: 0xff6a1a, sign: 0xd3221f, hydrant: 0xd8392b, busstop: 0x9bd8ff, hay: 0xd6b264, barrel: 0x2f6fb0, umbrella: 0xf25c54 }[e.kind] ?? 0xcccccc;
         for (let i = 0; i < (e.kind === 'busstop' ? 9 : 4); i++) debris.piece({ x: e.x + (Math.random() - 0.5), y: g0 + 0.6 + Math.random(), z: e.z + (Math.random() - 0.5), vx: (e.vx / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 5, vz: (e.vz / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, sx: 0.3 + Math.random() * 0.4, sy: 0.3 + Math.random() * 0.4, sz: 0.3 + Math.random() * 0.4, color: col, gy: g0 });
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
@@ -653,8 +654,15 @@ function handleEvents(events) {
       case 'bump': fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); vib(e.a, [30]); vib(e.b, [30]); break;
       case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
+      case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
+        audio.play(e.phase === 'warn' ? e.kind + 'Warn' : e.kind);
+        if (e.phase === 'active') cam.shake = Math.max(cam.shake, e.kind === 'wave' ? 0.8 : 1.6);
+        else if (e.kind !== 'wave') cam.shake = Math.max(cam.shake, 0.5);
+        break;
+      }
+      case 'hazardHit': fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
       case 'dead': {
-        const why = { fall: 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', stuck: 'ficou preso' }[e.cause] || 'explodiu';
+        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');
@@ -790,6 +798,7 @@ function tick(dt, now, runAi = true) {
         audio.play('wall', 0.4);
       }
     }
+    world?.hazards?.update(g, now / 1000); // aviso e evento dos perigos (onda, lava, pedras)
     audio.setCornfield(!!world?.farm?.occupied && !S.paused); // Farm Jump: musica de orgao no milharal
     ui.updateHud(g);
     let fovV = CAMERA.fov, hFrac = 1;

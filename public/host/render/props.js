@@ -93,6 +93,51 @@ function models() {
     part(cyl(0.45, 0.6, 2.4, 10), 0xd3d6dc, 0, 1.6),
     part(new THREE.SphereGeometry(0.7, 10, 8), 0x9bd8ff, 0, 3.0),
   ]);
+  // ---- orla (Water Hill)
+  {
+    const ribs = [];
+    for (let i = -6; i <= 6; i++) ribs.push(part(box(0.12, 2.4, 2.62), 0xd9d9d9, i * 0.47, 1.3)); // nervuras (cor vem da instancia)
+    m.container = merge([part(box(6.2, 2.6, 2.5), 0xffffff, 0, 1.3), ...ribs, part(box(0.1, 2.3, 2.3), 0x9a9a9a, 3.12, 1.3)]);
+  }
+  m.boat = merge([
+    part(box(5.6, 1.0, 2.2), 0xf3efe6, 0, 0.8),
+    part(new THREE.ConeGeometry(1.1, 1.8, 4).rotateZ(-Math.PI / 2).rotateX(Math.PI / 4).scale(1, 0.9, 1), 0xf3efe6, 3.6, 0.8),
+    part(box(5.7, 0.25, 2.3), 0x1f6fb2, 0, 0.42),
+    part(box(5.65, 0.16, 2.26), 0xd8392b, 0, 1.3),
+    part(box(1.6, 1.2, 1.5), 0xfafafa, -1.2, 1.9),
+    part(box(1.7, 0.12, 1.6), 0x1f6fb2, -1.2, 2.55),
+    part(cyl(0.06, 0.06, 2.4), 0x6b4a2b, 0.9, 2.4),
+    part(box(1.5, 0.08, 0.6), 0x7a5a38, 1.6, 1.32, 0.5),
+  ]);
+  m.hut = merge([
+    part(box(7.2, 0.5, 5.2), 0x8a6a48, 0, 0.9),
+    ...[[-3.3, -2.3], [3.3, -2.3], [-3.3, 2.3], [3.3, 2.3]].map(([x, z]) => part(cyl(0.18, 0.2, 1.4), 0x5e4630, x, 0.6, z)),
+    part(box(6.6, 3.0, 4.6), 0xffffff, 0, 2.6), // parede: cor por instancia
+    part(box(1.2, 1.9, 0.1), 0x7a5a38, 0, 2.1, 2.32),
+    part(box(1.3, 1.0, 0.1), 0xfff2c4, -2.2, 2.8, 2.32),
+    part(box(1.3, 1.0, 0.1), 0xfff2c4, 2.2, 2.8, 2.32),
+    part(new THREE.ConeGeometry(5.3, 2.6, 4).rotateY(Math.PI / 4).scale(1.05, 1, 0.76), 0xc9a464, 0, 5.4),
+  ]);
+  m.lifeguard = merge([
+    ...[[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]].map(([x, z]) => part(box(0.18, 3.0, 0.18), 0xf3f3f3, x, 1.5, z)),
+    part(box(2.4, 0.2, 2.4), 0xd8392b, 0, 3.05),
+    part(box(2.2, 1.4, 2.2), 0xf6f1e4, 0, 3.85),
+    part(box(1.6, 0.6, 0.1), 0x2a3d4f, 0, 4.0, 1.12),
+    part(new THREE.ConeGeometry(1.8, 0.9, 4).rotateY(Math.PI / 4), 0xd8392b, 0, 5.0),
+    part(cyl(0.04, 0.04, 2.2), 0x8d9199, 1.0, 5.6, 0),
+    part(box(0.9, 0.55, 0.04), 0xffd23a, 1.45, 6.4, 0),
+    part(box(0.2, 2.6, 0.9), 0xe8e2d0, 0, 1.4, 1.6).rotateX(-0.5),
+  ]);
+  m.barrel = merge([
+    part(cyl(0.6, 0.6, 1.25, 10), 0xffffff, 0, 0.63),
+    part(cyl(0.63, 0.63, 0.1, 10), 0x5a5f66, 0, 0.25),
+    part(cyl(0.63, 0.63, 0.1, 10), 0x5a5f66, 0, 1.0),
+  ]);
+  m.umbrella = merge([
+    part(cyl(0.05, 0.05, 2.6), 0xf1f1f1, 0, 1.3),
+    part(new THREE.ConeGeometry(1.7, 0.7, 8, 1, true), 0xffffff, 0, 2.55),
+    part(new THREE.SphereGeometry(0.1, 6, 4), 0xf1f1f1, 0, 2.95),
+  ]);
   m.busGlass = box(4.4, 2.5, 0.06).translate(0, 1.7, -0.95);
   m.lampHead = box(0.5, 0.12, 0.9).translate(0, 8.82, 3.0);
   return m;
@@ -132,7 +177,21 @@ export class PropsView {
         this.slot[p.idx] = { mesh: im, i, mtx };
       });
     };
-    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain']]) place(type, key, std);
+    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard']]) place(type, key, std);
+    // orla: conteineres, barris e guarda-sois com cor por instancia (conteiner com 2 de altura quando `h` = 2)
+    const tinted = { hut: [0x6ec6c9, 0xf2a7a0, 0xf7d774, 0x9fd8a4, 0xa9c4f5, 0xf5f1e6], container: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0x8e44ad, 0xd4ac0d], barrel: [0x2f6fb0, 0xc0392b, 0x2e8b57], umbrella: [0xf25c54, 0xffd23a, 0x3fa7d6, 0xffffff, 0x59cd90] };
+    for (const type of Object.keys(tinted)) {
+      place(type, type, std);
+      const im = this.meshes[type];
+      if (!im) continue;
+      const col = new THREE.Color();
+      (by[type] || []).forEach((p, i) => im.setColorAt(i, col.setHex(tinted[type][(p.idx * 7 + (p.h || 0)) % tinted[type].length])));
+      if (type === 'container') {
+        const up = (by.container || []).filter((p) => p.h === 2);
+        const top = mk('containerTop', G.container, std, up);
+        if (top) up.forEach((p, i) => { top.setMatrixAt(i, matrix(p.x, p.y + 2.6, p.z, p.yaw + (i % 2 ? 0.08 : -0.05))); top.setColorAt(i, col.setHex(tinted.container[(i * 5 + 2) % 6])); });
+      }
+    }
     // ponto de onibus: estrutura + vidro translucido
     {
       const items = by.busstop || [];

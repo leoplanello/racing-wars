@@ -30,6 +30,13 @@ export const PROPS = {
   farmhouse: { r: 5.5, top: 12, solid: true, immune: true, circles: [-4, 4] },
   tractor: { r: 1.9, top: 3.4, solid: true, immune: true, circles: [-1.2, 1.2] },
   hay: { r: 1.25, top: 1.9, knock: true, soft: 0.15 }, // fardo de feno redondo
+  // orla (Water Hill): modelos em public/host/render/props.js
+  container: { r: 1.5, top: 3, solid: true, immune: true, circles: [-1.7, 0, 1.7] }, // conteiner de 6 u (ao longo da pista)
+  boat: { r: 1.4, top: 2.2, solid: true, immune: true, circles: [-1.8, 0, 1.8] }, // barco de pesca na areia
+  hut: { r: 3.6, top: 7, solid: true, immune: true, circles: [-2.6, 2.6] }, // casa de pescador / quiosque
+  lifeguard: { r: 1.5, top: 5, solid: true, immune: true }, // torre do guarda-vidas
+  barrel: { r: 0.7, top: 1.3, knock: true, soft: 0.1 }, // barril (rola longe)
+  umbrella: { r: 0.45, top: 2.6, knock: true, soft: 0.03 }, // guarda-sol
 };
 /** Bomba de combustivel: raio da explosao que mata carros, alcance da reacao em cadeia, atraso e velocidade minima do toque. */
 export const PUMP = { radius: 9, chain: 7, fuse: 0.16, first: 0.04, minSpeed: 4 };

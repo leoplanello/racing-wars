@@ -260,7 +260,7 @@ export function buildDetails(track, { low = false } = {}) {
     const palette = [0xff4a4a, 0xffd23a, 0x3a9bff, 0x57d36a, 0xffffff, 0xff8a3a].map((h) => new THREE.Color(h));
     const strings = [];
     const H = 6.2, seg = Math.max(1, Math.round(6 / track.ds));
-    for (const run of bridgeRuns) {
+    for (const run of track.def.bridgeWalls === false ? [] : bridgeRuns) { // pier sem guarda-corpo: sem lampioes nem bandeirinhas
       if (run.length < seg * 3) continue;
       for (const sg of [-1, 1]) {
         let pi = 0;

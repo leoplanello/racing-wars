@@ -177,7 +177,15 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       flat(new THREE.ConeGeometry(3.2, 5.5, 7).translate(0, 10, 0), c2),
       flat(new THREE.ConeGeometry(2.1, 5, 7).translate(0, 13.5, 0), c3),
     ]);
-    const pineA = mkPine(0x23472c, 0x2a5333, 0x2f5c38), pineB = mkPine(0x31602f, 0x3a7137, 0x468443);
+    // orla (Water Hill): mata tropical de copas redondas no lugar dos pinheiros
+    const mkBroad = (c1, c2) => mergeGeometries([
+      flat(new THREE.CylinderGeometry(0.35, 0.55, 6, 6).translate(0, 3, 0), 0x6b4f35),
+      flat(new THREE.IcosahedronGeometry(3.6, 0).scale(1.2, 0.85, 1.2).translate(0, 7.5, 0), c1),
+      flat(new THREE.IcosahedronGeometry(2.6, 0).translate(1.8, 9, 0.6), c2),
+      flat(new THREE.IcosahedronGeometry(2.4, 0).translate(-1.6, 8.6, -1), c2),
+    ]);
+    const coastK = track.theme?.kind === 'coast';
+    const pineA = coastK ? mkBroad(0x2f7a3a, 0x3c8f45) : mkPine(0x23472c, 0x2a5333, 0x2f5c38), pineB = coastK ? mkBroad(0x4a9440, 0x5aa64c) : mkPine(0x31602f, 0x3a7137, 0x468443);
     // pinheiros em manchas (bosques), nos taludes e planicies sem chegar perto da pista
     const sand = (x, z) => track.nearSurface(x, z, 8, 120);
     const want = track.theme?.kind === 'farm' ? 0 : low ? 700 : 2400, listA = [], listB = []; // fazenda: arvores so as do cenario

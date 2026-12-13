@@ -16,6 +16,7 @@ import * as SNOW from './snow.js';
 import { PROPS } from '/sim/scenery.js';
 import { buildFarm, gravelTexture } from './farm.js';
 import { buildLivingWorld } from './critters.js';
+import { buildHazardsView } from './hazards.js';
 
 const RIVER_HALF = 34; // meia-largura do rio em volta da ponte
 const WATER_Y = -1.1;
@@ -74,7 +75,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const theme = track.theme || {};
   const city = theme.kind === 'city';
   const snow = theme.kind === 'snow'; // Geleira: relevo de montanha com neve e gelo (snow.js)
-  const mountain = theme.kind === 'mountain' || snow;
+  const coast = theme.kind === 'coast'; // Water Hill: orla com mar, praias e penhasco
+  const mountain = theme.kind === 'mountain' || snow || coast;
   const useTerrain = !!track.terrain;
   let maxHW = 0;
   for (let i = 0; i < N; i++) maxHW = Math.max(maxHW, HWa[i]);
@@ -101,7 +103,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const skirtDirt = new THREE.MeshStandardMaterial({ map: TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide });
   for (const k of ['wood', 'asphalt', 'dirt', 'cobble', 'sand', 'logs']) M[k].side = THREE.DoubleSide;
   if (snow) Object.assign(M, SNOW.snowRoadMaterials()); // neve compactada e gelo liso
-  if (theme.kind === 'farm') M.steel = M.logs; // fazenda: ponte (treliça, pilares) toda de madeira
+  if (theme.kind === 'farm' || coast) M.steel = M.logs; // fazenda e pier da orla: ponte toda de madeira
 
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
@@ -559,7 +561,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
           const x1 = X[k1] + NX[k1] * o1, z1 = Z[k1] + NZ[k1] * o1, y1 = ELEV[k1];
           const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz) || 1;
           const yaw = Math.atan2(dz, dx);
-          if (isBridge) {
+          if (isBridge && track.def.bridgeWalls !== false) { // pier da orla: sem guarda-corpo
             posts.push(matrix(x0, y0 + H / 2, z0, yaw, 0.9, H, 0.9));
             rails.push(matrix((x0 + x1) / 2, y0 + H, (z0 + z1) / 2, yaw, len, 0.85, 0.85));
             rails.push(matrix((x0 + x1) / 2, y0 + 0.5, (z0 + z1) / 2, yaw, len, 0.9, 0.9));
@@ -677,7 +679,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     for (let i = 0; i < (low ? 8 : 16); i++) {
       const a = (i / (low ? 8 : 16)) * Math.PI * 2 + rng() * 0.3, r = Math.max(520, span + (mountain ? 200 : 300)) + rng() * 140;
       const h = mountain ? 180 + rng() * 170 : theme.kind === 'farm' ? 28 + rng() * 26 : 90 + rng() * 120, w = mountain ? 130 + rng() * 90 : theme.kind === 'farm' ? 240 + rng() * 140 : 110 + rng() * 80;
-      peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, h, w]);
+      if (coast && Math.sin(a) > -0.2) continue; // orla: morros so do lado de terra (o mar fica ao sul)
+      peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, coast ? h * 0.42 : h, w]);
     }
     const mg = mergeGeometries(peaks.map(([x, z, h, w], i) => {
       // cone fechado e soldado: deslocamento so por coordenadas (nunca por indice k), zerado no pico -> sem fendas nem pontas rasgadas
@@ -698,6 +701,16 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       }
       g.translate(x, h / 2 - 18, z);
       g.computeVertexNormals();
+      if (coast) { // morros verdes de mata atlantica com topo rochoso
+        const baseHex = [0x4f7f4a, 0x5d8c50, 0x466f44][i % 3];
+        const c = colored(g, baseHex), cp = c.getAttribute('position'), cc = c.getAttribute('color');
+        const cBase = new THREE.Color(baseHex), cTop = new THREE.Color(0x8a8f84);
+        for (let k = 0; k < cp.count; k++) {
+          const t = Math.max(0, Math.min(1, (cp.getY(k) + 18 - h * 0.7) / (h * 0.25)));
+          if (t > 0) { const m = cBase.clone().lerp(cTop, t * 0.7); cc.setXYZ(k, m.r, m.g, m.b); }
+        }
+        return c;
+      }
       if (mountain) {
         // rocha cinza-azulada com capa de neve natural (linha ondulada)
         const baseHex = [0x6f7684, 0x5f6675, 0x7a8190][i % 3];
@@ -748,6 +761,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const details = fast || city ? null : buildDetails(track, { low });
   if (details) group.add(details.group);
   const living = fast ? null : buildLivingWorld(track, group, { low });
+  const hazardsView = fast ? null : buildHazardsView(track, group); // onda/lava/pedras com aviso (render/hazards.js)
 
   const bkGrid = new Map();
   for (const bk of breakables) {
@@ -782,6 +796,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     },
     /** Arvore/pedra destruida por um poder: some do cenario. */
     props: propsView,
+    hazards: hazardsView,
     farm: farmView, // Farm Jump: `farm.occupied` = algum carro no milharal (musica)
     /** Bomba de combustivel explodiu: troca pelo modelo queimado. */
     burnPump(idx) { propsView?.burn(idx); },
@@ -894,7 +909,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     }
     return out;
   };
-  const mtn = track.theme?.kind === 'mountain' || track.theme?.kind === 'snow';
+  const mtn = track.theme?.kind === 'mountain' || track.theme?.kind === 'snow' || track.theme?.kind === 'coast';
   const gy = (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0); // altura do chao (montanhas)
   const f = low ? 0.4 : 1;
   const tint = new THREE.Color();

@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { sunflowerHeadTexture, cowGeometry } from './farm.js';
 import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
+import { buildCoastSetPieces } from './coast.js';
 
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -132,10 +133,47 @@ function rowFlowerGeo() {
   ]);
 }
 
+// ---- orla (Water Hill)
+function crabGeo() {
+  const parts = [colored(new THREE.SphereGeometry(0.42, 8, 6).scale(1.3, 0.55, 1), 0xe0531f)];
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) parts.push(colored(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 4).rotateX(s * 1.0).translate(-0.25 + k * 0.25, 0.08, s * 0.5), 0xc8441a));
+    parts.push(colored(new THREE.SphereGeometry(0.17, 6, 4).scale(1.4, 0.8, 1).translate(0.55, 0.12, s * 0.32), 0xf0682c));
+    parts.push(colored(new THREE.SphereGeometry(0.06, 5, 4).translate(0.36, 0.32, s * 0.12), 0x111111));
+  }
+  return mergeGeometries(parts).translate(0, 0.2, 0);
+}
+function turtleGeo() {
+  return mergeGeometries([
+    colored(new THREE.SphereGeometry(0.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.25, 0.65, 1), 0x5d6b2f),
+    colored(new THREE.SphereGeometry(0.28, 8, 6).translate(1.25, 0.2, 0), 0x8a9a52),
+    ...[[0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]].map(([x, z]) => colored(new THREE.SphereGeometry(0.22, 6, 4).scale(1.6, 0.4, 1).translate(x, 0.06, z), 0x8a9a52)),
+  ]);
+}
+function standingGullGeo() {
+  return mergeGeometries([
+    colored(new THREE.SphereGeometry(0.38, 8, 6).scale(1.5, 0.9, 0.85).translate(0, 0.75, 0), 0xfafafa),
+    colored(new THREE.BoxGeometry(0.9, 0.12, 0.5).translate(-0.2, 0.85, 0.32), 0x90a4ae),
+    colored(new THREE.BoxGeometry(0.9, 0.12, 0.5).translate(-0.2, 0.85, -0.32), 0x90a4ae),
+    colored(new THREE.SphereGeometry(0.22, 7, 5).translate(0.55, 1.08, 0), 0xffffff),
+    colored(new THREE.ConeGeometry(0.06, 0.32, 5).rotateZ(-Math.PI / 2).translate(0.85, 1.06, 0), 0xffc107),
+    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 4).translate(0, 0.25, 0.1), 0xffa000),
+    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 4).translate(0, 0.25, -0.1), 0xffa000),
+  ]);
+}
+function castleGeo() {
+  const sand = 0xe2c58f, dark = 0xcfae73;
+  const parts = [colored(new THREE.BoxGeometry(2.6, 0.9, 2.6).translate(0, 0.45, 0), dark)];
+  for (const [x, z] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) parts.push(colored(new THREE.CylinderGeometry(0.42, 0.5, 1.7, 8).translate(x, 0.85, z), sand), colored(new THREE.ConeGeometry(0.5, 0.6, 8).translate(x, 2.0, z), dark));
+  parts.push(colored(new THREE.CylinderGeometry(0.65, 0.8, 2.3, 8).translate(0, 1.6, 0), sand), colored(new THREE.ConeGeometry(0.75, 0.9, 8).translate(0, 3.2, 0), dark));
+  parts.push(colored(new THREE.BoxGeometry(0.04, 0.5, 0.35).translate(0, 3.9, 0.2), 0xe53935), colored(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 3).translate(0, 3.9, 0), 0x6d4c41));
+  return mergeGeometries(parts);
+}
+
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
-  if (kind !== 'snow' && kind !== 'farm') return null;
-  const rng = makeRng(kind === 'snow' ? 7711 : 8822);
+  if (kind !== 'snow' && kind !== 'farm' && kind !== 'coast') return null;
+  const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : 8822);
   const group = new THREE.Group();
   parent.add(group);
 
@@ -399,6 +437,32 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
 
     buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low });
+  }
+
+  // ==================================================================== WATER HILL
+  if (kind === 'coast') {
+    const scatter = (zones, def, spread, fn) => {
+      const out = [];
+      for (const z of zones || []) {
+        const n = Math.round((low ? 0.55 : 1) * (z.count || def));
+        for (let k = 0; k < n; k++) {
+          const f = z.from + rng() * (z.to - z.from);
+          const i = ((Math.floor(f * N) % N) + N) % N;
+          const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + spread));
+          if (p.y >= -0.4 && !(T && T.waterAt(p.x, p.z))) out.push(fn(p));
+        }
+      }
+      return out;
+    };
+    // caranguejos andando de lado pela areia (correm em circulos curtos)
+    registerSpecies(crabGeo(), smoothMat, scatter(liv.crabs, 20, 4, (p) => mkRag({ x: p.x, z: p.z, scale: 1.1 + rng() * 0.6, walkR: 2.2 })));
+    // tartarugas devagar a caminho do mar
+    registerSpecies(turtleGeo(), smoothMat, scatter(liv.turtles, 8, 2, (p) => { const r = mkRag({ x: p.x, z: p.z, scale: 1.1 + rng() * 0.4, walkR: 1.2, heavy: true }); r.walkSp = 0.12 + rng() * 0.1; return r; }));
+    // gaivotas pousadas na areia (voam longe quando atropeladas)
+    registerSpecies(standingGullGeo(), smoothMat, scatter(liv.gulls, 12, 6, (p) => mkRag({ x: p.x, z: p.z, scale: 1 + rng() * 0.3, walkR: 1.6 })));
+    // castelos de areia (desmancham voando)
+    registerSpecies(castleGeo(), flatMat, scatter(liv.castles, 8, -4, (p) => mkRag({ x: p.x, z: p.z, scale: 0.9 + rng() * 0.5, walkR: 0 })));
+    buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
   let prevT = 0;

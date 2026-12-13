@@ -55,10 +55,11 @@ export class UI {
     this.loaderEl.hidden = !on;
   }
 
-  /** Liga/desliga o video teaser persistente no fundo (continua tocando do splash para o lobby sem reiniciar). */
+  /** Liga/desliga o video teaser persistente no fundo (continua tocando nos menus e retoma sem travar ao sair da corrida). */
   setTeaser(show, { captions = false } = {}) {
     const wrap = this.teaserWrap, v = this.teaserVid;
     if (!wrap || !v) return;
+    clearTimeout(this._teaserWatch);
     if (!show) {
       wrap.hidden = true;
       if (this.teaserCap) this.teaserCap.classList.remove('on');
@@ -88,7 +89,21 @@ export class UI {
       v.addEventListener('loadeddata', tryPlay);
       ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, tryPlay, { passive: true }));
     }
-    if (v.paused) v.play().catch(() => {});
+    // ao voltar de uma partida, o decoder de video pausado/oculto pode travar no Chrome: garante retomada no proximo frame + vigia
+    const resume = () => {
+      if (wrap.hidden) return;
+      if (v.readyState < 2) v.load();
+      v.play().catch(() => {});
+      const t0 = v.currentTime;
+      this._teaserWatch = setTimeout(() => {
+        if (wrap.hidden) return;
+        if (v.paused || Math.abs(v.currentTime - t0) < 0.01) {
+          try { v.currentTime = (t0 + 0.05) % (v.duration || 28); } catch {}
+          v.play().catch(() => {});
+        }
+      }, 450);
+    };
+    requestAnimationFrame(resume);
   }
 
   clear() { this.setLoading(false); this.setTeaser(false); this.screen.innerHTML = ''; }

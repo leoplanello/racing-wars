@@ -116,7 +116,7 @@ const sunflowerStemTexture = () => once('sfStem', () => {
   return toTex(c);
 });
 
-const sunflowerHeadTexture = () => once('sfHead', () => {
+export const sunflowerHeadTexture = () => once('sfHead', () => {
   const [c, g] = canvas(128, 128);
   g.translate(64, 64);
   for (let i = 0; i < 22; i++) {
@@ -466,7 +466,7 @@ function scarecrowGeometry() {
   ]);
 }
 
-function cowGeometry(spots) {
+export function cowGeometry(spots) {
   const body = spots ? 0xf2f0ea : 0x8a5a36, patch = spots ? 0x222222 : 0x6a4026;
   return mergeGeometries([
     part(box(2.4, 1.1, 1.0), body, 0, 1.35, 0),
@@ -552,10 +552,14 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     if (rows.length) group.add(Object.assign(new THREE.Mesh(rowsGeometry(rows, gy, 14, 8), std({ map: sunflowerStemTexture(), alphaTest: 0.45 })), { castShadow: !low }));
     if (heads.length) {
       const hg = new THREE.CircleGeometry(0.9, 12);
-      // face olhando para o sol (oeste, -x) e um pouco para cima
-      hg.rotateY(-Math.PI / 2).rotateZ(-0.6);
+      // face olhando exatamente para a direcao do sol (theme.sun = [cor, int, sx, sy, sz])
+      const sn = track.theme?.sun || [0, 0, -95, 62, 55];
+      const sunYaw = Math.atan2(sn[4], sn[2]); // angulo no plano XZ apontando para o sol
+      const sunElev = Math.atan2(sn[3], Math.hypot(sn[2], sn[4]));
+      hg.rotateX(-sunElev * 0.65); // inclina levemente para cima, olhando o sol
+      hg.rotateY(Math.PI / 2 - sunYaw); // normal (+Z do CircleGeometry) aponta para (sx, sz)
       const im = new THREE.InstancedMesh(hg, std({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), heads.length);
-      heads.forEach(([x, y, z, s], i) => im.setMatrixAt(i, matrix(x, y, z, (rng() - 0.5) * 0.5, s)));
+      heads.forEach(([x, y, z, s], i) => im.setMatrixAt(i, matrix(x, y, z, (rng() - 0.5) * 0.14, s)));
       im.castShadow = !low;
       group.add(im);
     }

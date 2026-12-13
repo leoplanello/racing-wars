@@ -65,11 +65,11 @@ export default {
   ],
   boxGroups: [0.04, 0.11, 0.18, 0.25, 0.32, 0.44, 0.56, 0.68, 0.77, 0.86, 0.94],
   boxRows: [{ from: 0.645, to: 0.705, every: 60, side: 'R', inset: 4 }],
-  // vida do mapa (critters.js): pinguins com ragdoll, bonecos de neve, canion de seracs e acampamentos com fogueira
+  // vida do mapa (critters.js + setpieces.js): pinguins ragdoll, fontes termais com geiseres, estacao de esqui com teleferico e slalom, canion de arcos de gelo, chales e bolas de neve
   living: {
     penguins: [
       { from: 0.045, to: 0.14, count: 22, spread: 8 },
-      { from: 0.225, to: 0.29, count: 18, spread: 8 },
+      { from: 0.225, to: 0.29, count: 16, spread: 8 },
       { from: 0.915, to: 0.96, count: 14, spread: 6 },
     ],
     snowmen: [
@@ -77,9 +77,25 @@ export default {
       { from: 0.55, to: 0.63, count: 5 },
     ],
     iceCanyon: [{ from: 0.345, to: 0.382 }],
+    hotSprings: [
+      { at: 0.235, lat: -28, r: 12, geyser: true },
+      { at: 0.26, lat: 29, r: 13, geyser: true },
+      { at: 0.285, lat: -26, r: 10, geyser: false },
+    ],
+    skiLift: { at: 0.59 },
+    chalets: [
+      { at: 0.565, lat: -27 },
+      { at: 0.605, lat: 28 },
+      { at: 0.625, lat: -26 },
+    ],
+    slalom: [{ from: 0.555, to: 0.63, count: 10 }],
+    snowballs: [
+      { at: 0.75, lat: -36 },
+      { at: 0.81, lat: 34 },
+      { at: 0.86, lat: -34 },
+    ],
     camps: [
       { at: 0.08, lat: -26 },
-      { at: 0.585, lat: 24 },
       { at: 0.93, lat: 26 },
     ],
   },

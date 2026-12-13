@@ -7,7 +7,7 @@ export function createScene(canvas, quality = 'high') {
   const debug = qs.has('debug');
   const capture = qs.has('capture');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: debug });
-  const maxDpr = quality === 'low' ? 1 : 2;
+  const maxDpr = quality === 'low' ? 1 : capture ? 2 : 1.5;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;

@@ -1,9 +1,11 @@
-// Criaturas com fisica ragdoll (pinguins na Geleira, galinhas na Fazenda), bonecos de neve/espantalhos quebraveis,
-// campos atravessaveis de girassois/flores, e eventos vivos durante a corrida (trator andando, passaros levantando voo,
-// pinguins deslizando de barriga, fogueiras, fumaca de chamine e balizas guiando os trechos sem estrada).
+// Criaturas e props com fisica ragdoll 100% instanciados (1 draw call por especie) + grade espacial O(1)
+// para alto FPS constante, alem de plantacoes atravessaveis (girassois voltados para o sol, trigo dourado
+// sem cerca e plantacao de flores enfileiradas). Set-pieces ficam em setpieces.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
+import { sunflowerHeadTexture, cowGeometry } from './farm.js';
+import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
 
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -16,93 +18,120 @@ function colored(geo, hex) {
 
 const smoothMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
 const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: true });
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
+const CELL = 16;
+const cellKey = (cx, cz) => (cx * 73856093) ^ (cz * 19349663);
 
-/** Pinguim rechonchudo com olhos brilhantes e bico laranja (eixo +X = frente). */
 function penguinGeo() {
   return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.38, 10, 7).scale(0.9, 1.45, 0.88).translate(0, 0.56, 0), 0x1b2230),
-    colored(new THREE.SphereGeometry(0.32, 9, 7).scale(0.68, 1.25, 0.74).translate(0.14, 0.52, 0), 0xf6f9fc),
-    colored(new THREE.SphereGeometry(0.25, 10, 7).translate(0.03, 1.14, 0), 0x1b2230),
+    colored(new THREE.SphereGeometry(0.38, 9, 6).scale(0.9, 1.45, 0.88).translate(0, 0.56, 0), 0x1b2230),
+    colored(new THREE.SphereGeometry(0.32, 8, 6).scale(0.68, 1.25, 0.74).translate(0.14, 0.52, 0), 0xf6f9fc),
+    colored(new THREE.SphereGeometry(0.25, 9, 6).translate(0.03, 1.14, 0), 0x1b2230),
     colored(new THREE.ConeGeometry(0.075, 0.26, 5).rotateZ(-Math.PI / 2).translate(0.3, 1.12, 0), 0xf49222),
-    colored(new THREE.SphereGeometry(0.035, 6, 4).translate(0.2, 1.2, 0.13), 0xffffff),
-    colored(new THREE.SphereGeometry(0.035, 6, 4).translate(0.2, 1.2, -0.13), 0xffffff),
+    colored(new THREE.SphereGeometry(0.035, 5, 4).translate(0.2, 1.2, 0.13), 0xffffff),
+    colored(new THREE.SphereGeometry(0.035, 5, 4).translate(0.2, 1.2, -0.13), 0xffffff),
     colored(new THREE.SphereGeometry(0.018, 5, 4).translate(0.225, 1.2, 0.148), 0x0d0f14),
     colored(new THREE.SphereGeometry(0.018, 5, 4).translate(0.225, 1.2, -0.148), 0x0d0f14),
-    colored(new THREE.SphereGeometry(0.12, 6, 5).scale(0.55, 2.2, 0.28).rotateX(0.28).translate(0, 0.62, 0.35), 0x1b2230),
-    colored(new THREE.SphereGeometry(0.12, 6, 5).scale(0.55, 2.2, 0.28).rotateX(-0.28).translate(0, 0.62, -0.35), 0x1b2230),
+    colored(new THREE.SphereGeometry(0.12, 6, 4).scale(0.55, 2.2, 0.28).rotateX(0.28).translate(0, 0.62, 0.35), 0x1b2230),
+    colored(new THREE.SphereGeometry(0.12, 6, 4).scale(0.55, 2.2, 0.28).rotateX(-0.28).translate(0, 0.62, -0.35), 0x1b2230),
     colored(new THREE.BoxGeometry(0.26, 0.06, 0.15).translate(0.08, 0.03, 0.13), 0xf49222),
     colored(new THREE.BoxGeometry(0.26, 0.06, 0.15).translate(0.08, 0.03, -0.13), 0xf49222),
   ]);
 }
 
-/** Galinha simpatica (branca ou marrom) com crista vermelha. */
 function chickenGeo(brown = false) {
-  const body = brown ? 0xb87644 : 0xf7f4ea;
-  const wing = brown ? 0x93592e : 0xe5dfd0;
+  const body = brown ? 0xb87644 : 0xf7f4ea, wing = brown ? 0x93592e : 0xe5dfd0;
   return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.3, 9, 6).scale(1.25, 0.9, 0.92).translate(0, 0.42, 0), body),
-    colored(new THREE.SphereGeometry(0.16, 8, 6).translate(0.3, 0.72, 0), body),
-    colored(new THREE.SphereGeometry(0.14, 7, 5).scale(1.25, 0.6, 0.32).translate(-0.02, 0.44, 0.26), wing),
-    colored(new THREE.SphereGeometry(0.14, 7, 5).scale(1.25, 0.6, 0.32).translate(-0.02, 0.44, -0.26), wing),
+    colored(new THREE.SphereGeometry(0.3, 8, 5).scale(1.25, 0.9, 0.92).translate(0, 0.42, 0), body),
+    colored(new THREE.SphereGeometry(0.16, 7, 5).translate(0.3, 0.72, 0), body),
+    colored(new THREE.SphereGeometry(0.14, 6, 4).scale(1.25, 0.6, 0.32).translate(-0.02, 0.44, 0.26), wing),
+    colored(new THREE.SphereGeometry(0.14, 6, 4).scale(1.25, 0.6, 0.32).translate(-0.02, 0.44, -0.26), wing),
     colored(new THREE.ConeGeometry(0.14, 0.3, 5).rotateZ(Math.PI * 0.32).translate(-0.36, 0.56, 0), wing),
-    // crista vermelha e bico amarelo
-    colored(new THREE.SphereGeometry(0.07, 6, 4).scale(1.4, 1.1, 0.45).translate(0.28, 0.9, 0), 0xe62e2e),
+    colored(new THREE.SphereGeometry(0.07, 5, 4).scale(1.4, 1.1, 0.45).translate(0.28, 0.9, 0), 0xe62e2e),
     colored(new THREE.ConeGeometry(0.055, 0.16, 4).rotateZ(-Math.PI / 2).translate(0.48, 0.7, 0), 0xf5b324),
-    colored(new THREE.SphereGeometry(0.024, 5, 4).translate(0.38, 0.76, 0.12), 0x111111),
-    colored(new THREE.SphereGeometry(0.024, 5, 4).translate(0.38, 0.76, -0.12), 0x111111),
     colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, 0.09), 0xf0a020),
     colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, -0.09), 0xf0a020),
   ]);
 }
 
-/** Boneco de neve quebravel (voa em ragdoll se bater). */
-function snowmanGeo() {
+/** Porco rosa rechonchudo com focinho, orelhas e rabinho enrolado (eixo +X = frente). */
+function pigGeo() {
+  const pink = 0xf4a4b4, snout = 0xe87f96, hoof = 0x4a3438;
   return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.7, 9, 7).translate(0, 0.65, 0), 0xf5f8fc),
-    colored(new THREE.SphereGeometry(0.5, 9, 7).translate(0, 1.55, 0), 0xf5f8fc),
-    colored(new THREE.SphereGeometry(0.35, 9, 7).translate(0, 2.25, 0), 0xf5f8fc),
-    colored(new THREE.CylinderGeometry(0.52, 0.52, 0.16, 10).translate(0, 1.9, 0), 0xd83232), // cachecol
-    colored(new THREE.ConeGeometry(0.07, 0.38, 5).rotateZ(-Math.PI / 2).translate(0.45, 2.24, 0), 0xf57c20), // cenoura
-    colored(new THREE.CylinderGeometry(0.26, 0.28, 0.42, 8).translate(0, 2.7, 0), 0x22252e), // cartola
-    colored(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8).translate(0, 2.52, 0), 0x22252e),
+    colored(new THREE.SphereGeometry(0.58, 9, 6).scale(1.38, 0.92, 0.92).translate(0, 0.72, 0), pink),
+    colored(new THREE.SphereGeometry(0.34, 8, 6).translate(0.75, 0.84, 0), pink),
+    colored(new THREE.CylinderGeometry(0.14, 0.16, 0.18, 7).rotateZ(Math.PI / 2).translate(1.08, 0.78, 0), snout),
+    colored(new THREE.BoxGeometry(0.12, 0.2, 0.18).rotateX(0.35).translate(0.68, 1.15, 0.22), snout),
+    colored(new THREE.BoxGeometry(0.12, 0.2, 0.18).rotateX(-0.35).translate(0.68, 1.15, -0.22), snout),
+    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.95, 0.94, 0.18), 0x161418),
+    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.95, 0.94, -0.18), 0x161418),
+    colored(new THREE.TorusGeometry(0.11, 0.03, 5, 8).translate(-0.82, 0.82, 0), snout),
+    ...[[0.4, 0.26], [0.4, -0.26], [-0.4, 0.26], [-0.4, -0.26]].map(([x, z]) => colored(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 5).translate(x, 0.21, z), hoof)),
   ]);
 }
 
-/** Espantalho quebravel para as lavouras da fazenda. */
+function snowmanGeo() {
+  return mergeGeometries([
+    colored(new THREE.SphereGeometry(0.7, 8, 6).translate(0, 0.65, 0), 0xf5f8fc),
+    colored(new THREE.SphereGeometry(0.5, 8, 6).translate(0, 1.55, 0), 0xf5f8fc),
+    colored(new THREE.SphereGeometry(0.35, 8, 6).translate(0, 2.25, 0), 0xf5f8fc),
+    colored(new THREE.CylinderGeometry(0.52, 0.52, 0.16, 8).translate(0, 1.9, 0), 0xd83232),
+    colored(new THREE.ConeGeometry(0.07, 0.38, 5).rotateZ(-Math.PI / 2).translate(0.45, 2.24, 0), 0xf57c20),
+    colored(new THREE.CylinderGeometry(0.26, 0.28, 0.42, 7).translate(0, 2.7, 0), 0x22252e),
+    colored(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 7).translate(0, 2.52, 0), 0x22252e),
+  ]);
+}
+
+function slalomGateGeo(blue = false) {
+  const c = blue ? 0x2482f0 : 0xe8382c;
+  return mergeGeometries([
+    colored(new THREE.CylinderGeometry(0.07, 0.09, 2.8, 5).translate(0, 1.4, 0), c),
+    colored(new THREE.BoxGeometry(0.08, 0.9, 1.2).translate(0, 2.25, 0.6), c),
+  ]);
+}
+
 function scarecrowGeo() {
   return mergeGeometries([
     colored(new THREE.CylinderGeometry(0.07, 0.09, 2.8, 5).translate(0, 1.4, 0), 0x6b4728),
     colored(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 5).rotateX(Math.PI / 2).translate(0, 1.95, 0), 0x6b4728),
-    colored(new THREE.BoxGeometry(0.55, 0.95, 0.85).translate(0, 1.85, 0), 0xc84b31), // camisa
-    colored(new THREE.SphereGeometry(0.28, 8, 6).translate(0, 2.55, 0), 0xe6c88a), // cabeca de palha
-    colored(new THREE.ConeGeometry(0.52, 0.42, 8).translate(0, 2.9, 0), 0x8f6232), // chapeu
-    colored(new THREE.CylinderGeometry(0.68, 0.68, 0.06, 8).translate(0, 2.72, 0), 0x8f6232),
+    colored(new THREE.BoxGeometry(0.55, 0.95, 0.85).translate(0, 1.85, 0), 0xc84b31),
+    colored(new THREE.SphereGeometry(0.28, 7, 5).translate(0, 2.55, 0), 0xe6c88a),
+    colored(new THREE.ConeGeometry(0.52, 0.42, 7).translate(0, 2.9, 0), 0x8f6232),
+    colored(new THREE.CylinderGeometry(0.68, 0.68, 0.06, 7).translate(0, 2.72, 0), 0x8f6232),
   ]);
 }
 
-/** Girassol atravessavel (tomba quando um carro passa por cima). */
-function sunflowerPlantGeo() {
+/** Caule do girassol atravessavel (cabeca usa a mesma textura de farm.js, apontada para o sol!). */
+function sunflowerStemGeo() {
   return mergeGeometries([
-    colored(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 5).translate(0, 1.3, 0), 0x4f7f26),
-    colored(new THREE.SphereGeometry(0.24, 5, 4).scale(1.6, 0.3, 0.8).translate(0.28, 1.2, 0), 0x5c8f2c),
-    colored(new THREE.SphereGeometry(0.24, 5, 4).scale(1.6, 0.3, 0.8).translate(-0.28, 1.7, 0), 0x5c8f2c),
-    colored(new THREE.CylinderGeometry(0.5, 0.5, 0.14, 9).rotateZ(Math.PI / 2).translate(0.08, 2.6, 0), 0xffcf24),
-    colored(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 8).rotateZ(Math.PI / 2).translate(0.11, 2.6, 0), 0x4a2c12),
+    colored(new THREE.CylinderGeometry(0.06, 0.08, 2.35, 5).translate(0, 1.18, 0), 0x4f7f26),
+    colored(new THREE.SphereGeometry(0.24, 5, 4).scale(1.6, 0.3, 0.8).translate(0.28, 1.1, 0), 0x5c8f2c),
+    colored(new THREE.SphereGeometry(0.24, 5, 4).scale(1.6, 0.3, 0.8).translate(-0.28, 1.6, 0), 0x5c8f2c),
   ]);
 }
 
-/** Flor silvestre colorida (campo de flores atravessavel na fazenda). */
-function wildflowerGeo() {
+/** Tufo de trigo dourado alto (atravessavel, sem cerca). */
+function wheatClumpGeo() {
+  const parts = [];
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * 6.28, r = 0.25 + (k % 2) * 0.14;
+    const ox = Math.cos(a) * r, oz = Math.sin(a) * r;
+    parts.push(
+      colored(new THREE.CylinderGeometry(0.03, 0.04, 1.9, 4).rotateZ((k - 2) * 0.04).translate(ox, 0.95, oz), 0xc9a040),
+      colored(new THREE.SphereGeometry(0.11, 5, 4).scale(0.6, 2.6, 0.6).translate(ox, 1.95, oz), 0xe6c66b),
+    );
+  }
+  return mergeGeometries(parts);
+}
+
+/** Flor plantada em fileira (cor aplicada por instancia via setColorAt). */
+function rowFlowerGeo() {
   return mergeGeometries([
-    colored(new THREE.CylinderGeometry(0.04, 0.05, 1.1, 4).translate(0, 0.55, 0), 0x4b8732),
-    colored(new THREE.SphereGeometry(0.32, 6, 5).scale(1.1, 0.55, 1.1).translate(0, 1.15, 0), 0xffffff),
+    colored(new THREE.CylinderGeometry(0.045, 0.055, 0.95, 4).translate(0, 0.48, 0), 0x44802d),
+    colored(new THREE.SphereGeometry(0.32, 6, 5).scale(1.1, 0.6, 1.1).translate(0, 1.0, 0), 0xffffff),
   ]);
 }
 
-/**
- * Constroi todas as criaturas com ragdoll, campos atravessaveis de flores/girassois,
- * balizas dos trechos sem pista e eventos vivos do mapa (Geleira e Farm Jump).
- */
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
   if (kind !== 'snow' && kind !== 'farm') return null;
@@ -112,299 +141,264 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
 
   const T = track.terrain;
   const gy = (x, z) => (T ? T.heightAt(x, z) : 0);
-  const { N, X, Z, TX, TZ, NX, NZ, HW, ELEV, UNMARKED } = track;
+  const { N, X, Z, TX, TZ, NX, NZ, HW, ELEV } = track;
   const atFrac = (f, lat = 0) => {
     const i = ((Math.floor(f * N) % N) + N) % N;
     const x = X[i] + NX[i] * lat, z = Z[i] + NZ[i] * lat;
     return { i, x, z, y: Math.max(ELEV[i], gy(x, z)), yaw: Math.atan2(TZ[i], TX[i]) };
   };
 
-  // ---- 1. CRIATURAS E PROPS COM FISICA RAGDOLL (pinguins, galinhas, bonecos de neve, espantalhos)
-  const ragdolls = []; // { mesh, kind, homeX, homeZ, x, y, z, vx, vy, vz, rx, ry, rz, wx, wy, wz, state:'idle'|'fly'|'down', t, ph, yaw, walkR, walkSp, belly }
-  const addRagdoll = (geo, mat, { x, z, kind: k, scale = 1, belly = false, walkR = 3.5 }) => {
-    const mesh = new THREE.Mesh(geo, mat);
-    const y = gy(x, z);
-    mesh.position.set(x, y, z);
-    mesh.scale.setScalar(scale);
-    mesh.castShadow = !low;
-    group.add(mesh);
-    ragdolls.push({
-      mesh, kind: k, homeX: x, homeZ: z, x, y, z,
-      vx: 0, vy: 0, vz: 0, rx: 0, ry: rng() * 6.28, rz: 0, wx: 0, wy: 0, wz: 0,
-      state: 'idle', t: 0, ph: rng() * 6.28, yaw: rng() * 6.28,
-      walkR, walkSp: 0.6 + rng() * 0.9, belly,
+  // ---- 1. POOL INSTANCIADO DE CRIATURAS / RAGDOLLS (1 InstancedMesh por tipo!)
+  const species = []; // { im, list, dirty }
+  const ragGrid = new Map(); // cellKey -> array of ragdoll items
+  const allRagdolls = [];
+  const registerSpecies = (geo, mat, items) => {
+    if (!items.length) return;
+    const im = new THREE.InstancedMesh(geo, mat, items.length);
+    im.frustumCulled = false;
+    im.castShadow = !low && items.length <= 35;
+    group.add(im);
+    const sp = { im, list: items, dirty: true };
+    items.forEach((r, idx) => {
+      r.sp = sp; r.idx = idx;
+      allRagdolls.push(r);
+      const ck = cellKey(Math.floor(r.homeX / CELL), Math.floor(r.homeZ / CELL));
+      let arr = ragGrid.get(ck);
+      if (!arr) ragGrid.set(ck, (arr = []));
+      arr.push(r);
+      E.set(0, r.ry, 0); Q.setFromEuler(E);
+      im.setMatrixAt(idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
     });
+    im.instanceMatrix.needsUpdate = true;
+    species.push(sp);
+  };
+  const mkRag = ({ x, z, scale = 1, belly = false, walkR = 3.5, heavy = false }) => ({
+    homeX: x, homeZ: z, x, y: gy(x, z), z, s: scale,
+    vx: 0, vy: 0, vz: 0, rx: 0, ry: rng() * 6.28, rz: 0, wx: 0, wy: 0, wz: 0,
+    state: 'idle', t: 0, ph: rng() * 6.28, yaw: rng() * 6.28,
+    walkR, walkSp: 0.55 + rng() * 0.85, belly, heavy,
+  });
+
+  // ---- 2. PLANTACOES ATRAVESSAVEIS COM GRADE ESPACIAL O(1)
+  const floraGrid = new Map();
+  const floraMeshes = [];
+  const activeFalling = []; // so anima o que esta caindo agora!
+  const addFloraInstance = (im, im2, idx, x, y, z, yaw, s, sunYaw = null) => {
+    const item = { im, im2, idx, x, y, z, yaw, s, sunYaw, down: false, ang: 0, dirX: 1, dirZ: 0 };
+    const ck = cellKey(Math.floor(x / CELL), Math.floor(z / CELL));
+    let arr = floraGrid.get(ck);
+    if (!arr) floraGrid.set(ck, (arr = []));
+    arr.push(item);
   };
 
-  // ---- 2. CAMPOS ATRAVESSAVEIS DE GIRASSOIS E FLORES (tombam ao toque dos carros)
-  const flora = []; // { mesh, im, idx, x, y, z, yaw, s, down, ang, vAng, dirX, dirZ }
-  const floraMeshes = [];
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();
-
-  // ---- 3. ANIMACOES VIVAS (trator, passaros levantando voo, fumaca, fogueiras, balizas)
   const anims = [];
+  const liv = track.def.living || {};
 
+  // ==================================================================== GELEIRA
   if (kind === 'snow') {
-    const pGeo = penguinGeo();
-    const sGeo = snowmanGeo();
-
-    // colonia de pinguins (trechos definidos em def.living.penguins ou nos trechos sem pista)
-    for (const z of track.def.living?.penguins || []) {
+    const pens = [];
+    for (const z of liv.penguins || []) {
       const n = Math.round((low ? 0.55 : 1) * (z.count || 24));
       for (let k = 0; k < n; k++) {
         const f = z.from + rng() * (z.to - z.from);
         const i = ((Math.floor(f * N) % N) + N) % N;
-        const hw = HW[i];
-        const lat = (rng() - 0.5) * 2 * (hw + (z.spread ?? 6));
-        const p = atFrac(f, lat);
+        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + (z.spread ?? 6)));
         if (p.y < -0.6) continue;
-        addRagdoll(pGeo, smoothMat, { x: p.x, z: p.z, kind: 'penguin', scale: 0.95 + rng() * 0.32, belly: rng() < 0.22, walkR: 3.5 });
+        pens.push(mkRag({ x: p.x, z: p.z, scale: 0.95 + rng() * 0.32, belly: rng() < 0.24, walkR: 3.5 }));
       }
     }
-    // bonecos de neve quebraveis nas margens dos trechos abertos
-    for (const z of track.def.living?.snowmen || []) {
+    registerSpecies(penguinGeo(), smoothMat, pens);
+
+    const snowmen = [];
+    for (const z of liv.snowmen || []) {
       for (let k = 0; k < (z.count || 6); k++) {
         const f = z.from + ((k + 0.5) / (z.count || 6)) * (z.to - z.from);
         const i = ((Math.floor(f * N) % N) + N) % N;
+        const p = atFrac(f, (k % 2 ? 1 : -1) * (HW[i] + 3 + rng() * 5));
+        if (p.y >= 0) snowmen.push(mkRag({ x: p.x, z: p.z, scale: 0.9 + rng() * 0.35, walkR: 0 }));
+      }
+    }
+    registerSpecies(snowmanGeo(), flatMat, snowmen);
+
+    // portoes de slalom de esqui (vermelhos e azuis alternados — derrubaveis em ragdoll!)
+    const slalomR = [], slalomB = [];
+    for (const z of liv.slalom || []) {
+      const n = z.count || 10;
+      for (let k = 0; k < n; k++) {
+        const f = z.from + ((k + 0.5) / n) * (z.to - z.from);
         const sg = k % 2 ? 1 : -1;
-        const p = atFrac(f, sg * (HW[i] + 3 + rng() * 5));
-        if (p.y < 0) continue;
-        addRagdoll(sGeo, flatMat, { x: p.x, z: p.z, kind: 'snowman', scale: 0.9 + rng() * 0.35, walkR: 0 });
+        const p = atFrac(f, sg * 6.5);
+        const r = mkRag({ x: p.x, z: p.z, scale: 1.0, walkR: 0 });
+        r.ry = -p.yaw;
+        (k % 2 ? slalomB : slalomR).push(r);
       }
     }
+    registerSpecies(slalomGateGeo(false), flatMat, slalomR);
+    registerSpecies(slalomGateGeo(true), flatMat, slalomB);
 
-    // balizas/bandeirinhas coloridas guiando os trechos sem estrada (para o jogador nunca se perder)
-    {
-      const poleGeo = mergeGeometries([
-        colored(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 5).translate(0, 1.8, 0), 0x4b3524),
-        colored(new THREE.ConeGeometry(0.42, 0.9, 4).rotateZ(-Math.PI / 2).translate(0.45, 3.15, 0), 0xff4c3b),
-      ]);
-      const mats = [];
-      const step = Math.round(28 / track.ds);
-      for (let i = 0; i < N; i += step) {
-        if (!UNMARKED[i]) continue;
-        const yaw = Math.atan2(TZ[i], TX[i]);
-        for (const sg of [-1, 1]) {
-          const x = X[i] + NX[i] * sg * (HW[i] + 2.2), z = Z[i] + NZ[i] * sg * (HW[i] + 2.2);
-          const y = gy(x, z);
-          if (y < -0.5) continue;
-          E.set(0, -yaw + (sg > 0 ? 0 : Math.PI), 0);
-          Q.setFromEuler(E);
-          mats.push(M4.compose(P.set(x, y - 0.1, z), Q, SC.set(1, 1, 1)).clone());
-        }
-      }
-      if (mats.length) {
-        const im = new THREE.InstancedMesh(poleGeo, flatMat, mats.length);
-        mats.forEach((m, idx) => im.setMatrixAt(idx, m));
-        im.frustumCulled = false;
-        group.add(im);
-      }
-    }
-
-    // gargalo de seracs (paredoes de gelo azul brilhante nos trechos estreitos)
-    for (const z of track.def.living?.iceCanyon || []) {
-      const seracGeo = new THREE.ConeGeometry(1, 1, 6, 1).translate(0, 0.45, 0);
-      const seracMat = new THREE.MeshStandardMaterial({ color: 0x8fd6f6, emissive: 0x164a6e, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.15, flatShading: true });
-      const mats = [];
-      const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-      for (let i = a; i <= b; i += Math.round(8 / track.ds)) {
-        const k = i % N;
-        for (const sg of [-1, 1]) {
-          const x = X[k] + NX[k] * sg * (HW[k] + 4.8 + rng() * 2.5);
-          const z0 = Z[k] + NZ[k] * sg * (HW[k] + 4.8 + rng() * 2.5);
-          const y = gy(x, z0);
-          E.set((rng() - 0.5) * 0.22, rng() * 6.28, (rng() - 0.5) * 0.22);
-          Q.setFromEuler(E);
-          mats.push(M4.compose(P.set(x, y - 1, z0), Q, SC.set(3.5 + rng() * 2.5, 9 + rng() * 11, 3.5 + rng() * 2.5)).clone());
-        }
-      }
-      if (mats.length) {
-        const im = new THREE.InstancedMesh(seracGeo, seracMat, mats.length);
-        mats.forEach((m, idx) => im.setMatrixAt(idx, m));
-        im.castShadow = !low;
-        im.frustumCulled = false;
-        group.add(im);
-      }
-    }
-
-    // vila alpina: iglus e fogueiras acesas com chama tremulando
-    const fires = [];
-    for (const spot of track.def.living?.camps || []) {
-      const p = atFrac(spot.at, spot.lat);
-      const igloo = new THREE.Mesh(mergeGeometries([
-        colored(new THREE.SphereGeometry(3.4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xeef5fc),
-        colored(new THREE.CylinderGeometry(1.1, 1.3, 2.2, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(3.0, 0.2, 0), 0xdce8f4),
-        colored(new THREE.BoxGeometry(1.1, 1.3, 1.3).translate(3.4, 0.65, 0), 0x1a2638),
-      ]), flatMat);
-      igloo.position.set(p.x, p.y - 0.1, p.z);
-      igloo.rotation.y = -p.yaw + (spot.lat > 0 ? Math.PI / 2 : -Math.PI / 2);
-      group.add(igloo);
-      // fogueira perto do iglu
-      const fx0 = p.x + Math.cos(p.yaw) * 5.2, fz0 = p.z + Math.sin(p.yaw) * 5.2, fy0 = gy(fx0, fz0);
-      const logs = new THREE.Mesh(mergeGeometries([
-        colored(new THREE.CylinderGeometry(0.16, 0.18, 1.8, 5).rotateZ(Math.PI / 2), 0x5c391e),
-        colored(new THREE.CylinderGeometry(0.16, 0.18, 1.8, 5).rotateX(Math.PI / 2), 0x4e3018),
-      ]), flatMat);
-      logs.position.set(fx0, fy0 + 0.16, fz0);
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.4, 6).translate(0, 0.7, 0), new THREE.MeshBasicMaterial({ color: 0xff8c1a }));
-      flame.position.set(fx0, fy0 + 0.2, fz0);
-      group.add(logs, flame);
-      fires.push({ flame, ph: rng() * 6.28 });
-    }
-    if (fires.length) anims.push((t) => { for (const f of fires) { const s = 0.85 + Math.sin(t * 11 + f.ph) * 0.22; f.flame.scale.set(s, 0.9 + Math.cos(t * 14 + f.ph) * 0.28, s); } });
+    buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
+  // ==================================================================== FARM JUMP
   if (kind === 'farm') {
-    const chWhite = chickenGeo(false), chBrown = chickenGeo(true);
-    const scGeo = scarecrowGeo();
-
-    // galinhas com fisica ragdoll no pasto aberto
-    for (const z of track.def.living?.chickens || []) {
-      const n = Math.round((low ? 0.55 : 1) * (z.count || 20));
+    // galinhas ragdoll
+    const chW = [], chB = [];
+    for (const z of liv.chickens || []) {
+      const n = Math.round((low ? 0.55 : 1) * (z.count || 18));
       for (let k = 0; k < n; k++) {
         const f = z.from + rng() * (z.to - z.from);
         const i = ((Math.floor(f * N) % N) + N) % N;
-        const lat = (rng() - 0.5) * 2 * (HW[i] + 5);
-        const p = atFrac(f, lat);
-        if (p.y < -0.4) continue;
-        addRagdoll(k % 3 === 0 ? chBrown : chWhite, smoothMat, { x: p.x, z: p.z, kind: 'chicken', scale: 1.05 + rng() * 0.3, walkR: 4.0 });
+        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + 4));
+        if (p.y >= -0.4) (k % 3 === 0 ? chB : chW).push(mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.8 }));
       }
     }
+    registerSpecies(chickenGeo(false), smoothMat, chW);
+    registerSpecies(chickenGeo(true), smoothMat, chB);
+
+    // pasto com vacas e porcos no meio do caminho!
+    const cows = [], pigs = [];
+    for (const z of liv.pasture || []) {
+      const nc = Math.round((low ? 0.55 : 1) * (z.cows || 12));
+      const np = Math.round((low ? 0.55 : 1) * (z.pigs || 16));
+      for (let k = 0; k < nc; k++) {
+        const f = z.from + rng() * (z.to - z.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + 5));
+        if (p.y >= -0.3) cows.push(mkRag({ x: p.x, z: p.z, scale: 1.15, walkR: 2.2, heavy: true }));
+      }
+      for (let k = 0; k < np; k++) {
+        const f = z.from + rng() * (z.to - z.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + 5));
+        if (p.y >= -0.3) pigs.push(mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.2, walkR: 3.2 }));
+      }
+    }
+    registerSpecies(cowGeometry(true), flatMat, cows);
+    registerSpecies(pigGeo(), smoothMat, pigs);
+
     // espantalhos quebraveis
-    for (const z of track.def.living?.scarecrows || []) {
+    const scares = [];
+    for (const z of liv.scarecrows || []) {
       for (let k = 0; k < (z.count || 6); k++) {
         const f = z.from + ((k + 0.5) / (z.count || 6)) * (z.to - z.from);
         const i = ((Math.floor(f * N) % N) + N) % N;
-        const sg = k % 2 ? 1 : -1;
-        const p = atFrac(f, sg * (HW[i] + 2.5 + rng() * 4));
-        addRagdoll(scGeo, flatMat, { x: p.x, z: p.z, kind: 'scarecrow', scale: 1.0, walkR: 0 });
+        const p = atFrac(f, (k % 2 ? 1 : -1) * (HW[i] + 2.5 + rng() * 4));
+        scares.push(mkRag({ x: p.x, z: p.z, scale: 1.0, walkR: 0 }));
+      }
+    }
+    registerSpecies(scarecrowGeo(), flatMat, scares);
+
+    // ---- Girassois atravessaveis (copia exata da textura de farm.js + TODOS voltados para o sol!)
+    {
+      const spots = [];
+      for (const z of liv.sunflowers || []) {
+        const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
+        const step = Math.max(2, Math.round((low ? 6.5 : 4.2) / track.ds));
+        for (let i = a; i < b; i += step) {
+          const k = i % N, hw = HW[k] + (z.extra ?? 7);
+          const countRow = Math.max(5, Math.round((hw * 2) / (low ? 6.5 : 4.2)));
+          for (let c = 0; c < countRow; c++) {
+            const lat = -hw + ((c + 0.5) / countRow) * hw * 2;
+            const x = X[k] + NX[k] * lat + (rng() - 0.5) * 1.1;
+            const z0 = Z[k] + NZ[k] * lat + (rng() - 0.5) * 1.1;
+            const y = gy(x, z0);
+            if (y >= -0.3) spots.push({ x, y, z: z0, s: 0.85 + rng() * 0.35 });
+          }
+        }
+      }
+      if (spots.length) {
+        const sn = track.theme?.sun || [0, 0, -95, 62, 55];
+        const sunYaw = Math.atan2(sn[4], sn[2]);
+        const sunElev = Math.atan2(sn[3], Math.hypot(sn[2], sn[4]));
+        const headGeo = new THREE.CircleGeometry(0.88, 10);
+        headGeo.rotateX(-sunElev * 0.65);
+        headGeo.rotateY(Math.PI / 2 - sunYaw);
+        headGeo.translate(0, 2.45, 0);
+        const headMat = new THREE.MeshStandardMaterial({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+        const imStem = new THREE.InstancedMesh(sunflowerStemGeo(), flatMat, spots.length);
+        const imHead = new THREE.InstancedMesh(headGeo, headMat, spots.length);
+        imStem.frustumCulled = false; imHead.frustumCulled = false;
+        spots.forEach((sp, idx) => {
+          const jy = (rng() - 0.5) * 0.14;
+          E.set(0, jy, 0); Q.setFromEuler(E);
+          M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s));
+          imStem.setMatrixAt(idx, M4); imHead.setMatrixAt(idx, M4);
+          addFloraInstance(imStem, imHead, idx, sp.x, sp.y, sp.z, jy, sp.s);
+        });
+        imStem.instanceMatrix.needsUpdate = true; imHead.instanceMatrix.needsUpdate = true;
+        group.add(imStem, imHead);
+        floraMeshes.push(imStem, imHead);
       }
     }
 
-    // campos atravessaveis de girassois e flores silvestres (tombam ao toque!)
-    const addFloraZone = (zones, geo, palette = null, density = 1) => {
+    // ---- Plantacao de trigo dourado atravessavel (sem cercas, sem parecer pista!)
+    {
       const spots = [];
-      for (const z of zones || []) {
+      for (const z of liv.wheat || []) {
         const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-        const step = Math.max(2, Math.round((low ? 6 : 3.6) / (track.ds * density)));
+        const step = Math.max(2, Math.round((low ? 6 : 3.8) / track.ds));
         for (let i = a; i < b; i += step) {
-          const k = i % N, hw = HW[k] + (z.extra ?? 6);
-          const countRow = Math.max(4, Math.round((hw * 2) / (low ? 6.5 : 4.2)));
+          const k = i % N, hw = HW[k] + (z.extra ?? 10);
+          const countRow = Math.max(6, Math.round((hw * 2) / (low ? 5.5 : 3.6)));
           for (let c = 0; c < countRow; c++) {
             const lat = -hw + ((c + rng()) / countRow) * hw * 2;
-            const x = X[k] + NX[k] * lat + (rng() - 0.5) * 1.8;
-            const z0 = Z[k] + NZ[k] * lat + (rng() - 0.5) * 1.8;
+            const x = X[k] + NX[k] * lat + (rng() - 0.5) * 1.4;
+            const z0 = Z[k] + NZ[k] * lat + (rng() - 0.5) * 1.4;
             const y = gy(x, z0);
-            if (y < -0.3) continue;
-            spots.push({ x, y, z: z0, yaw: rng() * 6.28, s: 0.8 + rng() * 0.45, color: palette ? palette[Math.floor(rng() * palette.length)] : null });
+            if (y >= -0.3) spots.push({ x, y, z: z0, yaw: rng() * 6.28, s: 0.85 + rng() * 0.35 });
           }
         }
       }
-      if (!spots.length) return;
-      const im = new THREE.InstancedMesh(geo, flatMat, spots.length);
-      im.frustumCulled = false;
-      const col = new THREE.Color();
-      spots.forEach((sp, idx) => {
-        E.set(0, sp.yaw, 0); Q.setFromEuler(E);
-        im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
-        if (sp.color != null) { col.setHex(sp.color); im.setColorAt(idx, col); }
-        flora.push({ im, idx, x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, s: sp.s, down: false, ang: 0, dirX: 1, dirZ: 0 });
-      });
-      im.instanceMatrix.needsUpdate = true;
-      if (palette && im.instanceColor) im.instanceColor.needsUpdate = true;
-      group.add(im);
-      floraMeshes.push(im);
-    };
-    addFloraZone(track.def.living?.sunflowers, sunflowerPlantGeo(), null, 0.95);
-    addFloraZone(track.def.living?.flowers, wildflowerGeo(), [0xffd83a, 0xff7eb6, 0xb07cff, 0xffffff, 0xff9a3a], 1.15);
-
-    // estacas de madeira rusticas guiando os trechos abertos sem estrada
-    {
-      const stakeGeo = mergeGeometries([
-        colored(new THREE.CylinderGeometry(0.11, 0.14, 2.2, 5).translate(0, 1.1, 0), 0x7a502c),
-        colored(new THREE.BoxGeometry(0.45, 0.25, 0.12).translate(0, 1.9, 0), 0xffd60a),
-      ]);
-      const mats = [];
-      const step = Math.round(26 / track.ds);
-      for (let i = 0; i < N; i += step) {
-        if (!UNMARKED[i]) continue;
-        const yaw = Math.atan2(TZ[i], TX[i]);
-        for (const sg of [-1, 1]) {
-          const x = X[i] + NX[i] * sg * (HW[i] + 2.4), z = Z[i] + NZ[i] * sg * (HW[i] + 2.4);
-          const y = gy(x, z);
-          if (y < -0.3) continue;
-          E.set(0, -yaw, 0); Q.setFromEuler(E);
-          mats.push(M4.compose(P.set(x, y - 0.1, z), Q, SC.set(1, 1, 1)).clone());
-        }
-      }
-      if (mats.length) {
-        const im = new THREE.InstancedMesh(stakeGeo, flatMat, mats.length);
-        mats.forEach((m, idx) => im.setMatrixAt(idx, m));
+      if (spots.length) {
+        const im = new THREE.InstancedMesh(wheatClumpGeo(), flatMat, spots.length);
         im.frustumCulled = false;
+        spots.forEach((sp, idx) => {
+          E.set(0, sp.yaw, 0); Q.setFromEuler(E);
+          im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
+          addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
+        });
+        im.instanceMatrix.needsUpdate = true;
         group.add(im);
+        floraMeshes.push(im);
       }
     }
 
-    // trator vivo andando devagar numa lavoura ao lado da pista
+    // ---- Plantacao real de flores enfileiradas (fileiras retas por cor + sistema de irrigacao!)
     {
-      const tr = new THREE.Group();
-      tr.add(new THREE.Mesh(mergeGeometries([
-        colored(new THREE.BoxGeometry(3.4, 1.3, 1.8).translate(0, 1.4, 0), 0xd42c24),
-        colored(new THREE.BoxGeometry(1.4, 1.2, 1.5).translate(-0.7, 2.4, 0), 0x2b3648),
-        colored(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6).translate(1.2, 2.4, 0.55), 0x30343d),
-        colored(new THREE.CylinderGeometry(0.95, 0.95, 0.55, 10).rotateX(Math.PI / 2).translate(-0.9, 0.95, 1.05), 0x1c1f24),
-        colored(new THREE.CylinderGeometry(0.95, 0.95, 0.55, 10).rotateX(Math.PI / 2).translate(-0.9, 0.95, -1.05), 0x1c1f24),
-        colored(new THREE.CylinderGeometry(0.6, 0.6, 0.4, 10).rotateX(Math.PI / 2).translate(1.1, 0.6, 0.95), 0x1c1f24),
-        colored(new THREE.CylinderGeometry(0.6, 0.6, 0.4, 10).rotateX(Math.PI / 2).translate(1.1, 0.6, -0.95), 0x1c1f24),
-      ]), flatMat));
-      const base = atFrac(0.18, 52);
-      tr.position.set(base.x, base.y, base.z);
-      group.add(tr);
-      anims.push((t) => {
-        const s = Math.sin(t * 0.18) * 55;
-        const dir = Math.cos(t * 0.18) >= 0 ? 0 : Math.PI;
-        const x = base.x + Math.cos(base.yaw) * s, z = base.z + Math.sin(base.yaw) * s;
-        tr.position.set(x, gy(x, z) + Math.sin(t * 14) * 0.04, z);
-        tr.rotation.y = -base.yaw + dir;
-      });
+      const palette = [0xff4b6e, 0xffd23a, 0xa864ff, 0xff8a30, 0xfff4e0, 0xff70b8];
+      const spots = [];
+      for (const z of liv.flowerFarm || []) {
+        const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
+        const step = Math.max(2, Math.round((low ? 5.2 : 3.2) / track.ds));
+        for (let i = a; i < b; i += step) {
+          const k = i % N, hw = HW[k] + (z.extra ?? 6);
+          const nRows = Math.max(6, Math.round((hw * 2) / (low ? 4.6 : 3.2)));
+          for (let r = 0; r < nRows; r++) {
+            // fileiras organizadas paralelas ao eixo da plantacao (cada fileira tem sua cor!)
+            const lat = -hw + ((r + 0.5) / nRows) * hw * 2;
+            const x = X[k] + NX[k] * lat, z0 = Z[k] + NZ[k] * lat, y = gy(x, z0);
+            if (y >= -0.3) spots.push({ x, y, z: z0, yaw: (r * 0.7) % 6.28, s: 0.9 + (r % 3) * 0.1, color: palette[r % palette.length] });
+          }
+        }
+      }
+      if (spots.length) {
+        const im = new THREE.InstancedMesh(rowFlowerGeo(), flatMat, spots.length);
+        im.frustumCulled = false;
+        const col = new THREE.Color();
+        spots.forEach((sp, idx) => {
+          E.set(0, sp.yaw, 0); Q.setFromEuler(E);
+          im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
+          col.setHex(sp.color); im.setColorAt(idx, col);
+          addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        group.add(im);
+        floraMeshes.push(im);
+      }
     }
 
-    // bandos de passaros pousados que decolam assustados quando um carro chega perto
-    const flocks = [];
-    const birdGeo = mergeGeometries([
-      colored(new THREE.SphereGeometry(0.2, 6, 4).scale(1.6, 0.7, 0.7), 0x3b3532),
-      colored(new THREE.BoxGeometry(0.35, 0.04, 1.1), 0x5c5048),
-    ]);
-    for (let fl = 0; fl < (low ? 2 : 5); fl++) {
-      const p = atFrac(0.15 + fl * 0.18, (fl % 2 ? 1 : -1) * 18);
-      const birds = [];
-      for (let b = 0; b < 5; b++) {
-        const m = new THREE.Mesh(birdGeo, flatMat);
-        const bx = p.x + (rng() - 0.5) * 8, bz = p.z + (rng() - 0.5) * 8;
-        m.position.set(bx, gy(bx, bz) + 0.25, bz);
-        group.add(m);
-        birds.push({ m, x0: bx, z0: bz, y0: gy(bx, bz) + 0.25, vx: (rng() - 0.5) * 14, vy: 7 + rng() * 5, vz: (rng() - 0.5) * 14, ph: rng() * 6.28 });
-      }
-      flocks.push({ x: p.x, z: p.z, birds, fly: 0 });
-    }
-    anims.push((t, dt, cars) => {
-      for (const fl of flocks) {
-        if (fl.fly === 0 && cars) {
-          for (const c of cars) if (c.alive && Math.hypot(c.x - fl.x, c.z - fl.z) < 38) { fl.fly = 0.001; break; }
-        }
-        if (fl.fly > 0) {
-          fl.fly += dt;
-          for (const b of fl.birds) {
-            b.m.position.set(b.x0 + b.vx * fl.fly, b.y0 + b.vy * fl.fly + Math.sin(t * 9 + b.ph) * 0.4, b.z0 + b.vz * fl.fly);
-            b.m.rotation.set(Math.sin(t * 22 + b.ph) * 0.5, -Math.atan2(b.vz, b.vx), 0);
-          }
-          if (fl.fly > 6.5) {
-            fl.fly = 0;
-            for (const b of fl.birds) { b.m.position.set(b.x0, b.y0, b.z0); b.m.rotation.set(0, 0, 0); }
-          }
-        }
-      }
-    });
+    buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
   let prevT = 0;
@@ -412,8 +406,48 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     const dt = prevT ? Math.min(0.05, Math.max(0, time - prevT)) : 0.016;
     prevT = time;
 
-    // atualiza criaturas & ragdolls
-    for (const r of ragdolls) {
+    // 1. Checa colisoes carro x ragdoll usando grade espacial O(1)
+    if (cars) for (const c of cars) {
+      if (!c.alive) continue;
+      const cx = Math.floor(c.x / CELL), cz = Math.floor(c.z / CELL);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const bucket = ragGrid.get(cellKey(cx + a, cz + b));
+        if (!bucket) continue;
+        for (const r of bucket) {
+          if (r.state !== 'idle' || (c.air && c.y > r.y + 3)) continue;
+          const dx = r.x - c.x, dz = r.z - c.z;
+          if (dx * dx + dz * dz < (r.heavy ? 11 : 7.5)) {
+            const sp = Math.max(18, Math.hypot(c.vx, c.vz));
+            const len = Math.hypot(dx, dz) || 1;
+            const spread = (rng() - 0.5) * 14;
+            const mult = r.heavy ? 0.9 : 1.45;
+            r.vx = c.vx * mult + (dx / len) * 14 + spread;
+            r.vz = c.vz * mult + (dz / len) * 14 - spread;
+            r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
+            r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
+            r.state = 'fly'; r.t = 0;
+          }
+        }
+      }
+      // 2. Checa colisoes carro x plantacoes usando grade espacial O(1)
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const bucket = floraGrid.get(cellKey(cx + a, cz + b));
+        if (!bucket) continue;
+        for (const fl of bucket) {
+          if (fl.down || c.y > fl.y + 3) continue;
+          const dx = fl.x - c.x, dz = fl.z - c.z;
+          if (dx * dx + dz * dz < 6.5) {
+            fl.down = true;
+            const l = Math.hypot(c.vx, c.vz) || 1;
+            fl.dirX = c.vx / l; fl.dirZ = c.vz / l;
+            activeFalling.push(fl);
+          }
+        }
+      }
+    }
+
+    // 3. Atualiza matrizes das especies (so marca needsUpdate se moveu)
+    for (const r of allRagdolls) {
       if (r.state === 'idle') {
         if (r.walkR > 0) {
           const a = time * r.walkSp + r.ph;
@@ -421,30 +455,10 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           const dx = nx - r.x, dz = nz - r.z;
           r.x = nx; r.z = nz; r.y = gy(nx, nz);
           if (dx * dx + dz * dz > 1e-6) r.yaw = Math.atan2(dz, dx);
-          r.mesh.position.set(r.x, r.y + (r.belly ? 0.22 : Math.abs(Math.sin(time * 7 + r.ph)) * 0.08), r.z);
-          r.mesh.rotation.set(r.belly ? 0 : Math.sin(time * 7 + r.ph) * 0.1, -r.yaw, r.belly ? -Math.PI * 0.46 : Math.sin(time * 7 + r.ph) * 0.14);
-        } else {
-          r.mesh.position.set(r.x, r.y, r.z);
-          r.mesh.rotation.set(0, r.ry, 0);
-        }
-        // checa colisao com qualquer carro -> RAGDOLL VOANDO LONGE!
-        if (cars) for (const c of cars) {
-          if (!c.alive || c.air && c.y > r.y + 3) continue;
-          const dx = r.x - c.x, dz = r.z - c.z;
-          if (dx * dx + dz * dz < 7.5) {
-            const sp = Math.max(18, Math.hypot(c.vx, c.vz));
-            const len = Math.hypot(dx, dz) || 1;
-            const spread = (rng() - 0.5) * 14;
-            r.vx = c.vx * 1.45 + (dx / len) * 16 + spread;
-            r.vz = c.vz * 1.45 + (dz / len) * 16 - spread;
-            r.vy = 13 + sp * 0.42 + rng() * 8;
-            r.wx = (rng() - 0.5) * 22;
-            r.wy = (rng() - 0.5) * 22;
-            r.wz = (rng() - 0.5) * 22;
-            r.state = 'fly';
-            r.t = 0;
-            break;
-          }
+          E.set(r.belly ? 0 : Math.sin(time * 7 + r.ph) * 0.08, -r.yaw, r.belly ? -Math.PI * 0.46 : Math.sin(time * 7 + r.ph) * 0.12);
+          Q.setFromEuler(E);
+          r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y + (r.belly ? 0.22 : Math.abs(Math.sin(time * 7 + r.ph)) * 0.06), r.z), Q, SC.set(r.s, r.s, r.s)));
+          r.sp.dirty = true;
         }
       } else if (r.state === 'fly') {
         r.t += dt;
@@ -455,67 +469,54 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         if (r.y <= g + 0.25) {
           r.y = g + 0.25;
           r.vy = Math.abs(r.vy) * 0.45;
-          r.vx *= 0.68; r.vz *= 0.68;
-          r.wx *= 0.65; r.wy *= 0.65; r.wz *= 0.65;
+          r.vx *= 0.68; r.vz *= 0.68; r.wx *= 0.65; r.wy *= 0.65; r.wz *= 0.65;
           if (r.vy < 2.2 && Math.hypot(r.vx, r.vz) < 2.5) { r.state = 'down'; r.t = 0; }
         }
-        r.mesh.position.set(r.x, r.y, r.z);
-        r.mesh.rotation.set(r.rx, r.ry, r.rz);
+        E.set(r.rx, r.ry, r.rz); Q.setFromEuler(E);
+        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
+        r.sp.dirty = true;
         if (r.t > 7) { r.state = 'down'; r.t = 0; }
       } else {
         r.t += dt;
         if (r.t > 7) {
-          // levanta de volta na casa para a proxima volta
           r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
           r.rx = 0; r.rz = 0; r.state = 'idle'; r.t = 0;
+          E.set(0, r.ry, 0); Q.setFromEuler(E);
+          r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
+          r.sp.dirty = true;
         }
       }
     }
+    for (const sp of species) if (sp.dirty) { sp.im.instanceMatrix.needsUpdate = true; sp.dirty = false; }
 
-    // girassois e flores tombando ao toque dos carros
-    let dirtyFlora = false;
-    for (const fl of flora) {
-      if (!fl.down && cars) {
-        for (const c of cars) {
-          if (!c.alive || c.y > fl.y + 3) continue;
-          const dx = fl.x - c.x, dz = fl.z - c.z;
-          if (dx * dx + dz * dz < 6.5) {
-            fl.down = true;
-            const l = Math.hypot(c.vx, c.vz) || 1;
-            fl.dirX = c.vx / l; fl.dirZ = c.vz / l;
-            break;
-          }
-        }
-      }
-      if (fl.down && fl.ang < 1.38) {
+    // 4. Anima so as plantas que estao tombando neste momento
+    if (activeFalling.length) {
+      for (let i = activeFalling.length - 1; i >= 0; i--) {
+        const fl = activeFalling[i];
         fl.ang = Math.min(1.38, fl.ang + dt * 7.5);
-        E.set(fl.dirZ * fl.ang, fl.yaw, -fl.dirX * fl.ang, 'YXZ');
-        Q.setFromEuler(E);
-        fl.im.setMatrixAt(fl.idx, M4.compose(P.set(fl.x, fl.y - 0.05, fl.z), Q, SC.set(fl.s, fl.s, fl.s)));
-        dirtyFlora = true;
+        E.set(fl.dirZ * fl.ang, fl.yaw, -fl.dirX * fl.ang, 'YXZ'); Q.setFromEuler(E);
+        M4.compose(P.set(fl.x, fl.y - 0.05, fl.z), Q, SC.set(fl.s, fl.s, fl.s));
+        fl.im.setMatrixAt(fl.idx, M4);
+        if (fl.im2) fl.im2.setMatrixAt(fl.idx, M4);
+        if (fl.ang >= 1.38) activeFalling.splice(i, 1);
       }
+      for (const im of floraMeshes) im.instanceMatrix.needsUpdate = true;
     }
-    if (dirtyFlora) for (const im of floraMeshes) im.instanceMatrix.needsUpdate = true;
 
     for (const fn of anims) fn(time, dt, cars);
   }
 
-  /** Explosoes e whomps tambem lancam pinguins e galinhas voando longe! */
   function blast(x, z, r) {
-    for (const d of ragdolls) {
+    for (const d of allRagdolls) {
       const dx = d.x - x, dz = d.z - z, dist = Math.hypot(dx, dz);
       if (dist > r + 4) continue;
       const k = Math.max(0.35, 1 - dist / (r + 4));
       const nx = dist > 0.1 ? dx / dist : Math.cos(rng() * 6.28);
       const nz = dist > 0.1 ? dz / dist : Math.sin(rng() * 6.28);
-      d.vx = nx * (26 + rng() * 18) * k;
-      d.vz = nz * (26 + rng() * 18) * k;
+      d.vx = nx * (26 + rng() * 18) * k; d.vz = nz * (26 + rng() * 18) * k;
       d.vy = (18 + rng() * 12) * k;
-      d.wx = (rng() - 0.5) * 26;
-      d.wy = (rng() - 0.5) * 26;
-      d.wz = (rng() - 0.5) * 26;
-      d.state = 'fly';
-      d.t = 0;
+      d.wx = (rng() - 0.5) * 26; d.wy = (rng() - 0.5) * 26; d.wz = (rng() - 0.5) * 26;
+      d.state = 'fly'; d.t = 0;
     }
   }
 

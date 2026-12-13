@@ -80,15 +80,15 @@ export class GameAudio {
     this.sqG.gain.setTargetAtTime(Math.min(0.09, v * 0.09), this.ctx.currentTime, 0.05);
   }
   setMusic(on) { this.musicOn = on; }
-  /** Algum carro no milharal: fade-in da musica de orgao (e o riff abaixa); fade-out ao sair. */
+  /** Algum carro no milharal: silencia totalmente a musica normal e toca so o orgao; volta em fade ao sair. */
   setCornfield(on) {
     if (!this.ctx || !!on === !!this.cornOn) return;
     this.cornOn = !!on;
     const t = this.ctx.currentTime;
     if (on && !(this.cornUntil > t)) { this.cornNext = t + 0.05; this.cornStep = 0; this.cornHeat = 0; }
-    this.cornBus.gain.setTargetAtTime(on ? 0.85 : 0, t, on ? 1.4 : 1.2);
-    this.riffBus.gain.setTargetAtTime(on ? 0.3 : 1, t, 1.2);
-    if (!on) this.cornUntil = t + 5; // continua tocando enquanto o fade-out acontece
+    this.cornBus.gain.setTargetAtTime(on ? 1.0 : 0, t, on ? 0.55 : 0.9);
+    this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.35 : 0.9);
+    if (!on) this.cornUntil = t + 4.5; // continua tocando enquanto o fade-out acontece
   }
 
   // ---------- musica ----------

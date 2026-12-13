@@ -6,7 +6,7 @@ const S = 2.25; // escala compacta (antes 3.1)
 const SC = S / 3.1;
 const scPt = (p) => [Math.round(p[0] * SC), Math.round(p[1] * SC)];
 
-// estruturas solidas da fazenda ao lado da pista (sem celeiro atravessavel)
+// estruturas solidas da fazenda ao lado da pista + slalom de tratores nas curvas fechadas (sem celeiro atravessavel)
 const yard = [
   { type: 'barn', at: [0.598, -40] },
   { type: 'silo', at: [0.613, -36] },
@@ -15,6 +15,13 @@ const yard = [
   { type: 'farmhouse', at: [0.575, 42] },
   { type: 'tractor', at: [0.6, 28], yaw: 0.5 },
   { type: 'tractor', at: [0.168, 36], yaw: -0.3 },
+  // area de tratores ao redor das curvas fechadas (0.46..0.54 e 0.84..0.89)
+  { type: 'tractor', at: [0.465, -24], yaw: 0.35 },
+  { type: 'tractor', at: [0.482, 24], yaw: -0.4 },
+  { type: 'tractor', at: [0.505, -25], yaw: 0.25 },
+  { type: 'tractor', at: [0.525, 25], yaw: -0.55 },
+  { type: 'tractor', at: [0.845, -24], yaw: 0.4 },
+  { type: 'tractor', at: [0.872, 24], yaw: -0.35 },
 ];
 // fardos de feno: barreiras nas curvas + corredor estreito quebravel
 const bales = [];
@@ -81,18 +88,17 @@ export default {
   objects: [...yard, ...bales],
   scenery: { trees: 380, rocks: 55, houses: 0 },
   living: {
-    sunflowers: [{ from: 0.10, to: 0.19, extra: 7 }],
-    flowers: [
-      { from: 0.64, to: 0.705, extra: 7 },
-      { from: 0.29, to: 0.345, extra: 6 },
-    ],
+    sunflowers: [{ from: 0.10, to: 0.19, extra: 7 }], // girassois apontados para o sol
+    pasture: [{ from: 0.21, to: 0.285, cows: 12, pigs: 16 }], // pasto aberto no meio de vacas e porcos
+    wheat: [{ from: 0.285, to: 0.355, extra: 10 }], // plantacao de trigo dourado sem cercas
+    flowerFarm: [{ from: 0.64, to: 0.71, extra: 6 }], // plantacao de flores enfileiradas + sistema de irrigacao
     chickens: [
-      { from: 0.22, to: 0.31, count: 22 },
+      { from: 0.22, to: 0.285, count: 16 },
       { from: 0.49, to: 0.545, count: 14 },
     ],
     scarecrows: [
       { from: 0.11, to: 0.19, count: 4 },
-      { from: 0.72, to: 0.78, count: 4 },
+      { from: 0.29, to: 0.35, count: 4 },
     ],
   },
   terrain: {

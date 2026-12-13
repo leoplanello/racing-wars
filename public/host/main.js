@@ -475,7 +475,10 @@ async function startGame(opts = {}) {
   S.kcams.clear();
   const rng = makeRng(game.rng() * 1e9);
   S.brains = new Map(list.filter((p) => p.isBot).map((p) => [p.id, makeBrain(rng, null, S.difficulty)]));
-  if (world) sc.scene.remove(world.group);
+  if (world) {
+    sc.scene.remove(world.group);
+    world.group.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
+  }
   sc.applyTheme(track.theme);
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
@@ -483,6 +486,9 @@ async function startGame(opts = {}) {
   actors.setup(game);
   debris.clear();
   fx.clearScorch();
+  // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
+  sc.frame(game.camera);
+  sc.renderer.compile(sc.scene, sc.camera);
   ui.clear();
   ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';

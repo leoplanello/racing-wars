@@ -17,10 +17,10 @@ export const WHOMP = { radius: 30, speed: 55, push: 160, lambda: 8, lift: 14, li
 // congelado esta em CAR.iceKeep / CAR.iceDecel
 export const ICE = { range: 45, flight: 0.02, radius: 13, time: 4, gravity: 200, lob: 14 };
 
-// garra: dispara presa ao cabo; se pega um carro, arrasta ele pelo ar ate `ahead` u A FRENTE de quem atirou em `pull` s
-export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, ahead: 7, lift: 2.6, back: 2.2 };
-// laser: tiro instantaneo; o primeiro carro na linha troca de lugar (posicao, rumo, velocidade, progresso) com quem atirou
-export const LASER = { range: 140, width: 3, dy: 4, beam: 0.4 };
+// garra: dispara presa ao cabo; se pega um carro, arrasta ele pelo ar ate `behind` u ATRAS de quem atirou em `pull` s
+export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, behind: 7, lift: 2.6, back: 2.2 };
+// laser: raio veloz que viaja a frente (um pouco mais lento que instantaneo); o primeiro carro atingido troca de lugar com quem atirou
+export const LASER = { range: 140, speed: 190, width: 3, dy: 4, beam: 0.4 };
 
 export const CUP_BOX_DENSITY = { fast: 0, super: 1, war: 2 };
 
@@ -109,6 +109,7 @@ export class Items {
     this.mortars = [];
     this.trails = [];
     this.claws = [];
+    this.lasers = [];
     this.lastTrail = new Map();
     this.nextId = 1;
     this.buildBoxes();
@@ -168,6 +169,7 @@ export class Items {
     this.mortars.length = 0;
     this.trails.length = 0;
     this.claws.length = 0;
+    this.lasers.length = 0;
     this.lastTrail.clear();
   }
 
@@ -274,6 +276,7 @@ export class Items {
       }
     }
     this.updateClaws(dt, game);
+    this.updateLasers(dt, game);
     // rastro do nitro: quem aciona deixa fogo no chao; outros carros que cruzarem explodem
     for (const c of cars) {
       if (!c.alive || c.state === 'falling' || !(c.boost > 0)) continue;
@@ -403,8 +406,8 @@ export class Items {
   }
 
   /**
-   * Onde a garra larga o alvo: `CLAW.ahead` u a frente do dono, no rumo dele. Se o ponto cai fora da estrada, num abismo,
-   * na agua, em cenario ou em cima de outro carro, vale a linha da pista a frente do dono (mantendo a faixa dele).
+   * Onde a garra larga o alvo: `CLAW.behind` u atras do dono, no rumo dele. Se o ponto cai fora da estrada, num abismo,
+   * na agua, em cenario ou em cima de outro carro, vale a linha da pista atras do dono (mantendo a faixa dele).
    */
   clawDest(o, tgt, game) {
     const tr = this.track, out = this._cd || (this._cd = { x: 0, y: 0, z: 0 });
@@ -418,11 +421,11 @@ export class Items {
       if (game.cars.some((c) => c !== o && c !== tgt && c.alive && Math.hypot(c.x - x, c.z - z) < 4.5)) return false;
       return game.groundOk(x, z, o.y);
     };
-    let x = o.x + Math.cos(o.h) * CLAW.ahead, z = o.z + Math.sin(o.h) * CLAW.ahead;
+    let x = o.x - Math.cos(o.h) * CLAW.behind, z = o.z - Math.sin(o.h) * CLAW.behind;
     if (!ok(x, z)) {
       const lane = o.near ? Math.max(-4, Math.min(4, o.near.d)) : 0;
-      for (const ahead of [CLAW.ahead, CLAW.ahead + 5, CLAW.ahead + 10, CLAW.ahead + 16]) {
-        const p = tr.pointAt(o.progress + ahead);
+      for (const behind of [CLAW.behind, CLAW.behind + 5, CLAW.behind + 10, CLAW.behind + 16]) {
+        const p = tr.pointAt(o.progress - behind);
         x = p.x + p.nx * lane; z = p.z + p.nz * lane;
         if (ok(x, z)) break;
       }
@@ -445,24 +448,48 @@ export class Items {
     game.events.push({ type: 'clawDrop', car: k.owner, target: tgt.id, x: tgt.x, y: tgt.y, z: tgt.z });
   }
 
-  /** Laser: o primeiro carro na linha de tiro troca de lugar com quem atirou. */
-  fireLaser(car, game) {
+  /** Laser: dispara um raio viajante; o primeiro carro atingido troca de lugar com quem atirou. */
+  fireLaser(car) {
     const fx = Math.cos(car.h), fz = Math.sin(car.h);
-    let best = null, bestA = LASER.range;
-    for (const c of game.cars) {
-      if (c === car || !grabbable(c) || Math.abs(c.y - car.y) > LASER.dy) continue;
-      const dx = c.x - car.x, dz = c.z - car.z;
-      const a = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx);
-      if (a > 2 && a < bestA && lat < LASER.width) { best = c; bestA = a; }
-    }
     const y0 = car.y + 2.6;
-    if (!best) {
-      game.events.push({ type: 'laser', car: car.id, hit: -1, x0: car.x, y0, z0: car.z, x1: car.x + fx * LASER.range, y1: y0, z1: car.z + fz * LASER.range });
-      return;
+    this.lasers.push({
+      id: this.nextId++, owner: car.id,
+      x0: car.x + fx * 1.5, y0, z0: car.z + fz * 1.5,
+      x: car.x + fx * 1.5, y: y0, z: car.z + fz * 1.5,
+      fx, fz, h: car.h, dist: 0, age: 0,
+    });
+  }
+
+  /** Avanca os raios de laser ativos; ao acertar um carro, troca os dois de lugar. */
+  updateLasers(dt, game) {
+    for (let i = this.lasers.length - 1; i >= 0; i--) {
+      const l = this.lasers[i];
+      l.age += dt;
+      const o = game.carById(l.owner);
+      const step = LASER.speed * POWER.speedScale * dt;
+      const px = l.x, pz = l.z;
+      l.x += l.fx * step; l.z += l.fz * step; l.dist += step;
+      let hit = null, bestT = Infinity;
+      if (o && grabbable(o)) {
+        for (const c of game.cars) {
+          if (c.id === l.owner || !grabbable(c) || Math.abs(c.y - o.y) > LASER.dy) continue;
+          const dx = c.x - px, dz = c.z - pz;
+          const along = dx * l.fx + dz * l.fz;
+          if (along < -2 || along > step + 2) continue;
+          const lat = Math.abs(-dx * l.fz + dz * l.fx);
+          if (lat < LASER.width && along < bestT) { hit = c; bestT = along; }
+        }
+      }
+      if (hit) {
+        game.events.push({ type: 'laser', car: l.owner, hit: hit.id, x0: l.x0, y0: l.y0, z0: l.z0, x1: hit.x, y1: hit.y + 1.4, z1: hit.z });
+        this.swapCars(o, hit);
+        game.events.push({ type: 'laserSwap', car: o.id, target: hit.id, ax: o.x, ay: o.y, az: o.z, bx: hit.x, by: hit.y, bz: hit.z });
+        this.lasers.splice(i, 1);
+      } else if (l.dist >= LASER.range) {
+        game.events.push({ type: 'laser', car: l.owner, hit: -1, x0: l.x0, y0: l.y0, z0: l.z0, x1: l.x, y1: l.y, z1: l.z });
+        this.lasers.splice(i, 1);
+      }
     }
-    game.events.push({ type: 'laser', car: car.id, hit: best.id, x0: car.x, y0, z0: car.z, x1: best.x, y1: best.y + 1.4, z1: best.z });
-    this.swapCars(car, best);
-    game.events.push({ type: 'laserSwap', car: car.id, target: best.id, ax: car.x, ay: car.y, az: car.z, bx: best.x, by: best.y, bz: best.z });
   }
 
   /** Troca o lugar de dois carros: posicao, altura, rumo, velocidade e estado de voo. O progresso segue o lugar. */

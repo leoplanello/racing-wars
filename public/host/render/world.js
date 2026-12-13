@@ -15,6 +15,7 @@ import { buildDetails } from './details.js';
 import * as SNOW from './snow.js';
 import { PROPS } from '/sim/scenery.js';
 import { buildFarm, gravelTexture } from './farm.js';
+import { buildLivingWorld } from './critters.js';
 
 const RIVER_HALF = 34; // meia-largura do rio em volta da ponte
 const WATER_Y = -1.1;
@@ -104,7 +105,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
 
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
-  const classOf = (i) => (BRIDGE[i] ? 'wood' : HSK[i] === 1 ? 'steel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const UNM = track.UNMARKED;
+  const classOf = (i) => (BRIDGE[i] ? 'wood' : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -145,6 +147,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   };
 
   for (const r of runs) {
+    if (r.cls === 'unmarked') continue; // trecho aberto sem estrada marcada: carros andam direto sobre o terreno
     const half = (r.cls === 'wood' && BRIDGE[r.a]) || r.cls === 'steel' ? EDGEf : HWf;
     add(strip(r.a, r.b, (k) => -half(k), half, 0.02, r.cls === 'dirt' || r.cls === 'sand' ? 12.8 : r.cls === 'cobble' ? 12.8 : 6.4, r.cls === 'cobble' ? 12.8 : 6.4), M[r.cls]);
     if ((r.cls !== 'wood' || !BRIDGE[r.a]) && r.cls !== 'steel') {
@@ -222,7 +225,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       g.computeVertexNormals();
       return g;
     };
-    const gd = build((k) => !BRIDGE[k] && !HSK[k], (k) => 0);
+    const gd = build((k) => !BRIDGE[k] && !HSK[k] && !UNM?.[k], (k) => 0);
     const gv = build((k) => HSK[k] === 2, (k) => Math.max(0, ELEV[k] - 1.4));
     const gb = build((k) => BRIDGE[k] === 1 && ELEV[k] < 6, () => -1.3);
     const gt = build((k) => HSK[k] === 1, () => 0.4);
@@ -542,6 +545,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       return false;
     };
     for (const r of runs) {
+      if (r.cls === 'unmarked') continue; // trecho aberto sem cerca de metal (guiado pelo cenario)
       const isBridge = !!BRIDGE[r.a];
       for (const sg of [-1, 1]) {
         let flip = 1;
@@ -743,6 +747,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // detalhes de cenario (so visuais): fauna, flores, bandeirinhas, placas de curva...
   const details = fast || city ? null : buildDetails(track, { low });
   if (details) group.add(details.group);
+  const living = fast ? null : buildLivingWorld(track, group, { low });
 
   const bkGrid = new Map();
   for (const bk of breakables) {
@@ -756,6 +761,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     gantry,
     /** Poder (explosao, whomp, missil, gelo) quebra todas as cercas no raio. Retorna os trechos quebrados. */
     breakFencesIn(x, z, r) {
+      living?.blast(x, z, r);
       const broke = [];
       const n = Math.ceil(r / BK_CELL) + 1, cx = Math.floor(x / BK_CELL), cz = Math.floor(z / BK_CELL);
       for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
@@ -820,6 +826,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       }
       propsView?.update(t);
       farmView?.update(t, cars);
+      living?.update(t, cars);
       const broke = [];
       for (const c of cars) {
         if (!(c.alive || c.state === 'wreck') || c.speed < 4) continue;

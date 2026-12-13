@@ -147,8 +147,8 @@ export class UI {
   }
 
   cups(list, sel) {
-    this.setTeaser(false);
-    this.screen.innerHTML = `<div class="scr"><h2>Escolha a copa</h2>
+    this.setTeaser(true, { captions: false });
+    this.screen.innerHTML = `<div class="scr cups"><h2>Escolha a copa</h2>
       <div class="cards">${list.map((c, i) => `<div class="card ${i === sel ? 'sel' : ''}" data-nav="pick" data-i="${i}"><h3>${c.icon} ${c.name}</h3><p>${c.desc}</p></div>`).join('')}</div>
       <div class="hint"><b>◀ ▶</b> escolher · <b>OK</b> confirmar · <b>VOLTAR</b> lobby</div>
       <button class="btn" data-nav="ok">CONFIRMAR</button></div>`;
@@ -156,6 +156,7 @@ export class UI {
 
   /** Seletor de pistas: grade com miniatura que rola; o rodape (info, campeonato, LARGAR) fica sempre na tela. */
   tracks(list, sel, champLen = 1, folder = null) {
+    this.setTeaser(true, { captions: false });
     const cur = list[sel];
     const fallback = (icon) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><text x="100" y="76" font-size="52" text-anchor="middle">${icon || '?'}</text></svg>`);
     const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">📁 PASTA</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${c.icon} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
@@ -176,6 +177,7 @@ export class UI {
 
   /** Fim de uma corrida: colocacao, tempo e pontos; com campeonato, a classificacao acumulada e o botao da proxima pista. */
   raceResults({ race, total, trackName, round, rounds, last }) {
+    this.setTeaser(false);
     const medal = (p) => (p === 1 ? '🏆' : p + 'º');
     const raceRows = race.map((r) => `<tr class="${r.place === 1 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${medal(r.place)}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${esc(r.time)}</td><td>+${r.points}</td></tr>`).join('');
     const totRows = total ? total.map((r) => `<tr class="${r.place === 1 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${medal(r.place)}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${r.points} pts</td></tr>`).join('') : '';
@@ -191,6 +193,7 @@ export class UI {
   }
 
   results(rows, title, reason) {
+    this.setTeaser(false);
     const body = rows.map((r, i) => `<tr class="${i === 0 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${i === 0 ? '🏆' : i + 1 + 'º'}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${r.points} pts</td></tr>`).join('');
     this.screen.innerHTML = `<div class="scr"><div class="logo" style="font-size:min(9vw,84px)">${esc(title)}</div>
       <div class="hint">${reason === 'points' ? 'Chegou ao máximo de pontos!' : 'Fim da corrida — vence quem tem mais pontos.'}</div>

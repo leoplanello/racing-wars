@@ -440,7 +440,9 @@ export function buildExtraBiomeDetails(track, { group, anims, rng, low, gy, side
 
   // ---- FAZENDA: familia de patos nadando no acude + borboletas perto das lavouras
   if (kind === 'farm') {
-    const cx = 56, cz = 768; // centro do acude ao norte da ponte
+    const pondPts = track.def.terrain?.rivers?.[0]?.points || [[40, 555]];
+    const cx = pondPts.reduce((s, p) => s + p[0], 0) / pondPts.length;
+    const cz = pondPts.reduce((s, p) => s + p[1], 0) / pondPts.length;
     const mom = makeDuckModel('mother');
     mom.scale.setScalar(1.3);
     mom.userData.isDuck = true;

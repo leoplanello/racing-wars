@@ -27,6 +27,7 @@ export class Actors {
     this.wheelViews = [];
     this.mortarViews = [];
     this.clawViews = [];
+    this.laserViews = [];
     this.flameMat = new THREE.SpriteMaterial({ map: glowTexture('255,150,40'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 });
     this.blobMat = new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.boxGeo = new RoundedBoxGeometry(2.4, 2.4, 2.4, 2, 0.12);
@@ -223,6 +224,21 @@ export class Actors {
     }, (g, m) => {
       g.position.set(m.x, (m.near ? track.elevAt(m.near.s) : 0) + 1.8, m.z);
       g.rotation.y = -m.h;
+    }, (g) => this.root.remove(g));
+    // raios de laser viajantes (nucleo branco + halo magenta)
+    sync(this.laserViews, game.items.lasers, () => {
+      const g = new THREE.Group();
+      const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 10, 6).rotateZ(Math.PI / 2).translate(-5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.95, ...add }));
+      const halo = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 11, 8).rotateZ(Math.PI / 2).translate(-5.2, 0, 0), new THREE.MeshBasicMaterial({ color: 0xff3df0, opacity: 0.55, ...add }));
+      const tip = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('255,100,245'), ...add, opacity: 0.95 }));
+      tip.scale.set(3.2, 3.2, 1);
+      g.add(core, halo, tip);
+      this.root.add(g);
+      return g;
+    }, (g, l) => {
+      g.position.set(l.x, l.y, l.z);
+      g.rotation.y = -l.h;
     }, (g) => this.root.remove(g));
     // ondas magneticas: domo de energia + aneis + raios eletricos
     sync(this.shocks, game.items.shocks, () => {

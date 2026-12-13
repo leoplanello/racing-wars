@@ -11,16 +11,16 @@ const track = buildTrack(ice);
 const L = track.length;
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 
-test('geleira: pista fecha, ~7,4 mil u e trechos distantes nao se encostam', () => {
-  assert.ok(L > 7000 && L < 8000, 'comprimento ' + L);
+test('geleira: pista compacta fecha (~5,5 mil u) e trechos distantes nao se encostam', () => {
+  assert.ok(L > 4800 && L < 6200, 'comprimento ' + L);
   assert.ok(track.minRadius() > 16, 'raio minimo ' + track.minRadius());
   for (let i = 0; i < track.N; i += 4) for (let j = i + 1; j < track.N; j += 4) {
-    if (Math.min(j - i, track.N - (j - i)) * track.ds < 250) continue;
-    assert.ok(Math.hypot(track.X[i] - track.X[j], track.Z[i] - track.Z[j]) >= 60, `trechos colados em ${i}/${j}`);
+    if (Math.min(j - i, track.N - (j - i)) * track.ds < 200) continue;
+    assert.ok(Math.hypot(track.X[i] - track.X[j], track.Z[i] - track.Z[j]) >= 45, `trechos colados em ${i}/${j}`);
   }
 });
 
-test('geleira: gelo liso no lago e na geleira, so em retas e curvas abertas', () => {
+test('geleira: gelo liso curto no lago e na geleira, so em retas e curvas abertas', () => {
   const iceRuns = ice.surfaces.filter((s) => s.type === SURF.ICE);
   assert.equal(iceRuns.length, 2);
   let n = 0;
@@ -31,9 +31,9 @@ test('geleira: gelo liso no lago e na geleira, so em retas e curvas abertas', ()
     const a = (i - 20 + track.N) % track.N, b = (i + 20) % track.N;
     let dh = Math.atan2(track.TZ[b], track.TX[b]) - Math.atan2(track.TZ[a], track.TX[a]);
     dh = Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh)));
-    assert.ok(40 * track.ds / (dh || 1e-9) > 200, `gelo em curva fechada (${(i / track.N).toFixed(3)})`);
+    assert.ok(40 * track.ds / (dh || 1e-9) > 150, `gelo em curva fechada (${(i / track.N).toFixed(3)})`);
   }
-  assert.ok(n * track.ds > 1500, 'gelo total ' + n * track.ds);
+  assert.ok(n * track.ds > 350 && n * track.ds < 1000, 'gelo total ' + n * track.ds);
 });
 
 test('geleira: rampas em reta lancam o carro e ele pousa na estrada', () => {

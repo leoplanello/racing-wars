@@ -38,6 +38,9 @@ test('laser: troca de lugar com o carro a frente e o progresso segue o lugar', (
   const pa = { x: a.x, z: a.z, p: a.progress }, pb = { x: b.x, z: b.z, p: b.progress };
   a.item = 'laser';
   assert.equal(game.items.use(a, game), 'laser');
+  assert.equal(game.items.lasers.length, 1, 'laser viaja antes de acertar');
+  for (let i = 0; i < 180 && game.items.lasers.length; i++) game.items.update(DT, game);
+  assert.equal(game.items.lasers.length, 0);
   assert.ok(Math.hypot(a.x - pb.x, a.z - pb.z) < 0.01, 'atirador foi para o lugar do alvo');
   assert.ok(Math.hypot(b.x - pa.x, b.z - pa.z) < 0.01, 'alvo foi para o lugar do atirador');
   assert.ok(Math.abs(a.progress - pb.p) < 0.5 && Math.abs(b.progress - pa.p) < 0.5, 'progresso trocado');
@@ -53,6 +56,7 @@ test('laser: trocar em cima da linha de chegada nao ganha nem perde volta', () =
   const before = a.progress + b.progress;
   a.item = 'laser';
   game.items.use(a, game);
+  for (let i = 0; i < 180 && game.items.lasers.length; i++) game.items.update(DT, game);
   assert.ok(Math.abs(a.progress + b.progress - before) < 0.5, 'soma do progresso igual');
   assert.ok(a.progress > L && b.progress < L, 'quem foi para a frente da linha esta na volta seguinte');
 });
@@ -64,11 +68,12 @@ test('laser: sem ninguem na linha nao troca nada', () => {
   const x = a.x;
   a.item = 'laser';
   game.items.use(a, game);
+  for (let i = 0; i < 180 && game.items.lasers.length; i++) game.items.update(DT, game);
   assert.equal(a.x, x);
   assert.ok(game.events.some((e) => e.type === 'laser' && e.hit === -1));
 });
 
-test('garra: prende o carro a frente e larga ele logo a frente do dono', () => {
+test('garra: prende o carro a frente e larga ele logo atras do dono', () => {
   const s = straightAt();
   const game = setup([s, s + 40]);
   const [a, b] = game.cars;
@@ -80,8 +85,8 @@ test('garra: prende o carro a frente e larga ele logo a frente do dono', () => {
   assert.equal(b.hooked, false, 'solto no fim');
   assert.equal(game.items.claws.length, 0);
   const ahead = (b.x - a.x) * Math.cos(a.h) + (b.z - a.z) * Math.sin(a.h);
-  assert.ok(Math.abs(ahead - CLAW.ahead) < 3, `alvo a frente do dono (${ahead.toFixed(1)} u)`);
-  assert.ok(Math.abs(b.progress - (a.progress + CLAW.ahead)) < 4, 'progresso do alvo virou o do novo lugar');
+  assert.ok(Math.abs(ahead + CLAW.behind) < 3, `alvo atras do dono (${ahead.toFixed(1)} u)`);
+  assert.ok(Math.abs(b.progress - (a.progress - CLAW.behind)) < 4, 'progresso do alvo virou o do novo lugar');
   assert.ok(game.events.some((e) => e.type === 'clawDrop'));
 });
 
@@ -123,7 +128,7 @@ test('laser e garra na ponte alta da montanha (estrada por cima dela mesma): o p
     const pa = a.progress, pb = b.progress;
     a.item = item;
     game.items.use(a, game);
-    for (let i = 0; i < 240 && game.items.claws.length; i++) game.items.update(DT, game);
+    for (let i = 0; i < 240 && (game.items.claws.length || game.items.lasers.length); i++) game.items.update(DT, game);
     for (const c of [a, b]) assert.ok(Math.abs(c.progress - sTop) < 60, `${item} faixa ${lane}: progresso continua na ponte (${Math.round(c.progress)} vs ${Math.round(sTop)})`);
     if (item === 'laser') assert.ok(Math.abs(a.progress - pb) < 1 && Math.abs(b.progress - pa) < 1, 'laser trocou o progresso');
   }

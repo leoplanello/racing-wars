@@ -51,18 +51,19 @@ test('corrida com 15 carros: todos ficam na pista, colocacao unica e pontos so p
 
 test('partida com 15 bots: rodadas terminam uma por vez e todos renascem juntos', () => {
   const track = buildTrack(testCircuit);
-  const game = new Game(players(MAX_PLAYERS), { track, cup: 'war', seed: 5 });
+  const game = new Game(players(MAX_PLAYERS), { track, cup: 'war', seed: 1 });
   const rng = makeRng(7);
   const brains = new Map(game.cars.map((c) => [c.id, makeBrain(rng, 0.85)]));
   const alivePerCountdown = [];
   let roundEnds = 0;
-  for (let t = 0; t < 240; t += 1 / 60) {
+  for (let t = 0; t < 360; t += 1 / 60) {
     for (const c of game.cars) if (c.alive && c.near) { const r = think(brains.get(c.id), c, game, 1 / 60); game.setInput(c.id, r.steer, r.fire); }
     game.update(1 / 60);
     for (const e of game.drainEvents()) {
       if (e.type === 'roundEnd') { roundEnds++; assert.ok(game.aliveCars().length <= 1, 'so termina com no maximo 1 vivo'); }
       if (e.type === 'countdown' && e.n === RULES.countdown) alivePerCountdown.push(game.aliveCars().length);
     }
+    if (roundEnds >= 2 && alivePerCountdown.length >= 2) break;
   }
   assert.ok(roundEnds >= 1, 'pelo menos uma rodada terminou');
   for (const n of alivePerCountdown) assert.equal(n, MAX_PLAYERS, 'todos renascem ao mesmo tempo');

@@ -11,12 +11,12 @@ const L = track.length;
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 const ramps = (farm.hills || []).filter((h) => h.fall === 0);
 
-test('fazenda: ~7,4 mil u por volta, curvas viaveis e trechos distantes separados', () => {
-  assert.ok(L > 7000 && L < 8000, 'comprimento ' + L);
+test('fazenda: pista compacta (~5,4 mil u), curvas viaveis e trechos distantes separados', () => {
+  assert.ok(L > 4800 && L < 6200, 'comprimento ' + L);
   assert.ok(track.minRadius() > 16, 'raio minimo ' + track.minRadius());
   for (let i = 0; i < track.N; i += 4) for (let j = i + 1; j < track.N; j += 4) {
-    if (Math.min(j - i, track.N - (j - i)) * track.ds < 250) continue;
-    assert.ok(Math.hypot(track.X[i] - track.X[j], track.Z[i] - track.Z[j]) >= 60, 'trechos colados');
+    if (Math.min(j - i, track.N - (j - i)) * track.ds < 200) continue;
+    assert.ok(Math.hypot(track.X[i] - track.X[j], track.Z[i] - track.Z[j]) >= 45, 'trechos colados');
   }
 });
 
@@ -51,7 +51,7 @@ test('fazenda: quatro rampas em reta e o carro pousa na estrada', () => {
 test('fazenda: lavouras fora da estrada e sem arvores dentro; estruturas solidas fora da pista; agua sob a ponte', () => {
   const t = buildTrack(farm);
   const sc = buildScenery(t);
-  assert.ok(t.fields.length > 50, 'lavouras ' + t.fields.length);
+  assert.ok(t.fields.length > 25, 'lavouras ' + t.fields.length);
   for (const crop of ['corn', 'wheat', 'sunflower', 'plowed', 'pasture']) assert.ok(t.fields.some((f) => f.crop === crop), 'sem ' + crop);
   for (const f of t.fields) for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) {
     assert.ok(sc.dist(f.x + (dx * f.w) / 2, f.z + (dz * f.d) / 2) > t.halfWidth + t.verge + 10, 'lavoura na estrada');

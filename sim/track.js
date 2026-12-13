@@ -65,6 +65,7 @@ export function buildTrack(def, spacing = 1) {
   }
   const SURFACE = new Uint8Array(N).fill(def.baseSurface ?? 0);
   const BRIDGE = new Uint8Array(N);
+  const UNMARKED = new Uint8Array(N); // trechos abertos sem estrada desenhada (pasto, flores, neve virgem, pinguins...)
   // marca um intervalo (fracao da volta); from > to significa que passa pela linha de largada
   const mark = (from, to, fn) => {
     const a = Math.floor(from * N);
@@ -74,6 +75,7 @@ export function buildTrack(def, spacing = 1) {
   };
   for (const s of def.surfaces || []) mark(s.from, s.to, (i) => (SURFACE[i] = s.type));
   for (const b of def.bridges || []) mark(b.from, b.to, (i) => { BRIDGE[i] = 1; SURFACE[i] = 1; });
+  for (const u of def.unmarked || []) mark(u.from, u.to, (i) => (UNMARKED[i] = 1));
   // elevacao visual do tabuleiro (a fisica continua 2D): rampas suaves nas cabeceiras
   const deck = def.deckHeight ?? 1.6;
   const ramp = def.rampLength ?? 45;
@@ -176,7 +178,7 @@ export function buildTrack(def, spacing = 1) {
 
   const track = {
     def, name: def.name, N, ds, length: N * ds,
-    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, ELEV, RAILS, CH, CHW, CHG, CHWATER, SOLID, OPEN, WALL, HSKIN,
+    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, SOLID, OPEN, WALL, HSKIN,
     halfWidth, verge: def.verge ?? 0, boundary: def.boundary || 'wall',
     theme: def.theme || {},
     newNear: () => ({ idx: -1, s: 0, d: 0, nx: 0, nz: 1, tx: 1, tz: 0, cx: 0, cz: 0, dist: 0 }),

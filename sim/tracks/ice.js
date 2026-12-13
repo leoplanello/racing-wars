@@ -50,7 +50,7 @@ export default {
   boxRows: [{ from: 0.6, to: 0.73, every: 80, side: 'R', inset: 4 }], // caixas na beirada da fenda
   terrain: {
     box: [-1600, -2300, 1400, 1500],
-    cell: 8,
+    cell: 6,
     reach: 70,
     noise: 4,
     rolling: { amp: 7, scale: 260 },

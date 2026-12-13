@@ -96,6 +96,7 @@ export class DebugTools {
   /** Chamar depois de sc.frame(): se a freecam esta ativa, assume a camera Three. */
   applyCamera(dt) {
     if (!(this.on && this.free)) return;
+    if (this.rig) { this.rig(this.sc.camera, dt); this.sc.camera.updateMatrixWorld(); return; } // camera por roteiro (gravacao do teaser)
     const k = this.keys, sp = (k.has('shift') ? FREECAM.fast : FREECAM.speed) * dt;
     const fx = Math.cos(this.yaw) * Math.cos(this.pitch), fy = Math.sin(this.pitch), fz = Math.sin(this.yaw) * Math.cos(this.pitch);
     const rx = -Math.sin(this.yaw), rz = Math.cos(this.yaw);

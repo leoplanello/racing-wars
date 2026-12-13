@@ -3,7 +3,9 @@ import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
 
 export function createScene(canvas, quality = 'high') {
-  const debug = new URLSearchParams(location.search).has('debug');
+  const qs = new URLSearchParams(location.search);
+  const debug = qs.has('debug');
+  const capture = qs.has('capture');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: debug });
   const maxDpr = quality === 'low' ? 1 : 2;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -25,16 +27,18 @@ export function createScene(canvas, quality = 'high') {
   sun.position.set(-50, 90, 35);
   if (shadows) {
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const smSize = capture ? 4096 : 2048;
+    sun.shadow.mapSize.set(smSize, smSize);
     const sc = sun.shadow.camera;
-    sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 10; sc.far = 260;
+    const sExt = capture ? 120 : 70;
+    sc.left = -sExt; sc.right = sExt; sc.top = sExt; sc.bottom = -sExt; sc.near = 10; sc.far = 340;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
   }
   scene.add(sun, sun.target);
 
   const sunOff = { x: -45, y: 90, z: 30 };
-  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 1400);
+  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : 1400);
   const size = { w: 1, h: 1, aspect: 16 / 9 };
   const shakeV = { x: 0, y: 0, z: 0 };
 
@@ -83,7 +87,12 @@ export function createScene(canvas, quality = 'high') {
     const sk = theme.sky;
     scene.background = sk ? skyTexture(sk[0], sk[1], sk[2]) : skyTexture();
     const f = theme.fog || [0xcfeaff, 190, 820];
-    if (scene.fog) { scene.fog.color.set(f[0]); scene.fog.near = f[1]; scene.fog.far = f[2]; }
+    // no modo de gravacao do video (?capture), renderiza o mapa inteiro nitido sem nevoa embacando o fundo
+    if (scene.fog) {
+      scene.fog.color.set(f[0]);
+      scene.fog.near = capture ? 2800 : f[1];
+      scene.fog.far = capture ? 8500 : f[2];
+    }
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
     hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];

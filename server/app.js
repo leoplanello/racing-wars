@@ -18,6 +18,11 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.vtt': 'text/vtt; charset=utf-8',
 };
 const RESERVE_MS = 5 * 60 * 1000;
 const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 200;
@@ -126,16 +131,37 @@ export function start(port = 3000) {
       res.writeHead(403).end('Forbidden');
       return;
     }
-    fs.readFile(file, (err, data) => {
-      if (err) {
+    fs.stat(file, (err, st) => {
+      if (err || !st.isFile()) {
         res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Nao encontrado');
         return;
       }
-      res.writeHead(200, {
+      const headers = {
         'content-type': MIME[path.extname(file)] || 'application/octet-stream',
         'cache-control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache',
-      });
-      res.end(data);
+        'accept-ranges': 'bytes',
+      };
+      // Range de um trecho so (o Safari do iOS exige para tocar <video>); multi-range ou malformado cai no 200 completo
+      let status = 200;
+      let from = 0;
+      let to = st.size - 1;
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (m && (m[1] || m[2])) {
+        if (m[1]) {
+          from = Number(m[1]);
+          if (m[2]) to = Math.min(Number(m[2]), st.size - 1);
+        } else from = Math.max(0, st.size - Number(m[2]));
+        if (from > to) {
+          res.writeHead(416, { 'content-range': `bytes */${st.size}`, 'accept-ranges': 'bytes' }).end();
+          return;
+        }
+        status = 206;
+        headers['content-range'] = `bytes ${from}-${to}/${st.size}`;
+      }
+      headers['content-length'] = st.size ? to - from + 1 : 0;
+      res.writeHead(status, headers);
+      if (!st.size || req.method === 'HEAD') return res.end();
+      fs.createReadStream(file, { start: from, end: to }).on('error', () => res.destroy()).pipe(res);
     });
   });
 

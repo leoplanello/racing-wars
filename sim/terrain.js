@@ -36,6 +36,22 @@ const polyDist = (x, z, pts) => {
   for (let i = 0; i < pts.length - 1; i++) m = Math.min(m, segDist(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
   return m;
 };
+/** Subdivide uma polilinha com Catmull-Rom para curvas suaves de rios e lagos. */
+const smoothPoly = (pts, subs = 5) => {
+  if (pts.length < 3) return pts;
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let s = 0; s < subs; s++) {
+      const t = s / subs, t2 = t * t, t3 = t2 * t;
+      const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([x, z]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+};
 const inPoly = (x, z, pts) => {
   let c = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -78,10 +94,11 @@ export function buildTerrain(track) {
       b = Math.max(0, (n - 0.32) * 1.5) * roll.amp;
     }
     for (const p of def.peaks || []) {
-      const r = Math.hypot(x - p.x, z - p.z), pl = p.plateau || 0;
+      const r0 = Math.hypot(x - p.x, z - p.z), pl = p.plateau || 0;
+      const r = pl ? r0 : Math.hypot(r0, 6); // suaviza a ponta do cone (sem bico pontiagudo na grade)
       const t = Math.max(0, Math.min(1, (r - pl) / (p.r1 - pl || 1)));
       let h = p.h * Math.pow(1 - t, p.power || 1);
-      if (p.spire && r < p.spire) h += p.spireH * (1 - r / p.spire) ** 2; // pico
+      if (p.spire && r0 < p.spire) { const u = 1 - (r0 / p.spire) ** 2; h += p.spireH * u * u; } // pico suave
       if (h > b) b = h;
     }
     if (b > 1) { // relevo: rugosidade que cresce com a altura
@@ -153,11 +170,17 @@ export function buildTerrain(track) {
             else if (MODE[bi] === 1) hr = Math.max(base, Math.max(0, deck - SLOPE[bi] * a));
             else if (MODE[bi] === 2) hr = Math.max(0, deck - SLOPE[bi] * a);
             else if (SOLID[bi] & (sg > 0 ? 2 : 1)) hr = Math.max(deck, Math.min(base, deck + 1.1 * a)); // lado da montanha
-            else hr = Math.max(0, Math.min(base, deck - 1.2 * a)); // falesia
+            else hr = base < deck ? Math.max(base, deck - 1.1 * a) : Math.max(0, Math.min(base, deck - 1.2 * a)); // talude continuo sem degrau na borda
             h = hr + (base - hr) * smooth(reach * 0.75, reach, d);
-            // fosso (precipicio sem agua) ao lado da pista: buraco fundo
+            // fosso/lago ao lado da pista: margem suave com contorno organico (sem degrau quadriculado)
             const c = CH[bi];
-            if (!ROAD[kk] && c && !CHWATER[bi] && (c === 2 || c === sg) && a > CHG[bi] && a < CHW[bi]) h = Math.min(h, -45);
+            if (!ROAD[kk] && c && !CHWATER[bi] && (c === 2 || c === sg) && a > CHG[bi] - 2 && a < CHW[bi] + 12) {
+              const wob = (vnoise(x / 18, z / 18) - 0.5) * 5;
+              const inner = smooth(CHG[bi] - 1.5, CHG[bi] + 7.5, a + wob * 0.35);
+              const outer = 1 - smooth(CHW[bi] - 9, CHW[bi] + 9, a + wob);
+              const kCh = inner * outer;
+              if (kCh > 0) h = h + (Math.min(h, -45) - h) * kCh;
+            }
           }
         }
       }
@@ -216,32 +239,39 @@ export function buildTerrain(track) {
       }
     }
   }
-  // rios: leito escavado com margens suaves (nao corta a pista)
+  // rios e lagos: polilinha suavizada (Catmull-Rom) e margens organicas (passa sob pontes, respeita aterros da estrada)
   for (const rv of def.rivers || []) {
+    const pts = smoothPoly(rv.points, 5);
     const half = rv.width / 2, bank = rv.bank ?? 14, depth = rv.depth ?? 2.6;
-    const xs = rv.points.map((p) => p[0]), zs = rv.points.map((p) => p[1]);
-    const jx0 = Math.max(0, Math.floor((Math.min(...xs) - half - bank - x0) / cell)), jx1 = Math.min(nx - 1, Math.ceil((Math.max(...xs) + half + bank - x0) / cell));
-    const jz0 = Math.max(0, Math.floor((Math.min(...zs) - half - bank - z0) / cell)), jz1 = Math.min(nz - 1, Math.ceil((Math.max(...zs) + half + bank - z0) / cell));
+    const wobAmp = Math.min(10, bank * 0.38);
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    const pad = half + bank + wobAmp;
+    const jx0 = Math.max(0, Math.floor((Math.min(...xs) - pad - x0) / cell)), jx1 = Math.min(nx - 1, Math.ceil((Math.max(...xs) + pad - x0) / cell));
+    const jz0 = Math.max(0, Math.floor((Math.min(...zs) - pad - z0) / cell)), jz1 = Math.min(nz - 1, Math.ceil((Math.max(...zs) + pad - z0) / cell));
     for (let jz = jz0; jz <= jz1; jz++) for (let jx = jx0; jx <= jx1; jx++) {
       const k = jz * nx + jx;
-      if (ROAD[k] || CORR[k]) continue;
-      const d = polyDist(x0 + jx * cell, z0 + jz * cell, rv.points);
+      if (ROAD[k]) continue;
+      const x = x0 + jx * cell, z = z0 + jz * cell;
+      const d = polyDist(x, z, pts) + (vnoise(x / 26, z / 26) - 0.5) * wobAmp;
       if (d >= half + bank) continue;
       const t = smooth(half * 0.35, half + bank, d);
-      H[k] = Math.min(H[k], -depth + (Math.max(H[k], 0.3) + depth) * t);
+      const carve = -depth + (Math.max(H[k], 0.3) + depth) * t;
+      // perto de estrada em terra firme (nao ponte), faz transicao suave do aterro ate o lago
+      const rdFade = RD[k] < 14 ? smooth(1.5, 13, RD[k]) : 1;
+      H[k] = H[k] + (Math.min(H[k], carve) - H[k]) * rdFade;
     }
   }
 
-  // suaviza as margens (agua, rio, desfiladeiro, praia): um passe de media 3x3 so nas celulas baixas e fora do tabuleiro
-  {
+  // suaviza as margens (agua, rio, lago, desfiladeiro, praia): dois passes 3x3 nas celulas baixas fora do tabuleiro
+  for (let pass = 0; pass < 2; pass++) {
     const src = H.slice();
     for (let jz = 1; jz < nz - 1; jz++) for (let jx = 1; jx < nx - 1; jx++) {
       const k = jz * nx + jx, h0 = src[k];
-      if (ROAD[k] || h0 < -8 || h0 > 4) continue;
+      if (ROAD[k] || h0 < -14 || h0 > 7) continue;
       let sum = 0, wsum = 0;
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
         const kk = k + b * nx + a, hv = src[kk];
-        if (hv < -8 || hv > 6 || ROAD[kk]) continue;
+        if (hv < -18 || hv > 9 || ROAD[kk]) continue;
         const w = a === 0 && b === 0 ? 4 : a === 0 || b === 0 ? 2 : 1;
         sum += hv * w; wsum += w;
       }

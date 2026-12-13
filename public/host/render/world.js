@@ -324,9 +324,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const poly = [];
   for (const run of bridgeRuns) {
     const pts = [];
-    const pick = run.filter((_, j) => j % 4 === 0 || j === run.length - 1);
-    for (const k of pick) pts.push([X[k] + NX[k] * W, Z[k] + NZ[k] * W]);
-    for (const k of pick.slice().reverse()) pts.push([X[k] - NX[k] * W, Z[k] - NZ[k] * W]);
+    const pick = run.filter((_, j) => j % 2 === 0 || j === run.length - 1);
+    const wave = (k, s) => W + Math.sin(k * 0.075 + s) * 3.2 + Math.cos(k * 0.17 + s * 2.1) * 1.6;
+    for (const k of pick) { const w = wave(k, 0); pts.push([X[k] + NX[k] * w, Z[k] + NZ[k] * w]); }
+    for (const k of pick.slice().reverse()) { const w = wave(k, 1.9); pts.push([X[k] - NX[k] * w, Z[k] - NZ[k] * w]); }
     poly.push(pts);
   }
   if (useTerrain) { poly.length = 0; chasmPolys.length = 0; seaPolys.length = 0; } // o terreno ja tem rio, mar e fossos
@@ -361,7 +362,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     ground.receiveShadow = true;
     group.add(ground);
 
-    // agua + barrancos (rio da ponte e oceano)
+    // agua + barrancos inclinados suaves (rio da ponte e oceano)
     for (const pts of [...holes, ...seaPolys]) {
       const wg = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))));
       wg.rotateX(-Math.PI / 2);
@@ -371,22 +372,40 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       water.position.y = WATER_Y;
       water.receiveShadow = true;
       group.add(water);
-      // barranco
-      const bp = [], bi = [];
-      pts.forEach(([x, z], i) => {
-        bp.push(x, -0.02, z, x, WATER_Y - 0.6, z);
-        if (i) bi.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
-      });
+      // barranco inclinado: desce da grama ate abaixo da linha d'agua em rampa suave (sem parede vertical dura)
       const n = pts.length;
-      bi.push(n * 2 - 2, n * 2 - 1, 0, n * 2 - 1, 1, 0);
+      let cx = 0, cz = 0;
+      for (const [px, pz] of pts) { cx += px; cz += pz; }
+      cx /= n; cz /= n;
+      const bp = [], bi = [], buv = [], bcol = [];
+      const cTop = new THREE.Color(0x5d8b3e), cMid = new THREE.Color(0x8a7554), cBot = new THREE.Color(0x5a6e58);
+      for (let i = 0; i < n; i++) {
+        const [x, z] = pts[i];
+        const prev = pts[(i - 1 + n) % n], next = pts[(i + 1) % n];
+        // normal apontando para dentro da agua (media das arestas)
+        let tx = next[0] - prev[0], tz = next[1] - prev[1];
+        const tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        let inx = -tz, inz = tx;
+        if (inx * (cx - x) + inz * (cz - z) < 0) { inx = -inx; inz = -inz; }
+        bp.push(
+          x - inx * 0.4, 0.01, z - inz * 0.4,
+          x + inx * 2.2, WATER_Y + 0.18, z + inz * 2.2,
+          x + inx * 5.2, WATER_Y - 0.65, z + inz * 5.2,
+        );
+        buv.push(i * 0.5, 0, i * 0.5, 0.5, i * 0.5, 1);
+        bcol.push(cTop.r, cTop.g, cTop.b, cMid.r, cMid.g, cMid.b, cBot.r, cBot.g, cBot.b);
+        const j = (i + 1) % n;
+        const a0 = i * 3, b0 = j * 3;
+        bi.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0, a0 + 1, a0 + 2, b0 + 1, a0 + 2, b0 + 2, b0 + 1);
+      }
       const bg = new THREE.BufferGeometry();
       bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
-      const buv = [];
-      for (let i = 0; i < n; i++) buv.push(i * 0.5, 0, i * 0.5, 1);
       bg.setAttribute('uv', new THREE.Float32BufferAttribute(buv, 2));
+      bg.setAttribute('color', new THREE.Float32BufferAttribute(bcol, 3));
       bg.setIndex(bi);
       bg.computeVertexNormals();
-      group.add(new THREE.Mesh(bg, skirtDirt));
+      group.add(new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ map: TX.grassDetailTexture(), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })));
     }
   }
   // paredes de rocha e fundo escuro dos precipicios
@@ -657,18 +676,52 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       peaks.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, h, w]);
     }
     const mg = mergeGeometries(peaks.map(([x, z, h, w], i) => {
-      const g = new THREE.ConeGeometry(w, h, 7, 3).translate(x, h / 2 - 4, z);
+      // cone fechado e soldado: deslocamento so por coordenadas (nunca por indice k), zerado no pico -> sem fendas nem pontas rasgadas
+      const g = new THREE.ConeGeometry(w, h, 16, 6, true);
       const pos = g.getAttribute('position');
-      for (let k = 0; k < pos.count; k++) pos.setXYZ(k, pos.getX(k) + Math.sin(k * 12.9898 + i) * 7, pos.getY(k), pos.getZ(k) + Math.cos(k * 78.233 + i) * 7);
+      const ph1 = i * 1.7 + 0.4, ph2 = i * 2.9 + 1.1;
+      for (let k = 0; k < pos.count; k++) {
+        const px = pos.getX(k), py = pos.getY(k), pz = pos.getZ(k);
+        const yNorm = (py + h / 2) / h; // 0 na base, 1 no cume
+        const r = Math.hypot(px, pz);
+        if (r > 1e-4) {
+          const ang = Math.atan2(pz, px);
+          const ridge = Math.sin(ang * 3 + ph1) * 0.14 + Math.cos(ang * 5 + ph2) * 0.08 + Math.sin(ang * 2 - ph2 + yNorm * 2.2) * 0.07;
+          const taper = (1 - Math.pow(Math.max(0, yNorm), 1.5)) * Math.min(1, yNorm * 5 + 0.35);
+          const scR = 1 + ridge * taper;
+          pos.setXYZ(k, px * scR, py + ridge * h * 0.06 * taper, pz * scR);
+        }
+      }
+      g.translate(x, h / 2 - 18, z);
       g.computeVertexNormals();
       if (mountain) {
-        // rocha cinza-azulada com capa de neve no terco de cima
-        const c = colored(g, [0x6f7684, 0x5f6675, 0x7a8190][i % 3]), cp = c.getAttribute('position'), cc = c.getAttribute('color');
-        for (let k = 0; k < cp.count; k++) if (cp.getY(k) > h * (snow ? 0.22 : 0.62)) cc.setXYZ(k, 0.95, 0.97, 1);
+        // rocha cinza-azulada com capa de neve natural (linha ondulada)
+        const baseHex = [0x6f7684, 0x5f6675, 0x7a8190][i % 3];
+        const c = colored(g, baseHex), cp = c.getAttribute('position'), cc = c.getAttribute('color');
+        const cBase = new THREE.Color(baseHex), cSnow = new THREE.Color(0xf3f7ff);
+        const snowLine = h * (snow ? 0.2 : 0.56);
+        for (let k = 0; k < cp.count; k++) {
+          const lx = cp.getX(k) - x, ly = cp.getY(k) + 18, lz = cp.getZ(k) - z;
+          const wob = Math.sin(Math.atan2(lz, lx) * 4 + ph1) * h * 0.05;
+          const t = Math.max(0, Math.min(1, (ly - (snowLine + wob)) / (h * 0.14)));
+          if (t > 0) {
+            const m = cBase.clone().lerp(cSnow, t);
+            cc.setXYZ(k, m.r, m.g, m.b);
+          }
+        }
         return c;
       }
-      if (theme.kind === 'farm') return colored(g, [0x7a8a8c, 0x6e8086, 0x86938f][i % 3]); // serras baixas azuladas ao longe (ja com a bruma: sem nevoa)
-      return colored(g, [0xc98a3c, 0xb8742f, 0xd89b4a][i % 3]);
+      if (theme.kind === 'farm') return colored(g, [0x7a8a8c, 0x6e8086, 0x86938f][i % 3]); // serras baixas azuladas ao longe
+      // Ponte do Rio: montanhas alaranjadas com topo claro suave
+      const baseHex = [0xc98a3c, 0xb8742f, 0xd89b4a][i % 3];
+      const c = colored(g, baseHex), cp = c.getAttribute('position'), cc = c.getAttribute('color');
+      const cBase = new THREE.Color(baseHex), cTop = new THREE.Color(0xe8c48c);
+      for (let k = 0; k < cp.count; k++) {
+        const ly = cp.getY(k) + 18;
+        const t = Math.max(0, Math.min(1, (ly - h * 0.65) / (h * 0.3)));
+        if (t > 0) { const m = cBase.clone().lerp(cTop, t * 0.65); cc.setXYZ(k, m.r, m.g, m.b); }
+      }
+      return c;
     }));
     decor.add(new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, fog: theme.kind !== 'farm' })));
     void mats;

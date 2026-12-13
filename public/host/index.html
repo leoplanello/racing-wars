@@ -39,6 +39,8 @@
 <div id="banner"></div>
 <div id="debug" hidden></div>
 <div id="phone-gate" hidden>
+  <video class="teaser" id="pg-teaser" muted loop playsinline preload="none" aria-hidden="true"><source src="/host/teaser/teaser-9x16.webm" type="video/webm"><source src="/host/teaser/teaser-9x16.mp4" type="video/mp4"><track kind="metadata" src="/host/teaser/teaser.vtt"></video>
+  <div class="teaser-cap" aria-hidden="true"></div>
   <div class="pg-bg" aria-hidden="true"></div>
   <div class="pg">
     <img class="pg-logo" src="/host/logo.png" alt="" width="256" height="256">
@@ -68,6 +70,16 @@
     document.getElementById('pg-scan').href = new URL('pad/?scan=1', root).href;
     document.querySelector('.pg-code').href = new URL('pad/', root).href;
     document.getElementById('phone-gate').hidden = false;
+    // o teaser so baixa aqui (no PC a tela do celular fica escondida); movimento reduzido ou economia de dados: so o poster
+    var tz = document.getElementById('pg-teaser');
+    tz.poster = tz.querySelector('source').src.replace(/teaser-9x16\.webm$/, 'poster-9x16.jpg'); // src ja reescrito para o subcaminho
+    // letreiros em HTML (mesma logica do teaserCaptions em ui.js)
+    var tt = tz.textTracks[0], cap = document.querySelector('#phone-gate > .teaser-cap');
+    tt.mode = 'hidden';
+    tt.oncuechange = function () { var c = tt.activeCues[0]; if (c) cap.textContent = c.text; cap.classList.toggle('on', !!c); };
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData)) {
+      tz.preload = 'auto'; tz.play().catch(function () {});
+    }
   } else {
     import('/host/main.js');
   }

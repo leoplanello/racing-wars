@@ -47,20 +47,17 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       const k = jz * nx + jx;
       const x = x0 + jx * cell, z = z0 + jz * cell;
       const h = H[k];
-      // a pista fica um tico acima do terreno para nao brigar com o piso
-      pos[k * 3] = x; pos[k * 3 + 1] = ROAD[k] ? h - 0.35 : h; pos[k * 3 + 2] = z;
+      // a pista fica um tico acima do terreno para nao brigar com o piso (transicao suave pela distancia RD, sem degrau)
+      const roadDip = RD[k] < 4 ? 0.35 * (1 - sm(0, 3.5, RD[k])) : 0;
+      pos[k * 3] = x; pos[k * 3 + 1] = h - roadDip; pos[k * 3 + 2] = z;
       uv[k * 2] = x / 11; uv[k * 2 + 1] = z / 11;
       const gx = (hAt(jx + 1, jz) - hAt(jx - 1, jz)) / (2 * cell), gz = (hAt(jx, jz + 1) - hAt(jx, jz - 1)) / (2 * cell);
       const slope = 1 - 1 / Math.hypot(gx, 1, gz); // 0 = plano, 1 = vertical
       const n = hash(jx, jz), patch = vnoise(x / 70, z / 70), patch2 = vnoise(x / 190 + 9, z / 190 - 4), wob = vnoise(x / 9, z / 9);
       let rock = 0;
       if (h < -20) c.copy(PAL.pit);
-      else if (h < -0.25) {
-        // fundo do mar / rio: areia -> verde-agua -> azul fundo (a agua e translucida e deixa ver o fundo); nunca pasto
-        c.copy(PAL.wetSand).lerp(PAL.shallow, sm(0.2, 2.4, -h)).lerp(PAL.deep, sm(2.4, 12, -h));
-        if (h > -3.4 && SD[k] < -900) c.lerp(PAL.bed, 0.25); // leito de rio/desfiladeiro (fora do mar)
-      } else {
-        const rel = h / pk;
+      else {
+        const rel = Math.max(0, h) / pk;
         // chao baixo: manchas de musgo, pasto, capim seco e cascalho
         c.copy(PAL.moss).lerp(PAL.meadow, sm(0.35, 0.7, patch)).lerp(PAL.dry, sm(0.55, 0.85, patch2) * 0.7).lerp(PAL.gravel, sm(0.72, 0.95, patch) * 0.45);
         // altitude: floresta -> cascalho -> rocha -> gelo/neve
@@ -73,11 +70,19 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
         const snow = sm(0.58 + steep * 0.2, 0.7 + steep * 0.2, rel);
         c.lerp(PAL.ice, snow * 0.4).lerp(PAL.snow, snow);
         rock = Math.max(sm(0.2, 0.45, rel), steep);
-        c.lerp(PAL.mud, (1 - sm(0.0, 1.6, h)) * 0.55); // barro umido logo acima da linha d'agua
+        c.lerp(PAL.mud, (1 - sm(-0.2, 1.8, h)) * 0.52); // barro umido na linha d'agua
         // praia: areia ao redor da margem do mar e das estradas de areia, com a borda irregular (transicao suave para o pasto)
         const sdl = SD[k] > -900 ? -SD[k] : 999; // distancia da margem, do lado de terra
         const sandNear = 1 - sm(14 + wob * 8, 40 + wob * 14, Math.min(sdl, SANDD[k]));
         if (sandNear > 0) { const sc = PAL.sand.clone().lerp(PAL.wetSand, sm(8, 0, sdl) * 0.6 + n * 0.1); c.lerp(sc, sandNear * (1 - steep)); rock *= 1 - sandNear; }
+        // fundo do mar / rio / lago: mistura continua com a margem (sem corte quadriculado na isolinha)
+        const uw = sm(0.2, -1.1, h);
+        if (uw > 0) {
+          const bedC = PAL.wetSand.clone().lerp(PAL.shallow, sm(0.2, 2.4, -h)).lerp(PAL.deep, sm(2.4, 12, -h));
+          if (h > -3.4 && SD[k] < -900) bedC.lerp(PAL.bed, 0.25);
+          c.lerp(bedC, uw);
+          rock *= 1 - uw;
+        }
       }
       // acostamento: perto da pista o chao puxa para a cor do caminho (a borda da estrada some no terreno)
       if (verge && RD[k] < 14 && h > -0.25 && rock < 0.8) {
@@ -94,7 +99,12 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   for (let jz = 0; jz < nz - 1; jz++) {
     for (let jx = 0; jx < nx - 1; jx++) {
       const a = jz * nx + jx, b = a + 1, d = a + nx, e = d + 1;
-      idx[q++] = a; idx[q++] = d; idx[q++] = b; idx[q++] = b; idx[q++] = d; idx[q++] = e;
+      // escolhe a diagonal de menor desnivel (evita serrilhado diagonal nas margens e encostas curvas)
+      if (Math.abs(H[a] - H[e]) <= Math.abs(H[b] - H[d])) {
+        idx[q++] = a; idx[q++] = d; idx[q++] = e; idx[q++] = a; idx[q++] = e; idx[q++] = b;
+      } else {
+        idx[q++] = a; idx[q++] = d; idx[q++] = b; idx[q++] = b; idx[q++] = d; idx[q++] = e;
+      }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -142,7 +152,8 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   for (let jz = 0; jz < nz - 1; jz++) for (let jx = 0; jx < nx - 1; jx++) {
     const a = jz * nx + jx, b = a + 1, d = a + nx, e = d + 1;
     if (H[a] > WL + 1 && H[b] > WL + 1 && H[d] > WL + 1 && H[e] > WL + 1) continue; // terra firme: sem agua
-    widx.push(a, d, b, b, d, e);
+    if (Math.abs(H[a] - H[e]) <= Math.abs(H[b] - H[d])) widx.push(a, d, e, a, e, b);
+    else widx.push(a, d, b, b, d, e);
   }
   const wg = new THREE.BufferGeometry();
   wg.setAttribute('position', new THREE.BufferAttribute(wpos, 3));

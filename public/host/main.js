@@ -29,6 +29,19 @@ import { DebugEditor } from './debug-editor.js';
 
 const qs = new URLSearchParams(location.search);
 const quality = qs.get('q') === 'low' ? 'low' : 'high';
+// Gravacao do teaser (so desenvolvimento): ?capture tira o jogo do requestAnimationFrame (o roteiro avanca com
+// S.tick) e esconde a interface; ?seed=N troca o Math.random por um gerador fixo para a partida se repetir igual.
+const capture = qs.has('capture');
+// O gerador so vale dentro de withSim (largada e ticks do roteiro): timers do som e da interface continuam no
+// Math.random normal e nao desalinham a partida.
+let simRand = Math.random;
+const reseed = (n) => {
+  let a = Number(n) >>> 0;
+  simRand = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+const withSim = (fn) => { const prev = Math.random; Math.random = simRand; try { return fn(); } finally { Math.random = prev; } };
+if (qs.has('seed')) { reseed(qs.get('seed')); window.__reseed = reseed; window.__withSim = withSim; }
+if (capture) document.head.insertAdjacentHTML('beforeend', '<style>#debug,#hud,#labels,#mutes,#banner{display:none!important}</style>');
 
 const CUPS = [
   { id: 'fast', icon: '🏁', name: 'Fast Cup', desc: 'Condução limpa e precisão. Sem armas: só você, a pista e a câmera.' },
@@ -689,11 +702,12 @@ const scr = { x: 0, y: 0 };
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (capture) return; // quem avanca e o roteiro de gravacao, via S.tick
   tick(Math.min(0.05, (now - last) / 1000), now);
   last = now;
 }
 
-function tick(dt, now) {
+function tick(dt, now, runAi = true) {
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   const g = S.game;
@@ -702,11 +716,11 @@ function tick(dt, now) {
   if (g && S.phase !== 'splash') {
     if (S.phase === 'game' && !S.paused) {
       g.camera.aspect = sc.size.aspect;
-      for (const c of g.cars) {
+      if (runAi) for (const c of g.cars) {
         const kind = S.kinds.get(c.id);
         if (kind === 'bot') {
           if (c.alive && c.near) {
-            const r = think(S.brains.get(c.id), c, g, dt);
+            const r = think(S.brains.get(c.id), c, g, capture ? 1 / 60 : dt);
             g.setInput(c.id, r.steer, r.fire, r.rev);
           }
         } else if (dbg.on && dbg.free) {
@@ -714,7 +728,7 @@ function tick(dt, now) {
           if (c.alive && c.near) {
             let br = S.brains.get(c.id);
             if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), null, S.difficulty)));
-            const r = think(br, c, g, dt);
+            const r = think(br, c, g, capture ? 1 / 60 : dt);
             g.setInput(c.id, r.steer, r.fire, r.rev);
           }
           if (kind === 'kbd') kbd.takeFire(); else { const d = S.devices.get(c.id); if (d) d.fireQueued = false; }
@@ -864,4 +878,5 @@ window.__dbg = dbg;
 window.__ed = editor;
 window.__start = startGame;
 loadRemoteTracks().then(() => { if (qs.has('autostart')) startGame(); }); // atalho de teste: /?debug&track=...&autostart
-S.tick = (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt, performance.now()); };
+let clock = 0; // relogio virtual do S.tick: a gravacao nao depende da velocidade da maquina
+S.tick = (dt = 1 / 60, n = 1, runAi = true) => { for (let i = 0; i < n; i++) withSim(() => tick(dt, capture ? (clock += dt * 1000) : performance.now(), runAi)); };

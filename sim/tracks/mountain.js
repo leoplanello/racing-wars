@@ -67,7 +67,7 @@ export default {
   // relevo: montanha A (cone com pico) e montanha B (cupula achatada); a estrada fica embutida (sim/terrain.js)
   terrain: {
     box: [-1300, -1700, 1000, 800], // cobre todo o mapa visivel (o chao do mundo so aparece alem, sob a nevoa)
-    cell: 7,
+    cell: 5,
     reach: 70,
     noise: 4,
     rolling: { amp: 6, scale: 260 }, // colinas suaves nas planicies

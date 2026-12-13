@@ -66,7 +66,7 @@ export default {
   scenery: { trees: 520, rocks: 70, houses: 0 },
   terrain: {
     box: [-1500, -1150, 1550, 1450],
-    cell: 8,
+    cell: 6,
     reach: 90, // faixa plana larga ao redor da estrada (terreiro, lavouras); os morros ficam alem
     noise: 2,
     rolling: { amp: 5.5, scale: 300 },

@@ -187,6 +187,16 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 .scr.splash::before, .scr.lobbyscr::before { content: ""; position: absolute; inset: -40% -20%; background: repeating-linear-gradient(115deg, transparent 0 46px, #ffffff06 46px 49px); animation: pgslide 7s linear infinite; pointer-events: none; }
 .scr.splash::after, .scr.lobbyscr::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34%; pointer-events: none; background: linear-gradient(to top, #000c, transparent), repeating-linear-gradient(90deg, #ffffff0b 0 1px, transparent 1px 64px); }
 .scr.splash > *, .scr.lobbyscr > * { position: relative; z-index: 1; }
+/* teaser do jogo no fundo do splash (PC) e da tela do celular, escurecido para o logo e o botao continuarem legiveis */
+.scr.splash > .teaser, #phone-gate > .teaser { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; filter: brightness(.45) saturate(1.15); }
+#phone-gate > .teaser { position: fixed; }
+/* letreiros do teaser: na faixa livre de baixo, por cima de tudo e sem o filtro do video */
+.scr.splash > .teaser-cap, #phone-gate > .teaser-cap { position: absolute; left: 0; right: 0; bottom: clamp(14px, 4vh, 40px); z-index: 2; pointer-events: none; text-align: center; padding: 0 16px;
+  font: italic 900 clamp(20px, 3.4vh, 36px) var(--font); letter-spacing: .04em; text-transform: uppercase; color: #fff;
+  text-shadow: 0 0 2px #0a1a44, 2px 2px 0 #0a1a44, -2px 2px 0 #0a1a44, 2px -2px 0 #0a1a44, -2px -2px 0 #0a1a44, 0 4px 14px #000c;
+  opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; }
+.scr.splash > .teaser-cap.on, #phone-gate > .teaser-cap.on { opacity: 1; transform: none; }
+#phone-gate > .teaser-cap { position: fixed; font-size: clamp(18px, 5.4vw, 26px); }
 .streaks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0 !important; }
 .streaks i { position: absolute; height: 3px; width: 34%; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--accent)); opacity: .5; animation: streak 2.6s linear infinite; }
 .streaks i:nth-child(1) { top: 22%; animation-delay: -.5s; } .streaks i:nth-child(2) { top: 58%; animation-delay: -1.6s; width: 24%; } .streaks i:nth-child(3) { top: 80%; animation-delay: -2.1s; width: 44%; opacity: .3; }

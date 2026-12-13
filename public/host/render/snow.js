@@ -313,11 +313,28 @@ export function snowTerrain(view, track, { low = false, fast = false } = {}) {
   mat.customProgramCacheKey = () => 'snow-terrain';
   view.mesh.material = mat;
 
-  // agua congelada: lago e rio viram gelo liso e reflexivo
+  // agua congelada: lago e rio viram gelo liso e reflexivo, com borda suave pela profundidade (aDepth) sem serrilhado de grade
   const lake = lakeIceTexture();
   lake.repeat.set(1 / 3, 1 / 3);
-  view.water.material = new THREE.MeshStandardMaterial({ map: lake, color: 0xeaf6ff, roughness: 0.12, metalness: 0.3, envMap: skyEnv(), envMapIntensity: 1.2 });
-  view.water.renderOrder = 0;
+  const lakeMat = new THREE.MeshStandardMaterial({ map: lake, color: 0xeaf6ff, roughness: 0.12, metalness: 0.3, envMap: skyEnv(), envMapIntensity: 1.2, transparent: true, depthWrite: false });
+  lakeMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', ['#include <common>', 'attribute float aDepth;', 'varying float vDepth;'].join(NL))
+      .replace('#include <begin_vertex>', ['#include <begin_vertex>', 'vDepth = aDepth;'].join(NL));
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', ['#include <common>', 'varying float vDepth;'].join(NL))
+      .replace('#include <map_fragment>', [
+        '#include <map_fragment>',
+        'float ln = texture2D( map, vMapUv * 2.3 ).r;',
+        'float le = vDepth + ( ln - 0.5 ) * 0.45;',
+        'float lshore = 1.0 - smoothstep( 0.05, 0.85, le );',
+        'diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.90, 0.94, 0.98 ), lshore * 0.7 );',
+        'diffuseColor.a = smoothstep( -0.05, 0.65, le );',
+      ].join(NL));
+  };
+  lakeMat.customProgramCacheKey = () => 'snow-lake-ice';
+  view.water.material = lakeMat;
+  view.water.renderOrder = 1;
   { // sem gelo sobre as fendas e precipicios (buracos fundos): so no lago e no rio
     const idx = view.water.geometry.index.array, keep = [];
     for (let i = 0; i < idx.length; i += 3) if (H[idx[i]] > -10 && H[idx[i + 1]] > -10 && H[idx[i + 2]] > -10) keep.push(idx[i], idx[i + 1], idx[i + 2]);

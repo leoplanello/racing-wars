@@ -3,6 +3,14 @@ import qrcode from 'qrcode';
 import { COLORS, ITEM_ICON, cleanAvatar } from '/shared/protocol.js';
 
 const LOGO = new URL('./logo.png', import.meta.url).href;
+const TEASER = new URL('./teaser/', import.meta.url).href;
+/** Letreiros do teaser em HTML (fora do video: sem o escurecimento e sem o corte do object-fit). Mesma logica no index.html. */
+function teaserCaptions(v) {
+  const tt = v.textTracks[0], cap = v.parentNode.querySelector('.teaser-cap');
+  tt.mode = 'hidden';
+  tt.oncuechange = () => { const c = tt.activeCues[0]; if (c) cap.textContent = c.text; cap.classList.toggle('on', !!c); };
+  return v;
+}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Foto (data URL) ou emoji do perfil do celular; '' sem avatar. Revalida porque vem da rede. */
@@ -46,13 +54,19 @@ export class UI {
 
   splash() {
     // o editor de mapa so aparece com o debug ligado (F3 ou ?debug)
+    // teaser em loop no fundo; com movimento reduzido ou economia de dados fica so o poster
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
     this.screen.innerHTML = `<div class="scr splash" data-nav="ok">
+      <video class="teaser" muted loop playsinline ${still ? 'preload="none"' : 'autoplay'} poster="${TEASER}poster-16x9.jpg" aria-hidden="true"><source src="${TEASER}teaser-16x9.webm" type="video/webm"><source src="${TEASER}teaser-16x9.mp4" type="video/mp4"><track kind="metadata" src="${TEASER}teaser.vtt"></video>
+      <div class="teaser-cap" aria-hidden="true"></div>
       <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="logo"><img src="${LOGO}" alt="" width="256" height="256">RACING<br>WARS<small>ATÉ 15 JOGADORES · CELULAR É O CONTROLE</small></div>
       <button class="btn go" data-nav="ok">▶ CLIQUE PARA COMEÇAR</button>
       ${this.debug ? '<a class="btn btn2" href="editor/" onclick="event.stopPropagation()">🗺 EDITOR DE MAPA</a>' : ''}
       <div class="how"><div><i>🖥️</i>Esta tela mostra a corrida</div><div><i>📱</i>Escaneie o QR Code com o celular</div><div><i>🏁</i>Celular vira volante</div></div>
       <div class="hint">O clique libera o som do jogo.</div></div>`;
+    const v = teaserCaptions(this.screen.querySelector('.teaser'));
+    if (!still) v.play().catch(() => {}); // autoplay vindo de innerHTML nem sempre dispara
   }
 
   /** Liga/desliga o debug: na tela inicial, mostra ou esconde o editor de mapa. */

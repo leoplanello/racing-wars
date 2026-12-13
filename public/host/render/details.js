@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
 import { buildSnowDetails } from './snow.js';
+import { buildRiverWildlife, buildExtraBiomeDetails } from './wildlife.js';
 
 const WATER_Y = -1.1;
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -151,7 +152,7 @@ export function buildDetails(track, { low = false } = {}) {
     add(inst(reed, flatMat, rl));
 
     const padG = merge([flat(new THREE.CircleGeometry(0.85, 10, 0.4, 5.6).rotateX(-Math.PI / 2), 0x3f8f3a)]);
-    const pl = [], pc = [];
+    const pl = [], pc = [], padSpots = [];
     const greens = [0x3f8f3a, 0x4aa043, 0x357a34].map((h) => new THREE.Color(h));
     for (let n = 0; n < count(110); n++) {
       const i = br[Math.floor(rng() * br.length)], sg = rng() < 0.5 ? -1 : 1;
@@ -162,7 +163,7 @@ export function buildDetails(track, { low = false } = {}) {
         const fm = new THREE.Mesh(merge([flat(new THREE.ConeGeometry(0.28, 0.3, 6), 0xff8fc0), flat(new THREE.SphereGeometry(0.1, 5, 4).translate(0, 0.14, 0), 0xffe070)]), flatMat);
         fm.position.set(p.x, WATER_Y + 0.2, p.z);
         group.add(fm);
-      }
+      } else padSpots.push(p);
     }
     add(inst(padG, new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide, flatShading: true, vertexColors: true }), pl, pc));
 
@@ -177,34 +178,8 @@ export function buildDetails(track, { low = false } = {}) {
     }
     add(inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x8b8e97, roughness: 1, flatShading: true }), rockL, null, true));
 
-    // patos nadando pelo rio
-    const ducks = [];
-    for (let n = 0; n < 5; n++) {
-      const mallard = n % 2 === 0;
-      const d = new THREE.Group();
-      d.add(new THREE.Mesh(merge([
-        flat(new THREE.SphereGeometry(0.42, 7, 5).scale(1.25, 0.7, 0.85), mallard ? 0x8a6a45 : 0xf4f0e4),
-        flat(new THREE.SphereGeometry(0.22, 7, 5).translate(0.5, 0.36, 0), mallard ? 0x2d6a4a : 0xf4f0e4),
-        flat(new THREE.BoxGeometry(0.26, 0.07, 0.17).translate(0.75, 0.33, 0), 0xf0a030),
-        flat(new THREE.ConeGeometry(0.18, 0.4, 4).rotateZ(Math.PI / 2).translate(-0.6, 0.12, 0), mallard ? 0x5e4630 : 0xe9e4d4),
-      ]), flatMat));
-      d.scale.setScalar(1.15);
-      group.add(d);
-      ducks.push({ g: d, u: 0.15 + rng() * 0.7, dir: rng() < 0.5 ? -1 : 1, lat: (rng() < 0.5 ? -1 : 1) * (EDGE(br[0]) + 5 + rng() * (RIVER - EDGE(br[0]) - 11)), sp: 0.04 + rng() * 0.04, ph: rng() * 6.28, rip: rng() });
-    }
-    anims.push((t, dt) => {
-      for (const d of ducks) {
-        d.u += d.dir * d.sp * dt * 0.6;
-        if (d.u > 0.88) { d.u = 0.88; d.dir = -1; } else if (d.u < 0.12) { d.u = 0.12; d.dir = 1; }
-        const i = br[Math.floor(d.u * (br.length - 1))];
-        const p = side(i, d.lat + Math.sin(t * 0.5 + d.ph) * 1.5);
-        const dx = TXs[i] * d.dir, dz = TZs[i] * d.dir;
-        d.g.position.set(p.x, WATER_Y + 0.12 + Math.sin(t * 2.2 + d.ph) * 0.035, p.z);
-        d.g.rotation.set(0, -Math.atan2(dz, dx), Math.sin(t * 1.7 + d.ph) * 0.05);
-        d.rip -= dt;
-        if (d.rip <= 0) { d.rip = 1.2 + rng() * 0.8; ripple(p.x, WATER_Y, p.z, 2.4, 1.6); }
-      }
-    });
+    // patos detalhados com filhotinhos em fila, sapinhos, libelulas, borboletas e pier
+    buildRiverWildlife({ group, anims, rng, br, side, EDGE, RIVER, TXs, TZs, ripple, padSpots, low });
 
     // peixes saltando
     const fishG = merge([flat(new THREE.SphereGeometry(0.3, 6, 4).scale(1.6, 0.6, 0.5), 0x9fc4d8), flat(new THREE.ConeGeometry(0.2, 0.4, 4).rotateZ(Math.PI / 2).translate(-0.55, 0, 0), 0x6f95ad), flat(new THREE.SphereGeometry(0.12, 4, 3).translate(0.1, 0.12, 0), 0xe9f4fb)]);
@@ -670,6 +645,7 @@ export function buildDetails(track, { low = false } = {}) {
     buildSnowDetails(track, { group, rng, low, side, EDGE, gy, okGround });
     windParticles({ kind: 'snow', heavy: true });
   }
+  buildExtraBiomeDetails(track, { group, anims, rng, low, gy, side, EDGE, ripple });
 
   // ======================================================================== utilidades que usam o estado acima
   /** Manchas de flores (haste + cabeca colorida, instanciadas). */

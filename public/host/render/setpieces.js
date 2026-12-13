@@ -362,7 +362,9 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
 
   // ---- 4. Estacas rusticas discretas so nos trechos sem plantacao densa (trigo/girassol/flores ficam 100% livres sem cerquinha!)
   {
+    const cf = track.def.farm?.cornfield;
     const inCrop = (f) => {
+      if (cf && f >= cf.from && f <= cf.to) return true;
       for (const list of [liv.wheat, liv.sunflowers, liv.flowerFarm]) {
         for (const z of list || []) if (f >= z.from && f <= z.to) return true;
       }

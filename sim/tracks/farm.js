@@ -77,12 +77,12 @@ export default {
   // variedade forte de largura: pastos/campos bem largos (24-26 u) + gargalos estreitos (6.5-7.5 u)
   widths: [
     { from: 0.10, to: 0.19, hw: 24 }, // campo largo de girassois
-    { from: 0.22, to: 0.34, hw: 26 }, // pasto aberto com galinhas ragdoll
+    { from: 0.22, to: 0.34, hw: 26 }, // pasto aberto com vacas/porcos + trigo
     { from: 0.401, to: 0.418, hw: 7.5 }, // ponte estreita sobre o acude (1-2 carros)
     { from: 0.45, to: 0.49, hw: 6.5 }, // corredor estreito de fardos de feno (1-2 carros)
-    { from: 0.64, to: 0.71, hw: 24 }, // campo largo de flores silvestres
-    { from: 0.715, to: 0.785, hw: 22 }, // milharal largo
-    { from: 0.82, to: 0.855, hw: 7.0 }, // estreitamento no morro
+    { from: 0.635, to: 0.685, hw: 24 }, // plantacao de flores enfileiradas + irrigacao
+    { from: 0.69, to: 0.84, hw: 24 }, // milharal longo e aberto
+    { from: 0.845, to: 0.88, hw: 8.5 }, // estreitamento nos tratores
   ],
   boxGroups: [0.035, 0.115, 0.175, 0.25, 0.33, 0.445, 0.53, 0.63, 0.705, 0.785, 0.86, 0.94],
   objects: [...yard, ...bales],
@@ -91,7 +91,7 @@ export default {
     sunflowers: [{ from: 0.10, to: 0.19, extra: 7 }], // girassois apontados para o sol
     pasture: [{ from: 0.21, to: 0.285, cows: 12, pigs: 16 }], // pasto aberto no meio de vacas e porcos
     wheat: [{ from: 0.285, to: 0.355, extra: 10 }], // plantacao de trigo dourado sem cercas
-    flowerFarm: [{ from: 0.64, to: 0.71, extra: 6 }], // plantacao de flores enfileiradas + sistema de irrigacao
+    flowerFarm: [{ from: 0.635, to: 0.685, extra: 6 }], // plantacao de flores enfileiradas + sistema de irrigacao
     chickens: [
       { from: 0.22, to: 0.285, count: 16 },
       { from: 0.49, to: 0.545, count: 14 },
@@ -115,7 +115,7 @@ export default {
     ],
   },
   farm: {
-    cornfield: { from: 0.715, to: 0.78, width: 52 },
+    cornfield: { from: 0.69, to: 0.84, width: 58 },
     fields: [],
   },
   theme: {

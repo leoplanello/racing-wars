@@ -1,4 +1,6 @@
-// Audio procedural (WebAudio): motor, pneus, efeitos, um riff de rock em loop e a musica de orgao do milharal (Farm Jump). Sem arquivos.
+// Audio procedural (WebAudio): motor, pneus, efeitos, riff de rock em loop e faixa do milharal (Farm Jump: cornfield.mp3 com fallback de orgao).
+const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
+
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -58,12 +60,47 @@ export class GameAudio {
     // riff passa por um ganho proprio (abaixa quando a musica do milharal entra)
     this.riffBus = ctx.createGain(); this.riffBus.connect(this.music);
     this.dist.connect(this.gtrF); this.gtrF.connect(this.riffBus);
-    // musica do milharal (Farm Jump): orgao, tique-taque e arpejos; entra e sai em fade
+    // musica do milharal (Farm Jump): faixa MP3 (cornTrackBus, sem lowpass) + fallback procedural de orgao (cornBus)
     this.cornBus = ctx.createGain(); this.cornBus.gain.value = 0;
     this.cornF = ctx.createBiquadFilter(); this.cornF.type = 'lowpass'; this.cornF.frequency.value = 2400;
     this.cornBus.connect(this.cornF); this.cornF.connect(this.music);
+    this.cornTrackBus = ctx.createGain(); this.cornTrackBus.gain.value = 0;
+    this.cornTrackBus.connect(this.music);
+    this.cornBuf = null; this.cornSrc = null; this.cornStopTimer = null;
+    this.loadCornTrack();
     this.applyMute();
     this.timer = setInterval(() => this.tick(), 25);
+  }
+
+  /** Pre-carrega e decodifica cornfield.mp3 para tocar sem atraso ao entrar no milharal. */
+  loadCornTrack() {
+    if (!this.ctx || this.cornLoading || this.cornBuf) return;
+    this.cornLoading = true;
+    fetch(CORNFIELD_URL)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+      .then((buf) => {
+        this.cornBuf = buf;
+        // se ja estava no milharal quando terminou de carregar, troca para o MP3 na hora
+        if (buf && this.cornOn) this.startCornMp3();
+      })
+      .catch(() => {});
+  }
+
+  startCornMp3() {
+    if (!this.ctx || !this.cornBuf) return;
+    clearTimeout(this.cornStopTimer);
+    if (!this.cornSrc) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.cornBuf;
+      src.loop = true;
+      src.connect(this.cornTrackBus);
+      src.start(0);
+      this.cornSrc = src;
+    }
+    const t = this.ctx.currentTime;
+    this.cornBus.gain.setTargetAtTime(0, t, 0.25);
+    this.cornTrackBus.gain.setTargetAtTime(1.8, t, 0.4);
   }
 
   setEngine(speed, active) {
@@ -80,15 +117,32 @@ export class GameAudio {
     this.sqG.gain.setTargetAtTime(Math.min(0.09, v * 0.09), this.ctx.currentTime, 0.05);
   }
   setMusic(on) { this.musicOn = on; }
-  /** Algum carro no milharal: silencia totalmente a musica normal e toca so o orgao; volta em fade ao sair. */
+  /** Algum carro no milharal: silencia totalmente a musica normal e toca a faixa do milharal; volta em fade ao sair. */
   setCornfield(on) {
     if (!this.ctx || !!on === !!this.cornOn) return;
     this.cornOn = !!on;
     const t = this.ctx.currentTime;
-    if (on && !(this.cornUntil > t)) { this.cornNext = t + 0.05; this.cornStep = 0; this.cornHeat = 0; }
-    this.cornBus.gain.setTargetAtTime(on ? 1.0 : 0, t, on ? 0.55 : 0.9);
-    this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.35 : 0.9);
-    if (!on) this.cornUntil = t + 4.5; // continua tocando enquanto o fade-out acontece
+    this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.3 : 0.85);
+    if (on) {
+      if (this.cornBuf) {
+        this.startCornMp3();
+      } else {
+        if (!(this.cornUntil > t)) { this.cornNext = t + 0.05; this.cornStep = 0; this.cornHeat = 0; }
+        this.cornBus.gain.setTargetAtTime(1.0, t, 0.55);
+      }
+    } else {
+      this.cornBus.gain.setTargetAtTime(0, t, 0.7);
+      this.cornTrackBus.gain.setTargetAtTime(0, t, 0.65);
+      this.cornUntil = t + 3.5;
+      clearTimeout(this.cornStopTimer);
+      this.cornStopTimer = setTimeout(() => {
+        if (!this.cornOn && this.cornSrc) {
+          try { this.cornSrc.stop(); } catch {}
+          try { this.cornSrc.disconnect(); } catch {}
+          this.cornSrc = null;
+        }
+      }, 2600);
+    }
   }
 
   // ---------- musica ----------
@@ -96,7 +150,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const ctx = this.ctx;
     if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); return; }
-    if (this.cornOn || this.cornUntil > ctx.currentTime) {
+    if (!this.cornBuf && (this.cornOn || this.cornUntil > ctx.currentTime)) {
       const s16 = 60 / 66 / 4; // semicolcheia a 66 bpm
       while (this.cornNext < ctx.currentTime + 0.15) {
         this.cornPlay(this.cornStep, this.cornNext, s16);

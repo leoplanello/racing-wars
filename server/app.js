@@ -23,6 +23,7 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
   '.vtt': 'text/vtt; charset=utf-8',
 };
 const GZIP_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.vtt']);

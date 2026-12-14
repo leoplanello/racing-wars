@@ -1,3 +1,4 @@
+import { tileInstances } from './tiles.js';
 // Mundo 3D: ponte/estrada com texturas, rio, muros por trecho, largada e cenario (tudo procedural).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -42,6 +43,55 @@ function instanced(geo, mat, mats, { cast = true, receive = true } = {}) {
   im.receiveShadow = receive;
   im.instanceMatrix.needsUpdate = true;
   return im;
+}
+
+// Indices locais, atributos compartilhados. As normais ja foram calculadas
+// na malha inteira, sem emendas de iluminacao entre os setores.
+function tileGround(parent, source) {
+  const { index, attributes } = source.geometry;
+  const pos = attributes.position;
+  if (!index || index.count < 60000) { parent.add(source); return; }
+  const cells = new Map();
+  const p = new THREE.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    p.fromBufferAttribute(pos, index.array[i]);
+    const key = Math.floor(p.x / 240) + ',' + Math.floor(p.z / 240);
+    let cell = cells.get(key);
+    if (!cell) cells.set(key, cell = { ids: [], box: new THREE.Box3() });
+    for (let j = i; j < i + 3; j++) {
+      const id = index.array[j];
+      cell.ids.push(id);
+      cell.box.expandByPoint(p.fromBufferAttribute(pos, id));
+    }
+  }
+  for (const { ids, box } of cells.values()) {
+    const geo = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(attributes)) geo.setAttribute(name, attr);
+    geo.setIndex(ids);
+    geo.boundingBox = box;
+    geo.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const mesh = new THREE.Mesh(geo, source.material);
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = source.castShadow;
+    mesh.receiveShadow = source.receiveShadow;
+    parent.add(mesh);
+  }
+}
+
+function setObstacle(item, matrix) {
+  const mesh = item.crown || item.rockMesh;
+  mesh.setMatrixAt(item.slot, matrix);
+  mesh.instanceMatrix.needsUpdate = true;
+  if (item.trunk) {
+    item.trunk.setMatrixAt(item.slot, matrix);
+    item.trunk.instanceMatrix.needsUpdate = true;
+  }
+}
+
+function tintObstacle(item, color) {
+  const mesh = item.crown || item.rockMesh;
+  mesh.setColorAt(item.slot, color);
+  mesh.instanceColor.needsUpdate = true;
 }
 
 function colored(geo, hex) {
@@ -478,7 +528,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
     if (desert) terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); // arenito vermelho e ocre
     if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
-    group.add(terrainView.mesh);
+    tileGround(group, terrainView.mesh);
     if (terrainView.water) group.add(terrainView.water);
     if (terrainView.decor) decor.add(terrainView.decor);
   }
@@ -777,6 +827,38 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const living = fast ? null : buildLivingWorld(track, group, { low });
   const hazardsView = fast ? null : buildHazardsView(track, group); // onda/lava/pedras com aviso (render/hazards.js)
 
+  // Depois dos ajustes de geometria e cor de cada bioma.
+  if (meshes.scn) {
+    const scn = meshes.scn;
+    for (const key of ['crown', 'trunk', 'rockMesh']) {
+      const source = scn[key];
+      if (!source) continue;
+      const items = key === 'rockMesh' ? scn.rock : scn.tree;
+      tileInstances(decor, source, 180, (id, mesh, slot) => {
+        items[id][key] = mesh;
+        items[id].slot = slot;
+      });
+      source.removeFromParent();
+      delete scn[key];
+    }
+  }
+
+  const fenceSlots = {};
+  for (const tag of ['wposts', 'wrailsA', 'wrailsB']) {
+    const source = meshes[tag];
+    if (!source) continue;
+    const slots = fenceSlots[tag] = [];
+    tileInstances(group, source, 150, (id, mesh, slot) => { slots[id] = { mesh, slot }; });
+    source.removeFromParent();
+    delete meshes[tag];
+  }
+  function hideFence(tag, id) {
+    const part = fenceSlots[tag]?.[id];
+    const mesh = part?.mesh || meshes[tag];
+    if (!mesh) return;
+    mesh.setMatrixAt(part?.slot ?? id, ZERO);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   const bkGrid = new Map();
   for (const bk of breakables) {
     const k = Math.floor(bk.x / BK_CELL) * 100003 + Math.floor(bk.z / BK_CELL);
@@ -800,8 +882,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
           if (bk.broken || d > r) continue;
           bk.broken = true;
           for (const [tag, idx] of bk.parts) {
-            const mesh = meshes[tag];
-            if (mesh) { mesh.setMatrixAt(idx, ZERO); mesh.instanceMatrix.needsUpdate = true; }
+            hideFence(tag, idx);
           }
           broke.push({ x: bk.x, z: bk.z, y: bk.y, kind: bk.kind, dx: d > 0.1 ? (bk.x - x) / d : 1, dz: d > 0.1 ? (bk.z - z) / d : 0, speed: 14 });
         }
@@ -818,16 +899,14 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       if (PROPS[kind]) { propsView?.hide(idx); return; }
       const s = meshes.scn;
       if (!s) return;
-      if (kind === 'tree') { s.crown.setMatrixAt(idx, ZERO); s.trunk.setMatrixAt(idx, ZERO); s.crown.instanceMatrix.needsUpdate = s.trunk.instanceMatrix.needsUpdate = true; }
-      else if (kind === 'rock' && s.rockMesh) { s.rockMesh.setMatrixAt(idx, ZERO); s.rockMesh.instanceMatrix.needsUpdate = true; }
+      const item = kind === 'tree' ? s.tree[idx] : kind === 'rock' ? s.rock[idx] : null;
+      if (item) setObstacle(item, ZERO);
     },
     /** Gelo: arvore/pedra ficam azuladas. */
     freezeScenery(kind, idx) {
       const s = meshes.scn;
-      const m = kind === 'tree' ? s?.crown : kind === 'rock' ? s?.rockMesh : null;
-      if (!m) return;
-      m.setColorAt(idx, ICE_TINT);
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      const item = kind === 'tree' ? s?.tree[idx] : kind === 'rock' ? s?.rock[idx] : null;
+      if (item) tintObstacle(item, ICE_TINT);
     },
     /** Nova rodada: tudo volta ao lugar (arvores, pedras, cores). Cercas quebradas continuam quebradas. */
     restoreScenery() {
@@ -835,12 +914,9 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       farmView?.restore(); // milharal de pe de novo
       const s = meshes.scn;
       if (!s) return;
-      s.tree.forEach((o, i) => { s.crown.setMatrixAt(i, o.m); s.trunk.setMatrixAt(i, o.m); s.crown.setColorAt(i, o.c); });
-      s.rock.forEach((o, i) => { s.rockMesh.setMatrixAt(i, o.m); s.rockMesh.setColorAt(i, o.c); });
-      for (const m of [s.crown, s.trunk, s.rockMesh]) {
-        if (!m) continue;
-        m.instanceMatrix.needsUpdate = true;
-        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      for (const list of [s.tree, s.rock]) for (const item of list) {
+        setObstacle(item, item.m);
+        tintObstacle(item, item.c);
       }
     },
     /** Anima a agua e quebra cercas atravessadas por carros. Retorna os trechos quebrados ({x,z,y,kind,dx,dz,speed}). */
@@ -867,8 +943,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
             if (bk.broken || Math.hypot(bk.x - c.x, bk.z - c.z) > 3.3) continue;
             bk.broken = true;
             for (const [tag, idx] of bk.parts) {
-              const mesh = meshes[tag];
-              if (mesh) { mesh.setMatrixAt(idx, ZERO); mesh.instanceMatrix.needsUpdate = true; }
+              hideFence(tag, idx);
             }
             const sp = c.speed || 1;
             broke.push({ x: bk.x, z: bk.z, y: bk.y, kind: bk.kind, dx: c.vx / sp, dz: c.vz / sp, speed: c.speed });
@@ -943,9 +1018,15 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     colored(new THREE.IcosahedronGeometry(3.4, 1).translate(3.2, 10.4, 1), 0xffffff),
     colored(new THREE.IcosahedronGeometry(3.2, 1).translate(-2.8, 10.0, -1.4), 0xffffff),
   ]);
+  // Topo ensolarado e base azulada, sem luz extra.
+  const leaves = crownG.attributes.color, verts = crownG.attributes.position;
+  for (let i = 0; i < leaves.count; i++) {
+    const h = THREE.MathUtils.clamp((verts.getY(i) - 4) / 10, 0, 1);
+    leaves.setXYZ(i, 0.46 + h * 0.92, 0.63 + h * 0.58, 0.96 - h * 0.38);
+  }
   const treeM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
   const trees = sc0.trees;
-  const crown = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), trees.length);
+  const crown = new THREE.InstancedMesh(crownG, treeM, trees.length);
   const trunk = new THREE.InstancedMesh(trunkG, treeM, trees.length);
   crown.castShadow = trunk.castShadow = true;
   const scn = (meshes.scn = { tree: [], rock: [], crown, trunk });
@@ -953,7 +1034,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     const m = matrix(t.x, t.y || 0, t.z, t.yaw, t.s, t.sy, t.s);
     crown.setMatrixAt(i, m);
     trunk.setMatrixAt(i, m);
-    if (mtn) tint.setHSL(0.36 + t.hue * 0.05, 0.4, 0.17 + t.light * 0.1); else tint.setHSL(0.26 + t.hue * 0.07, 0.62, 0.34 + t.light * 0.14);
+    if (mtn) tint.setHSL(0.36 + t.hue * 0.05, 0.4, 0.17 + t.light * 0.1); else tint.setHSL(0.24 + t.hue * 0.14, 0.68, 0.34 + t.light * 0.14);
     crown.setColorAt(i, tint);
     scn.tree.push({ m: m.clone(), c: tint.clone() });
   });

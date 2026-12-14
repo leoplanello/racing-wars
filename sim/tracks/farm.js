@@ -120,10 +120,10 @@ export default {
   },
   theme: {
     kind: 'farm',
-    sky: ['#4a64a0', '#e9a467', '#ffdca6'],
+    sky: ['#504598', '#ff9566', '#ffe698'],
     fog: [0xe8c49c, 260, 1400],
-    hemi: [0xffd9b0, 0x5f5236, 1.0],
-    sun: [0xffb877, 2.8, -95, 62, 55],
+    hemi: [0xffedd1, 0x6560a1, 1.23],
+    sun: [0xffc585, 2.85, -95, 62, 55],
     exposure: 1.05,
   },
 };

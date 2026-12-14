@@ -1,3 +1,4 @@
+import { tileInstances } from './tiles.js';
 // Criaturas e props com fisica ragdoll 100% instanciados (1 draw call por especie) + grade espacial O(1)
 // para alto FPS constante, alem de plantacoes atravessaveis (girassois voltados para o sol, trigo dourado
 // sem cerca e plantacao de flores enfileiradas). Set-pieces ficam em setpieces.js.
@@ -292,13 +293,23 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
 
   // ---- 2. PLANTACOES ATRAVESSAVEIS COM GRADE ESPACIAL O(1)
   const floraGrid = new Map();
-  const floraMeshes = [];
+  const pending = [];
+  const finishPlants = (base, head) => {
+    tileInstances(group, base, 100, (id, mesh, slot) => {
+      pending[id].im = mesh;
+      pending[id].idx = slot;
+    }, 16);
+    // Cabecas e caules usam exatamente as mesmas matrizes.
+    if (head) tileInstances(group, head, 100, (id, mesh) => { pending[id].im2 = mesh; }, 16);
+    pending.length = 0;
+  };
   const activeFalling = []; // so anima o que esta caindo agora!
   const addFloraInstance = (im, im2, idx, x, y, z, yaw, s, sunYaw = null) => {
     const item = { im, im2, idx, x, y, z, yaw, s, sunYaw, down: false, ang: 0, dirX: 1, dirZ: 0 };
     const ck = cellKey(Math.floor(x / CELL), Math.floor(z / CELL));
     let arr = floraGrid.get(ck);
     if (!arr) floraGrid.set(ck, (arr = []));
+    pending[idx] = item;
     arr.push(item);
   };
 
@@ -436,9 +447,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           imStem.setMatrixAt(idx, M4); imHead.setMatrixAt(idx, M4);
           addFloraInstance(imStem, imHead, idx, sp.x, sp.y, sp.z, jy, sp.s);
         });
-        imStem.instanceMatrix.needsUpdate = true; imHead.instanceMatrix.needsUpdate = true;
-        group.add(imStem, imHead);
-        floraMeshes.push(imStem, imHead);
+        finishPlants(imStem, imHead);
       }
     }
 
@@ -468,9 +477,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
           addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
         });
-        im.instanceMatrix.needsUpdate = true;
-        group.add(im);
-        floraMeshes.push(im);
+        finishPlants(im);
       }
     }
 
@@ -502,10 +509,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           col.setHex(sp.color); im.setColorAt(idx, col);
           addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
         });
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        group.add(im);
-        floraMeshes.push(im);
+        finishPlants(im);
       }
     }
 
@@ -565,9 +569,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
         addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
       });
-      im.instanceMatrix.needsUpdate = true;
-      group.add(im);
-      floraMeshes.push(im);
+      finishPlants(im);
     }
     const scatterD = (zones, def, minD, maxD, fn) => {
       const out = [];
@@ -612,9 +614,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
         addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
       });
-      im.instanceMatrix.needsUpdate = true;
-      group.add(im);
-      floraMeshes.push(im);
+      finishPlants(im);
     }
     const scatterV = (zones, def, minD, maxD, fn) => {
       const out = [];
@@ -730,10 +730,13 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         E.set(fl.dirZ * fl.ang, fl.yaw, -fl.dirX * fl.ang, 'YXZ'); Q.setFromEuler(E);
         M4.compose(P.set(fl.x, fl.y - 0.05, fl.z), Q, SC.set(fl.s, fl.s, fl.s));
         fl.im.setMatrixAt(fl.idx, M4);
-        if (fl.im2) fl.im2.setMatrixAt(fl.idx, M4);
+        fl.im.instanceMatrix.needsUpdate = true;
+        if (fl.im2) {
+          fl.im2.setMatrixAt(fl.idx, M4);
+          fl.im2.instanceMatrix.needsUpdate = true;
+        }
         if (fl.ang >= 1.38) activeFalling.splice(i, 1);
       }
-      for (const im of floraMeshes) im.instanceMatrix.needsUpdate = true;
     }
 
     for (const fn of anims) fn(time, dt, cars);

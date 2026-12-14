@@ -7,14 +7,15 @@ export function createScene(canvas, quality = 'high') {
   const debug = qs.has('debug');
   const capture = qs.has('capture');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: debug });
-  let maxDpr = quality === 'low' ? 1 : capture ? 2 : 1.5; // lowerRes() reduz se a GPU nao der conta
+  const ceiling = quality === 'low' ? 1 : capture ? 2 : 1.5;
+  let maxDpr = ceiling;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const shadows = quality !== 'low';
   if (shadows) {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
   }
 
   const scene = new THREE.Scene();
@@ -27,7 +28,7 @@ export function createScene(canvas, quality = 'high') {
   sun.position.set(-50, 90, 35);
   if (shadows) {
     sun.castShadow = true;
-    const smSize = capture ? 4096 : 2048;
+    const smSize = capture ? 4096 : 1024;
     sun.shadow.mapSize.set(smSize, smSize);
     const sc = sun.shadow.camera;
     const sExt = capture ? 120 : 70;
@@ -45,8 +46,7 @@ export function createScene(canvas, quality = 'high') {
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     if (!(w > 0 && h > 0)) return size.aspect;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    renderer.setSize(w, h, false);
+    renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio || 1, maxDpr));
     size.w = w; size.h = h; size.aspect = w / h;
     camera.aspect = size.aspect;
     camera.updateProjectionMatrix();
@@ -54,11 +54,13 @@ export function createScene(canvas, quality = 'high') {
   }
   resize();
   window.addEventListener('resize', resize);
-  /** Um degrau a menos de resolucao interna (minimo 0,5x); chamado pelo host quando o FPS cai. */
-  function lowerRes() {
-    const cur = Math.min(window.devicePixelRatio || 1, maxDpr);
-    if (cur <= 0.5) return;
-    maxDpr = Math.max(0.5, cur - 0.25);
+  function adjustResolution(delta) {
+    if (capture || !delta) return;
+    const limit = Math.min(window.devicePixelRatio || 1, ceiling);
+    const current = Math.min(limit, maxDpr);
+    const next = Math.min(limit, Math.max(0.5, current + delta));
+    if (next === current) return;
+    maxDpr = next === limit ? ceiling : next;
     resize();
   }
 
@@ -91,6 +93,10 @@ export function createScene(canvas, quality = 'high') {
 
   /** Ceu, nevoa e luzes da pista (theme.sky/fog/hemi/sun/exposure); sem tema volta ao dia padrao. */
   function applyTheme(theme = {}) {
+    // Cancela o panorama pendente da pista anterior.
+    setSkyImage.gen = (setSkyImage.gen || 0) + 1;
+    scene.background?.dispose?.();
+    reuseShadow = false;
     const sk = theme.sky;
     scene.background = sk ? skyTexture(sk[0], sk[1], sk[2]) : skyTexture();
     const f = theme.fog || [0xcfeaff, 190, 820];
@@ -129,12 +135,22 @@ export function createScene(canvas, quality = 'high') {
       const tex = new THREE.CanvasTexture(cv);
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
+      scene.background?.dispose?.();
       scene.background = tex;
     };
     img.src = url;
   }
 
   // ---- tela dividida: uma camera Three por celula, desenhada com viewport + scissor
+  // Em GPUs sobrecarregadas, reutiliza a sombra por um quadro. A matriz da
+  // luz e o mapa ficam juntos. Cada camera dividida precisa do seu proprio passe.
+  let reuseShadow = false;
+  function render() {
+    const reduced = shadows && !capture && renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1);
+    sun.shadow.autoUpdate = !reduced || !reuseShadow;
+    reuseShadow = reduced && sun.shadow.autoUpdate;
+    renderer.render(scene, camera);
+  }
   const viewCams = [];
   const sunTarget = new THREE.Vector3();
   const sunShadowOn = sun.castShadow;
@@ -148,6 +164,8 @@ export function createScene(canvas, quality = 'high') {
    *           sunAt:{x,y,z} (para onde a luz/sombra aponta) }]. Preenche view.cam com a camera Three usada.
    */
   function renderViews(views) {
+    reuseShadow = false;
+    sun.shadow.autoUpdate = true;
     const W = size.w, H = size.h;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
@@ -186,5 +204,5 @@ export function createScene(canvas, quality = 'high') {
     return out;
   }
 
-  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render: () => renderer.render(scene, camera), lowerRes, renderViews, toScreenView, setSunShadow, quality, shadows };
+  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows };
 }

@@ -1,3 +1,4 @@
+import { resolutionControl } from './render/resolution.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
@@ -482,7 +483,12 @@ async function startGame(opts = {}) {
   S.brains = new Map(list.filter((p) => p.isBot).map((p) => [p.id, makeBrain(rng, null, S.difficulty)]));
   if (world) {
     sc.scene.remove(world.group);
-    world.group.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
+    const geometries = new Set();
+    world.group.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.isMesh) geometries.add(o.geometry);
+    });
+    for (const geometry of geometries) geometry.dispose();
   }
   sc.applyTheme(track.theme);
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
@@ -730,7 +736,8 @@ function showRaceResults(g) {
 }
 
 // ---------------------------------------------------------------- laco principal
-let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0, slow = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0;
+const resolution = resolutionControl();
 const scr = { x: 0, y: 0 };
 
 function frame(now) {
@@ -742,10 +749,20 @@ function frame(now) {
 
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
-  fpsAcc += dt; fpsN++;
-  if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
-  // FPS baixo por 2 s na corrida (TV, tablet, PC fraco): baixa a resolucao interna um degrau
-  if (fpsAcc === 0 && S.phase === 'game' && !S.paused && !capture) { slow = fps < 40 ? slow + 1 : 0; if (slow >= 4) { slow = 0; sc.lowerRes(); } }
+  // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
+  const elapsed = (now - last) / 1000;
+  if (!capture && !document.hidden && elapsed > 0 && elapsed < 1) {
+    fpsAcc += elapsed;
+    fpsN++;
+    if (fpsAcc >= 0.5) {
+      fps = Math.round(fpsN / fpsAcc);
+      fpsAcc = fpsN = 0;
+      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? fps : 0));
+    }
+  } else {
+    fpsAcc = fpsN = 0;
+    resolution(0);
+  }
   const g = S.game;
   let drawn = false; // a tela dividida ja desenhou este quadro
 

@@ -1,18 +1,19 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Modelos procedurais: picape 4x4 "de brinquedo" e semaforo de largada.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { steelTexture, glowTexture, iceTexture } from './textures.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...o });
-const rbox = (w, h, d, r = 0.15) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01));
+const rbox = (w, h, d, r = 0.15) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01));
 
 const shared = {};
 function mats() {
   if (shared.ready) return shared;
   shared.white = std(0xf3f5f9, { roughness: 0.45 });
   shared.dark = std(0x1b1d24, { roughness: 0.75 });
-  shared.tire = std(0x15161b, { roughness: 0.9 });
-  shared.glass = std(0x2a4f86, { roughness: 0.1, metalness: 0.4 });
+  shared.tire = std(0xffffff, { vertexColors: true, roughness: 0.7 });
+  shared.glass = std(0xffffff, { vertexColors: true, roughness: 0.14, metalness: 0.22 });
   shared.hubMat = std(0xffd23a, { roughness: 0.4 });
   shared.head = std(0xfff4b8, { emissive: 0xfff0a0, emissiveIntensity: 1.3 });
   shared.tail = std(0xff2a2a, { emissive: 0xff1010, emissiveIntensity: 0.9 });
@@ -37,32 +38,78 @@ function mats() {
     bar: new THREE.CylinderGeometry(0.075, 0.075, 1, 8),
     stripe: new THREE.BoxGeometry(4.46, 0.13, 2.34),
   };
+  const glass = shared.geo.glass;
+  const blue = new THREE.Color(0x10214e), sky = new THREE.Color(0x64eaff);
+  paint(glass, (x, y, z) => blue.clone().lerp(sky, Math.pow(y + 0.27, 2) * 3.4)
+    .multiplyScalar(Math.abs(x + z * 0.43 - 0.12) < 0.18 ? 1.6 : 1));
+  shared.geo.tire = tireGeometry(shared.geo);
   shared.ready = true;
   return shared;
 }
 
-/** Pneu solto (mesmo desenho do pneu da picape; eixo = z local). */
-export function buildWheel() {
-  const m = mats(), G = m.geo;
-  const tire = new THREE.Mesh(G.wheel, m.tire);
-  tire.castShadow = true;
-  tire.add(new THREE.Mesh(G.rim, m.white), new THREE.Mesh(G.hub, m.hubMat));
-  for (let i = 0; i < 6; i++) {
-    const lug = new THREE.Mesh(G.lug, m.tire);
-    const a = (i / 6) * Math.PI * 2;
-    lug.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0);
-    lug.rotation.z = a + Math.PI / 2;
-    tire.add(lug);
+function paint(geo, colorAt) {
+  const pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    colorAt(pos.getX(i), pos.getY(i), pos.getZ(i)).toArray(colors, i * 3);
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+// Uma unica malha por roda, inclusive quando ela se solta.
+function tireGeometry(G) {
+  const parts = [];
+  const part = (geo, hex) => {
+    const color = new THREE.Color(hex);
+    parts.push(paint(geo.toNonIndexed(), () => color));
+  };
+  part(G.wheel, 0x181929);
+  part(G.rim, 0xd4e8ff);
+  part(G.hub, 0xffb623);
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5;
+    part(G.lug.clone().translate(0, 0.85, 0).rotateZ(a), 0x292a38);
+    if (i % 2 === 0) part(new THREE.BoxGeometry(0.085, 0.14, 0.84).translate(0, 0.35, 0).rotateZ(a), 0x243247);
+  }
+  return mergeGeometries(parts);
+}
+
+function makeTire() {
+  const m = mats(), tire = new THREE.Mesh(m.geo.tire, m.tire);
+  tire.castShadow = true;
+  return tire;
+}
+
+export function buildWheel() {
   const g = new THREE.Group();
-  g.add(tire);
+  g.add(makeTire());
   return g;
+}
+
+// Agrupa apenas as pecas rigidas. Rodas, nitro e itens continuam independentes.
+function batchBody(group) {
+  const batches = new Map();
+  for (const mesh of [...group.children]) {
+    if (!mesh.isMesh) continue;
+    let batch = batches.get(mesh.material);
+    if (!batch) batches.set(mesh.material, batch = { parts: [], cast: false });
+    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    mesh.updateMatrix();
+    batch.parts.push(geo.applyMatrix4(mesh.matrix));
+    batch.cast ||= mesh.castShadow;
+    group.remove(mesh);
+  }
+  for (const [material, batch] of batches) {
+    const mesh = new THREE.Mesh(mergeGeometries(batch.parts), material);
+    mesh.castShadow = batch.cast;
+    group.add(mesh);
+  }
 }
 
 /** Picape 4x4. Frente = +x. Retorna {group, wheels:[{pivot,tire,front}], setSteer, spin}. */
 export function buildTruck(hex) {
   const m = mats(), G = m.geo;
-  const body = std(hex, { roughness: 0.38, metalness: 0.2 });
+  const body = std(hex, { roughness: 0.26, metalness: 0.12, emissive: hex, emissiveIntensity: 0.12 });
   const g = new THREE.Group();
   const add = (geo, mat, x, y, z, cast = true) => {
     const mesh = new THREE.Mesh(geo, mat);
@@ -105,23 +152,24 @@ export function buildTruck(hex) {
     add(G.arch, m.dark, x, 1.72, z > 0 ? 1.19 : -1.19, false);
     const pivot = new THREE.Group();
     pivot.position.set(x, 0.82, z);
-    const tire = new THREE.Mesh(G.wheel, m.tire);
-    tire.castShadow = true;
-    const rim = new THREE.Mesh(G.rim, m.white);
-    const hub = new THREE.Mesh(G.hub, m.hubMat);
-    tire.add(rim, hub);
-    // cravos do pneu
-    for (let i = 0; i < 6; i++) {
-      const lug = new THREE.Mesh(G.lug, m.tire);
-      const a = (i / 6) * Math.PI * 2;
-      lug.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0);
-      lug.rotation.z = a + Math.PI / 2;
-      tire.add(lug);
-    }
+    const tire = makeTire();
     pivot.add(tire);
     g.add(pivot);
     wheels.push({ pivot, tire, front: x > 0 });
   }
+  // Filetes, entradas de ar, retrovisores e aletas nas pontas do aerofolio.
+  for (const sign of [-1, 1]) {
+    for (const [x, y, length] of [[1.45, 2.27, 1.6], [-0.45, 3, 1.8]]) {
+      add(new THREE.BoxGeometry(length, 0.027, 0.065), m.dark, x, y, sign * 0.49, false);
+    }
+    add(G.lamp, body, 0.28, 2.27, sign * 1.17, false);
+    add(new THREE.BoxGeometry(0.55, 0.36, 0.09), m.dark, -2.45, 2.59, sign * 1.13, false);
+    add(new THREE.BoxGeometry(0.52, 0.04, 0.095), m.tail, -2.45, 2.77, sign * 1.13, false);
+    for (const x of [1.2, 1.4, 1.6]) {
+      add(new THREE.BoxGeometry(0.09, 0.035, 0.25), m.dark, x, 2.25, sign * 0.69, false);
+    }
+  }
+  batchBody(g);
   // chama do nitro
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.7, 3.4, 8).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffa726 }));
   flame.position.set(-4.3, 1.2, 0);

@@ -80,7 +80,14 @@ export function steelTexture() {
 export function asphaltTexture() {
   const rng = makeRng(5);
   const [c, g] = canvas(256, 256);
-  g.fillStyle = '#4b505a'; g.fillRect(0, 0, 256, 256);
+  const asphalt = g.createLinearGradient(0, 0, 256, 0);
+  for (const [u, color] of [[0, '#393e50'], [0.12, '#5a5e70'], [0.3, '#454b5b'], [0.5, '#595d6e'], [0.7, '#454b5b'], [0.88, '#5a5e70'], [1, '#393e50']]) asphalt.addColorStop(u, color);
+  g.fillStyle = asphalt; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = 'rgba(18,25,45,0.16)';
+  for (let i = 0; i < 120; i++) {
+    const x = (i % 2 ? 68 : 188) + rng() * 26 - 13;
+    g.fillRect(x, rng() * 256, rng() * 2, 4 + rng() * 28);
+  }
   for (let i = 0; i < 2600; i++) {
     const v = 60 + rng() * 60;
     g.fillStyle = `rgba(${v},${v},${v + 6},${0.25 + rng() * 0.35})`;
@@ -317,10 +324,22 @@ export function questionTexture() {
 }
 
 export function skyTexture(top = '#2f7fe0', mid = '#7cc4ff', horizon = '#dff3ff') {
-  const [c, g] = canvas(4, 512);
+  const [c, g] = canvas(512, 512);
   const gr = g.createLinearGradient(0, 0, 0, 512);
   gr.addColorStop(0, top); gr.addColorStop(0.5, mid); gr.addColorStop(1, horizon);
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  // Veus de luz no horizonte, com o tom do ceu de cada pista.
+  const glow = g.createRadialGradient(375, 322, 1, 375, 322, 225);
+  glow.addColorStop(0, horizon); glow.addColorStop(1, 'transparent');
+  g.globalAlpha = 0.42;
+  g.globalCompositeOperation = 'screen';
+  g.fillStyle = glow; g.fillRect(0, 0, 512, 512);
+  const rng = makeRng(54);
+  g.fillStyle = horizon;
+  for (let i = 0; i < 26; i++) {
+    g.globalAlpha = 0.025 + rng() * 0.05;
+    g.beginPath(); g.ellipse(rng() * 512, 160 + rng() * 210, 20 + rng() * 105, 1 + rng() * 4, -0.04, 0, 7); g.fill();
+  }
   return toTex(c, { repeat: false });
 }
 

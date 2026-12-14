@@ -1,3 +1,4 @@
+import { tileInstances } from './tiles.js';
 // Farm Jump (theme.kind === 'farm'): lavouras (milho, trigo, girassol, terra arada, pasto com vacas), celeiro, silos,
 // moinho girando, casa da fazenda, tratores, fardos de feno, espantalhos e cercas do pasto. Tudo procedural.
 // Posicoes: lavouras em `track.fields` (sim/farm.js) e estruturas em `track.scenery.props` (colisao na simulacao).
@@ -176,15 +177,32 @@ const stalkTexture = () => once('stalk', () => {
   // um pe de milho alto (milharal da estrada): colmo, folhas compridas, espiga e pendao
   const rng = makeRng(71);
   const [c, g] = canvas(128, 256);
-  g.strokeStyle = '#6f8d2e'; g.lineWidth = 7;
+  const light = g.createLinearGradient(0, 30, 0, 256);
+  light.addColorStop(0, '#c2db4d');
+  light.addColorStop(0.45, '#74b735');
+  light.addColorStop(1, '#175438');
+  g.strokeStyle = light; g.lineWidth = 8;
   g.beginPath(); g.moveTo(64, 256); g.lineTo(62, 26); g.stroke();
-  for (let j = 0; j < 11; j++) { // folhas compridas e largas, arqueadas para os dois lados
-    const y = 240 - j * 19, sg = j % 2 ? 1 : -1, len = 44 + rng() * 18 - j * 1.5;
-    g.strokeStyle = ['#557a22', '#6a9130', '#7ea13a', '#4c6e1d'][j % 4]; g.lineWidth = 9 - j * 0.45;
-    g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + sg * len * 0.6, y - 30, 64 + sg * len, y + 14 + rng() * 10); g.stroke();
+  for (let j = 0; j < 11; j++) {
+    const y = 240 - j * 19, sign = j % 2 ? 1 : -1, len = 45 + rng() * 17 - j * 1.45;
+    const end = y + 10 + rng() * 12;
+    g.save();
+    g.translate(64, 0); g.scale(sign, 1);
+    g.fillStyle = light;
+    g.beginPath(); g.moveTo(0, y);
+    g.quadraticCurveTo(len * 0.7, y - 41, len, end);
+    g.quadraticCurveTo(len * 0.67, y - 14, 0, y + 14);
+    g.fill();
+    g.fillStyle = 'rgba(16,74,50,0.38)';
+    g.beginPath(); g.moveTo(0, y + 6);
+    g.quadraticCurveTo(len * 0.68, y - 29, len, end);
+    g.quadraticCurveTo(len * 0.67, y - 14, 0, y + 14);
+    g.fill();
+    g.restore();
   }
-  g.fillStyle = '#c9a54a'; g.beginPath(); g.ellipse(74, 130, 6, 20, 0.35, 0, 6.3); g.fill();
-  g.strokeStyle = '#e6c46a'; g.lineWidth = 2.5;
+  g.fillStyle = '#ffaf29'; g.beginPath(); g.ellipse(75, 130, 8, 21, 0.35, 0, 6.3); g.fill();
+  g.fillStyle = '#fff187'; g.beginPath(); g.ellipse(73, 127, 3, 15, 0.35, 0, 6.3); g.fill();
+  g.strokeStyle = '#ffdd74'; g.lineWidth = 3;
   for (let j = 0; j < 7; j++) { g.beginPath(); g.moveTo(62, 28); g.lineTo(62 + (j - 3) * 7, 4 + rng() * 10); g.stroke(); }
   return toTex(c);
 });
@@ -561,7 +579,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
       const im = new THREE.InstancedMesh(hg, std({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), heads.length);
       heads.forEach(([x, y, z, s], i) => im.setMatrixAt(i, matrix(x, y, z, (rng() - 0.5) * 0.14, s)));
       im.castShadow = !low;
-      group.add(im);
+      tileInstances(group, im);
     }
   }
   // ---- pasto: cerca de madeira em volta, vacas e alguns fardos
@@ -592,7 +610,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     posts.forEach((m, i) => pi.setMatrixAt(i, m)); rails.forEach((m, i) => ri.setMatrixAt(i, m));
     pi.count = posts.length; ri.count = rails.length;
     pi.castShadow = ri.castShadow = !low;
-    group.add(pi, ri);
+    tileInstances(group, pi); tileInstances(group, ri);
     // vacas
     const cows = [[], []];
     for (const f of pf) {
@@ -609,7 +627,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
       const im = new THREE.InstancedMesh(cowGeometry(j === 0), vcol(), list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.castShadow = !low;
-      group.add(im);
+      tileInstances(group, im);
     });
   }
   // fardos espalhados no restolho das lavouras aradas
@@ -685,7 +703,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
 }
 
 // ------------------------------------------------------------------ milharal que os carros derrubam
-const CELL = 4, KNOCK_R = 2.6, FALL_T = 0.45, PARTS = 700;
+const CELL = 7, KNOCK_R = 2.6, FALL_T = 0.32, PARTS = 700;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();
 
@@ -708,32 +726,37 @@ function cornfield(track, group, { low, rng, gy }) {
       stalks.push({ x, z, y: onRoad ? ELEV[k] : gy(x, z), yaw: rng() * 6.28, h: 4.2 + rng() * 1.2, s: 0.9 + rng() * 0.3, state: 0, t0: 0, dx: 1, dz: 0 });
     }
   }
-  // geometria: dois planos cruzados (as duas faces, normal para cima como as fileiras), base na origem
-  const quad = (rot) => {
-    const g = new THREE.PlaneGeometry(2.4, 1, 1, 1).translate(0, 0.5, 0).rotateY(rot);
-    const back = g.clone();
-    const idx = back.getIndex().array;
-    for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
-    return [g, back];
-  };
-  const geo = mergeGeometries([...quad(0), ...quad(Math.PI / 3), ...quad((2 * Math.PI) / 3)]);
-  const nn = geo.getAttribute('normal');
-  for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
-  const mat = std({ map: stalkTexture(), alphaTest: 0.45, roughness: 0.9 });
+  // Cor e sombra das folhas pintadas na textura. O verso usa a mesma luz.
+  const plane = new THREE.PlaneGeometry(2.35, 1).translate(0, 0.5, 0);
+  const geo = mergeGeometries([plane, plane.clone().rotateY(Math.PI / 2)]);
+  const mat = new THREE.MeshBasicMaterial({ map: stalkTexture(), alphaTest: 0.42, side: THREE.DoubleSide });
+  // Folhas recortadas e sobrepostas: filtragem trilinear evita o custo
+  // de oito amostras anisotropicas por camada.
+  mat.map.anisotropy = 1;
   const im = new THREE.InstancedMesh(geo, mat, stalks.length);
-  im.castShadow = !low;
-  im.frustumCulled = false;
   const tint = new THREE.Color();
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
   const mtx = new THREE.Matrix4();
   // pe em pe (ang = 0) ou tombando/caido na direcao (dx, dz)
-  const place = (st, i, ang) => {
+  const place = (st, ang, height = 1) => {
     qy.setFromAxisAngle(UP, st.yaw);
     if (ang > 0) { AX.set(st.dz, 0, -st.dx); q.setFromAxisAngle(AX, ang).multiply(qy); } else q.copy(qy);
-    im.setMatrixAt(i, mtx.compose(p.set(st.x, st.y - 0.05 - (ang > 1 ? 0.25 : 0), st.z), q, sc.set(st.s, st.h, st.s)));
+    const width = st.s * (1 - ang * 0.31);
+    p.set(st.x, st.y - 0.05 - (ang > 1 ? 0.25 : 0), st.z);
+    st.mesh.setMatrixAt(st.slot, mtx.compose(p, q, sc.set(width, st.h * height, width)));
   };
-  stalks.forEach((st, i) => { place(st, i, 0); tint.setHSL(0.24 + rng() * 0.06, 0.3, 0.78 + rng() * 0.2); im.setColorAt(i, tint); });
-  group.add(im);
+  stalks.forEach((st, i) => {
+    st.mesh = im; st.slot = i;
+    place(st, 0);
+    const band = Math.sin(st.x * 0.18 + Math.sin(st.z * 0.12) * 2 + st.z * 0.06);
+    tint.setHSL(0.11 + rng() * 0.13, 0.5, 0.56 + rng() * 0.18 + band * 0.15);
+    im.setColorAt(i, tint);
+  });
+  // A planta inclinada pode ultrapassar o limite do setor em ate 6 unidades.
+  tileInstances(group, im, 48, (i, mesh, slot) => {
+    stalks[i].mesh = mesh;
+    stalks[i].slot = slot;
+  }, 6);
   // grade espacial
   const grid = new Map();
   const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
@@ -760,40 +783,66 @@ function cornfield(track, group, { low, rng, gy }) {
   };
 
   const falling = new Set();
-  let last = null, dirty = false;
+  let last = null;
+  const touched = [], dirty = new Set();
+  // Abre espaco ao redor das picapes sem derrubar plantas fora da colisao.
+  // O menor fator vence quando dois carros passam lado a lado.
+  const bent = new Map();
+  const flush = () => {
+    for (const mesh of dirty) mesh.instanceMatrix.needsUpdate = true;
+    dirty.clear();
+  };
+  pim.visible = false;
   const view = {
     occupied: false,
     update(t, cars) {
       const dt = last === null ? 0 : Math.min(0.1, Math.max(0, t - last));
       last = t;
       view.occupied = false;
+      for (const i of bent.keys()) bent.set(i, 1);
       for (const c of cars) {
         if (!c.alive || !c.near) continue;
         const f = c.near.idx / N;
         if (f < cf.from - 0.004 || f > cf.to + 0.004 || Math.abs(c.near.d) > cf.width) continue;
         view.occupied = true;
         const sp = Math.hypot(c.vx || 0, c.vz || 0);
-        if (sp < 2 || (c.y || 0) > gy(c.x, c.z) + 2.6) continue; // no ar por cima do milho
+        if ((c.y || 0) > gy(c.x, c.z) + 2.6) continue; // no ar por cima do milho
         const cx = Math.floor(c.x / CELL), cz = Math.floor(c.z / CELL);
         for (let da = -1; da <= 1; da++) for (let db = -1; db <= 1; db++) {
           const l = grid.get(key(cx + da, cz + db));
           if (l) for (const i of l) {
             const st = stalks[i];
-            if (st.state || Math.hypot(st.x - c.x, st.z - c.z) > KNOCK_R) continue;
+            if (st.state === 2) continue;
+            const distance = Math.hypot(st.x - c.x, st.z - c.z);
+            if (distance < 6.5) {
+              const height = 0.14 + 0.86 * Math.max(0, (distance - 2.5) / 4);
+              bent.set(i, Math.min(height, bent.get(i) ?? 1));
+            }
+            if (st.state || sp < 2 || distance > KNOCK_R) continue;
             st.state = 1; st.t0 = t; st.dx = c.vx / sp; st.dz = c.vz / sp;
-            st.fallTo = 1.32 + Math.random() * 0.22;
-            falling.add(i);
+            st.fallTo = 1.37 + Math.random() * 0.08;
+            falling.add(i); touched.push(i);
             spawn(st, sp);
           }
         }
       }
+      for (const [i, height] of bent) {
+        const st = stalks[i];
+        if (!st.state) {
+          place(st, 0, height);
+          dirty.add(st.mesh);
+        }
+        if (height === 1 || st.state === 2) bent.delete(i);
+      }
       for (const i of falling) {
         const st = stalks[i], u = Math.min(1, (t - st.t0) / FALL_T);
-        place(st, i, st.fallTo * u * u); // acelera ate o chao
+        // A palha se dobra sob o pneu e fica rente ao solo.
+        const height = (bent.get(i) ?? 1) * (1 - u) + 0.64 * u;
+        place(st, st.fallTo * u * u, height);
         if (u >= 1) { st.state = 2; falling.delete(i); }
-        dirty = true;
+        dirty.add(st.mesh);
       }
-      if (dirty) { im.instanceMatrix.needsUpdate = true; dirty = false; }
+      flush();
       if (livePart > 0 && dt > 0) {
         livePart = 0;
         for (let i = 0; i < PARTS; i++) {
@@ -807,13 +856,24 @@ function cornfield(track, group, { low, rng, gy }) {
           eu.set(pp.r, pp.r * 0.7, pp.r * 0.3);
           pim.setMatrixAt(i, mtx.compose(p.set(pp.x, pp.y, pp.z), q.setFromEuler(eu), sc.set(1, 1, 1)));
         }
+        pim.visible = livePart > 0;
         pim.instanceMatrix.needsUpdate = true;
       }
     },
     restore() {
       falling.clear();
-      stalks.forEach((st, i) => { st.state = 0; place(st, i, 0); });
-      im.instanceMatrix.needsUpdate = true;
+      for (const i of bent.keys()) if (!stalks[i].state) touched.push(i);
+      bent.clear();
+      for (const i of touched) {
+        const st = stalks[i];
+        st.state = 0;
+        place(st, 0);
+        dirty.add(st.mesh);
+      }
+      touched.length = 0;
+      flush();
+      last = null;
+      view.occupied = pim.visible = false;
       for (let i = 0; i < PARTS; i++) { parts[i].life = 0; pim.setMatrixAt(i, ZERO); }
       livePart = 0;
       pim.instanceMatrix.needsUpdate = true;

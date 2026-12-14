@@ -1,3 +1,4 @@
+import { tileInstances } from './tiles.js';
 // Malha do terreno (sim/terrain.js): cobre todo o mapa. Cor por vertice (pasto, floresta, cascalho, rocha, falesia, neve, areia do fundo
 // do mar, leito de rio), x textura de detalhe; agua (mar/rios/desfiladeiro) e um plano translucido sobre o terreno baixo;
 // vegetacao decorativa (pinheiros, rochas, tufos) sem colisao. Tudo procedural.
@@ -22,9 +23,9 @@ const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 
 
 const C = (hex) => new THREE.Color(hex);
 const PAL = {
-  moss: C(0x4f6e35), meadow: C(0x6c8a42), dry: C(0x8d8d58), gravel: C(0x7b766d), forest: C(0x2f4a2b), scree: C(0x77706a),
-  rock: C(0x80858f), cliff: C(0x474a55), snow: C(0xf3f7fc), ice: C(0xc9dcee),
-  sand: C(0xe3cf9a), dirt: C(0x8e6a46), wetSand: C(0xcdb98a), shallow: C(0x6fb7b0), deep: C(0x123f68), bed: C(0x5b7a62), pit: C(0x090a0f), mud: C(0x6d6a48),
+  moss: C(0x41834b), meadow: C(0x87b942), dry: C(0x8d8d58), gravel: C(0x7b766d), forest: C(0x215c48), scree: C(0x77706a),
+  rock: C(0x80858f), cliff: C(0x434660), snow: C(0xf3f7fc), ice: C(0xc9dcee),
+  sand: C(0xffda8f), dirt: C(0x8e6a46), wetSand: C(0xcdb98a), shallow: C(0x36cdc1), deep: C(0x123f68), bed: C(0x5b7a62), pit: C(0x090a0f), mud: C(0x6d6a48),
 };
 /** Cor do terreno a partir de altura, inclinacao e ruido (reaproveitada pelo chao do mundo: h = 0). */
 export const GROUND_COLOR = PAL.moss.clone().lerp(PAL.meadow, 0.45);
@@ -230,7 +231,8 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       return im;
     };
     const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
-    decor.add(inst(pineA, listA, pineMat), inst(pineB, listB, pineMat));
+    tileInstances(decor, inst(pineA, listA, pineMat), 220);
+    tileInstances(decor, inst(pineB, listB, pineMat), 220);
 
     // rochas e pedregulhos nos taludes e nas margens
     const rockList = [];
@@ -246,7 +248,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     }
     const rg = new THREE.DodecahedronGeometry(1.5, 0).scale(1.3, 0.8, 1);
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b8e97, roughness: 1, flatShading: true });
-    decor.add(inst(rg, rockList, rockMat));
+    tileInstances(decor, inst(rg, rockList, rockMat), 260);
 
     // tufos de capim nos pastos (planos cruzados com alfa)
     const gt = new THREE.PlaneGeometry(2.6, 2.0).translate(0, 1.0, 0);
@@ -265,7 +267,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     const tint = new THREE.Color();
     tl.forEach((_, i) => { tint.setHSL(0.22 + rng() * 0.1, 0.5, 0.45 + rng() * 0.3); tufts.setColorAt(i, tint); });
     tufts.castShadow = false;
-    decor.add(tufts);
+    tileInstances(decor, tufts, 220);
   }
   return { mesh, water, waterMat, decor };
 }

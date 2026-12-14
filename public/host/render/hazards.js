@@ -18,7 +18,12 @@ export function buildHazardsView(track, parent) {
     const s0 = h.from * L, len = ((((h.to - h.from) % 1) + 1) % 1) * L;
     const n = Math.max(2, Math.ceil(len / STEP) + 1);
     const pts = [];
-    for (let k = 0; k < n; k++) pts.push(track.pointAt(s0 + (len * k) / (n - 1), {}));
+    for (let k = 0; k < n; k++) {
+      const sk = s0 + (len * k) / (n - 1);
+      const pt = track.pointAt(sk, {});
+      pt.y = track.elevAt(sk);
+      pts.push(pt);
+    }
     const [d0, d1] = h.d || [-track.halfWidth, track.halfWidth];
     // faixa de aviso: tiras transversais que pulsam
     const warnGeo = ribbon(pts, () => [d0, d1], (x, z) => Math.max(gy(x, z), track.elevAt(s0)), 0.25);
@@ -29,6 +34,7 @@ export function buildHazardsView(track, parent) {
     const v = { h, pts, d0, d1, warn, warnMat, n };
     if (h.kind === 'wave') Object.assign(v, waveMeshes(group, n));
     if (h.kind === 'rock') Object.assign(v, rockMeshes(group, h.stones ?? 4));
+    if (h.kind === 'lava') Object.assign(v, lavaMeshes(group, h, v, gy, n));
     return v;
   });
   const windViews = winds.map(() => windMeshes(group));
@@ -43,6 +49,7 @@ export function buildHazardsView(track, parent) {
       v.warn.visible = v.warnMat.opacity > 0;
       if (v.wave) waveUpdate(v, h, (x, z) => Math.max(gy(x, z), -1.2), t);
       if (v.stones) rockUpdate(v, h, t);
+      if (v.lava) lavaUpdate(v, h, gy, t);
     }
     const ws = game?.hazards?.winds;
     if (ws) for (let i = 0; i < windViews.length; i++) {
@@ -126,6 +133,110 @@ function windMeshes(group) {
   }
   group.add(funnel);
   return { funnel };
+}
+
+function lavaMeshes(group, hDef, v, gy, n) {
+  if (hDef.sweep) {
+    // lingua de lava: usa malha de onda quente que escorre e volta pela pista
+    const gFlow = new THREE.BufferGeometry();
+    gFlow.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * PROFILE.length * 3), 3));
+    const idx = [];
+    for (let k = 1; k < n; k++) for (let c = 1; c < PROFILE.length; c++) {
+      const a = (k - 1) * PROFILE.length + c - 1, b = k * PROFILE.length + c - 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    gFlow.setIndex(idx);
+    const lavaFlow = new THREE.Mesh(gFlow, new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false }));
+    lavaFlow.frustumCulled = false; lavaFlow.visible = false;
+    group.add(lavaFlow);
+    return { lava: true, lavaFlow };
+  }
+  const mid = v.pts[Math.floor(v.pts.length / 2)];
+  const centerY = Math.max(mid.y || 0, gy(mid.x, mid.z));
+  // erupcao: pluma irregular de lava (nucleo claro + manto laranja) + bombas em arco + pocas com crosta
+  const jetMat = new THREE.MeshBasicMaterial({ color: 0xff4508, transparent: true, opacity: 0.78, side: THREE.DoubleSide, toneMapped: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xffcc38, transparent: true, opacity: 0.92, toneMapped: false });
+  const jet = new THREE.Group();
+  jet.add(
+    new THREE.Mesh(new THREE.CylinderGeometry(3.8, 1.6, 16, 10, 1, true).translate(0, 8, 0), jetMat),
+    new THREE.Mesh(new THREE.ConeGeometry(2.2, 20, 9).translate(0, 10, 0), coreMat),
+    new THREE.Mesh(new THREE.RingGeometry(2.5, 5.2, 14).rotateX(-Math.PI / 2).translate(0, 0.25, 0), new THREE.MeshBasicMaterial({ color: 0x3b1206, side: THREE.DoubleSide })),
+  );
+  jet.position.set(mid.x + mid.nx * ((v.d0 + v.d1) * 0.5), centerY, mid.z + mid.nz * ((v.d0 + v.d1) * 0.5));
+  jet.visible = false;
+  const poolCount = hDef.pools ?? 3;
+  const poolMat = new THREE.MeshBasicMaterial({ color: 0xff7014, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), poolMat, poolCount);
+  const poolCores = new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), poolCount);
+  pools.frustumCulled = false; poolCores.frustumCulled = false;
+  for (let i = 0; i < poolCount; i++) { pools.setMatrixAt(i, ZERO); poolCores.setMatrixAt(i, ZERO); }
+  const bombs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.95, 0), new THREE.MeshBasicMaterial({ color: 0xffb830, toneMapped: false }), poolCount);
+  bombs.frustumCulled = false;
+  for (let i = 0; i < poolCount; i++) bombs.setMatrixAt(i, ZERO);
+  group.add(jet, pools, poolCores, bombs);
+  return { lava: true, jet, jetMat, coreMat, pools, poolCores, poolMat, bombs, ox: jet.position.x, oy: centerY, oz: jet.position.z };
+}
+
+function lavaUpdate(v, h, gy, t) {
+  if (v.lavaFlow) {
+    if (h.phase !== 'active' && h.phase !== 'warn') { v.lavaFlow.visible = false; return; }
+    v.lavaFlow.visible = true;
+    const f = h.phase === 'warn' ? 0.08 * h.k : Math.sin(Math.PI * Math.min(1, h.k));
+    const front = v.d0 + (v.d1 - v.d0) * f;
+    const dir = Math.sign(v.d1 - v.d0) || 1;
+    const wp = v.lavaFlow.geometry.getAttribute('position');
+    v.pts.forEach((p, k) => {
+      const endU = Math.min(1, Math.min(k, v.n - 1 - k) / Math.max(2, v.n * 0.14));
+      const height = (h.phase === 'warn' ? 0.6 : 2.6 * endU) * (0.85 + 0.15 * Math.sin(t * 7 + k * 0.5));
+      for (let c = 0; c < PROFILE.length; c++) {
+        const [o, yk] = PROFILE[c];
+        const d = front + o * dir * 0.55;
+        const x = p.x + p.nx * d, z = p.z + p.nz * d;
+        const baseY = Math.abs(d) <= Math.max(10, Math.abs(v.d1)) ? Math.max(p.y || 0, gy(x, z)) : gy(x, z);
+        wp.setXYZ(k * PROFILE.length + c, x, baseY + 0.15 + yk * height, z);
+      }
+    });
+    wp.needsUpdate = true;
+    v.lavaFlow.material.color.setRGB(1.0, 0.34 + 0.18 * Math.sin(t * 9), 0.04);
+    return;
+  }
+
+  // erupcao vertical + bombas em arco
+  if (h.phase === 'active') {
+    const k = h.k;
+    const hScale = Math.sin(Math.PI * Math.min(1, k));
+    v.jet.visible = true;
+    v.jet.scale.set(0.75 + hScale * 0.6, 0.3 + hScale * 1.1, 0.75 + hScale * 0.6);
+    v.jet.rotation.y = t * 5.5;
+    v.jetMat.color.setRGB(1.0, 0.25 + 0.25 * hScale, 0.04);
+    h.pools.forEach((pl, i) => {
+      const bU = Math.min(1, k * 2.2);
+      if (bU < 1) {
+        const bx = v.ox + (pl.x - v.ox) * bU, bz = v.oz + (pl.z - v.oz) * bU;
+        const by = v.oy + (pl.y - v.oy) * bU + Math.sin(bU * Math.PI) * 18;
+        E.set(t * 7 + i, t * 5, 0);
+        v.bombs.setMatrixAt(i, M4.compose(P.set(bx, by, bz), Q.setFromEuler(E), SC.setScalar(1)));
+      } else v.bombs.setMatrixAt(i, ZERO);
+    });
+  } else {
+    v.jet.visible = false;
+    for (let i = 0; i < h.pools.length; i++) v.bombs.setMatrixAt(i, ZERO);
+  }
+  v.bombs.instanceMatrix.needsUpdate = true;
+
+  // pocas incandescentes no chao durante a segunda metade da erupcao e nos segundos seguintes
+  if (h.poolsActive) {
+    v.poolMat.opacity = 0.85 * Math.min(1, h.poolFade * 1.25);
+    h.pools.forEach((pl, i) => {
+      const s = pl.r * (0.95 + 0.08 * Math.sin(t * 6 + i));
+      v.pools.setMatrixAt(i, M4.compose(P.set(pl.x, pl.y + 0.16, pl.z), Q.setFromEuler(E.set(0, i, 0)), SC.setScalar(s)));
+      v.poolCores.setMatrixAt(i, M4.compose(P.set(pl.x, pl.y + 0.2, pl.z), Q.setFromEuler(E.set(0, -i, 0)), SC.setScalar(s * (0.7 + 0.3 * h.poolFade))));
+    });
+  } else {
+    for (let i = 0; i < h.pools.length; i++) { v.pools.setMatrixAt(i, ZERO); v.poolCores.setMatrixAt(i, ZERO); }
+  }
+  v.pools.instanceMatrix.needsUpdate = true;
+  v.poolCores.instanceMatrix.needsUpdate = true;
 }
 
 /** Faixa plana sobre o chão entre os deslocamentos laterais dados por `span(k)`. */

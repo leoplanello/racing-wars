@@ -8,6 +8,7 @@ import { sunflowerHeadTexture, cowGeometry } from './farm.js';
 import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
 import { buildCoastSetPieces } from './coast.js';
 import { buildDesertSetPieces } from './desert.js';
+import { buildVolcanoSetPieces } from './volcano.js';
 
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -209,10 +210,43 @@ function lizardGeo() {
   ]);
 }
 
+// ---- vulcao (Vulcano): arvore queimada com brasa, cabra de montanha e salamandra de fogo
+function burnedTreeGeo() {
+  const char = 0x1b181c, ember = 0xff5a18;
+  return mergeGeometries([
+    colored(new THREE.CylinderGeometry(0.24, 0.42, 4.2, 6).translate(0, 2.1, 0), char),
+    colored(new THREE.CylinderGeometry(0.1, 0.18, 1.8, 5).rotateZ(0.7).translate(0.6, 3.1, 0), char),
+    colored(new THREE.CylinderGeometry(0.09, 0.16, 1.6, 5).rotateZ(-0.65).rotateY(1.1).translate(-0.45, 3.4, 0.35), char),
+    colored(new THREE.SphereGeometry(0.2, 5, 4).translate(0, 4.2, 0), ember),
+    colored(new THREE.SphereGeometry(0.14, 5, 4).translate(1.2, 3.7, 0), ember),
+  ]);
+}
+function goatGeo() {
+  const body = 0xd9d6d0, horn = 0x453d38;
+  return mergeGeometries([
+    colored(new THREE.BoxGeometry(1.25, 0.62, 0.46).translate(0, 0.85, 0), body),
+    colored(new THREE.BoxGeometry(0.32, 0.55, 0.3).rotateZ(-0.4).translate(0.65, 1.25, 0), body),
+    colored(new THREE.BoxGeometry(0.45, 0.26, 0.26).translate(0.85, 1.48, 0), body),
+    colored(new THREE.CylinderGeometry(0.04, 0.07, 0.48, 5).rotateZ(0.6).translate(0.75, 1.72, 0.11), horn),
+    colored(new THREE.CylinderGeometry(0.04, 0.07, 0.48, 5).rotateZ(0.6).translate(0.75, 1.72, -0.11), horn),
+    ...[[0.44, 0.15], [0.44, -0.15], [-0.44, 0.15], [-0.44, -0.15]].map(([x, z]) => colored(new THREE.BoxGeometry(0.12, 0.55, 0.12).translate(x, 0.28, z), horn)),
+  ]);
+}
+function salamanderGeo() {
+  const obs = 0x18161c, fire = 0xff5a14;
+  return mergeGeometries([
+    colored(new THREE.SphereGeometry(0.28, 7, 5).scale(2.0, 0.52, 0.88).translate(0, 0.18, 0), obs),
+    colored(new THREE.SphereGeometry(0.1, 5, 4).translate(0.1, 0.3, 0.06), fire),
+    colored(new THREE.SphereGeometry(0.1, 5, 4).translate(-0.18, 0.28, -0.06), fire),
+    colored(new THREE.ConeGeometry(0.1, 0.95, 5).rotateZ(Math.PI / 2).translate(-0.85, 0.15, 0), fire),
+    ...[[0.22, 0.22], [0.22, -0.22], [-0.22, 0.22], [-0.22, -0.22]].map(([x, z]) => colored(new THREE.BoxGeometry(0.08, 0.1, 0.24).translate(x, 0.1, z), obs)),
+  ]);
+}
+
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
-  if (kind !== 'snow' && kind !== 'farm' && kind !== 'coast' && kind !== 'desert') return null;
-  const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : kind === 'desert' ? 6644 : 8822);
+  if (kind !== 'snow' && kind !== 'farm' && kind !== 'coast' && kind !== 'desert' && kind !== 'volcano') return null;
+  const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : kind === 'desert' ? 6644 : kind === 'volcano' ? 5533 : 8822);
   const group = new THREE.Group();
   parent.add(group);
 
@@ -551,6 +585,53 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     registerSpecies(coyoteGeo(), flatMat, scatterD(liv.coyotes, 6, 8, 22, (p) => mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.2 })));
     registerSpecies(lizardGeo(), smoothMat, scatterD(liv.lizards, 8, 3, 7.5, (p) => mkRag({ x: p.x, z: p.z, scale: 1.2 + rng() * 0.4, walkR: 1.8 })));
     buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low });
+  }
+
+  // ==================================================================== VULCAO
+  if (kind === 'volcano') {
+    const spots = [];
+    for (const z of liv.burnedTrees || []) {
+      const n = Math.round((low ? 0.6 : 1) * (z.count || 24));
+      for (let k = 0; k < n; k++) {
+        const f = z.from + rng() * (z.to - z.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const hw = HW[i];
+        const lat = (rng() < 0.5 ? -1 : 1) * (7 + rng() * Math.max(4, hw - 2));
+        const pt = track.pointAt(f * track.length);
+        const x = pt.x + pt.nx * lat, z0 = pt.z + pt.nz * lat;
+        if (track.chasmContains(x, z0) || (T && T.waterAt(x, z0))) continue;
+        const y = Math.abs(lat) <= hw + track.verge ? track.elevAt(f * track.length) : gy(x, z0);
+        spots.push({ x, y, z: z0, yaw: rng() * 6.28, s: 0.8 + rng() * 0.7 });
+      }
+    }
+    if (spots.length) {
+      const im = new THREE.InstancedMesh(burnedTreeGeo(), flatMat, spots.length);
+      im.frustumCulled = false; im.castShadow = !low;
+      spots.forEach((sp, idx) => {
+        E.set(0, sp.yaw, 0); Q.setFromEuler(E);
+        im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
+        addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      group.add(im);
+      floraMeshes.push(im);
+    }
+    const scatterV = (zones, def, minD, maxD, fn) => {
+      const out = [];
+      for (const z of zones || []) {
+        const n = Math.round((low ? 0.6 : 1) * (z.count || def));
+        for (let k = 0; k < n; k++) {
+          const f = z.from + rng() * (z.to - z.from);
+          const lat = (z.side ?? (rng() < 0.5 ? -1 : 1)) * (minD + rng() * (maxD - minD));
+          const p = atFrac(f, lat);
+          if (!track.chasmContains(p.x, p.z) && (!T || !T.waterAt(p.x, p.z))) out.push(fn(p));
+        }
+      }
+      return out;
+    };
+    registerSpecies(goatGeo(), flatMat, scatterV(liv.goats, 6, 9, 18, (p) => mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 2.0 })));
+    registerSpecies(salamanderGeo(), smoothMat, scatterV(liv.salamanders, 8, 5, 16, (p) => mkRag({ x: p.x, z: p.z, scale: 1.3 + rng() * 0.4, walkR: 2.2 })));
+    buildVolcanoSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
   let prevT = 0;

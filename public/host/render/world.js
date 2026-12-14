@@ -14,6 +14,7 @@ import { makeWaterMaterial } from './water.js';
 import { buildDetails } from './details.js';
 import * as SNOW from './snow.js';
 import * as DESERT from './desert.js';
+import * as VOLCANO from './volcano.js';
 import { PROPS } from '/sim/scenery.js';
 import { buildFarm, gravelTexture } from './farm.js';
 import { buildLivingWorld } from './critters.js';
@@ -78,6 +79,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const snow = theme.kind === 'snow'; // Geleira: relevo de montanha com neve e gelo (snow.js)
   const coast = theme.kind === 'coast'; // Water Hill: orla com mar, praias e penhasco
   const desert = theme.kind === 'desert'; // Death Mountain: desfiladeiro vermelho, arenito e cidade fantasma
+  const volcano = theme.kind === 'volcano'; // Vulcao: cinza, basalto negro e rios de lava
   const mountain = theme.kind === 'mountain' || snow || coast;
   const useTerrain = !!track.terrain;
   let maxHW = 0;
@@ -106,12 +108,13 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   for (const k of ['wood', 'asphalt', 'dirt', 'cobble', 'sand', 'logs']) M[k].side = THREE.DoubleSide;
   if (snow) Object.assign(M, SNOW.snowRoadMaterials()); // neve compactada e gelo liso
   if (desert) Object.assign(M, DESERT.desertRoadMaterials()); // cascalho, areia vermelha e arenito do deserto
+  if (volcano) Object.assign(M, VOLCANO.volcanoRoadMaterials()); // cinza vulcanica, lajes de basalto e rocha escura
   if (theme.kind === 'farm' || coast) M.steel = M.logs; // fazenda e pier da orla: ponte toda de madeira
 
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
   const UNM = track.UNMARKED;
-  const classOf = (i) => (BRIDGE[i] ? 'wood' : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const classOf = (i) => (BRIDGE[i] ? (volcano ? 'cobble' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -153,15 +156,15 @@ export function buildWorld(track, quality = 'high', opts = {}) {
 
   for (const r of runs) {
     if (r.cls === 'unmarked') continue; // trecho aberto sem estrada marcada: carros andam direto sobre o terreno
-    const half = (r.cls === 'wood' && BRIDGE[r.a]) || r.cls === 'steel' ? EDGEf : HWf;
+    const half = (BRIDGE[r.a] && (r.cls === 'wood' || volcano)) || r.cls === 'steel' ? EDGEf : HWf;
     add(strip(r.a, r.b, (k) => -half(k), half, 0.02, r.cls === 'dirt' || r.cls === 'sand' || r.cls === 'gravel' ? 12.8 : r.cls === 'cobble' ? 12.8 : 6.4, r.cls === 'cobble' || r.cls === 'gravel' ? 12.8 : 6.4), M[r.cls]);
-    if ((r.cls !== 'wood' || !BRIDGE[r.a]) && r.cls !== 'steel') {
+    if ((!BRIDGE[r.a] || (r.cls !== 'wood' && !volcano)) && r.cls !== 'steel') {
       // berma de pedra entre a pista e o muro
       add(strip(r.a, r.b, HWf, EDGEf, 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : M.verge);
       add(strip(r.a, r.b, (k) => -EDGEf(k), (k) => -HWf(k), 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : M.verge);
     }
-    // linhas laterais brancas (a estrada de terra/areia/cascalho/gelo e ponte de corda do deserto nao tem)
-    if (r.cls === 'dirt' || r.cls === 'gravel' || r.cls === 'steel' || r.cls === 'sand' || r.cls === 'ice' || (desert && r.cls === 'wood')) continue;
+    // linhas laterais brancas (a estrada de terra/areia/cascalho/gelo e pontes de deserto/vulcao nao tem)
+    if (r.cls === 'dirt' || r.cls === 'gravel' || r.cls === 'steel' || r.cls === 'sand' || r.cls === 'ice' || ((desert || volcano) && (r.cls === 'wood' || r.cls === 'cobble'))) continue;
     add(strip(r.a, r.b, (k) => HWf(k) - 1.3, (k) => HWf(k) - 0.8, 0.06, 1, 1, 2), M.paint, { receive: false });
     add(strip(r.a, r.b, (k) => -HWf(k) + 0.8, (k) => -HWf(k) + 1.3, 0.06, 1, 1, 2), M.paint, { receive: false });
   }
@@ -234,9 +237,9 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const gv = build((k) => HSK[k] === 2, (k) => Math.max(0, ELEV[k] - 1.4));
     const gb = build((k) => BRIDGE[k] === 1 && ELEV[k] < 6, () => -1.3);
     const gt = build((k) => HSK[k] === 1, () => 0.4);
-    if (gd) add(gd, snow || desert ? M.skirt : city ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }) : mountain ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0x8b8e98, roughness: 1, side: THREE.DoubleSide }) : skirtDirt);
+    if (gd) add(gd, snow || desert || volcano ? M.skirt : city ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }) : mountain ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0x8b8e98, roughness: 1, side: THREE.DoubleSide }) : skirtDirt);
     if (gv) add(gv, new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }));
-    if (gb) add(gb, theme.kind === 'farm' || coast || desert ? M.logs : new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
+    if (gb) add(gb, volcano ? M.skirt : theme.kind === 'farm' || coast || desert ? M.logs : new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide }));
     if (gt) add(gt, new THREE.MeshStandardMaterial({ map: TX.steelTexture(), color: 0xff9a3c, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }), { cast: true });
   }
 
@@ -454,7 +457,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const uv = gg.getAttribute('uv'), gp = gg.getAttribute('position');
     for (let i = 0; i < uv.count; i++) uv.setXY(i, gp.getX(i) / 11, gp.getZ(i) / 11);
     const dt = TX.rockDetailTexture();
-    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: snow ? SNOW.snowDetailTexture() : desert ? DESERT.desertRockTexture() : dt, color: snow ? 0xf2f6fa : desert ? 0x9b4623 : GROUND_COLOR, roughness: 1 }));
+    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: snow ? SNOW.snowDetailTexture() : desert ? DESERT.desertRockTexture() : volcano ? VOLCANO.volcanoRockTexture() : dt, color: snow ? 0xf2f6fa : desert ? 0x9b4623 : volcano ? 0x262229 : GROUND_COLOR, roughness: 1 }));
     ground.position.y = -0.05;
     ground.receiveShadow = true;
     group.add(ground);
@@ -471,9 +474,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // montanhas: malha do terreno (sim/terrain.js) cobrindo o mapa + agua (mar, rios, desfiladeiro) + vegetacao decorativa
   let terrainView = null;
   if (useTerrain) {
-    terrainView = buildTerrainView(track, { low, fast: fast || snow || desert });
+    terrainView = buildTerrainView(track, { low, fast: fast || snow || desert || volcano });
     if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
     if (desert) terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); // arenito vermelho e ocre
+    if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
     group.add(terrainView.mesh);
     if (terrainView.water) group.add(terrainView.water);
     if (terrainView.decor) decor.add(terrainView.decor);
@@ -618,11 +622,11 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         const o = (EDGEf(k0) + 1.6) * sg, o1 = (EDGEf(k1) + 1.6) * sg;
         const x0 = X[k0] + NX[k0] * o, z0 = Z[k0] + NZ[k0] * o, x1 = X[k1] + NX[k1] * o1, z1 = Z[k1] + NZ[k1] * o1;
         const len = Math.hypot(x1 - x0, z1 - z0) + 0.4, yaw = Math.atan2(z1 - z0, x1 - x0);
-        const h = desert ? 9.5 + rng() * 5.0 : 5 + rng() * 3;
+        const h = desert || volcano ? 9.5 + rng() * 5.0 : 5 + rng() * 3;
         blocks.push(matrix((x0 + x1) / 2, ELEV[k0] + h / 2 - 0.5, (z0 + z1) / 2, yaw, len, h, 3 + rng() * 1.5));
       }
     }
-    group.add(instanced(new THREE.BoxGeometry(1, 1, 1), desert && M.wallRock ? M.wallRock : new THREE.MeshStandardMaterial({ map: rockT, color: 0xb9bcc6, roughness: 1 }), blocks));
+    group.add(instanced(new THREE.BoxGeometry(1, 1, 1), (desert || volcano) && M.wallRock ? M.wallRock : new THREE.MeshStandardMaterial({ map: rockT, color: 0xb9bcc6, roughness: 1 }), blocks));
   }
 
   // ------------------------------------------------------------ largada: linha, vagas e portico
@@ -681,6 +685,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     let span = 0; // distancia do ponto mais longe da pista ao centro: as montanhas ficam alem disso
     for (let i = 0; i < N; i += 4) span = Math.max(span, Math.hypot(X[i] - cx, Z[i] - cz));
     if (desert) DESERT.buildDesertHorizon(decor, cx, cz, span, rng, low);
+    else if (volcano) VOLCANO.buildVolcanoHorizon(decor, cx, cz, span, rng, low);
     else {
     const mats = [];
     const peaks = [];
@@ -995,7 +1000,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   // arbustos e pedras
   {
     const bush = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.6, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), Math.round(220 * f));
-    const bs = desert ? [] : spots(bush.count, -4, edge + 70).filter(([x, z]) => !track.nearSurface(x, z, 8, 260)); // sem arbustos na praia/deserto
+    const bs = barren ? [] : spots(bush.count, -4, edge + 70).filter(([x, z]) => !track.nearSurface(x, z, 8, 260)); // sem arbustos na praia/deserto/vulcao
     bush.count = bs.length;
     bs.forEach(([x, z], i) => {
       const s = 0.7 + rng() * 1.1;
@@ -1012,6 +1017,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       const m = matrix(r.x, (r.y || 0) + 0.2, r.z, r.yaw, r.s * 1.3, r.s * 0.8, r.s);
       rk.setMatrixAt(i, m);
       if (desert) tint.setHSL(0.04 + r.tone * 0.03, 0.52, 0.34 + r.tone * 0.14);
+      else if (track.theme?.kind === 'volcano') tint.setHSL(0.02, 0.1, 0.16 + r.tone * 0.12);
       else tint.setHSL(0.08, 0.05, 0.4 + r.tone * 0.2);
       rk.setColorAt(i, tint);
       scn.rock.push({ m: m.clone(), c: tint.clone() });
@@ -1052,7 +1058,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   }
 
   // cercas brancas dos dois lados (so em terra)
-  if (!city && !mtn && !desert) {
+  if (!city && !mtn && !barren) {
     const posts = [], railsA = [], railsB = [];
     const step = Math.round(2.2 / track.ds) || 2;
     for (const sg of [-1, 1]) {

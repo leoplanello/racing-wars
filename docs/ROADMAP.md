@@ -70,12 +70,15 @@
 - Pista `water` (~5,2 mil u, tema `coast`): praias com ondas gigantes, cabo do farol sem grade, píer sem guarda-corpo, corredor de contêineres, vila de pescadores e mangue
 - Vida da orla em `render/coast.js` e `critters.js`: golfinhos, baleia, veleiros, guindaste, cachoeira, garças, gaivotas, caranguejos, tartarugas e castelos de areia
 
+## Death Mountain e Vulcão (plano 0.4, versões 0.4.0 e 0.4.1)
+- Pista `desert` (Death Mountain, ~5,8 mil u, tema `desert`): planalto de cascalho solto (`SURF.GRAVEL`), cactos derrubáveis, fenos rolantes, redemoinhos de poeira (`dustDevils`), ponte de corda sem guarda-corpo sobre ravina seca, arco natural de pedra, cânion estreito, desmoronamentos com pedregulhos físicos até o fim da rodada, mina abandonada com dinamites em cadeia e cidade fantasma; render em `render/desert.js`
+- Pista `volcano` (Vulcão, ~5,8 mil u, tema `volcano`): planície de cinzas com relâmpagos, erupções com bombas de lava e poças brilhantes por alguns segundos, língua de lava varrendo a pista, ponte de basalto sem guarda-corpo sobre lago de lava animado por shader, campo de colunas hexagonais de basalto, tubo de lava com rampa da cratera, floresta queimada derrubável, fumarolas com vapor, cabras, salamandras e estação vulcanológica; render em `render/volcano.js`
+
 ## Próximos passos
 - Gerador de pistas com ~5 min por volta
-- Death Mountain (0.4.0) e Vulcão (0.4.1), com desmoronamentos e lava; plano em `docs/PLANO-0.4.md`
 - Seleção de copa e circuito polida
 - Ajuste fino de física e IA de bots por dificuldade
 - Testes em celulares reais (iOS Safari / Android Chrome)
 
 ## Fora do escopo
-Modelo comercial da AirConsole (Hero, anúncios, limite de jogadores), Unity/IL2CPP, WebRTC P2P, Android Automotive real e Ice Circuit (removido do jogo original). O Volcano volta como mapa novo (Vulcão) no plano 0.4.
+Modelo comercial da AirConsole (Hero, anúncios, limite de jogadores), Unity/IL2CPP, WebRTC P2P e Android Automotive real (os biomas de Ice Circuit e Volcano voltaram recriados nas pistas Geleira e Vulcão).

@@ -124,3 +124,23 @@ test('redemoinhos: empurram carro no chao dentro do raio sem matar', () => {
   assert.ok(car.alive);
   assert.ok(Math.hypot(car.vx, car.vz) > 0 && Math.abs(car.w) > 0, 'vento aplicou forca e giro');
 });
+
+test('erupcao de lava: deixa pocas brilhantes apos o ativo que queimam carros no chao e somem depois', () => {
+  const g = new Game(players(2), { track: buildTrack(def), cup: 'fast', seed: 5 });
+  const h = g.hazards.list[0];
+  let tEnd = HAZARD.grace;
+  // acha o final de um ciclo ativo e logo em seguida o repouso com pocas ativas
+  while (g.hazards.phaseAt(h, tEnd)[0] !== 'active') tEnd += 0.05;
+  while (g.hazards.phaseAt(h, tEnd)[0] === 'active') tEnd += 0.05;
+  g.hazards.update(tEnd + 0.15, null);
+  assert.equal(h.phase, 'idle');
+  assert.ok(h.poolsActive && h.pools.length > 0, 'pocas brilhantes ativas apos erupcao');
+
+  const car = g.cars[0];
+  g.state = 'RACING';
+  const p0 = h.pools[0];
+  car.x = p0.x; car.z = p0.z; car.y = p0.y; car.air = false; car.locked = false; car.alive = true; car.state = 'run'; car.shield = 0;
+  g.hazards.update(tEnd + 0.2, g);
+  assert.ok(!car.alive, 'poca de lava eliminou o carro');
+  assert.equal(g.events.filter((e) => e.type === 'dead').pop().cause, 'lava');
+});

@@ -15,6 +15,7 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import volcano from '/sim/tracks/volcano.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -49,6 +50,7 @@ const TRACKS = [
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
+  { id: 'volcano', icon: '🌋', name: 'Vulcão', desc: 'Caldeira ativa (~2 min por volta): planície de cinzas com relâmpagos, erupções com bombas e poças de lava, língua de lava, ponte de basalto sem guarda-corpo sobre lava, colunas hexagonais, tubo de lava, rampa da cratera e estação vulcanológica.', def: volcano },
   { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras no fim de tarde (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
 ];
 
@@ -883,8 +885,8 @@ function ambient(g, dt) {
     const onGround = c.state === 'run' && !c.air;
     if (onGround && c.slip > 4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
     if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2 || c.surf === 8 || c.surf === 10) && Math.random() < dt * 30) {
-      const dsK = g.track.theme?.kind === 'desert';
-      const col = c.surf === 8 ? (dsK ? [0.78, 0.44, 0.25] : [0.88, 0.78, 0.56]) : c.surf === 10 ? [0.76, 0.52, 0.36] : dsK ? [0.74, 0.44, 0.26] : undefined;
+      const dsK = g.track.theme?.kind === 'desert', vK = g.track.theme?.kind === 'volcano';
+      const col = c.surf === 8 ? (dsK ? [0.78, 0.44, 0.25] : [0.88, 0.78, 0.56]) : c.surf === 10 ? (vK ? [0.28, 0.26, 0.30] : [0.76, 0.52, 0.36]) : vK ? [0.24, 0.22, 0.26] : dsK ? [0.74, 0.44, 0.26] : undefined;
       fx.dust(c.x - fx0 * 1.6, c.z - fz0 * 1.6, col, c.y);
     }
     if (onGround && c.speed > 5 && c.surf === 9 && Math.random() < dt * 38) {

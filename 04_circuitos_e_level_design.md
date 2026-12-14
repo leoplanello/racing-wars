@@ -10,8 +10,8 @@ Os circuitos de **Racing Wars** foram estruturados com traçados de geometria fe
 | **Water Hill** | Orla Costeira | Queda em Água / Pontes Estreitas | **Ativo** |
 | **Death Mountain** | Cordilheira Rochosa | Ravinas Abertas e Sobreviragem | **Ativo** |
 | **Farm Jump** | Zona Rural e Campos | Rampas Aéreas / Trajetória Balística | **Ativo** |
-| **Ice Circuit** | Glaciar Ártico | Atrito Nulo e *Mesh Tunneling* | *Descontinuado* |
-| **Volcano / Lava** | Encosta Vulcânica | Poços de Magma e *Spawns* Quebrados | *Descontinuado* |
+| **Ice Circuit** *(Geleira)* | Glaciar Ártico | Lago Congelado e Gelo Liso | **Ativo** |
+| **Volcano / Lava** *(Vulcão)* | Caldeira Vulcânica | Erupções, Poças e Lago de Lava | **Ativo** |
 
 ---
 
@@ -37,9 +37,14 @@ Os circuitos de **Racing Wars** foram estruturados com traçados de geometria fe
 - **Topologia de Pista**: Retas longas de terra batida intercaladas por curvas de raio alargado e rampas de salto balístico (naturais e artificiais).
 - **Desafios Técnicos**: A física dos saltos em alta velocidade é o elemento diferenciador. Enquanto os carros estão suspensos no ar, **a capacidade de esterçamento direcional é completamente anulada**, preservando-se o vetor adquirido no momento exato da descolagem. Se um jogador receber um empurrão lateral imediatamente antes da rampa, voará num ângulo divergente e colidirá fatalmente contra as cercas e milheirais externos.
 
+### 5. Vulcão (Volcano / Lava)
+- **Ambientação e Estética**: Caldeira ativa de rocha basáltica negra, cinzas escuras, fumarolas sulfurosas, árvores carbonizadas em brasa, tubo de lava incandescente, nuvens com relâmpagos e lago de magma cintilante.
+- **Topologia de Pista**: Planície ampla de cinzas, serpentina alta entre floresta queimada e língua de lava, ponte estreita de basalto sem guarda-corpo sobre o lago de lava, slalom de colunas hexagonais de basalto, túnel de tubo de lava abrindo direto para uma rampa sobre a cratera e estação vulcanológica na largada.
+- **Desafios Técnicos**: As erupções anunciam antes de lançar bombas e deixar poças brilhantes de lava que derretem quem pisa; na língua de lava é preciso escolher o lado oposto durante o aviso; e qualquer escorregão na ponte de basalto sem grade elimina instantaneamente na lava.
+
 ---
 
-## Diagnóstico Técnico das Pistas Descontinuadas
+## Histórico das Pistas Originais Descontinuadas (AirConsole)
 
 Originalmente, Racing Wars incluía dois circuitos adicionais que exploravam biomas elementares extremos, mas que foram formalmente retirados do catálogo:
 

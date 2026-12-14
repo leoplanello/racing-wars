@@ -185,6 +185,30 @@ function models() {
     part(cyl(0.08, 0.16, 0.75).rotateZ(Math.PI * 0.36), 0xe8ddc8, 0.62, 0.42, -0.15),
     part(cyl(0.08, 0.16, 0.75).rotateZ(-Math.PI * 0.36), 0xe8ddc8, -0.62, 0.42, -0.15),
   ]);
+  // ---- vulcao (Vulcano): colunas hexagonais de basalto, estacao vulcanologica e jipe
+  m.basalt = merge([
+    part(cyl(0.95, 1.05, 7.6, 6), 0x26242b, 0, 3.8),
+    part(cyl(0.65, 0.72, 4.6, 6), 0x1d1b21, 0.72, 2.3, 0.48),
+    part(cyl(0.68, 0.75, 5.4, 6), 0x312e37, -0.68, 2.7, -0.45),
+    part(cyl(0.98, 1.08, 0.22, 6), 0xd84618, 0, 0.35), // fenda incandescente na base
+  ]);
+  m.volcStation = merge([
+    part(box(7.8, 0.4, 5.6), 0x2d2b30, 0, 0.2),
+    part(box(7.2, 4.0, 4.8), 0x4b515c, 0, 2.4),
+    part(box(7.3, 0.45, 4.9), 0xe85a1c, 0, 3.7), // faixa laranja de seguranca
+    part(box(2.8, 1.3, 0.12), 0xffe49c, 0, 2.4, 2.44),
+    part(box(7.6, 0.35, 5.4), 0x25282e, 0, 4.55),
+    part(cyl(0.14, 0.14, 2.4), 0x8d9199, 2.2, 5.8, 0),
+    part(new THREE.ConeGeometry(1.1, 0.6, 10).rotateX(Math.PI * 0.68), 0xd0d4dc, 2.2, 7.0, 0.2), // antena parabolica
+    part(box(0.45, 0.45, 0.45), 0xff4518, -2.5, 4.9, 0), // farol/sensor
+  ]);
+  m.jeep = merge([
+    part(box(3.4, 0.9, 1.75), 0xe07020, 0, 1.1),
+    part(box(1.8, 0.85, 1.65), 0xd06218, -0.2, 1.95),
+    part(box(1.6, 0.55, 0.1), 0x9bd8ff, 0.65, 1.9, 0),
+    part(box(1.4, 0.12, 1.55), 0x2a2d34, -0.2, 2.42), // bagageiro no teto
+    ...[[1.15, 0.82], [1.15, -0.82], [-1.1, 0.82], [-1.1, -0.82]].map(([x, z]) => part(cyl(0.46, 0.46, 0.35, 10).rotateX(Math.PI / 2), 0x1a1b1f, x, 0.46, z)),
+  ]);
   m.busGlass = box(4.4, 2.5, 0.06).translate(0, 1.7, -0.95);
   m.lampHead = box(0.5, 0.12, 0.9).translate(0, 8.82, 3.0);
   return m;
@@ -224,7 +248,7 @@ export class PropsView {
         this.slot[p.idx] = { mesh: im, i, mtx };
       });
     };
-    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull']]) place(type, key, std);
+    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep']]) place(type, key, std);
     // orla: conteineres, barris e guarda-sois com cor por instancia (conteiner com 2 de altura quando `h` = 2)
     const tinted = { hut: [0x6ec6c9, 0xf2a7a0, 0xf7d774, 0x9fd8a4, 0xa9c4f5, 0xf5f1e6], container: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0x8e44ad, 0xd4ac0d], barrel: [0x2f6fb0, 0xc0392b, 0x2e8b57], umbrella: [0xf25c54, 0xffd23a, 0x3fa7d6, 0xffffff, 0x59cd90] };
     for (const type of Object.keys(tinted)) {

@@ -60,6 +60,7 @@ export class Hazards {
           const pt = track.pointAt(s);
           return { x: pt.x + pt.nx * dP, z: pt.z + pt.nz * dP, y: track.elevAt(s), r: 3.2 + rng() * 1.4 };
         }) : [],
+        poolsActive: false, poolFade: 0,
         phase: 'idle', k: 0, lo: 0, hi: 0, // k: progresso 0..1 da fase; [lo,hi]: faixa lateral coberta agora
       };
     });
@@ -103,7 +104,10 @@ export class Hazards {
   /** Atualiza fases, emite eventos de transição, obstaculos de pedra e elimina quem estiver na área ativa. */
   update(time, game) {
     if (time === 0 && !game) {
-      for (const h of this.list) for (const st of h.stones) { st.placed = false; st.active = false; }
+      for (const h of this.list) {
+        h.poolsActive = false; h.poolFade = 0;
+        for (const st of h.stones) { st.placed = false; st.active = false; }
+      }
       this.obstacles.length = 0;
     }
     for (const h of this.list) {
@@ -113,7 +117,20 @@ export class Hazards {
         h.phase = phase;
       }
       h.k = k;
-      if (phase !== 'active') { h.lo = h.hi = 0; continue; }
+      // pocas incandescentes das bombas de lava: surgem na segunda metade da erupcao e queimam alguns segundos no inicio do repouso
+      if (h.pools.length) {
+        const tTot = time - HAZARD.grace + h.offset;
+        const poolDur = Math.min(3.2, h.idle * 0.55);
+        if (phase === 'active' && k >= 0.45) { h.poolsActive = true; h.poolFade = 1; }
+        else if (phase === 'idle' && tTot >= h.period && (tTot % h.period) < poolDur) {
+          h.poolsActive = true; h.poolFade = 1 - (tTot % h.period) / poolDur;
+        } else { h.poolsActive = false; h.poolFade = 0; }
+      }
+      if (phase !== 'active') {
+        h.lo = h.hi = 0;
+        if (game && h.poolsActive) for (const c of game.cars) if (this.hitsPool(h, c)) this.strike(h, c, game);
+        continue;
+      }
       // sweep: onda avança e recua; desmoronamento rola de d0 ate d1 e fica por lá
       const f = h.kind === 'rock' ? Math.min(1, k * 1.4) : h.sweep ? Math.sin(Math.PI * Math.min(1, k)) : 1;
       const front = h.d0 + (h.d1 - h.d0) * f;
@@ -147,6 +164,16 @@ export class Hazards {
         c.w += w.spin * k * (1 / 120);
       }
     }
+  }
+
+  /** O carro passou em cima de uma poca brilhante deixada pelas bombas de lava? */
+  hitsPool(h, c) {
+    if (!h.poolsActive || !c.alive || c.state === 'falling' || c.god || c.shield > 0) return false;
+    if (c.air && c.y - (h.pools[0]?.y || 0) > HAZARD.jumpClear) return false;
+    for (const p of h.pools) {
+      if (c.y <= p.y + 1.4 && Math.hypot(c.x - p.x, c.z - p.z) < p.r) return true;
+    }
+    return false;
   }
 
   /** O carro está dentro da área coberta agora? */

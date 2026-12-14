@@ -44,6 +44,10 @@ export const PROPS = {
   minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
   dynamite: { r: 0.95, top: 1.8, explosive: true },
   skull: { r: 0.85, top: 1.4, knock: true, soft: 0.06 },
+  // vulcao (Vulcano): colunas hexagonais de basalto e estacao vulcanologica
+  basalt: { r: 1.4, top: 8, solid: true, immune: true },
+  volcStation: { r: 3.8, top: 8, solid: true, immune: true, circles: [-2.6, 2.6] },
+  jeep: { r: 1.6, top: 2.6, solid: true, immune: true, circles: [-1.1, 1.1] },
 };
 /** Bomba de combustivel: raio da explosao que mata carros, alcance da reacao em cadeia, atraso e velocidade minima do toque. */
 export const PUMP = { radius: 9, chain: 7, fuse: 0.16, first: 0.04, minSpeed: 4 };

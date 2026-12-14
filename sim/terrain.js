@@ -204,11 +204,13 @@ export function buildTerrain(track) {
       if (d < BD[k]) BD[k] = d;
     }
   }
+  const bCeil = def.bridgeCeiling ?? track.def.bridgeCeiling ?? 3;
+  const bDepth = def.bridgeDepth ?? track.def.bridgeDepth ?? -2.6;
   for (let k = 0; k < H.length; k++) {
     if (BD[k] >= 999 || ROAD[k]) continue;
     // desfiladeiro: margens largas e suaves (so onde o vale e baixo; sobre colinas altas nao escava)
-    const c = (1 - smooth(RIVER * 0.45, RIVER + 22, BD[k])) * (1 - smooth(3, 9, H[k]));
-    if (c > 0) H[k] = H[k] + (-2.6 - H[k]) * c;
+    const c = (1 - smooth(RIVER * 0.45, RIVER + 22, BD[k])) * (1 - smooth(bCeil, bCeil + 6, H[k]));
+    if (c > 0) H[k] = H[k] + (bDepth - H[k]) * c;
   }
 
   // mar: distancia com sinal ate a margem (+ dentro do mar). Dentro: plataforma rasa e depois mais fundo; fora: praia plana ao redor
@@ -299,8 +301,10 @@ export function buildTerrain(track) {
       out.nx = -gx / l; out.ny = 1 / l; out.nz = -gz / l;
       return out;
     },
+    noWater: !!def.noWater,
+    lavaLake: !!def.lavaLake,
     /** (x,z) esta sobre agua (mar, rio, desfiladeiro)? */
-    waterAt(x, z) { return this.contains(x, z) && this.heightAt(x, z) < WATER_LEVEL; },
+    waterAt(x, z) { return !this.noWater && this.contains(x, z) && this.heightAt(x, z) < WATER_LEVEL; },
     /** Ponto bom para cenario (arvore/pedra): terra firme, pouco inclinada, fora da faixa da pista. */
     sceneryOk(x, z) {
       if (!this.contains(x, z)) return true;

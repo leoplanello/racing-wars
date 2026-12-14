@@ -138,6 +138,53 @@ function models() {
     part(new THREE.ConeGeometry(1.7, 0.7, 8, 1, true), 0xffffff, 0, 2.55),
     part(new THREE.SphereGeometry(0.1, 6, 4), 0xf1f1f1, 0, 2.95),
   ]);
+  // ---- deserto (Death Mountain)
+  m.saloon = merge([
+    part(box(9.6, 0.5, 7.6), 0x7c522e, 0, 0.25),
+    part(box(8.8, 6.2, 5.8), 0xbe824c, 0, 3.6, -0.5),
+    part(box(9.2, 3.2, 0.55), 0xa86c39, 0, 7.9, 2.2), // fachada falsa de faroeste
+    part(box(8.4, 1.0, 0.22), 0xf3ddb1, 0, 7.2, 2.55), // letreiro claro destacado
+    part(box(7.8, 0.24, 0.24), 0x542c14, 0, 7.2, 2.58),
+    part(box(1.5, 2.3, 0.14), 0x5c3419, 0, 1.65, 2.45), // porta vaivem
+    part(box(1.6, 1.3, 0.12), 0xffeb9c, -2.5, 2.5, 2.45),
+    part(box(1.6, 1.3, 0.12), 0xffeb9c, 2.5, 2.5, 2.45),
+    part(box(9.6, 0.25, 2.3).rotateX(0.15), 0x6b3e1f, 0, 3.4, 3.35), // toldo da varanda
+    ...[-4.1, -1.5, 1.5, 4.1].map((x) => part(cyl(0.14, 0.16, 3.0), 0x5c3a1e, x, 1.85, 4.1)),
+  ]);
+  m.watertower = merge([
+    ...[[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].map(([x, z]) => part(cyl(0.18, 0.24, 7.4), 0x5d3d22, x, 3.7, z)),
+    part(box(3.8, 0.35, 3.8), 0x704a2b, 0, 7.4),
+    part(cyl(1.9, 2.0, 3.8, 12), 0x8d5734, 0, 9.45),
+    part(cyl(2.03, 2.03, 0.14, 12), 0x3b3f4a, 0, 8.2),
+    part(cyl(1.98, 1.98, 0.14, 12), 0x3b3f4a, 0, 10.6),
+    part(new THREE.ConeGeometry(2.3, 1.6, 12), 0x5c3a1f, 0, 12.15),
+    part(cyl(0.12, 0.12, 2.2).rotateZ(0.75), 0x3b3f4a, 1.8, 8.1, 0),
+  ]);
+  m.windpump = merge([
+    ...[[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].map(([x, z]) => part(cyl(0.12, 0.22, 9.5).rotateX(z * 0.08).rotateZ(-x * 0.08), 0x62452c, x * 0.6, 4.75, z * 0.6)),
+    part(box(0.6, 0.8, 0.8), 0x454952, 0, 9.8),
+    part(cyl(1.85, 1.85, 0.16, 12).rotateX(Math.PI / 2), 0xb8bec6, 0, 9.8, 0.65),
+    part(box(0.08, 1.1, 1.7), 0xd8392b, 0, 9.8, -1.2),
+  ]);
+  m.minecart = merge([
+    part(box(2.5, 0.25, 1.5), 0x2d2420, 0, 0.45),
+    part(box(2.7, 1.05, 1.65), 0x5d4b42, 0, 1.1),
+    part(box(2.1, 0.45, 1.3), 0x3c3736, 0, 1.72), // carga de minerio
+    ...[[-0.75, -0.78], [0.75, -0.78], [-0.75, 0.78], [0.75, 0.78]].map(([x, z]) => part(cyl(0.32, 0.32, 0.16, 10).rotateX(Math.PI / 2), 0x24262c, x, 0.32, z)),
+  ]);
+  m.dynamite = merge([
+    part(box(1.5, 1.15, 1.3), 0x9b6636, 0, 0.58),
+    part(box(1.54, 0.25, 1.34), 0xd82e24, 0, 0.58),
+    part(box(1.56, 0.12, 1.36), 0x23252a, 0, 0.15),
+    part(box(1.56, 0.12, 1.36), 0x23252a, 0, 1.02),
+    ...[-0.28, 0, 0.28].map((x) => part(cyl(0.13, 0.13, 0.72), 0xe23228, x, 1.42, 0)),
+    part(cyl(0.03, 0.03, 0.3), 0xf6eed0, 0, 1.88, 0),
+  ]);
+  m.skull = merge([
+    part(box(0.75, 0.45, 0.95), 0xefe6d4, 0, 0.24),
+    part(cyl(0.08, 0.16, 0.75).rotateZ(Math.PI * 0.36), 0xe8ddc8, 0.62, 0.42, -0.15),
+    part(cyl(0.08, 0.16, 0.75).rotateZ(-Math.PI * 0.36), 0xe8ddc8, -0.62, 0.42, -0.15),
+  ]);
   m.busGlass = box(4.4, 2.5, 0.06).translate(0, 1.7, -0.95);
   m.lampHead = box(0.5, 0.12, 0.9).translate(0, 8.82, 3.0);
   return m;
@@ -177,7 +224,7 @@ export class PropsView {
         this.slot[p.idx] = { mesh: im, i, mtx };
       });
     };
-    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard']]) place(type, key, std);
+    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull']]) place(type, key, std);
     // orla: conteineres, barris e guarda-sois com cor por instancia (conteiner com 2 de altura quando `h` = 2)
     const tinted = { hut: [0x6ec6c9, 0xf2a7a0, 0xf7d774, 0x9fd8a4, 0xa9c4f5, 0xf5f1e6], container: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0x8e44ad, 0xd4ac0d], barrel: [0x2f6fb0, 0xc0392b, 0x2e8b57], umbrella: [0xf25c54, 0xffd23a, 0x3fa7d6, 0xffffff, 0x59cd90] };
     for (const type of Object.keys(tinted)) {
@@ -273,9 +320,9 @@ export class PropsView {
         this.group.add(im);
       }
     }
-    // bomba queimada (aparece no lugar da bomba)
+    // bomba / dinamite queimada (aparece no lugar da bomba)
     {
-      const items = by.pump || [];
+      const items = [...(by.pump || []), ...(by.dynamite || [])];
       if (items.length) {
         this.burnt = new THREE.InstancedMesh(G.burnt, std, items.length);
         this.burnt.frustumCulled = false;
@@ -289,7 +336,7 @@ export class PropsView {
   syncBurnt() {
     if (!this.burnt) return;
     for (const p of this.list) {
-      if (p.type !== 'pump') continue;
+      if (p.type !== 'pump' && p.type !== 'dynamite') continue;
       this.burnt.setMatrixAt(p._bi, p.burnt ? matrix(p.x, p.y, p.z, p.yaw) : ZERO);
       const s = this.slot[p.idx];
       if (s) { s.mesh.setMatrixAt(s.i, p.burnt || p.dead ? ZERO : s.mtx); s.mesh.instanceMatrix.needsUpdate = true; }

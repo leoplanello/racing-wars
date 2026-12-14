@@ -167,7 +167,7 @@ const CL = { pen: 0, nx: 0, nz: 0 };
 const TILT = { pitch: 0, roll: 0 };
 
 /** Um passo de fisica. `events` recebe eventos de parede/queda/pouso. */
-export function stepCar(car, track, dt, events) {
+export function stepCar(car, track, dt, events, obstacles = null) {
   if (car.state === 'dead') return;
   if (car.hooked) return; // preso na garra: quem move o carro e o cabo (sim/items.js)
   if (car.state === 'falling') {
@@ -228,6 +228,7 @@ export function stepCar(car, track, dt, events) {
   } else if (track.boundary === 'wall') {
     for (let i = 0; i < HULL.length; i++) wallContact(car, track, i, hw, events);
     sceneryContact(car, track.scenery, events);
+    if (obstacles && obstacles.length) obstacleContact(car, obstacles, events);
   } else if (track.boundary === 'void') {
     if (ad > hw && !car.air && car.state !== 'stun') startFall(car, events, 'fall');
   }
@@ -629,6 +630,36 @@ function mapContacts(car, track, events) {
   }
 }
 
+/** Impulso circular compartilhado para obstaculos solidos (cenario e pedregulhos de desmoronamento). */
+function solidCircleContact(car, ox, oz, or, top, cx, cz, R, e, mu, events, what) {
+  if (car.y > top) return false;
+  const dx = ox - cx, dz = oz - cz;
+  const rr = R + or;
+  const d2 = dx * dx + dz * dz;
+  if (d2 >= rr * rr || d2 < 1e-9) return false;
+  const d = Math.sqrt(d2);
+  const nx = dx / d, nz = dz / d; // do carro para o obstaculo
+  const pen = rr - d;
+  car.x -= nx * pen;
+  car.z -= nz * pen;
+  car.contact = true;
+  staticImpulse(car, nx, nz, cx - nx * pen, cz - nz * pen, R, e, mu, events, 'wall', what);
+  return true;
+}
+
+/** Colisao com pedregulhos deixados na pista por desmoronamentos. */
+export function obstacleContact(car, obstacles, events) {
+  if (!obstacles || !obstacles.length || car.state === 'falling') return;
+  const R = CAR.circleR;
+  for (let i = 0; i < HULL.length; i++) {
+    const { x: cx, z: cz } = hullPos(car, i, HP);
+    for (const o of obstacles) {
+      if (!o.active) continue;
+      solidCircleContact(car, o.x, o.z, o.r, (o.y || 0) + o.r * 1.4, cx, cz, R, 0.3, 0.3, events, 'rock');
+    }
+  }
+}
+
 /** Colisao com o cenario solido (arvores, pedras, casas). */
 export function sceneryContact(car, scenery, events) {
   if (!scenery || car.state === 'falling') return;
@@ -639,12 +670,12 @@ export function sceneryContact(car, scenery, events) {
     const { x: cx, z: cz } = hullPos(car, i, HP);
     for (const o of list) {
       if (o.dead || car.y > (o.top ?? 99)) continue; // por cima do obstaculo (rampa/plateau)
-      const dx = o.x - cx, dz = o.z - cz;
-      const rr = R + o.r;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= rr * rr || d2 < 1e-9) continue;
       const beh = o.beh;
       if (beh && beh.knock) {
+        const dx = o.x - cx, dz = o.z - cz;
+        const rr = R + o.r;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr || d2 < 1e-9) continue;
         // cone, placa, hidrante, ponto de onibus: nao seguram o carro, quebram/tombam e tiram um pouco de velocidade
         o.ref.dead = true;
         for (const cc of o.ref.cols) cc.dead = true;
@@ -653,14 +684,10 @@ export function sceneryContact(car, scenery, events) {
         if (events) events.push({ type: 'propHit', kind: o.kind, idx: o.idx, x: o.ref.x, z: o.ref.z, vx: car.vx, vz: car.vz, car: car.id });
         continue;
       }
-      if (beh && beh.explosive && !o.ref.burnt && car.speed > PUMP.minSpeed) scenery.ignite(o.ref, PUMP.first);
-      const d = Math.sqrt(d2);
-      const nx = dx / d, nz = dz / d; // do carro para o obstaculo
-      const pen = rr - d;
-      car.x -= nx * pen;
-      car.z -= nz * pen;
-      car.contact = true;
-      staticImpulse(car, nx, nz, cx - nx * pen, cz - nz * pen, R, o.kind === 'rock' ? 0.3 : 0.18, 0.3, events, 'wall', o.kind);
+      const sp0 = car.speed;
+      if (solidCircleContact(car, o.x, o.z, o.r, o.top ?? 99, cx, cz, R, o.kind === 'rock' ? 0.3 : 0.18, 0.3, events, o.kind)) {
+        if (beh && beh.explosive && !o.ref.burnt && sp0 > PUMP.minSpeed) scenery.ignite(o.ref, PUMP.first);
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import { makeRng } from '/sim/rng.js';
 import { sunflowerHeadTexture, cowGeometry } from './farm.js';
 import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
 import { buildCoastSetPieces } from './coast.js';
+import { buildDesertSetPieces } from './desert.js';
 
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -170,10 +171,48 @@ function castleGeo() {
   return mergeGeometries(parts);
 }
 
+// ---- deserto (Death Mountain): cacto saguaro derrubavel, coiote e lagarto
+function cactusGeo() {
+  const green = 0x3f7b3a, rib = 0x4f8e47, flower = 0xffcf48;
+  return mergeGeometries([
+    colored(new THREE.CylinderGeometry(0.32, 0.38, 3.4, 7).translate(0, 1.7, 0), green),
+    colored(new THREE.SphereGeometry(0.32, 7, 5).translate(0, 3.4, 0), rib),
+    colored(new THREE.CylinderGeometry(0.22, 0.24, 1.1, 6).rotateZ(Math.PI / 2).translate(0.55, 1.9, 0), green),
+    colored(new THREE.CylinderGeometry(0.22, 0.22, 1.0, 6).translate(0.95, 2.4, 0), green),
+    colored(new THREE.SphereGeometry(0.22, 6, 4).translate(0.95, 2.9, 0), rib),
+    colored(new THREE.CylinderGeometry(0.2, 0.22, 0.9, 6).rotateZ(Math.PI / 2).translate(-0.45, 2.25, 0), green),
+    colored(new THREE.CylinderGeometry(0.2, 0.2, 0.85, 6).translate(-0.82, 2.65, 0), green),
+    colored(new THREE.SphereGeometry(0.2, 6, 4).translate(-0.82, 3.05, 0), rib),
+    colored(new THREE.SphereGeometry(0.14, 5, 4).translate(0, 3.74, 0), flower),
+  ]);
+}
+function coyoteGeo() {
+  const fur = 0xb67d47, belly = 0xdcb482, tail = 0x7a4e28;
+  return mergeGeometries([
+    colored(new THREE.BoxGeometry(1.15, 0.44, 0.38).translate(0, 0.62, 0), fur),
+    colored(new THREE.BoxGeometry(0.85, 0.16, 0.32).translate(0, 0.44, 0), belly),
+    colored(new THREE.BoxGeometry(0.36, 0.28, 0.3).translate(0.7, 0.88, 0), fur),
+    colored(new THREE.ConeGeometry(0.1, 0.24, 4).rotateZ(-Math.PI / 2).translate(0.98, 0.84, 0), belly),
+    colored(new THREE.ConeGeometry(0.08, 0.22, 4).translate(0.64, 1.1, 0.1), fur),
+    colored(new THREE.ConeGeometry(0.08, 0.22, 4).translate(0.64, 1.1, -0.1), fur),
+    colored(new THREE.CylinderGeometry(0.08, 0.14, 0.55, 5).rotateZ(0.75).translate(-0.72, 0.52, 0), tail),
+    ...[[0.38, 0.13], [0.38, -0.13], [-0.38, 0.13], [-0.38, -0.13]].map(([x, z]) => colored(new THREE.BoxGeometry(0.11, 0.45, 0.11).translate(x, 0.22, z), fur)),
+  ]);
+}
+function lizardGeo() {
+  const skin = 0xc57d2c, back = 0x7d3a1e;
+  return mergeGeometries([
+    colored(new THREE.SphereGeometry(0.26, 7, 5).scale(1.9, 0.55, 0.85).translate(0, 0.18, 0), skin),
+    colored(new THREE.BoxGeometry(0.32, 0.14, 0.26).translate(0.54, 0.22, 0), back),
+    colored(new THREE.ConeGeometry(0.1, 0.95, 5).rotateZ(Math.PI / 2).translate(-0.85, 0.15, 0), back),
+    ...[[0.22, 0.22], [0.22, -0.22], [-0.22, 0.22], [-0.22, -0.22]].map(([x, z]) => colored(new THREE.BoxGeometry(0.08, 0.1, 0.22).translate(x, 0.1, z), skin)),
+  ]);
+}
+
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
-  if (kind !== 'snow' && kind !== 'farm' && kind !== 'coast') return null;
-  const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : 8822);
+  if (kind !== 'snow' && kind !== 'farm' && kind !== 'coast' && kind !== 'desert') return null;
+  const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : kind === 'desert' ? 6644 : 8822);
   const group = new THREE.Group();
   parent.add(group);
 
@@ -463,6 +502,55 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     // castelos de areia (desmancham voando)
     registerSpecies(castleGeo(), flatMat, scatter(liv.castles, 8, -4, (p) => mkRag({ x: p.x, z: p.z, scale: 0.9 + rng() * 0.5, walkR: 0 })));
     buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low });
+  }
+
+  // ==================================================================== DEATH MOUNTAIN
+  if (kind === 'desert') {
+    const spots = [];
+    for (const z of liv.cacti || []) {
+      const n = Math.round((low ? 0.6 : 1) * (z.count || 32));
+      for (let k = 0; k < n; k++) {
+        const f = z.from + rng() * (z.to - z.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const hw = HW[i];
+        const side = rng() < 0.5 ? -1 : 1;
+        // cactos espalhados perto das bordas e nas faixas largas (longe do centro reto das rampas)
+        const lat = side * (9 + rng() * Math.max(4, hw - 4));
+        const pt = track.pointAt(f * track.length);
+        const x = pt.x + pt.nx * lat, z0 = pt.z + pt.nz * lat;
+        if (track.chasmContains(x, z0)) continue;
+        const y = Math.abs(lat) <= hw + track.verge ? track.elevAt(f * track.length) : gy(x, z0);
+        spots.push({ x, y, z: z0, yaw: rng() * 6.28, s: 0.85 + rng() * 0.65 });
+      }
+    }
+    if (spots.length) {
+      const im = new THREE.InstancedMesh(cactusGeo(), flatMat, spots.length);
+      im.frustumCulled = false; im.castShadow = !low;
+      spots.forEach((sp, idx) => {
+        E.set(0, sp.yaw, 0); Q.setFromEuler(E);
+        im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
+        addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      group.add(im);
+      floraMeshes.push(im);
+    }
+    const scatterD = (zones, def, minD, maxD, fn) => {
+      const out = [];
+      for (const z of zones || []) {
+        const n = Math.round((low ? 0.6 : 1) * (z.count || def));
+        for (let k = 0; k < n; k++) {
+          const f = z.from + rng() * (z.to - z.from);
+          const lat = (rng() < 0.5 ? -1 : 1) * (minD + rng() * (maxD - minD));
+          const p = atFrac(f, lat);
+          if (!track.chasmContains(p.x, p.z)) out.push(fn(p));
+        }
+      }
+      return out;
+    };
+    registerSpecies(coyoteGeo(), flatMat, scatterD(liv.coyotes, 6, 8, 22, (p) => mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.2 })));
+    registerSpecies(lizardGeo(), smoothMat, scatterD(liv.lizards, 8, 3, 7.5, (p) => mkRag({ x: p.x, z: p.z, scale: 1.2 + rng() * 0.4, walkR: 1.8 })));
+    buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
   let prevT = 0;

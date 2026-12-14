@@ -78,7 +78,7 @@ Caixotes de madeira com símbolo azul brilhante (grupos de 5 na War Cup e de 3 n
 ## Pistas
 Itens: nitro, mina, míssil, magnético, gelo, garra e laser (sorteio uniforme entre os sete).
 
-Pistas disponíveis: **Ponte do Rio** (teste), **Passo da Montanha**, **Geleira** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart). Planejadas: Water Hill, Death Mountain.
+Pistas disponíveis: **Ponte do Rio** (teste), **Passo da Montanha**, **Geleira**, **Water Hill**, **Death Mountain** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart). Planejada: Vulcão.
 
 ### Ponte do Rio (teste)
 ~1,5 min por volta: ponte de madeira com vigas de aço sobre o rio, estrada de terra com sulcos entre cercas de ferro, um zigue-zague de **curvas fechadas** na praça de paralelepípedo, **2 rampas de salto** uma **área alta (plateau) sem guardrails** de onde é possível cair e um **precipício** ao lado da pista (fosso fundo, sem cerca, na parte externa da curva grande do leste): sem cercas na beira. Quem cai **não morre na hora**: despenca (visível) e é eliminado ao **sair do enquadramento** da câmera (ou após `RULES.chasmFallMax` = 3 s).
@@ -116,6 +116,16 @@ Orla tropical no fim da tarde (tema `kind:'coast'`), volta **horária** com o ma
 7. **Vila de pescadores** larga com casas coloridas (sólidas), barcos de pesca na areia no meio do caminho (sólidos), barris e caixotes.
 8. **Mangue** com água rasa (`SURF.SHALLOW`: freia um pouco), raízes aéreas e garças que levantam voo.
 No mar: golfinhos saltando, baleia com jato, veleiros e jet-ski.
+
+### Death Mountain (~2 min por volta, ~5,8 mil u)
+Desfiladeiro vermelho e arenito (tema `kind:'desert'`, sem água no mapa), com 75% da volta sem marcação de pista (`unmarked`) e cascalho solto (`SURF.GRAVEL`, aderência 0,72) que facilita o drift. Em ordem:
+1. **Cidade fantasma** larga (meia-largura 22) na largada: saloon, torre de água, moinho de vento, barris e crânios quebráveis.
+2. **Planalto de cascalho** aberto (meia-largura 24) com cactos derrubáveis, fenos rolantes (`tumbleweeds`), **3 redemoinhos de poeira** (`dustDevils`: empurram e giram carros no chão sem matar) e uma **rampa de salto** em reta.
+3. **Serra vermelha**: subida com paredão rochoso à direita, abismo aberto à esquerda e **desmoronamento 1** (`kind: 'rock'`: aviso com pedrinhas caindo -> pedregulhos rolam na faixa direita/central e ficam como obstáculos físicos na pista até a próxima rodada).
+4. **Ponte de corda** estreita (meia-largura 6,8) **sem guarda-corpo** sobre **ravina seca** (`bridgeWater: false`, sem água: sair da borda elimina por precipício `chasm`), seguida pelo **arco natural de pedra**.
+5. **Cânion estreito** (meia-largura 6,6) entre paredões altos de arenito e lagartos no chão; saída com **desmoronamento 2** na reta da mina.
+6. **Mina abandonada**: túnel com vigas de madeira, trilhos, carrinhos e **caixas de dinamite** em cadeia (`dynamite`, mesma mecânica explosiva das bombas).
+7. **Planície dos coiotes**: reta oeste larga (meia-largura 22) com a **rampa 2**, coiotes atropeláveis, cavalos selvagens galopando ao lado e abutres voando em círculos.
 
 ## Modo corrida (pistas do SRB2Kart)
 - As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha, Farm Jump) seguem na sobrevivência.

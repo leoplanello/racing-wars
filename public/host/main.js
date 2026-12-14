@@ -14,6 +14,7 @@ import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
+import desert from '/sim/tracks/desert.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -47,7 +48,7 @@ const TRACKS = [
   { id: 'mountain', icon: '⛰️', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { icon: '🏜️', name: 'Death Mountain', desc: 'Em breve.', locked: true },
+  { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
   { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras no fim de tarde (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
 ];
 
@@ -662,7 +663,7 @@ function handleEvents(events) {
       }
       case 'hazardHit': fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
       case 'dead': {
-        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
+        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');
@@ -882,7 +883,8 @@ function ambient(g, dt) {
     const onGround = c.state === 'run' && !c.air;
     if (onGround && c.slip > 4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
     if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2 || c.surf === 8 || c.surf === 10) && Math.random() < dt * 30) {
-      const col = c.surf === 8 ? [0.88, 0.78, 0.56] : c.surf === 10 ? [0.76, 0.52, 0.36] : undefined;
+      const dsK = g.track.theme?.kind === 'desert';
+      const col = c.surf === 8 ? (dsK ? [0.78, 0.44, 0.25] : [0.88, 0.78, 0.56]) : c.surf === 10 ? [0.76, 0.52, 0.36] : dsK ? [0.74, 0.44, 0.26] : undefined;
       fx.dust(c.x - fx0 * 1.6, c.z - fz0 * 1.6, col, c.y);
     }
     if (onGround && c.speed > 5 && c.surf === 9 && Math.random() < dt * 38) {

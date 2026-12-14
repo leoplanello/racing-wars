@@ -37,6 +37,13 @@ export const PROPS = {
   lifeguard: { r: 1.5, top: 5, solid: true, immune: true }, // torre do guarda-vidas
   barrel: { r: 0.7, top: 1.3, knock: true, soft: 0.1 }, // barril (rola longe)
   umbrella: { r: 0.45, top: 2.6, knock: true, soft: 0.03 }, // guarda-sol
+  // deserto (Death Mountain): cidade fantasma, mina e dinamite
+  saloon: { r: 4.6, top: 10, solid: true, immune: true, circles: [-3.4, 3.4] },
+  watertower: { r: 2.0, top: 13, solid: true, immune: true },
+  windpump: { r: 1.5, top: 12, solid: true, immune: true },
+  minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
+  dynamite: { r: 0.95, top: 1.8, explosive: true },
+  skull: { r: 0.85, top: 1.4, knock: true, soft: 0.06 },
 };
 /** Bomba de combustivel: raio da explosao que mata carros, alcance da reacao em cadeia, atraso e velocidade minima do toque. */
 export const PUMP = { radius: 9, chain: 7, fuse: 0.16, first: 0.04, minSpeed: 4 };
@@ -139,7 +146,9 @@ export function buildScenery(track, seed = 99) {
       const pt = track.pointAt(o.at[0] * L);
       // deslocamento 'R'/'L' = sobre a calcada da direita/esquerda (borda menos `inset`), seguindo a largura do trecho
       if (o.at[1] === 'R' || o.at[1] === 'L') o = { ...o, at: [o.at[0], (o.at[1] === 'R' ? 1 : -1) * (edgeAt(pt.idx) - (o.inset ?? 0.8))] };
-      addProp(o.type, pt.x + pt.nx * o.at[1], pt.z + pt.nz * o.at[1], Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? (Math.abs(o.at[1]) <= edgeAt(pt.idx) ? track.elevAt(o.at[0] * L) : 0), text: o.text, h: o.h, render: o.render });
+      const px = pt.x + pt.nx * o.at[1], pz = pt.z + pt.nz * o.at[1];
+      const baseY = Math.abs(o.at[1]) <= edgeAt(pt.idx) ? track.elevAt(o.at[0] * L) : (o.ground && track.terrain ? track.terrain.heightAt(px, pz) : 0);
+      addProp(o.type, px, pz, Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? baseY, text: o.text, h: o.h, render: o.render });
     } else {
       addProp(o.type, o.x * (track.def.scale || 1), o.z * (track.def.scale || 1), o.yaw ?? 0, { y: o.y ?? 0, text: o.text, h: o.h, render: o.render });
     }
@@ -172,7 +181,7 @@ export function buildScenery(track, seed = 99) {
       p.cols.push(col);
     }
   }
-  const pumps = props.filter((p) => p.type === 'pump');
+  const pumps = props.filter((p) => PROPS[p.type]?.explosive);
   /** Acende uma bomba (fuse = atraso ate explodir). */
   const ignite = (p, fuse) => {
     if (p.burnt || p.lit) return false;

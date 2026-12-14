@@ -4,10 +4,10 @@ import { buildTerrain } from './terrain.js';
 // Rumo h: frente = (cos h, sin h); aumentar h = virar para a direita. Normal "direita" = (-tz, tx).
 
 // OFF1..OFF3 = fora de pista do SRB2Kart (forca 1-3: velocidade x0,5 / x0,33 / x0,25); ICE = gelo (so pistas de mapa)
-export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8, SHALLOW: 9 }; // SHALLOW = agua rasa (mangue): freia um pouco e espirra
+export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8, SHALLOW: 9, GRAVEL: 10 }; // SHALLOW = agua rasa (mangue); GRAVEL = cascalho solto (deserto)
 // coeficiente de atrito por superficie (escala a aderencia dos pneus) e fator da velocidade de cruzeiro
-export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8, 0.72];
-export const SURF_SPEED = [1, 0.98, 0.97, 1, 0.5, 0.34, 0.25, 1, 0.97, 0.8];
+export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8, 0.72, 0.72];
+export const SURF_SPEED = [1, 0.98, 0.97, 1, 0.5, 0.34, 0.25, 1, 0.97, 0.8, 0.96];
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t;
@@ -74,7 +74,7 @@ export function buildTrack(def, spacing = 1) {
     for (let i = a; i < b; i++) fn(((i % N) + N) % N);
   };
   for (const s of def.surfaces || []) mark(s.from, s.to, (i) => (SURFACE[i] = s.type));
-  for (const b of def.bridges || []) mark(b.from, b.to, (i) => { BRIDGE[i] = 1; SURFACE[i] = 1; });
+  for (const b of def.bridges || []) mark(b.from, b.to, (i) => { BRIDGE[i] = 1; SURFACE[i] = b.surface ?? 1; });
   for (const u of def.unmarked || []) mark(u.from, u.to, (i) => (UNMARKED[i] = 1));
   // elevacao visual do tabuleiro (a fisica continua 2D): rampas suaves nas cabeceiras
   const deck = def.deckHeight ?? 1.6;
@@ -333,9 +333,10 @@ export function buildTrack(def, spacing = 1) {
     /** A pista tem `openZones`? */
     hasOpen: OPEN.some((v) => v !== 0),
     riverHalf: def.riverHalf ?? 34,
-    /** O ponto (dado seu `near`) esta dentro do rio ao lado da ponte? */
+    bridgeDeathCause: def.bridgeDeathCause || (def.bridgeWater === false ? 'chasm' : 'fall'),
+    /** O ponto (dado seu `near`) esta dentro do rio (ou lago de lava) ao lado da ponte? */
     inWater(near) {
-      return def.openLand && BRIDGE[near.idx] === 1 && Math.abs(near.d) > HW[near.idx] + this.verge + 0.5 && Math.abs(near.d) < (def.riverHalf ?? 34);
+      return def.openLand && def.bridgeWater !== false && BRIDGE[near.idx] === 1 && Math.abs(near.d) > HW[near.idx] + this.verge + 0.5 && Math.abs(near.d) < (def.riverHalf ?? 34);
     },
     /** Menor raio de curvatura (unidades) — usado nos testes. */
     minRadius() {

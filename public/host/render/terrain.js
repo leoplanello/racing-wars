@@ -136,35 +136,37 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   mesh.receiveShadow = true;
   mesh.castShadow = !low;
 
-  // agua: malha na altura do mar sobre o terreno baixo; a profundidade (aDepth) e interpolada por fragmento e o shader
-  // (water.js) cuida da cor, da borda suave e da espuma: a margem segue a isolinha, sem degraus de grade
-  const WL = -1.1;
-  const wpos = new Float32Array(nx * nz * 3), wuv = new Float32Array(nx * nz * 2), wdep = new Float32Array(nx * nz);
-  for (let jz = 0; jz < nz; jz++) {
-    for (let jx = 0; jx < nx; jx++) {
-      const k = jz * nx + jx;
-      wpos[k * 3] = x0 + jx * cell; wpos[k * 3 + 1] = WL; wpos[k * 3 + 2] = z0 + jz * cell;
-      wuv[k * 2] = (x0 + jx * cell) / 60; wuv[k * 2 + 1] = (z0 + jz * cell) / 60;
-      wdep[k] = Math.max(-3, WL - H[k]);
+  // agua: malha na altura do mar sobre o terreno baixo (pistas secas como Death Mountain pulam a agua)
+  let water = null, waterMat = null;
+  if (!T.noWater) {
+    const WL = -1.1;
+    const wpos = new Float32Array(nx * nz * 3), wuv = new Float32Array(nx * nz * 2), wdep = new Float32Array(nx * nz);
+    for (let jz = 0; jz < nz; jz++) {
+      for (let jx = 0; jx < nx; jx++) {
+        const k = jz * nx + jx;
+        wpos[k * 3] = x0 + jx * cell; wpos[k * 3 + 1] = WL; wpos[k * 3 + 2] = z0 + jz * cell;
+        wuv[k * 2] = (x0 + jx * cell) / 60; wuv[k * 2 + 1] = (z0 + jz * cell) / 60;
+        wdep[k] = Math.max(-3, WL - H[k]);
+      }
     }
+    const widx = [];
+    for (let jz = 0; jz < nz - 1; jz++) for (let jx = 0; jx < nx - 1; jx++) {
+      const a = jz * nx + jx, b = a + 1, d = a + nx, e = d + 1;
+      if (H[a] > WL + 1 && H[b] > WL + 1 && H[d] > WL + 1 && H[e] > WL + 1) continue; // terra firme: sem agua
+      if (Math.abs(H[a] - H[e]) <= Math.abs(H[b] - H[d])) widx.push(a, d, e, a, e, b);
+      else widx.push(a, d, b, b, d, e);
+    }
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.BufferAttribute(wpos, 3));
+    wg.setAttribute('uv', new THREE.BufferAttribute(wuv, 2));
+    wg.setAttribute('aDepth', new THREE.BufferAttribute(wdep, 1));
+    wg.setIndex(new THREE.BufferAttribute(new Uint32Array(widx), 1));
+    wg.computeVertexNormals();
+    waterMat = makeWaterMaterial({ depth: true });
+    water = new THREE.Mesh(wg, waterMat);
+    water.renderOrder = 2;
+    water.receiveShadow = true;
   }
-  const widx = [];
-  for (let jz = 0; jz < nz - 1; jz++) for (let jx = 0; jx < nx - 1; jx++) {
-    const a = jz * nx + jx, b = a + 1, d = a + nx, e = d + 1;
-    if (H[a] > WL + 1 && H[b] > WL + 1 && H[d] > WL + 1 && H[e] > WL + 1) continue; // terra firme: sem agua
-    if (Math.abs(H[a] - H[e]) <= Math.abs(H[b] - H[d])) widx.push(a, d, e, a, e, b);
-    else widx.push(a, d, b, b, d, e);
-  }
-  const wg = new THREE.BufferGeometry();
-  wg.setAttribute('position', new THREE.BufferAttribute(wpos, 3));
-  wg.setAttribute('uv', new THREE.BufferAttribute(wuv, 2));
-  wg.setAttribute('aDepth', new THREE.BufferAttribute(wdep, 1));
-  wg.setIndex(new THREE.BufferAttribute(new Uint32Array(widx), 1));
-  wg.computeVertexNormals();
-  const waterMat = makeWaterMaterial({ depth: true });
-  const water = new THREE.Mesh(wg, waterMat);
-  water.renderOrder = 2;
-  water.receiveShadow = true;
 
   // vegetacao decorativa (sem colisao)
   const decor = new THREE.Group();

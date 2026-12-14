@@ -216,11 +216,12 @@ export class Game {
       if (p.fuse > 0) continue;
       p.burnt = true; p.lit = false; p.dead = true;
       for (const c of p.cols) c.dead = true;
-      this.events.push({ type: 'pumpBoom', idx: p.idx, x: p.x, y: p.y, z: p.z });
+      const cause = p.type === 'dynamite' ? 'dynamite' : 'pump';
+      this.events.push({ type: 'pumpBoom', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z });
       this.items.blastWorld(this, p.x, p.z, PUMP.chain, 'pump'); // derruba cenario leve e acende as bombas vizinhas
       for (const c of this.cars) {
         if (!c.alive || c.state === 'falling' || Math.abs(c.y - p.y) > 5) continue;
-        if (Math.hypot(c.x - p.x, c.z - p.z) < PUMP.radius + 1) this.explodeCar(c, 'pump', -1, p.x, p.z);
+        if (Math.hypot(c.x - p.x, c.z - p.z) < PUMP.radius + 1) this.explodeCar(c, cause, -1, p.x, p.z);
       }
     }
   }
@@ -374,7 +375,7 @@ export class Game {
 
   physics(car, dt) {
     if (car.state === 'dead') return;
-    stepCar(car, this.track, dt, this.events);
+    stepCar(car, this.track, dt, this.events, this.hazards?.obstacles);
     updateProgress(car, this.track);
   }
 
@@ -382,6 +383,8 @@ export class Game {
     this.time += dt;
     this.updateCatchup(dt);
     this.stepWheels(dt);
+    const wCause = this.track.bridgeDeathCause || 'fall';
+    const lavaLake = !!this.track.terrain?.lavaLake;
     for (const c of this.cars) {
       if (c.wantFire) {
         c.wantFire = false;
@@ -389,15 +392,20 @@ export class Game {
       }
       this.physics(c, dt);
       if (c.alive && c.near) {
-        // rio ao lado da ponte: afunda; longe demais da estrada: explode
-        if (c.state !== 'falling' && c.y <= 0.3 && this.track.inWater(c.near)) startFall(c, this.events, 'fall');
-        else if (c.state !== 'falling' && c.y <= 0.3 && this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
-        else if (c.state !== 'falling' && c.y <= 0.3 && this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) startFall(c, this.events, 'fall'); // mar, rio, desfiladeiro
+        // rio/lava ao lado da ponte ou precipicio; longe demais da estrada: explode
+        if (c.state !== 'falling' && c.y <= 0.3 && this.track.inWater(c.near)) {
+          if (wCause === 'lava') this.explodeCar(c, 'lava');
+          else startFall(c, this.events, wCause);
+        } else if (c.state !== 'falling' && c.y <= 0.3 && this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
+        else if (c.state !== 'falling' && c.y <= 0.3 && this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) {
+          if (lavaLake) this.explodeCar(c, 'lava');
+          else startFall(c, this.events, 'fall');
+        }
         if (c.state !== 'falling' && !this.debug.noCut && this.offroadRatio(c) > 1) this.explodeCar(c, 'offroad');
       }
       if (c.state === 'wreck' && c.near && c.y <= 0.3) {
-        // carcaca jogada no rio/precipicio tambem cai (nao fica flutuando)
-        if (this.track.inWater(c.near)) startFall(c, this.events, 'fall');
+        // carcaca jogada no rio/precipicio/lava tambem cai (nao fica flutuando)
+        if (this.track.inWater(c.near)) startFall(c, this.events, wCause === 'lava' ? 'fall' : wCause);
         else if (this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
         else if (this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) startFall(c, this.events, 'fall');
       }
@@ -543,7 +551,7 @@ export class Game {
     if (c.shield > 0) c.shield -= dt;
     if (c.finished) return;
     if (!c.alive) { c.deadT = (c.deadT || 0) + dt; return; } // carcaca/caiu: fica de fora ate o reinicio geral
-    if (c.state === 'falling') { if (c.fall > 0.9) this.kill(c, 'fall'); return; }
+    if (c.state === 'falling') { if (c.fall > 0.9) this.kill(c, c.fallCause === 'chasm' ? 'chasm' : 'fall'); return; }
     if (!c.near || c.locked) return;
     // vigia de progresso: nao avancar `watchDist` em `watchTime` (preso, vai-e-vem em re, encaixado numa parede) = renasce
     if (c.watchP === undefined) { c.watchP = c.progress; c.watchT = 0; }

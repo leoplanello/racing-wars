@@ -15,7 +15,7 @@ import { ITEMS } from '/shared/protocol.js';
 import { describe } from './debug-desc.js';
 
 const LS_VALUES = 'rw-debug-values', LS_TRACK = 'rw-debug-track';
-const SURF_NAME = ['asfalto', 'madeira', 'terra', 'paralelepipedo'];
+const SURF_NAME = ['asfalto', 'madeira', 'terra', 'paralelepipedo', 'mato1', 'mato2', 'mato3', 'gelo', 'areia', 'mangue', 'cascalho'];
 const RAD = Math.PI / 180;
 
 /** Grupos de valores. `sl` = slider [min, max, passo]; `deg` = guarda em radianos, mostra em graus. */

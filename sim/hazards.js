@@ -120,6 +120,8 @@ export class Hazards {
       h.lo = Math.min(h.d0, front); h.hi = Math.max(h.d0, front);
       if (h.kind === 'rock' && k >= 0.75) {
         for (const st of h.stones) if (!st.placed) { st.placed = true; st.active = true; this.obstacles.push(st); }
+        h.lo = h.hi = 0; // pedregulhos assentaram na pista: viram obstaculos fisicos ate a proxima rodada
+        continue;
       }
       if (!game) continue;
       for (const c of game.cars) if (this.hits(h, c)) this.strike(h, c, game);

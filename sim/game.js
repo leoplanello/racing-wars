@@ -1,4 +1,5 @@
 // Partida: rodadas por eliminacao, pontuacao, respawn coletivo, camera e itens.
+import { DRAFT } from './draft.js';
 import { makeCar, placeCar, stepCar, updateProgress, collideCars, startFall, impulseCar, hullPos, HULL, DT, CAR } from './car.js';
 import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
 import { ChaseCamera } from './camera.js';
@@ -383,9 +384,39 @@ export class Game {
     updateProgress(car, this.track);
   }
 
+  /**
+   * Vacuo: atras de outro carro, alinhado e a distancia media, o ar parado deixa ir um pouco mais rapido.
+   * car.draft (0..1) sobe em ~0,5 s e cai em ~0,8 s; car.js multiplica a velocidade alvo por 1 + DRAFT.boost * draft.
+   */
+  updateDraft(dt) {
+    const D = DRAFT;
+    for (const a of this.cars) {
+      let want = 0;
+      if (a.alive && a.state === 'run' && !a.air && a.speed > D.minSpeed) {
+        const hx = Math.cos(a.h), hz = Math.sin(a.h);
+        for (const b of this.cars) {
+          if (b === a || !b.alive || b.air || Math.abs(b.y - a.y) > 2) continue;
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const along = dx * hx + dz * hz;
+          if (along < D.near || along > D.far) continue;
+          const lat = Math.abs(dx * hz - dz * hx), latMax = D.lat + along * D.latGrow;
+          if (lat > latMax) continue;
+          if (Math.cos(b.h - a.h) < 0.8 || b.speed < D.minSpeed * 0.8) continue;
+          // mais forte bem alinhado e na faixa do meio; some aos poucos nas pontas
+          const kd = Math.min(1, (along - D.near) / 3) * Math.min(1, (D.far - along) / 6);
+          want = Math.max(want, (1 - lat / latMax) * kd);
+        }
+      }
+      const rate = want > (a.draft || 0) ? 1 / D.rise : 1 / D.fall;
+      a.draft = (a.draft || 0) + (want - (a.draft || 0)) * Math.min(1, rate * dt);
+      if (a.draft < 0.002) a.draft = 0;
+    }
+  }
+
   stepRacing(dt) {
     this.time += dt;
     this.updateCatchup(dt);
+    this.updateDraft(dt);
     this.stepWheels(dt);
     const wCause = this.track.bridgeDeathCause || 'fall';
     const lavaLake = !!this.track.terrain?.lavaLake;

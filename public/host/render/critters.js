@@ -3,6 +3,7 @@ import { tileInstances } from './tiles.js';
 // para alto FPS constante, alem de plantacoes atravessaveis (girassois voltados para o sol, trigo dourado
 // sem cerca e plantacao de flores enfileiradas). Set-pieces ficam em setpieces.js.
 import * as THREE from 'three';
+import { bounce } from './collide.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { sunflowerHeadTexture, cowGeometry } from './farm.js';
@@ -56,6 +57,40 @@ function chickenGeo(brown = false) {
     colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, 0.09), 0xf0a020),
     colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, -0.09), 0xf0a020),
   ]);
+}
+
+// ---- pessoas (todas as pistas): corpo low-poly ~2,1 u de altura, eixo +X = frente; roupa por tipo e variante de cor
+const OUTFITS = {
+  // [camisa, calca, chapeu/capuz, tipo de chapeu]
+  cowboy: [[0xb33a2b, 0x3c4f7a, 0x7a4a24, 'brim'], [0x3f6fb0, 0x2f3a52, 0x5c3a1e, 'brim'], [0xc9a46a, 0x384a6e, 0x3b2a1c, 'brim']],
+  eskimo: [[0xf0ece4, 0x3a3230, 0xf0ece4, 'hood'], [0x8a5a36, 0x2b2522, 0x8a5a36, 'hood'], [0x3f78c0, 0x2b2b33, 0x3f78c0, 'hood']],
+  townsfolk: [[0xe8c64a, 0x3a5f8f, 0x3a2414, 'hair'], [0x59a86a, 0x4a3b30, 0x1d1712, 'hair'], [0xd9568b, 0x2f3a52, 0x9a6a3c, 'hair']],
+  camper: [[0xc0392b, 0x445566, 0x2e6f3a, 'cap'], [0x2e7d5b, 0x5a4a3a, 0xe8c64a, 'cap'], [0x8e44ad, 0x3a3f4a, 0xff8a00, 'cap']],
+  tourist: [[0xff6fa3, 0xe9e2cf, 0xf3e3a1, 'brim'], [0x30c0c8, 0xf1f1f1, 0xf3e3a1, 'brim'], [0xffd23a, 0x5a87c8, 0xffffff, 'cap']],
+  scientist: [[0xff7a1a, 0xff7a1a, 0xffffff, 'helmet'], [0xffd23a, 0x3b3f4a, 0xffd23a, 'helmet'], [0xd8dde4, 0xd8dde4, 0xff7a1a, 'helmet']],
+  skier: [[0xff3b6b, 0x1d1f24, 0x2f80ed, 'helmet'], [0x2fd27a, 0x2b2e36, 0xffffff, 'helmet'], [0xffa31a, 0x2f3a52, 0x111111, 'helmet']],
+  farmer: [[0xc0392b, 0x3e5f9a, 0xe7c66a, 'brim'], [0xf1f1f1, 0x3e5f9a, 0xe7c66a, 'brim'], [0x6b8e3a, 0x6b4a2e, 0x7a4a24, 'cap']],
+};
+const SKINS = [0xf1c7a0, 0xd9a476, 0xa86f48, 0x7a4b2e];
+function personGeo(shirt, pants, hatC, hat, skin) {
+  const parts = [
+    colored(new THREE.BoxGeometry(0.22, 0.85, 0.22).translate(0, 0.43, 0.15), pants), // pernas
+    colored(new THREE.BoxGeometry(0.22, 0.85, 0.22).translate(0, 0.43, -0.15), pants),
+    colored(new THREE.BoxGeometry(0.3, 0.12, 0.24).translate(0.06, 0.06, 0.15), 0x2b2320), // botas
+    colored(new THREE.BoxGeometry(0.3, 0.12, 0.24).translate(0.06, 0.06, -0.15), 0x2b2320),
+    colored(new THREE.BoxGeometry(0.34, 0.78, 0.62).translate(0, 1.22, 0), shirt), // tronco
+    colored(new THREE.BoxGeometry(0.18, 0.7, 0.18).rotateX(0.5).translate(0, 1.3, 0.44), shirt), // bracos (abertos: comemorando)
+    colored(new THREE.BoxGeometry(0.18, 0.7, 0.18).rotateX(-0.5).translate(0, 1.3, -0.44), shirt),
+    colored(new THREE.SphereGeometry(0.11, 6, 4).translate(0, 1.6, 0.62), skin), // maos
+    colored(new THREE.SphereGeometry(0.11, 6, 4).translate(0, 1.6, -0.62), skin),
+    colored(new THREE.SphereGeometry(0.24, 9, 7).translate(0.02, 1.86, 0), skin), // cabeca
+  ];
+  if (hat === 'brim') parts.push(colored(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 12).translate(0, 2.03, 0), hatC), colored(new THREE.CylinderGeometry(0.2, 0.24, 0.24, 10).translate(0, 2.16, 0), hatC));
+  else if (hat === 'cap') parts.push(colored(new THREE.SphereGeometry(0.26, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.95, 0), hatC), colored(new THREE.BoxGeometry(0.28, 0.04, 0.3).translate(0.24, 1.97, 0), hatC));
+  else if (hat === 'hood') parts.push(colored(new THREE.SphereGeometry(0.33, 9, 7).scale(1, 1.05, 1).translate(-0.04, 1.88, 0), hatC), colored(new THREE.TorusGeometry(0.24, 0.07, 5, 12).rotateY(Math.PI / 2).translate(0.13, 1.86, 0), 0xf8f4ec));
+  else if (hat === 'helmet') parts.push(colored(new THREE.SphereGeometry(0.28, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.92, 0), hatC), colored(new THREE.BoxGeometry(0.06, 0.1, 0.36).translate(0.22, 1.88, 0), 0x223344));
+  else parts.push(colored(new THREE.SphereGeometry(0.255, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2.2).translate(-0.02, 1.9, 0), hatC)); // cabelo
+  return mergeGeometries(parts);
 }
 
 /** Porco rosa rechonchudo com focinho, orelhas e rabinho enrolado (eixo +X = frente). */
@@ -298,6 +333,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
 
   const T = track.terrain;
   const gy = (x, z) => (T ? T.heightAt(x, z) : 0);
+  const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
+  const groundAt = (x, z) => track.groundAt(x, z, -1, gtmp).y; // tabuleiro da pista ou terreno (para muros e degraus)
   const { N, X, Z, TX, TZ, NX, NZ, HW, ELEV } = track;
   const atFrac = (f, lat = 0) => {
     const i = ((Math.floor(f * N) % N) + N) % N;
@@ -711,6 +748,38 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     buildVolcanoSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
+  // ==================================================================== PESSOAS (todas as pistas)
+  // liv.people: [{ from, to, count, outfit, d0?, d1?, side?, walkR? }]: na beira da pista, de frente para ela; pulam e
+  // comemoram quando um carro passa perto e voam como ragdoll se forem atropeladas
+  const people = [];
+  {
+    const byKey = new Map();
+    for (const z of liv.people || []) {
+      const n = Math.round((low ? 0.6 : 1) * (z.count || 10));
+      const outfit = OUTFITS[z.outfit] || OUTFITS.townsfolk;
+      for (let k = 0; k < n; k++) {
+        const f = z.from + rng() * (((z.to < z.from ? z.to + 1 : z.to)) - z.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const sg = z.side ?? (rng() < 0.5 ? -1 : 1);
+        const lat = sg * (HW[i] + track.verge + (z.d0 ?? 1.5) + rng() * ((z.d1 ?? 8) - (z.d0 ?? 1.5)));
+        const p = atFrac(f % 1, lat);
+        if (track.chasmContains(p.x, p.z) || (T && T.waterAt(p.x, p.z))) continue;
+        if (Math.abs(gy(p.x, p.z) - ELEV[i]) > 2.5) continue; // nada de gente em barranco ou no ar
+        const v = Math.floor(rng() * outfit.length), sk = Math.floor(rng() * SKINS.length);
+        const key = (z.outfit || 'townsfolk') + v + '_' + sk;
+        let list = byKey.get(key);
+        if (!list) byKey.set(key, (list = { geo: [outfit[v], SKINS[sk]], items: [] }));
+        const r = mkRag({ x: p.x, z: p.z, scale: 0.95 + rng() * 0.15, walkR: z.walkR ?? (rng() < 0.3 ? 1.5 : 0) });
+        r.person = true;
+        r.ry = Math.atan2(-(p.z - track.Z[i]), p.x - track.X[i]) + Math.PI; // de frente para a pista
+        r.yaw = -r.ry;
+        list.items.push(r);
+        people.push(r);
+      }
+    }
+    for (const { geo: [[shirt, pants, hatC, hat], skin], items } of byKey.values()) registerSpecies(personGeo(shirt, pants, hatC, hat, skin), flatMat, items);
+  }
+
   let prevT = 0;
   function update(time, cars) {
     const dt = prevT ? Math.min(0.05, Math.max(0, time - prevT)) : 0.016;
@@ -768,6 +837,20 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
 
     // 3. Atualiza matrizes das especies (so marca needsUpdate se moveu)
+    // pessoas paradas comemoram (pulando) quando um carro passa perto
+    if (people.length && cars) {
+      for (const r of people) {
+        if (r.state !== 'idle' || r.walkR > 0) continue;
+        let near = false;
+        for (const c of cars) if (c.alive && Math.abs(c.x - r.x) < 26 && Math.abs(c.z - r.z) < 26) { near = true; break; }
+        if (!near && !r.jumping) continue;
+        r.jumping = near;
+        const hop = near ? Math.max(0, Math.sin(time * 9 + r.ph)) * 0.5 : 0;
+        E.set(0, r.ry, 0); Q.setFromEuler(E);
+        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y + hop, r.z), Q, SC.set(r.s, r.s, r.s)));
+        r.sp.dirty = true;
+      }
+    }
     for (const r of allRagdolls) {
       if (r.state === 'idle') {
         if (r.walkR > 0) {
@@ -784,7 +867,9 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       } else if (r.state === 'fly') {
         r.t += dt;
         r.vy -= 36 * dt;
+        const px = r.x, py = r.y, pz = r.z;
         r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
+        if (bounce(track, r, px, py, pz, groundAt, r.heavy ? 1.2 : 0.5)) { r.wy = -r.wy; }
         r.rx += r.wx * dt; r.ry += r.wy * dt; r.rz += r.wz * dt;
         const g = gy(r.x, r.z);
         if (r.y <= g + 0.25) {

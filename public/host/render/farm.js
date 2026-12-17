@@ -703,7 +703,9 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
 }
 
 // ------------------------------------------------------------------ milharal que os carros derrubam
-const CELL = 7, KNOCK_R = 2.3, FALL_T = 0.06, PARTS = 700; // FALL_T curto: o pe deita no instante em que o para-choque encosta
+// so cai o pe que a carroceria encosta (caixa do carro: meia largura HALF_W, de BACK atras do centro ate a frente);
+// FALL_T curto: o pe deita no instante em que o para-choque encosta
+const CELL = 7, HALF_W = 1.45, BACK = 2.2, FRONT = 2.3, FALL_T = 0.06, PARTS = 700;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();
 
@@ -785,9 +787,6 @@ function cornfield(track, group, { low, rng, gy }) {
   const falling = new Set();
   let last = null;
   const touched = [], dirty = new Set();
-  // Abre espaco ao redor das picapes sem derrubar plantas fora da colisao.
-  // O menor fator vence quando dois carros passam lado a lado.
-  const bent = new Map();
   const flush = () => {
     for (const mesh of dirty) mesh.instanceMatrix.needsUpdate = true;
     dirty.clear();
@@ -799,7 +798,6 @@ function cornfield(track, group, { low, rng, gy }) {
       const dt = last === null ? 0 : Math.min(0.1, Math.max(0, t - last));
       last = t;
       view.occupied = false;
-      for (const i of bent.keys()) bent.set(i, 1);
       for (const c of cars) {
         if (!c.alive || !c.near) continue;
         const f = c.near.idx / N;
@@ -809,25 +807,17 @@ function cornfield(track, group, { low, rng, gy }) {
         if ((c.y || 0) > gy(c.x, c.z) + 2.6) continue; // no ar por cima do milho
         // contato pelo para-choque: segmento do centro ate a frente do carro (mais o que ele anda neste quadro)
         const hx = Math.cos(c.h), hz = Math.sin(c.h);
-        const reach = 2.1 + Math.max(0, (c.vx || 0) * hx + (c.vz || 0) * hz) * Math.max(dt, 1 / 60) * 1.5;
+        const reach = FRONT + Math.max(0, (c.vx || 0) * hx + (c.vz || 0) * hz) * Math.max(dt, 1 / 60) * 1.5;
         const mx = c.x + hx * reach * 0.5, mz = c.z + hz * reach * 0.5;
         const cx = Math.floor(mx / CELL), cz = Math.floor(mz / CELL);
-        for (let da = -2; da <= 2; da++) for (let db = -2; db <= 2; db++) {
+        for (let da = -1; da <= 1; da++) for (let db = -1; db <= 1; db++) {
           const l = grid.get(key(cx + da, cz + db));
           if (l) for (const i of l) {
             const st = stalks[i];
             if (st.state === 2) continue;
             const dx = st.x - c.x, dz = st.z - c.z;
-            const u = Math.max(0, Math.min(reach, dx * hx + dz * hz));
-            const ex = dx - hx * u, ez = dz - hz * u;
-            const lateral = Math.hypot(ex, ez);
-            // em volta do carro o milho se abre bem baixo (a picape fica visivel no meio da plantacao)
-            const distance = Math.hypot(dx, dz);
-            if (distance < 10) {
-              const height = 0.1 + 0.9 * Math.max(0, Math.min(1, (Math.min(distance, lateral + 1.2) - 2.4) / 7));
-              bent.set(i, Math.min(height, bent.get(i) ?? 1));
-            }
-            if (st.state || sp < 1.5 || lateral > KNOCK_R) continue;
+            const along = dx * hx + dz * hz, lateral = Math.abs(dx * hz - dz * hx);
+            if (st.state || sp < 0.4 || along < -BACK || along > reach || lateral > HALF_W) continue;
             st.state = 1; st.t0 = t; st.dx = sp > 1 ? c.vx / sp : hx; st.dz = sp > 1 ? c.vz / sp : hz;
             st.fallTo = 1.37 + Math.random() * 0.08;
             falling.add(i); touched.push(i);
@@ -835,20 +825,12 @@ function cornfield(track, group, { low, rng, gy }) {
           }
         }
       }
-      for (const [i, height] of bent) {
-        const st = stalks[i];
-        if (!st.state) {
-          place(st, 0, height);
-          dirty.add(st.mesh);
-        }
-        if (height === 1 || st.state === 2) bent.delete(i);
-      }
       for (const i of falling) {
         const st = stalks[i], u0 = Math.min(1, (t - st.t0) / FALL_T);
         // ease-out: ja no primeiro quadro o pe esta quase deitado (sem atraso atras do carro)
         const u = Math.max(0.75, 1 - (1 - u0) * (1 - u0));
         // A palha se dobra sob o pneu e fica rente ao solo.
-        const height = (bent.get(i) ?? 1) * (1 - u) + 0.64 * u;
+        const height = 1 - u + 0.64 * u;
         place(st, st.fallTo * u, height);
         if (u >= 1) { st.state = 2; falling.delete(i); }
         dirty.add(st.mesh);
@@ -873,8 +855,6 @@ function cornfield(track, group, { low, rng, gy }) {
     },
     restore() {
       falling.clear();
-      for (const i of bent.keys()) if (!stalks[i].state) touched.push(i);
-      bent.clear();
       for (const i of touched) {
         const st = stalks[i];
         st.state = 0;

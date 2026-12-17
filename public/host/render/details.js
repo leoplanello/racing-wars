@@ -335,7 +335,9 @@ export function buildDetails(track, { low = false } = {}) {
         const out = -toN; // lado de fora da curva
         const off = out * (EDGE(kk) + 1.5);
         const x = X[kk] + NX[kk] * off, z = Z[kk] + NZ[kk] * off;
-        const gz = gy(x, z), top = ELEV[kk] + 2.3, base = Math.max(Math.min(gz, ELEV[kk] - 0.2), ELEV[kk] - 9), hgt = top - base;
+        const gz = gy(x, z);
+        if (gz < ELEV[kk] - 1.5) continue; // beira de precipicio ou aterro alto: sem chao para a placa (ficava flutuando)
+        const top = ELEV[kk] + 2.3, base = Math.min(gz, ELEV[kk] - 0.2), hgt = top - base;
         const yawFace = Math.atan2(-TXs[kk], -TZs[kk]); // normal da placa = -T
         boards.push({ x, y: ELEV[kk] + 1.5, z, yaw: yawFace, flip: toN });
         posts.push(mat4(x, base + hgt / 2, z, 0, 0.1, hgt, 0.1));

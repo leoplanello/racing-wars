@@ -138,6 +138,74 @@ function models() {
     part(new THREE.ConeGeometry(1.7, 0.7, 8, 1, true), 0xffffff, 0, 2.55),
     part(new THREE.SphereGeometry(0.1, 6, 4), 0xf1f1f1, 0, 2.95),
   ]);
+  // ---- destrutiveis espalhados (def.breakables): +x ao longo da pista, +z para a estrada
+  m.woodfence = merge([
+    ...[-2.1, -0.7, 0.7, 2.1].map((x) => part(box(0.18, 1.35, 0.18), 0x7a5332, x, 0.68)),
+    part(box(4.4, 0.2, 0.09), 0x96693f, 0, 1.05),
+    part(box(4.4, 0.2, 0.09), 0x8a5f38, 0, 0.55),
+  ]);
+  m.mailbox = merge([
+    part(box(0.12, 1.05, 0.12), 0x6b4a2e, 0, 0.52),
+    part(box(0.42, 0.38, 0.7), 0x2f5fa8, 0, 1.22),
+    part(cyl(0.21, 0.21, 0.7, 8, 1).rotateX(Math.PI / 2), 0x2f5fa8, 0, 1.42),
+    part(box(0.04, 0.26, 0.12), 0xd8392b, 0.24, 1.5, 0.12),
+  ]);
+  m.woodsign = merge([
+    part(box(0.14, 2.2, 0.14), 0x6b4a2e, -0.5, 1.1),
+    part(box(0.14, 2.2, 0.14), 0x6b4a2e, 0.5, 1.1),
+    part(box(1.5, 0.7, 0.08), 0xc79a5c, 0, 1.85, 0.08),
+    part(box(1.1, 0.12, 0.02), 0x4a2f1b, 0, 1.95, 0.13),
+    part(box(0.8, 0.1, 0.02), 0x4a2f1b, 0, 1.72, 0.13),
+  ]);
+  m.tires = merge([0, 1, 2].map((k) => part(new THREE.TorusGeometry(0.52, 0.22, 6, 12).rotateX(Math.PI / 2), 0x1d1f24, k === 2 ? 0.1 : 0, 0.22 + k * 0.42, k === 1 ? 0.06 : 0)));
+  m.smallcrate = merge([
+    part(box(1.05, 1.05, 1.05), 0xb58450, 0, 0.53),
+    part(box(1.09, 0.14, 1.09), 0x7f5a33, 0, 0.12),
+    part(box(1.09, 0.14, 1.09), 0x7f5a33, 0, 0.95),
+    part(box(0.14, 1.0, 1.09).rotateX(0.78), 0x7f5a33, 0, 0.53, 0),
+  ]);
+  m.trashcan = merge([
+    part(cyl(0.42, 0.36, 1.0, 10), 0xffffff, 0, 0.5),
+    part(cyl(0.46, 0.46, 0.1, 10), 0x5a5f66, 0, 1.05),
+    part(box(0.3, 0.06, 0.08), 0x5a5f66, 0, 1.14),
+  ]);
+  m.snowman = merge([
+    part(new THREE.SphereGeometry(0.72, 10, 8), 0xf4f8fc, 0, 0.62),
+    part(new THREE.SphereGeometry(0.52, 10, 8), 0xf4f8fc, 0, 1.45),
+    part(new THREE.SphereGeometry(0.36, 10, 8), 0xf4f8fc, 0, 2.05),
+    part(new THREE.ConeGeometry(0.07, 0.4, 6).rotateX(Math.PI / 2), 0xff7a1a, 0, 2.05, 0.5),
+    part(cyl(0.3, 0.3, 0.06, 10), 0x1d1f24, 0, 2.36),
+    part(cyl(0.2, 0.2, 0.36, 10), 0x1d1f24, 0, 2.55),
+    part(box(1.0, 0.16, 0.18), 0xd8392b, 0, 1.75, 0),
+    part(cyl(0.04, 0.03, 0.9).rotateZ(1.1), 0x5c3a1e, 0.75, 1.55),
+  ]);
+  m.smallcactus = merge([
+    part(cyl(0.26, 0.3, 1.6, 8), 0x3f7a3a, 0, 0.8),
+    part(new THREE.SphereGeometry(0.26, 8, 5), 0x3f7a3a, 0, 1.6),
+    part(cyl(0.15, 0.15, 0.55, 7).rotateZ(Math.PI / 2), 0x3f7a3a, 0.4, 0.85),
+    part(cyl(0.14, 0.14, 0.5, 7), 0x3f7a3a, 0.65, 1.1),
+    part(new THREE.SphereGeometry(0.1, 6, 4), 0xff5fa2, 0, 1.86),
+  ]);
+  m.iceblock = merge([
+    part(box(1.2, 1.0, 1.1).rotateY(0.3), 0xbfe6f7, 0, 0.5),
+    part(box(0.7, 0.6, 0.7).rotateY(-0.4), 0xd9f2fb, 0.35, 1.25, 0.1),
+  ]);
+  m.beachchair = merge([
+    part(box(0.75, 0.08, 1.5).rotateX(-0.12), 0xffffff, 0, 0.45),
+    part(box(0.75, 0.95, 0.08).rotateX(-0.45), 0xffffff, 0, 0.82, -0.78),
+    ...[[-0.33, -0.6], [0.33, -0.6], [-0.33, 0.6], [0.33, 0.6]].map(([x, z]) => part(box(0.06, 0.45, 0.06), 0xd8d8d8, x, 0.22, z)),
+  ]);
+  m.pot = merge([
+    part(cyl(0.38, 0.28, 0.75, 10), 0xb5643a, 0, 0.38),
+    part(cyl(0.44, 0.44, 0.12, 10), 0x9c5230, 0, 0.78),
+    part(new THREE.SphereGeometry(0.42, 8, 6), 0x4c8a3c, 0, 0.95),
+  ]);
+  m.lantern = merge([
+    part(box(0.16, 2.0, 0.16), 0x5c3a1e, 0, 1.0),
+    part(box(0.7, 0.1, 0.1), 0x5c3a1e, 0.28, 1.95),
+    part(box(0.26, 0.36, 0.26), 0xffcf6a, 0.55, 1.7),
+    part(box(0.3, 0.06, 0.3), 0x2b2e36, 0.55, 1.91),
+  ]);
   // ---- deserto (Death Mountain)
   m.saloon = merge([
     part(box(9.6, 0.5, 7.6), 0x7c522e, 0, 0.25),
@@ -248,9 +316,13 @@ export class PropsView {
         this.slot[p.idx] = { mesh: im, i, mtx };
       });
     };
-    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep']]) place(type, key, std);
+    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep'],
+      ['woodfence', 'woodfence'], ['mailbox', 'mailbox'], ['woodsign', 'woodsign'], ['tires', 'tires'], ['smallcrate', 'smallcrate'], ['snowman', 'snowman'], ['smallcactus', 'smallcactus'], ['lantern', 'lantern']]) place(type, key, std);
+    // gelo translucido
+    place('iceblock', 'iceblock', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.82, flatShading: true }));
     // orla: conteineres, barris e guarda-sois com cor por instancia (conteiner com 2 de altura quando `h` = 2)
-    const tinted = { hut: [0x6ec6c9, 0xf2a7a0, 0xf7d774, 0x9fd8a4, 0xa9c4f5, 0xf5f1e6], container: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0x8e44ad, 0xd4ac0d], barrel: [0x2f6fb0, 0xc0392b, 0x2e8b57], umbrella: [0xf25c54, 0xffd23a, 0x3fa7d6, 0xffffff, 0x59cd90] };
+    const tinted = { hut: [0x6ec6c9, 0xf2a7a0, 0xf7d774, 0x9fd8a4, 0xa9c4f5, 0xf5f1e6], container: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0x8e44ad, 0xd4ac0d], barrel: [0x2f6fb0, 0xc0392b, 0x2e8b57], umbrella: [0xf25c54, 0xffd23a, 0x3fa7d6, 0xffffff, 0x59cd90],
+      trashcan: [0x2e8b57, 0x5a6270, 0x1f6fb2], beachchair: [0xf25c54, 0x3fa7d6, 0xffd23a, 0x59cd90], pot: [0xffffff, 0xf1d8c4, 0xe9c2a6] };
     for (const type of Object.keys(tinted)) {
       place(type, type, std);
       const im = this.meshes[type];

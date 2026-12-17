@@ -48,6 +48,19 @@ export const PROPS = {
   basalt: { r: 1.4, top: 8, solid: true, immune: true },
   volcStation: { r: 3.8, top: 8, solid: true, immune: true, circles: [-2.6, 2.6] },
   jeep: { r: 1.6, top: 2.6, solid: true, immune: true, circles: [-1.1, 1.1] },
+  // destrutiveis espalhados perto da pista em todos os mapas (def.breakables): quebram e voam, quase sem atrasar
+  woodfence: { r: 0.5, top: 1.4, knock: true, soft: 0.03, circles: [-1.4, 0, 1.4] }, // trecho de cerca de madeira
+  mailbox: { r: 0.4, top: 1.5, knock: true, soft: 0.02 },
+  woodsign: { r: 0.45, top: 2.4, knock: true, soft: 0.03 }, // placa de madeira
+  tires: { r: 0.8, top: 1.4, knock: true, soft: 0.05 }, // pilha de pneus
+  smallcrate: { r: 0.6, top: 1.2, knock: true, soft: 0.03 }, // caixote de madeira
+  trashcan: { r: 0.45, top: 1.2, knock: true, soft: 0.02 },
+  snowman: { r: 0.75, top: 2.2, knock: true, soft: 0.03 },
+  smallcactus: { r: 0.45, top: 1.8, knock: true, soft: 0.03 },
+  iceblock: { r: 0.7, top: 1.3, knock: true, soft: 0.04 },
+  beachchair: { r: 0.5, top: 1.0, knock: true, soft: 0.02 },
+  pot: { r: 0.45, top: 1.0, knock: true, soft: 0.02 }, // vaso de barro
+  lantern: { r: 0.3, top: 2.2, knock: true, soft: 0.02 }, // poste de lampiao de madeira
 };
 /** Bomba de combustivel: raio da explosao que mata carros, alcance da reacao em cadeia, atraso e velocidade minima do toque. */
 export const PUMP = { radius: 9, chain: 7, fuse: 0.16, first: 0.04, minSpeed: 4 };
@@ -142,6 +155,31 @@ export function buildScenery(track, seed = 99) {
         addProp(rule.type, pt.x + pt.nx * d, pt.z + pt.nz * d, Math.atan2(pt.tz, pt.tx) + (sg > 0 ? Math.PI : 0) + (rule.yaw ?? 0), { y: Math.abs(d) <= edgeAt(pt.idx) ? track.elevAt(q) : 0 });
       }
       n++;
+    }
+  }
+  // destrutiveis espalhados (`def.breakables`: [{from, to, types:[...], count, d0?, d1?, road?}]): na beira da pista
+  // (da borda ate d1 u alem dela), alguns no acostamento; deterministico (semente da pista)
+  {
+    const brng = makeRng(4242);
+    for (const r of track.def.breakables || []) {
+      const span = ((r.to <= r.from ? r.to + 1 : r.to) - r.from) * L;
+      for (let n = 0; n < r.count; n++) {
+        const q = (r.from * L + brng() * span) % L;
+        const pt = track.pointAt(q);
+        const sg = brng() < 0.5 ? -1 : 1;
+        if (track.BRIDGE[pt.idx] || (track.OPEN[pt.idx] & (sg > 0 ? 2 : 1))) continue;
+        const onRoad = r.road && brng() < r.road; // alguns no meio do caminho (obstaculo leve)
+        const d = onRoad ? (brng() - 0.5) * 1.6 * track.HW[pt.idx] : sg * (edgeAt(pt.idx) + (r.d0 ?? 0.6) + brng() * ((r.d1 ?? 7) - (r.d0 ?? 0.6)));
+        const x = pt.x + pt.nx * d, z = pt.z + pt.nz * d;
+        if (track.terrain && !onRoad) {
+          if (track.terrain.waterAt?.(x, z)) continue;
+          const gh = track.terrain.heightAt(x, z);
+          if (Math.abs(gh - track.elevAt(q)) > 2.5) continue; // nada em barranco/precipicio (sem flutuar)
+        }
+        const type = r.types[Math.floor(brng() * r.types.length)];
+        const y = onRoad ? track.elevAt(q) : (track.terrain ? track.terrain.heightAt(x, z) : 0);
+        addProp(type, x, z, Math.atan2(pt.tz, pt.tx) + (sg > 0 ? Math.PI : 0) + (brng() - 0.5) * 0.5, { y, breakable: true });
+      }
     }
   }
   for (let o of track.def.objects || []) {

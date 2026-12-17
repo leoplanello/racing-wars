@@ -1,4 +1,5 @@
 import { resolutionControl } from './render/resolution.js';
+import { bounce } from './render/collide.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
@@ -132,6 +133,7 @@ function ensureEngine() {
       });
       ({ sc, fx, actors, debris, dbg, editor, buildWorld, buildMapWorld, preloadMapAssets } = e);
       debris.probe = debrisProbe;
+      debris.collide = (p, px, py, pz) => bounce(S.game?.track, p, px, py, pz, groundY);
       dbg.onToggle = (on) => {
         ui.setDebug(on);
         if (!on) {
@@ -543,6 +545,9 @@ const hexOf = (id) => COLORS[id].hex;
 const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
 const ptmp = { y: 0, nx: 0, ny: 1, nz: 0 };
 /** Chao para os detritos: altura sob (x,z) e se e precipicio/rio (a peca cai em vez de flutuar). */
+const gyTmp = { y: 0, nx: 0, ny: 1, nz: 0 };
+/** Altura do chao em (x, z) na pista atual (tabuleiro dentro da faixa, terreno fora). */
+function groundY(x, z) { const t = S.game?.track; return t ? t.groundAt(x, z, -1, gyTmp).y : 0; }
 function debrisProbe(x, z, out) {
   const t = S.game && S.game.track;
   if (!t) { out.y = 0; out.pit = false; return; }
@@ -614,12 +619,19 @@ function handleEvents(events) {
       }
       case 'propHit': {
         world?.hideScenery(e.kind, e.idx);
+        if (!onScreen(e.x, gnd(e.x, e.z), e.z, 6)) break;
         // Geleira: arvore nevada tomba soltando neve e galhos; bloco de gelo/neve estoura em cacos
         if (e.kind === 'tree') { const g0 = gnd(e.x, e.z); fx.leaves(e.x, e.z, 1.4, false, g0); debris.fence(e.x, e.z, e.vx / (Math.hypot(e.vx, e.vz) || 1), e.vz / (Math.hypot(e.vx, e.vz) || 1), Math.hypot(e.vx, e.vz), g0, 'rustic'); for (let i = 0; i < 6; i++) debris.piece({ x: e.x + (Math.random() - 0.5) * 2, y: g0 + 2 + Math.random() * 3, z: e.z + (Math.random() - 0.5) * 2, vx: e.vx * 0.3 + (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 5, vz: e.vz * 0.3 + (Math.random() - 0.5) * 6, sx: 0.5, sy: 0.4, sz: 0.5, color: i % 2 ? 0xf4f8fc : 0x2f5a3a, gy: g0 }); audio.play('wall', 0.35); break; }
         if (e.kind === 'rock') { debris.iceShards(e.x, e.z, e.vx, e.vz, gnd(e.x, e.z)); audio.play('iceBurst'); break; }
         const sp = Math.hypot(e.vx, e.vz) || 1, g0 = gnd(e.x, e.z);
-        const col = { cone: 0xff6a1a, sign: 0xd3221f, hydrant: 0xd8392b, busstop: 0x9bd8ff, hay: 0xd6b264, barrel: 0x2f6fb0, umbrella: 0xf25c54 }[e.kind] ?? 0xcccccc;
-        for (let i = 0; i < (e.kind === 'busstop' ? 9 : 4); i++) debris.piece({ x: e.x + (Math.random() - 0.5), y: g0 + 0.6 + Math.random(), z: e.z + (Math.random() - 0.5), vx: (e.vx / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 5, vz: (e.vz / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, sx: 0.3 + Math.random() * 0.4, sy: 0.3 + Math.random() * 0.4, sz: 0.3 + Math.random() * 0.4, color: col, gy: g0 });
+        const pal = { cone: [0xff6a1a, 0xffffff], sign: [0xd3221f, 0x8d9199], hydrant: [0xd8392b], busstop: [0x9bd8ff, 0x3b3f4a], hay: [0xd6b264, 0xc9a14f], barrel: [0x2f6fb0, 0x5a5f66], umbrella: [0xf25c54, 0xffd23a],
+          woodfence: [0x96693f, 0x7a5332], mailbox: [0x2f5fa8, 0x6b4a2e], woodsign: [0xc79a5c, 0x6b4a2e], tires: [0x1d1f24, 0x2b2e36], smallcrate: [0xb58450, 0x7f5a33], trashcan: [0x2e8b57, 0x5a5f66],
+          snowman: [0xf4f8fc, 0xf4f8fc, 0xd8392b, 0x1d1f24], smallcactus: [0x3f7a3a, 0x2f5f2c], iceblock: [0xbfe6f7, 0xd9f2fb], beachchair: [0xf25c54, 0xd8d8d8], pot: [0xb5643a, 0x4c8a3c], lantern: [0x5c3a1e, 0xffcf6a] }[e.kind] ?? [0xcccccc];
+        for (let i = 0; i < (e.kind === 'busstop' || e.kind === 'woodfence' ? 9 : 6); i++) debris.piece({ x: e.x + (Math.random() - 0.5), y: g0 + 0.6 + Math.random(), z: e.z + (Math.random() - 0.5), vx: (e.vx / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 5, vz: (e.vz / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, sx: 0.3 + Math.random() * 0.4, sy: 0.3 + Math.random() * 0.4, sz: 0.3 + Math.random() * 0.4, color: pal[i % pal.length], gy: g0 });
+        if (e.kind === 'woodfence' || e.kind === 'smallcrate' || e.kind === 'woodsign') fx.woodChips(e.x, e.z, e.vx / sp, e.vz / sp, sp, g0 + 0.8);
+        if (e.kind === 'iceblock') debris.iceShards(e.x, e.z, e.vx, e.vz, g0);
+        if (e.kind === 'snowman') for (let i = 0; i < 5; i++) fx.dust(e.x, e.z, [0.95, 0.97, 1], g0 + 0.5);
+        audio.play(e.kind === 'iceblock' ? 'iceBurst' : 'wall', 0.22);
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
@@ -649,6 +661,7 @@ function handleEvents(events) {
         break;
       }
       case 'wall':
+        if (!onScreen(e.x, yOf(e.car), e.z)) { vib(e.car, [30 + Math.round(e.strength * 60)]); break; }
         if (e.what === 'tree' || e.what === 'rock') fx.leaves(e.x, e.z, e.strength, e.what === 'rock', yOf(e.car));
         else fx.sparks(e.x, e.z, 6 + Math.round(e.strength * 8), 0, 0, yOf(e.car));
         audio.play('wall', e.strength);
@@ -658,22 +671,21 @@ function handleEvents(events) {
       case 'land': {
         // pouso: poeira em volta e tremor leve; pouso violento (capotou) solta faiscas e treme mais
         const y0 = gnd(e.x, e.z);
+        vib(e.car, [40 + Math.round(e.strength * 80)]);
+        if (!onScreen(e.x, y0, e.z)) break; // pouso fora da tela: sem som nem tremor (bots longe batiam sem parar)
         for (let i = 0; i < 4 + Math.round(e.strength * 8); i++) fx.dust(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, undefined, y0);
         if (e.crash) fx.sparks(e.x, e.z, 14, 0, 0, y0);
         audio.play('bump', e.strength);
         cam.shake = Math.max(cam.shake, 0.3 + e.strength * 0.7);
-        vib(e.car, [40 + Math.round(e.strength * 80)]);
         break;
       }
-      case 'bump': fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); vib(e.a, [30]); vib(e.b, [30]); break;
+      case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
       case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
         // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
-        if (e.kind === 'wave' || e.kind === 'geyser') { hzSound.set(e.id, e); break; }
-        audio.play(e.phase === 'warn' ? e.kind + 'Warn' : e.kind);
-        if (e.phase === 'active') cam.shake = Math.max(cam.shake, e.kind === 'wave' ? 0.8 : 1.6);
-        else if (e.kind !== 'wave') cam.shake = Math.max(cam.shake, 0.5);
+        // (todos os perigos: um desmoronamento fora da tela era uma batida periodica sem motivo aparente)
+        hzSound.set(e.id, e);
         break;
       }
       case 'hazardHit': fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
@@ -819,8 +831,10 @@ function tick(dt, now, runAi = true) {
     const split = splitViews(g, S.paused ? 0 : dt * dbg.timeScale);
     dbg.updateHitboxes(g, HULL, CAR.circleR);
     actors.update(g, now / 1000, dt);
+    if (!S.paused) for (const c of g.cars) if (c.alive && c.draft > 0.25 && Math.random() < c.draft * 0.9) fx.draftWind(c, c.draft); // vacuo
     if (world) {
       for (const b of world.update(now / 1000, g.cars)) {
+        if (!onScreen(b.x, b.y, b.z, 6)) continue; // cerca quebrada longe da tela: sem pedacos nem som
         debris.fence(b.x, b.z, b.dx, b.dz, b.speed, b.y, b.kind);
         if (b.kind === 'iron') fx.sparks(b.x, b.z, 8); else fx.woodChips(b.x, b.z, b.dx, b.dz, b.speed, b.y + 1);
         audio.play('wall', 0.4);
@@ -884,28 +898,35 @@ function splitViews(g, dt) {
 
 /** Som de onda/geiser pendente: toca quando o perigo entra no quadro (camera classica ou alguma celula da tela dividida). */
 const hzSound = new Map();
-let hzFrustum = null, hzSphere = null, hzMat = null;
-function hazardSounds(g, split) {
-  if (!hzSound.size) return;
-  if (S.paused || S.phase !== 'game' || !g.hazards) { if (S.phase !== 'game') hzSound.clear(); return; }
+let hzFrustum = null, hzSphere = null, hzMat = null, lastCams = null;
+/** O ponto aparece em alguma camera do ultimo quadro (normal ou celulas da tela dividida)? Sons de batida, pouso e
+ *  perigo so tocam assim: o que acontece longe, fora da tela, nao faz barulho. */
+function onScreen(x, y, z, r = 4, cams = lastCams) {
+  if (!sc || !cams || !cams.length) return true;
   const T = sc.THREE;
   if (!hzFrustum) { hzFrustum = new T.Frustum(); hzSphere = new T.Sphere(); hzMat = new T.Matrix4(); }
-  const cams = split ? split.views.map((v) => v.cam).filter(Boolean) : [sc.camera];
+  hzSphere.center.set(x, y || 0, z);
+  hzSphere.radius = r;
+  return cams.some((c) => {
+    hzMat.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    hzFrustum.setFromProjectionMatrix(hzMat);
+    return hzFrustum.intersectsSphere(hzSphere) && c.position.distanceTo(hzSphere.center) < 520;
+  });
+}
+function hazardSounds(g, split) {
+  lastCams = split ? split.views.map((v) => v.cam).filter(Boolean) : [sc.camera];
+  if (!hzSound.size) return;
+  if (S.paused || S.phase !== 'game' || !g.hazards) { if (S.phase !== 'game') hzSound.clear(); return; }
   for (const [id, e] of hzSound) {
     const h = e.kind === 'geyser' ? g.hazards.geysers?.[Number(String(id).slice(1))] : g.hazards.list[id];
     if (!h || h.phase !== e.phase) { hzSound.delete(id); continue; } // a fase passou sem aparecer na tela: sem som
     const y = h.y ?? g.track.elevAt(h.s0 + h.len / 2);
-    hzSphere.center.set(h.x, y + 2, h.z);
-    hzSphere.radius = e.kind === 'geyser' ? 6 : Math.max(10, (h.r || 20) * 0.7);
-    const seen = cams.some((c) => {
-      hzMat.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-      hzFrustum.setFromProjectionMatrix(hzMat);
-      return hzFrustum.intersectsSphere(hzSphere) && c.position.distanceTo(hzSphere.center) < 520;
-    });
-    if (!seen) continue;
+    if (!onScreen(h.x, y + 2, h.z, e.kind === 'geyser' ? 6 : Math.max(10, (h.r || 20) * 0.7))) continue;
     hzSound.delete(id);
     audio.play(e.phase === 'warn' ? e.kind + 'Warn' : e.kind);
-    if (e.phase === 'active') g.camera.shake = Math.max(g.camera.shake, e.kind === 'wave' ? 0.8 : 0.5);
+    const big = e.kind === 'wave' ? 0.8 : e.kind === 'geyser' ? 0.5 : 1.6;
+    if (e.phase === 'active') g.camera.shake = Math.max(g.camera.shake, big);
+    else if (e.kind !== 'wave') g.camera.shake = Math.max(g.camera.shake, 0.5);
   }
 }
 

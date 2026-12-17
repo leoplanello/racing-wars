@@ -4,6 +4,7 @@
 // Convencoes: x para a direita, z para baixo; rumo h: frente = (cos h, sin h); h crescente = virar a direita;
 // direita do carro = (-sin h, cos h); velocidade lateral v > 0 = deslizando para a direita; w = dh/dt.
 import { SURF_MU, SURF_SPEED } from './track.js';
+import { DRAFT } from './draft.js';
 import { PUMP } from './scenery.js';
 import { orient, tumbleStep, tiltOf, qmat, BOX, BOX_WRECK } from './body.js';
 
@@ -84,7 +85,7 @@ export function makeCar(id, opts = {}) {
     boost: 0, stun: 0, freeze: 0, mass: 1, throttle: 1, // throttle 0..1: so os bots mexem (Facil segura o ritmo)
     alive: false, state: 'dead', // grid | run | stun | falling | dead
     locked: true, fall: 0, item: null,
-    near: null, nearC: null, progress: 0, prevS: 0, slip: 0, speed: 0, surf: 0, onVerge: false, drive: 0,
+    near: null, nearC: null, progress: 0, prevS: 0, slip: 0, speed: 0, draft: 0, surf: 0, onVerge: false, drive: 0,
     lastBig: 0, catchup: 0, destab: 0,
     pitch: 0, roll: 0, q: [0, 0, 0, 1], ox: 0, oz: 0, air: false, upY: 1, grounded: true, asleep: false, thrust: 0, restT: 0,
   };
@@ -112,7 +113,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.boost = car.stun = car.freeze = 0;
   car.fall = 0;
   car.hooked = false;
-  car.rev = 0; car.stuck = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
+  car.rev = 0; car.stuck = 0; car.draft = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
   car.alive = true;
   car.state = 'grid';
   car.locked = true;
@@ -445,6 +446,7 @@ function driveStep(car, surf, dt) {
   else if (car.revIn) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (car.onVerge) target *= 0.8;
+  if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
   fx_drive = Math.max(-CAR.brakeCap, Math.min(cap, fx_drive));
   // limite de tracao: a roda traseira nao passa do atrito disponivel (patina)

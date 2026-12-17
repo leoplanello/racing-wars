@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { DRAFT } from '../sim/draft.js';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import testCircuit from '../sim/tracks/testcircuit.js';
@@ -1139,8 +1140,12 @@ test('bots (Facil): quem fica mais de 5 s na frente alivia o ritmo; Medio nao', 
     }
     return slowSeen;
   };
-  assert.equal(run('medium'), false, 'medio nunca segura o ritmo');
-  assert.equal(run('easy'), true, 'facil segura o ritmo depois de passar do tempo na frente');
+  const boost = DRAFT.boost;
+  DRAFT.boost = 0; // mede a regra do Facil; o vacuo junta o pelotao e muda quem abre vantagem
+  try {
+    assert.equal(run('medium'), false, 'medio nunca segura o ritmo');
+    assert.equal(run('easy'), true, 'facil segura o ritmo depois de passar do tempo na frente');
+  } finally { DRAFT.boost = boost; }
 });
 
 test('colisao: carro encostado na lateral/traseira de outro nao fica preso (escorrega e se solta)', () => {

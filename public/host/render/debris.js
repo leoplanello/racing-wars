@@ -15,6 +15,7 @@ export class Debris {
     this.p = Array.from({ length: MAX }, () => ({ life: 0 }));
     this.next = 0;
     this.probe = null; // (x,z,out{y,pit}) => chao sob a peca; pit = precipicio/rio (cai e some)
+    this.collide = null; // (p, px, py, pz) => bateu em muro/relevo/cenario? (render/collide.js)
     this.frame = 0;
     this.pg = { y: 0, pit: false };
     this.m = new THREE.Matrix4();
@@ -117,7 +118,9 @@ export class Debris {
       }
       p.life -= dt;
       p.vy -= 28 * dt;
+      const px = p.x, py = p.y, pz = p.z;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (this.collide && p.vx * p.vx + p.vz * p.vz > 1 && this.collide(p, px, py, pz)) { p.wx *= -0.6; p.wz *= -0.6; }
       p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
       // o chao e relido (a cada 3 quadros por peca): fora do tabuleiro cai para o terreno; sobre precipicio/rio cai e some
       if (this.probe && (this.frame + i) % 3 === 0) {

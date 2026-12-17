@@ -172,6 +172,15 @@ export class FX {
     this.emit({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: y + 0.3 + Math.random() * 0.6, vx: vx * 0.25 + Math.cos(a) * 1.5, vz: vz * 0.25 + Math.sin(a) * 1.5, vy: 1 + Math.random() * 2.5, g: 22, life: 0.45 + Math.random() * 0.3, s0: 0.9, s1: 0.5, c0: [0.6, 0.85, 1], c1: [0.35, 0.7, 1], a0: 0.85, a1: 0.1 });
     if (Math.random() < 0.35) this.emit({ x: x - vx * 0.04, z: z - vz * 0.04, y: y + 0.12, vx: 0, vz: 0, vy: 0, g: 0, life: 0.9, s0: 2.2, s1: 3.2, c0: [0.55, 0.8, 1], a0: 0.4, a1: 0, drag: 2 });
   }
+  /** Vacuo: fiapos de ar claros que escorrem pelas laterais do carro (k = 0..1, forca do vacuo). */
+  draftWind(c, k) {
+    const hx = Math.cos(c.h), hz = Math.sin(c.h), side = Math.random() < 0.5 ? -1 : 1;
+    const ox = -hz * side * (1.3 + Math.random() * 0.4), oz = hx * side * (1.3 + Math.random() * 0.4);
+    const f = 1.8 + Math.random() * 1.2;
+    this.emit({ x: c.x + hx * f + ox, z: c.z + hz * f + oz, y: (c.y || 0) + 0.7 + Math.random() * 0.8,
+      vx: c.vx * 0.35, vz: c.vz * 0.35, vy: 0, life: 0.22 + Math.random() * 0.12, s0: 0.5, s1: 0.15,
+      c0: [0.92, 0.96, 1], a0: 0.35 + 0.35 * k, a1: 0, drag: 0.5 });
+  }
   splash(x, z) {
     for (let i = 0; i < 24; i++) {
       const a = Math.random() * 6.283, s = 2 + Math.random() * 6;

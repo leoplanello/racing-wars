@@ -82,7 +82,15 @@ export default {
       { at: 0.26, lat: 29, r: 13, geyser: true },
       { at: 0.285, lat: -26, r: 10, geyser: false },
     ],
-    skiLift: { at: 0.59 },
+    skiLift: { at: 0.59, height: 12, span: 38, cabins: 8 }, // teleferico baixo cruzando por cima da pista
+    // vila esquimo colada na pista (clareira dos pinguins): iglus, varais de peixe, caiaques, buracos de pesca, trenos com caes
+    eskimoVillage: { from: 0.045, to: 0.135, count: 14 },
+    people: [
+      { from: 0.045, to: 0.135, count: 18, outfit: 'eskimo', d0: 1.5, d1: 10 },
+      { from: 0.555, to: 0.63, count: 16, outfit: 'skier', d0: 1.5, d1: 9 },
+      { from: 0.225, to: 0.29, count: 10, outfit: 'tourist', d0: 3, d1: 12 },
+      { from: 0.915, to: 0.96, count: 8, outfit: 'eskimo', d0: 2, d1: 9 },
+    ],
     chalets: [
       { at: 0.565, lat: -27 },
       { at: 0.605, lat: 28 },
@@ -129,6 +137,18 @@ export default {
     { at: 0.247, d: 8, offset: 2.3 },
     { at: 0.262, d: 0, offset: 4.6 },
     { at: 0.277, d: -9, offset: 1.2 },
+  ],
+  // AVALANCHES na descida: ronco e neve caindo do morro; empurram e enterram (lento ~2 s), sem matar
+  hazards: [
+    { kind: 'avalanche', from: 0.742, to: 0.762, d: [-26, 26], period: 17, warn: 2.4, active: 3.0, sweep: true, band: 12 },
+    { kind: 'avalanche', from: 0.838, to: 0.852, d: [24, -24], period: 21, warn: 2.4, active: 3.0, sweep: true, band: 12 },
+  ],
+  breakables: [
+    { from: 0.045, to: 0.135, count: 34, types: ['snowman', 'iceblock', 'smallcrate', 'lantern'], d0: 0.3, d1: 6, road: 0.1 },
+    { from: 0.555, to: 0.63, count: 30, types: ['snowman', 'lantern', 'woodfence', 'woodsign', 'smallcrate'], d0: 0.3, d1: 5, road: 0.08 },
+    { from: 0.22, to: 0.29, count: 18, types: ['iceblock', 'snowman', 'beachchair'], d0: 0.3, d1: 6, road: 0.1 },
+    { from: 0.71, to: 0.79, count: 20, types: ['iceblock', 'woodsign', 'snowman'], d0: 0.3, d1: 4 },
+    { from: 0.915, to: 0.96, count: 18, types: ['snowman', 'iceblock', 'smallcrate'], d0: 0.3, d1: 6, road: 0.1 },
   ],
   scenery: { trees: 480, rocks: 190, houses: 0 },
   theme: {

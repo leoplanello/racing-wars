@@ -126,45 +126,122 @@ export function buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low })
 
   // ---- 4. Estacao de esqui: teleferico passando por cima da pista + chales alpinos iluminados
   if (liv.skiLift) {
+    // teleferico BAIXO cruzando por cima da pista (cabo ~12 u acima da neve): cabines grandes bem visiveis na camera
     const sl = liv.skiLift;
-    const pA = atFrac(sl.at, -42), pB = atFrac(sl.at, 42);
+    const pA = atFrac(sl.at, -(sl.span ?? 40)), pB = atFrac(sl.at, sl.span ?? 40);
+    const H = sl.height ?? 12;
     const towerGeo = mergeGeometries([
-      colored(new THREE.CylinderGeometry(0.45, 0.7, 22, 6).translate(0, 11, 0), 0x454f5e),
-      colored(new THREE.BoxGeometry(8, 0.6, 0.7).translate(0, 21, 0), 0xd9382e),
+      colored(new THREE.CylinderGeometry(0.5, 0.8, H + 2, 6).translate(0, (H + 2) / 2, 0), 0x454f5e),
+      colored(new THREE.BoxGeometry(9, 0.7, 0.8).translate(0, H + 1.4, 0), 0xd9382e),
+      colored(new THREE.CylinderGeometry(1.1, 1.1, 0.5, 14).rotateX(Math.PI / 2).translate(3.5, H + 1.6, 0), 0x2b303a),
+      colored(new THREE.CylinderGeometry(1.1, 1.1, 0.5, 14).rotateX(Math.PI / 2).translate(-3.5, H + 1.6, 0), 0x2b303a),
     ]);
-    for (const p of [pA, pB]) {
+    const stationGeo = mergeGeometries([
+      colored(new THREE.BoxGeometry(7, 4.5, 9).translate(0, 2.25, 0), 0x8a5a34),
+      colored(new THREE.ConeGeometry(7, 2.6, 4).rotateY(Math.PI / 4).scale(1, 1, 1.3).translate(0, 5.8, 0), 0xf4f8fc),
+      colored(new THREE.BoxGeometry(2.4, 1.4, 0.2).translate(0, 3, 4.6), 0xffdd78),
+      colored(new THREE.BoxGeometry(5, 0.8, 0.3).translate(0, 4.2, 4.7), 0xd9382e),
+    ]);
+    for (const [p, q] of [[pA, atFrac(sl.at, -(sl.span ?? 40) - 9)], [pB, atFrac(sl.at, (sl.span ?? 40) + 9)]]) {
       const tw = new THREE.Mesh(towerGeo, flatMat);
-      tw.position.set(p.x, p.y - 1, p.z);
+      tw.position.set(p.x, p.y - 0.5, p.z);
       tw.rotation.y = -p.yaw;
+      tw.castShadow = true;
       group.add(tw);
+      const st = new THREE.Mesh(stationGeo, flatMat);
+      st.position.set(q.x, gy(q.x, q.z) - 0.2, q.z);
+      st.rotation.y = -p.yaw + Math.PI / 2;
+      st.castShadow = true;
+      group.add(st);
     }
-    const yTop = Math.max(pA.y, pB.y) + 20;
+    const yTop = Math.max(pA.y, pB.y) + H + 1.5;
     const span = Math.hypot(pB.x - pA.x, pB.z - pA.z);
     const cableYaw = Math.atan2(pB.z - pA.z, pB.x - pA.x);
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, span, 5).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x22262e }));
-    cable.position.set((pA.x + pB.x) / 2, yTop, (pA.z + pB.z) / 2);
-    cable.rotation.y = -cableYaw;
-    group.add(cable);
-    const cabinColors = [0xe83b2e, 0xffc824, 0x2688e8, 0x2ec26b];
+    const nx = -(pB.z - pA.z) / span, nz = (pB.x - pA.x) / span;
+    for (const sg of [-1, 1]) {
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, span, 5).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x22262e }));
+      cable.position.set((pA.x + pB.x) / 2 + nx * 3.5 * sg, yTop, (pA.z + pB.z) / 2 + nz * 3.5 * sg);
+      cable.rotation.y = -cableYaw;
+      group.add(cable);
+    }
+    const cabinColors = [0xe83b2e, 0xffc824, 0x2688e8, 0x2ec26b, 0xff7a1a, 0xb04ae8];
     const cabins = [];
-    for (let k = 0; k < 4; k++) {
+    const nC = sl.cabins ?? 8;
+    for (let k = 0; k < nC; k++) {
       const c = new THREE.Mesh(mergeGeometries([
-        colored(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 4).translate(0, -1.1, 0), 0x2b303a),
-        colored(new THREE.BoxGeometry(2.6, 2.4, 2.2).translate(0, -3.2, 0), cabinColors[k % cabinColors.length]),
-        colored(new THREE.BoxGeometry(2.7, 0.9, 1.8).translate(0, -2.9, 0), 0xffeeb0),
+        colored(new THREE.CylinderGeometry(0.09, 0.09, 2.0, 4).translate(0, -1.0, 0), 0x2b303a),
+        colored(new THREE.BoxGeometry(1.6, 0.3, 1.6).translate(0, -2.1, 0), 0x2b303a),
+        colored(new THREE.BoxGeometry(3.4, 3.0, 2.8).translate(0, -3.8, 0), cabinColors[k % cabinColors.length]),
+        colored(new THREE.BoxGeometry(3.5, 1.1, 2.4).translate(0, -3.5, 0), 0xcfefff),
+        colored(new THREE.BoxGeometry(3.6, 0.35, 3.0).translate(0, -5.35, 0), 0x2b303a),
       ]), flatMat);
+      c.castShadow = true;
       group.add(c);
-      cabins.push({ m: c, off: k / 4 });
+      cabins.push({ m: c, off: k / nC, lane: k % 2 ? 1 : -1 });
     }
     anims.push((t) => {
       for (const cb of cabins) {
-        const u = (t * 0.07 + cb.off) % 1;
-        const x = pA.x + (pB.x - pA.x) * u, z = pA.z + (pB.z - pA.z) * u;
-        const sag = 4 * u * (1 - u) * 2.2;
+        let u = (t * 0.045 + cb.off) % 1;
+        if (cb.lane < 0) u = 1 - u; // ida de um lado, volta do outro
+        const x = pA.x + (pB.x - pA.x) * u + nx * 3.5 * cb.lane, z = pA.z + (pB.z - pA.z) * u + nz * 3.5 * cb.lane;
+        const sag = 4 * u * (1 - u) * 1.4;
         cb.m.position.set(x, yTop - sag, z);
-        cb.m.rotation.set(0, -cableYaw, Math.sin(t * 2.2 + cb.off * 6) * 0.06);
+        cb.m.rotation.set(0, -cableYaw, Math.sin(t * 2.2 + cb.off * 6) * 0.07);
       }
     });
+  }
+
+  // vila esquimo colada na pista: iglus com tunel de entrada, varais de peixe, caiaques, buracos de pesca e trenos com caes
+  if (liv.eskimoVillage) {
+    const ev = liv.eskimoVillage;
+    const igloo = mergeGeometries([
+      colored(new THREE.SphereGeometry(3.2, 14, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xf2f7fc),
+      colored(new THREE.CylinderGeometry(1.3, 1.3, 2.4, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0, 3.4), 0xe6eef6),
+      colored(new THREE.CircleGeometry(0.95, 10, 0, Math.PI).translate(0, 0.05, 4.62), 0x1d2633),
+      ...[0.6, 1.3, 2.0].map((y) => colored(new THREE.TorusGeometry(Math.sqrt(Math.max(0.1, 3.2 * 3.2 - y * y)), 0.05, 3, 24).rotateX(Math.PI / 2).translate(0, y, 0), 0xc8d6e4)),
+    ]);
+    const rack = mergeGeometries([
+      ...[-1.6, 1.6].map((x) => colored(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 5).translate(x, 1.3, 0), 0x5c3a1e)),
+      colored(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 5).rotateZ(Math.PI / 2).translate(0, 2.4, 0), 0x5c3a1e),
+      ...[-1.1, -0.4, 0.3, 1.0].map((x) => colored(new THREE.ConeGeometry(0.18, 0.9, 5).rotateX(Math.PI).translate(x, 1.9, 0), 0xc97a4a)),
+    ]);
+    const kayak = mergeGeometries([colored(new THREE.SphereGeometry(0.6, 8, 5).scale(4.4, 0.55, 0.9).translate(0, 0.3, 0), 0xc0392b), colored(new THREE.CylinderGeometry(0.35, 0.35, 0.2, 10).translate(0, 0.55, 0), 0x2b1d14)]);
+    const hole = mergeGeometries([colored(new THREE.CircleGeometry(1.2, 14).rotateX(-Math.PI / 2).translate(0, 0.04, 0), 0x1f4f7a), colored(new THREE.TorusGeometry(1.25, 0.18, 4, 14).rotateX(Math.PI / 2).translate(0, 0.08, 0), 0xdff0ff)]);
+    const sled = mergeGeometries([
+      colored(new THREE.BoxGeometry(3.2, 0.2, 1.2).translate(0, 0.5, 0), 0x8a5a34),
+      ...[-0.5, 0.5].map((z) => colored(new THREE.BoxGeometry(3.6, 0.1, 0.1).translate(0.1, 0.1, z), 0x2b2b30)),
+      colored(new THREE.BoxGeometry(0.15, 1.0, 1.2).translate(-1.5, 1.0, 0), 0x8a5a34),
+      ...[0, 1, 2, 3].map((k) => colored(new THREE.BoxGeometry(0.9, 0.5, 0.35).translate(2.6 + k * 1.2, 0.55, k % 2 ? 0.45 : -0.45), k % 2 ? 0x3a3f4a : 0xe8e2d8)), // caes
+    ]);
+    const lists = { igloo: [], rack: [], kayak: [], hole: [], sled: [] };
+    const N = track.N;
+    for (let n = 0; n < (ev.count ?? 12); n++) {
+      const f = ev.from + rng() * (ev.to - ev.from);
+      const i = ((Math.floor(f * N) % N) + N) % N;
+      const sg = rng() < 0.5 ? -1 : 1;
+      const lat = sg * (track.HW[i] + track.verge + 4 + rng() * 9);
+      const p = atFrac(f, lat);
+      if (Math.abs(gy(p.x, p.z) - p.y) > 2.5) continue;
+      lists.igloo.push([p.x, gy(p.x, p.z) - 0.2, p.z, p.yaw + (sg > 0 ? Math.PI / 2 : -Math.PI / 2), 0.85 + rng() * 0.4]);
+    }
+    for (const [key, n, d0, d1] of [['rack', 6, 2, 6], ['kayak', 6, 1.5, 7], ['hole', 8, 2, 9], ['sled', 3, 3, 8]]) {
+      for (let q = 0; q < n; q++) {
+        const f = ev.from + rng() * (ev.to - ev.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const sg = rng() < 0.5 ? -1 : 1;
+        const p = atFrac(f, sg * (track.HW[i] + track.verge + d0 + rng() * (d1 - d0)));
+        if (Math.abs(gy(p.x, p.z) - p.y) > 2.5) continue;
+        lists[key].push([p.x, gy(p.x, p.z), p.z, p.yaw + rng() * 0.6, 1]);
+      }
+    }
+    for (const [key, geo] of [['igloo', igloo], ['rack', rack], ['kayak', kayak], ['hole', hole], ['sled', sled]]) {
+      const L = lists[key];
+      if (!L.length) continue;
+      const im = new THREE.InstancedMesh(geo, flatMat, L.length);
+      L.forEach(([x, y, z, yaw, sc], k) => { E.set(0, -yaw, 0); Q.setFromEuler(E); im.setMatrixAt(k, M4.compose(P.set(x, y, z), Q, SC.setScalar(sc))); });
+      im.castShadow = key !== 'hole' && !low; im.receiveShadow = true;
+      group.add(im);
+    }
   }
 
   // chales alpinos de madeira com janelas quentes acesas

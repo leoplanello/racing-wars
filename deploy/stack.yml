@@ -2,7 +2,7 @@
 # Atende em racing-wars.leoplanello.com e em leoplanello.com/racing-wars/ (o prefixo e removido
 # pelo Traefik; o app e independente de prefixo).
 #
-# Build (no servidor):  docker build -t racing-wars:0.4.2 .
+# Build (no servidor):  docker build -t racing-wars:0.4.3 .
 # Deploy:               docker stack deploy --resolve-image never -c deploy/stack.yml racing-wars
 #
 # replicas: 1 de proposito. As salas ficam na memoria do processo; mais de uma replica
@@ -11,10 +11,15 @@ version: "3.8"
 
 services:
   app:
-    image: racing-wars:0.4.2
+    image: racing-wars:0.4.3
     environment:
       PORT: "3000"
       MAX_ROOMS: "200"
+      # Aviso ao Leo Central (Telegram) a cada jogador que entra numa sala. Rota interna do dash; sem o segredo, desligado.
+      DASH_NOTIFY_URL: "http://dash_dash:3000/hub/game/event"
+      HUB_GAME_SECRET_FILE: /run/secrets/hub_game_secret
+    secrets:
+      - hub_game_secret
     networks:
       - network_public
     deploy:
@@ -60,6 +65,10 @@ services:
         - traefik.http.middlewares.racing-wars-slash.redirectregex.regex=^https://leoplanello\.com/racing-wars$$
         - traefik.http.middlewares.racing-wars-slash.redirectregex.replacement=https://leoplanello.com/racing-wars/
         - traefik.http.middlewares.racing-wars-slash.redirectregex.permanent=true
+
+secrets:
+  hub_game_secret:
+    external: true
 
 networks:
   network_public:

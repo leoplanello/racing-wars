@@ -7,6 +7,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { renderPage } from '../tools/page.js';
+import { createNotifier } from './notify.js';
 import { MAX_PLAYERS, ROOM_CODE_LEN, ROOM_ALPHABET, PAD_INPUT, HOST_INPUT, cleanAvatar } from '../shared/protocol.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,7 +101,12 @@ export function resolveFile(urlPath) {
   return full;
 }
 
-export function start(port = 3000) {
+// Espera o nome chegar (o controle manda o perfil logo depois de entrar) antes de avisar o Leo Central.
+const NOTIFY_DELAY_MS = 5000;
+
+export function start(port = 3000, opts = {}) {
+  const notify = opts.notify ?? createNotifier();
+  const notifyDelay = opts.notifyDelay ?? NOTIFY_DELAY_MS;
   const rooms = new Map();
   const hostLimit = new Limiter();
   const missLimit = new Limiter();
@@ -206,6 +212,7 @@ export function start(port = 3000) {
 
   wss.on('connection', (ws, req) => {
     const ip = clientIp(req);
+    const country = /^[A-Z]{2}$/.test(String(req.headers['cf-ipcountry'] || '')) ? req.headers['cf-ipcountry'] : '';
     ws.isAlive = true;
     ws.on('pong', () => (ws.isAlive = true));
     let room = null;
@@ -276,6 +283,14 @@ export function start(port = 3000) {
           }
           d = { id, clientId, name, avatar: '', ws: null, joinedAt: Date.now(), leftAt: 0 };
           r.devices.set(id, d);
+          // um aviso por jogador novo na sala; reconexao do mesmo celular nao avisa de novo
+          const novo = d;
+          const t = setTimeout(() => {
+            let n = 0;
+            for (const x of r.devices.values()) if (x.ws) n++;
+            notify({ nome: novo.name, sala: r.code, jogadores: Math.max(n, 1), pais: country });
+          }, notifyDelay);
+          t.unref?.();
         }
         if (name) d.name = name;
         if (m.avatar !== undefined) d.avatar = cleanAvatar(m.avatar);

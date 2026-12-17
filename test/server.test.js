@@ -116,3 +116,44 @@ test('arquivos versionados (_v/<ver>/) furam o cache a cada deploy', async () =>
     await app.close();
   }
 });
+
+test('Leo Central: um aviso por jogador novo, com nome do perfil, sala e pais; reconexao nao repete', async () => {
+  const avisos = [];
+  const app = await start(0, { notify: (e) => avisos.push(e), notifyDelay: 60 });
+  const socks = [];
+  const abrir = async (headers) => { const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers }); socks.push(ws); await new Promise((r) => ws.on('open', r)); return ws; };
+  const msg = (ws) => new Promise((r) => ws.once('message', (d) => r(JSON.parse(d.toString()))));
+  try {
+    const host = await abrir();
+    let m = msg(host); host.send(JSON.stringify({ t: 'host' }));
+    const code = (await m).code;
+    const pad = await abrir({ 'cf-ipcountry': 'BR' });
+    m = msg(pad); pad.send(JSON.stringify({ t: 'join', room: code, clientId: 'c1', name: '' })); await m;
+    pad.send(JSON.stringify({ t: 'profile', name: 'Livia', avatar: '' }));
+    await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(avisos, [{ nome: 'Livia', sala: code, jogadores: 1, pais: 'BR' }]);
+    pad.terminate();
+    const volta = await abrir();
+    m = msg(volta); volta.send(JSON.stringify({ t: 'join', room: code, clientId: 'c1', name: 'Livia' })); await m;
+    const outro = await abrir();
+    m = msg(outro); outro.send(JSON.stringify({ t: 'join', room: code, clientId: 'c2', name: 'Leo' })); await m;
+    await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(avisos.slice(1), [{ nome: 'Leo', sala: code, jogadores: 2, pais: '' }]);
+  } finally {
+    for (const w of socks) w.terminate();
+    await app.close();
+  }
+});
+
+test('Leo Central: sem URL ou segredo o aviso fica desligado; erro de rede nao derruba nada', async () => {
+  const { createNotifier } = await import('../server/notify.js');
+  let chamadas = 0;
+  createNotifier({ url: '', secret: 'x', fetchFn: () => { chamadas++; } })({});
+  createNotifier({ url: 'http://dash/hub/game/event', secret: '', fetchFn: () => { chamadas++; } })({});
+  assert.equal(chamadas, 0);
+  let pedido;
+  createNotifier({ url: 'http://dash/hub/game/event', secret: 's', fetchFn: async (u, o) => { pedido = { u, o }; throw new Error('rede'); } })({ nome: 'A', sala: 'ABCD', jogadores: 1, pais: '' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(pedido.o.headers.authorization, 'Bearer s');
+  assert.deepEqual(JSON.parse(pedido.o.body), { jogo: 'racing-wars', evento: 'entrou', nome: 'A', sala: 'ABCD', jogadores: 1, pais: '' });
+});

@@ -1,5 +1,7 @@
 // Audio procedural (WebAudio): motor, pneus, efeitos, riff de rock em loop e faixa do milharal (Farm Jump: cornfield.mp3 com fallback de orgao).
 const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
+const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16)
+const CORN_GAIN = 3.0; // faixa do milharal sobre a musica (antes 1.8): bem presente sem clipar (pico ~0.6 no master)
 
 export class GameAudio {
   constructor() {
@@ -19,7 +21,7 @@ export class GameAudio {
 
   applyMute() {
     if (!this.ctx) return;
-    this.music.gain.value = this.mute.music ? 0 : 0.16;
+    this.music.gain.value = this.mute.music ? 0 : MUSIC_GAIN;
     this.sfx.gain.value = this.mute.sfx ? 0 : 0.7;
   }
 
@@ -32,7 +34,7 @@ export class GameAudio {
     this.master.gain.value = 0.9;
     this.master.connect(ctx.destination);
     this.sfx = ctx.createGain(); this.sfx.gain.value = 0.7; this.sfx.connect(this.master);
-    this.music = ctx.createGain(); this.music.gain.value = 0.16; this.music.connect(this.master);
+    this.music = ctx.createGain(); this.music.gain.value = MUSIC_GAIN; this.music.connect(this.master);
     // ruido branco reutilizavel
     const len = ctx.sampleRate * 1.5;
     this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -90,17 +92,27 @@ export class GameAudio {
   startCornMp3() {
     if (!this.ctx || !this.cornBuf) return;
     clearTimeout(this.cornStopTimer);
+    if (this.cornEnded) return; // a faixa ja tocou inteira nesta passagem: nao repete (volta a musica normal)
     if (!this.cornSrc) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.cornBuf;
-      src.loop = true;
+      src.loop = false; // toca uma vez; o milharal foi encurtado para cada passagem caber nela
       src.connect(this.cornTrackBus);
+      src.onended = () => {
+        if (this.cornSrc !== src) return;
+        this.cornSrc = null;
+        if (!this.cornOn) return;
+        this.cornEnded = true;
+        const t1 = this.ctx.currentTime;
+        this.cornTrackBus.gain.setTargetAtTime(0, t1, 0.3);
+        this.riffBus.gain.setTargetAtTime(1, t1, 0.85);
+      };
       src.start(0);
       this.cornSrc = src;
     }
     const t = this.ctx.currentTime;
     this.cornBus.gain.setTargetAtTime(0, t, 0.25);
-    this.cornTrackBus.gain.setTargetAtTime(1.8, t, 0.4);
+    this.cornTrackBus.gain.setTargetAtTime(CORN_GAIN, t, 0.4);
   }
 
   setEngine(speed, active) {
@@ -124,6 +136,8 @@ export class GameAudio {
     const t = this.ctx.currentTime;
     this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.3 : 0.85);
     if (on) {
+      clearTimeout(this.cornStopTimer); // voltou ao milharal antes de a faixa parar: continua de onde estava
+      if (this.cornEnded) { this.riffBus.gain.setTargetAtTime(1, t, 0.3); return; }
       if (this.cornBuf) {
         this.startCornMp3();
       } else {
@@ -136,10 +150,13 @@ export class GameAudio {
       this.cornUntil = t + 3.5;
       clearTimeout(this.cornStopTimer);
       this.cornStopTimer = setTimeout(() => {
-        if (!this.cornOn && this.cornSrc) {
-          try { this.cornSrc.stop(); } catch {}
-          try { this.cornSrc.disconnect(); } catch {}
+        if (this.cornOn) return;
+        this.cornEnded = false; // milharal vazio: a proxima passagem comeca a faixa do inicio
+        if (this.cornSrc) {
+          const src = this.cornSrc;
           this.cornSrc = null;
+          try { src.stop(); } catch {}
+          try { src.disconnect(); } catch {}
         }
       }, 2600);
     }
@@ -293,6 +310,8 @@ export class GameAudio {
       // perigos (sim/hazards.js): aviso e evento de cada tipo
       case 'waveWarn': this.noise(t, 1.6, 300, 1400, 0.35); this.tone(220, 180, 0.3, 'triangle', 0.12, 0.2); this.tone(220, 180, 0.3, 'triangle', 0.12, 0.8); break;
       case 'wave': this.noise(t, 2.2, 2200, 250, 0.75); this.noise(t + 0.15, 1.6, 600, 120, 0.5); break;
+      case 'geyserWarn': this.noise(t, 1.3, 180, 700, 0.3); this.tone(70, 110, 1.2, 'sine', 0.18); break;
+      case 'geyser': this.noise(t, 1.6, 900, 4200, 0.6); this.noise(t + 0.1, 1.2, 3000, 1200, 0.35, 'highpass'); break;
       case 'rockWarn': this.noise(t, 1.2, 180, 90, 0.5); this.tone(60, 45, 1.2, 'sine', 0.4); break;
       case 'rock': this.noise(t, 1.4, 900, 60, 0.8); this.tone(70, 30, 0.9, 'sine', 0.6); break;
       case 'lavaWarn': this.tone(45, 70, 1.4, 'sawtooth', 0.25); this.noise(t, 1.4, 120, 400, 0.45); break;

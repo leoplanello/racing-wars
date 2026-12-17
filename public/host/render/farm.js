@@ -553,7 +553,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     }
     if (edges.length) group.add(new THREE.Mesh(rowsGeometry(edges, gy, 12, 6), std({ map: wheatSideTexture(), alphaTest: 0.4, roughness: 1 })));
   }
-  // ---- girassol: fileiras de caules + cabecas (instancias) viradas para o sol poente
+  // ---- girassol: fileiras de caules + cabecas (instancias) viradas para o sol
   {
     const sf = fields.filter((f) => f.crop === 'sunflower');
     const rows = [], heads = [];
@@ -569,17 +569,17 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     }
     if (rows.length) group.add(Object.assign(new THREE.Mesh(rowsGeometry(rows, gy, 14, 8), std({ map: sunflowerStemTexture(), alphaTest: 0.45 })), { castShadow: !low }));
     if (heads.length) {
-      const hg = new THREE.CircleGeometry(0.9, 12);
+      const hg = new THREE.CircleGeometry(0.9, 8);
       // face olhando exatamente para a direcao do sol (theme.sun = [cor, int, sx, sy, sz])
       const sn = track.theme?.sun || [0, 0, -95, 62, 55];
       const sunYaw = Math.atan2(sn[4], sn[2]); // angulo no plano XZ apontando para o sol
       const sunElev = Math.atan2(sn[3], Math.hypot(sn[2], sn[4]));
-      hg.rotateX(-sunElev * 0.65); // inclina levemente para cima, olhando o sol
+      hg.rotateX(-Math.min(0.55, sunElev * 0.65)); // inclina para cima, olhando o sol (limitado ao meio-dia)
       hg.rotateY(Math.PI / 2 - sunYaw); // normal (+Z do CircleGeometry) aponta para (sx, sz)
       const im = new THREE.InstancedMesh(hg, std({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), heads.length);
       heads.forEach(([x, y, z, s], i) => im.setMatrixAt(i, matrix(x, y, z, (rng() - 0.5) * 0.14, s)));
       im.castShadow = !low;
-      tileInstances(group, im);
+      tileInstances(group, im, 160, null, 0, 260);
     }
   }
   // ---- pasto: cerca de madeira em volta, vacas e alguns fardos
@@ -610,7 +610,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     posts.forEach((m, i) => pi.setMatrixAt(i, m)); rails.forEach((m, i) => ri.setMatrixAt(i, m));
     pi.count = posts.length; ri.count = rails.length;
     pi.castShadow = ri.castShadow = !low;
-    tileInstances(group, pi); tileInstances(group, ri);
+    tileInstances(group, pi, 160, null, 0, 260); tileInstances(group, ri, 160, null, 0, 260);
     // vacas
     const cows = [[], []];
     for (const f of pf) {
@@ -627,7 +627,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
       const im = new THREE.InstancedMesh(cowGeometry(j === 0), vcol(), list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.castShadow = !low;
-      tileInstances(group, im);
+      tileInstances(group, im, 160, null, 0, 260);
     });
   }
   // fardos espalhados no restolho das lavouras aradas
@@ -703,7 +703,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
 }
 
 // ------------------------------------------------------------------ milharal que os carros derrubam
-const CELL = 7, KNOCK_R = 2.6, FALL_T = 0.32, PARTS = 700;
+const CELL = 7, KNOCK_R = 2.3, FALL_T = 0.06, PARTS = 700; // FALL_T curto: o pe deita no instante em que o para-choque encosta
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();
 
@@ -756,7 +756,7 @@ function cornfield(track, group, { low, rng, gy }) {
   tileInstances(group, im, 48, (i, mesh, slot) => {
     stalks[i].mesh = mesh;
     stalks[i].slot = slot;
-  }, 6);
+  }, 6, 170);
   // grade espacial
   const grid = new Map();
   const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
@@ -807,19 +807,28 @@ function cornfield(track, group, { low, rng, gy }) {
         view.occupied = true;
         const sp = Math.hypot(c.vx || 0, c.vz || 0);
         if ((c.y || 0) > gy(c.x, c.z) + 2.6) continue; // no ar por cima do milho
-        const cx = Math.floor(c.x / CELL), cz = Math.floor(c.z / CELL);
-        for (let da = -1; da <= 1; da++) for (let db = -1; db <= 1; db++) {
+        // contato pelo para-choque: segmento do centro ate a frente do carro (mais o que ele anda neste quadro)
+        const hx = Math.cos(c.h), hz = Math.sin(c.h);
+        const reach = 2.1 + Math.max(0, (c.vx || 0) * hx + (c.vz || 0) * hz) * Math.max(dt, 1 / 60) * 1.5;
+        const mx = c.x + hx * reach * 0.5, mz = c.z + hz * reach * 0.5;
+        const cx = Math.floor(mx / CELL), cz = Math.floor(mz / CELL);
+        for (let da = -2; da <= 2; da++) for (let db = -2; db <= 2; db++) {
           const l = grid.get(key(cx + da, cz + db));
           if (l) for (const i of l) {
             const st = stalks[i];
             if (st.state === 2) continue;
-            const distance = Math.hypot(st.x - c.x, st.z - c.z);
-            if (distance < 6.5) {
-              const height = 0.14 + 0.86 * Math.max(0, (distance - 2.5) / 4);
+            const dx = st.x - c.x, dz = st.z - c.z;
+            const u = Math.max(0, Math.min(reach, dx * hx + dz * hz));
+            const ex = dx - hx * u, ez = dz - hz * u;
+            const lateral = Math.hypot(ex, ez);
+            // em volta do carro o milho se abre bem baixo (a picape fica visivel no meio da plantacao)
+            const distance = Math.hypot(dx, dz);
+            if (distance < 10) {
+              const height = 0.1 + 0.9 * Math.max(0, Math.min(1, (Math.min(distance, lateral + 1.2) - 2.4) / 7));
               bent.set(i, Math.min(height, bent.get(i) ?? 1));
             }
-            if (st.state || sp < 2 || distance > KNOCK_R) continue;
-            st.state = 1; st.t0 = t; st.dx = c.vx / sp; st.dz = c.vz / sp;
+            if (st.state || sp < 1.5 || lateral > KNOCK_R) continue;
+            st.state = 1; st.t0 = t; st.dx = sp > 1 ? c.vx / sp : hx; st.dz = sp > 1 ? c.vz / sp : hz;
             st.fallTo = 1.37 + Math.random() * 0.08;
             falling.add(i); touched.push(i);
             spawn(st, sp);
@@ -835,10 +844,12 @@ function cornfield(track, group, { low, rng, gy }) {
         if (height === 1 || st.state === 2) bent.delete(i);
       }
       for (const i of falling) {
-        const st = stalks[i], u = Math.min(1, (t - st.t0) / FALL_T);
+        const st = stalks[i], u0 = Math.min(1, (t - st.t0) / FALL_T);
+        // ease-out: ja no primeiro quadro o pe esta quase deitado (sem atraso atras do carro)
+        const u = Math.max(0.75, 1 - (1 - u0) * (1 - u0));
         // A palha se dobra sob o pneu e fica rente ao solo.
         const height = (bent.get(i) ?? 1) * (1 - u) + 0.64 * u;
-        place(st, st.fallTo * u * u, height);
+        place(st, st.fallTo * u, height);
         if (u >= 1) { st.state = 2; falling.delete(i); }
         dirty.add(st.mesh);
       }

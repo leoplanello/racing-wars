@@ -9,6 +9,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #hdr { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left)); z-index: 5; pointer-events: none; font-weight: 800; text-shadow: 0 2px 0 #0007; }
 #pts { margin-left: auto; font-size: 20px; }
 #ping { font-size: 14px; color: #4dff88; }
+#pausebtn { pointer-events: auto; background: #ffd60a; color: #221a00; border: 0; font: 900 16px var(--font); border-radius: 10px; padding: 6px 14px; box-shadow: 0 3px 0 #b98f00; }
+#pausebtn.pressed { transform: translateY(2px); box-shadow: 0 1px 0 #b98f00; }
 #editp { pointer-events: auto; background: #0004; border: 0; color: #fff; font: 800 15px var(--font); border-radius: 8px; padding: 4px 10px; }
 #me { display: inline-flex; }
 .pav, #me .pav { width: 1.7em; height: 1.7em; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1em; background: #0004; overflow: hidden; }

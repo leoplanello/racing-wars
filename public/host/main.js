@@ -24,8 +24,9 @@ import { Keyboard } from './kbd.js';
 import { buildMapTrack } from '/sim/maptrack.js';
 
 const qs = new URLSearchParams(location.search);
-// TV (GPU fraca puxando tela grande) abre no modo leve; ?q=high forca o normal
-const quality = qs.get('q') === 'low' || (document.documentElement.classList.contains('tv') && qs.get('q') !== 'high') ? 'low' : 'high';
+// Ultra em qualquer aparelho (TV inclusive): a resolucao interna e a sombra se ajustam sozinhas para manter 60 FPS.
+// ?q=low (modo leve) e ?q=high (sem ultra) continuam disponiveis para teste.
+const quality = qs.get('q') === 'low' ? 'low' : qs.get('q') === 'high' ? 'high' : 'ultra';
 // Gravacao do teaser (so desenvolvimento): ?capture tira o jogo do requestAnimationFrame (o roteiro avanca com
 // S.tick) e esconde a interface; ?seed=N troca o Math.random por um gerador fixo para a partida se repetir igual.
 const capture = qs.has('capture');
@@ -612,6 +613,9 @@ function handleEvents(events) {
       }
       case 'propHit': {
         world?.hideScenery(e.kind, e.idx);
+        // Geleira: arvore nevada tomba soltando neve e galhos; bloco de gelo/neve estoura em cacos
+        if (e.kind === 'tree') { const g0 = gnd(e.x, e.z); fx.leaves(e.x, e.z, 1.4, false, g0); debris.fence(e.x, e.z, e.vx / (Math.hypot(e.vx, e.vz) || 1), e.vz / (Math.hypot(e.vx, e.vz) || 1), Math.hypot(e.vx, e.vz), g0, 'rustic'); for (let i = 0; i < 6; i++) debris.piece({ x: e.x + (Math.random() - 0.5) * 2, y: g0 + 2 + Math.random() * 3, z: e.z + (Math.random() - 0.5) * 2, vx: e.vx * 0.3 + (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 5, vz: e.vz * 0.3 + (Math.random() - 0.5) * 6, sx: 0.5, sy: 0.4, sz: 0.5, color: i % 2 ? 0xf4f8fc : 0x2f5a3a, gy: g0 }); audio.play('wall', 0.35); break; }
+        if (e.kind === 'rock') { debris.iceShards(e.x, e.z, e.vx, e.vz, gnd(e.x, e.z)); audio.play('iceBurst'); break; }
         const sp = Math.hypot(e.vx, e.vz) || 1, g0 = gnd(e.x, e.z);
         const col = { cone: 0xff6a1a, sign: 0xd3221f, hydrant: 0xd8392b, busstop: 0x9bd8ff, hay: 0xd6b264, barrel: 0x2f6fb0, umbrella: 0xf25c54 }[e.kind] ?? 0xcccccc;
         for (let i = 0; i < (e.kind === 'busstop' ? 9 : 4); i++) debris.piece({ x: e.x + (Math.random() - 0.5), y: g0 + 0.6 + Math.random(), z: e.z + (Math.random() - 0.5), vx: (e.vx / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 5, vz: (e.vz / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, sx: 0.3 + Math.random() * 0.4, sy: 0.3 + Math.random() * 0.4, sz: 0.3 + Math.random() * 0.4, color: col, gy: g0 });
@@ -664,12 +668,15 @@ function handleEvents(events) {
       case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
+        // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
+        if (e.kind === 'wave' || e.kind === 'geyser') { hzSound.set(e.id, e); break; }
         audio.play(e.phase === 'warn' ? e.kind + 'Warn' : e.kind);
         if (e.phase === 'active') cam.shake = Math.max(cam.shake, e.kind === 'wave' ? 0.8 : 1.6);
         else if (e.kind !== 'wave') cam.shake = Math.max(cam.shake, 0.5);
         break;
       }
       case 'hazardHit': fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
+      case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
         const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
@@ -819,7 +826,7 @@ function tick(dt, now, runAi = true) {
       }
     }
     world?.hazards?.update(g, now / 1000); // aviso e evento dos perigos (onda, lava, pedras)
-    audio.setCornfield(!!world?.farm?.occupied && !S.paused); // Farm Jump: musica de orgao no milharal
+    if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     ui.updateHud(g);
     let fovV = CAMERA.fov, hFrac = 1;
     if (split) {
@@ -829,7 +836,7 @@ function tick(dt, now, runAi = true) {
         return { id: v.id, rect: v.rect, warn: !!c && c.alive && g.state === 'RACING' && Math.max(g.camera.edgeRatio(c.x, c.z, c.y), g.offroadRatio(c)) > 0.72 };
       });
       ui.splitHud(g, cells, split.spare, S.names);
-      sc.setSunShadow(split.views.length < 5); // sombra do sol e re-renderizada em cada celula
+      sc.setSunShadow(true); // uma sombra so para todas as celulas (renderViews)
       fovV = split.views[0].fov; hFrac = split.views[0].rect.h / sc.size.h;
     } else {
       ui.splitHud(g, null, null, S.names);
@@ -839,6 +846,7 @@ function tick(dt, now, runAi = true) {
     debris.update(S.paused ? 0 : dt * dbg.timeScale);
     fx.update(S.paused ? 0 : dt * dbg.timeScale, (sc.renderer.domElement.height * hFrac) / (2 * Math.tan((fovV * Math.PI) / 360)));
     if (split) { sc.renderViews(split.views); drawn = true; }
+    hazardSounds(g, split);
   }
   if (!drawn) sc.render();
   if (dbg.on) {
@@ -871,6 +879,33 @@ function splitViews(g, dt) {
     return { id: c.id, rect, fov: kartFovV(rect.w / rect.h, humans.length), x: kc.x, y: kc.vy, z: kc.z, fx: kfwd.x, fy: kfwd.y, fz: kfwd.z, sunAt: { x: tgt.x, y: tgt.y || 0, z: tgt.z } };
   });
   return { views, spare: lay.spare };
+}
+
+/** Som de onda/geiser pendente: toca quando o perigo entra no quadro (camera classica ou alguma celula da tela dividida). */
+const hzSound = new Map();
+let hzFrustum = null, hzSphere = null, hzMat = null;
+function hazardSounds(g, split) {
+  if (!hzSound.size) return;
+  if (S.paused || S.phase !== 'game' || !g.hazards) { if (S.phase !== 'game') hzSound.clear(); return; }
+  const T = sc.THREE;
+  if (!hzFrustum) { hzFrustum = new T.Frustum(); hzSphere = new T.Sphere(); hzMat = new T.Matrix4(); }
+  const cams = split ? split.views.map((v) => v.cam).filter(Boolean) : [sc.camera];
+  for (const [id, e] of hzSound) {
+    const h = e.kind === 'geyser' ? g.hazards.geysers?.[Number(String(id).slice(1))] : g.hazards.list[id];
+    if (!h || h.phase !== e.phase) { hzSound.delete(id); continue; } // a fase passou sem aparecer na tela: sem som
+    const y = h.y ?? g.track.elevAt(h.s0 + h.len / 2);
+    hzSphere.center.set(h.x, y + 2, h.z);
+    hzSphere.radius = e.kind === 'geyser' ? 6 : Math.max(10, (h.r || 20) * 0.7);
+    const seen = cams.some((c) => {
+      hzMat.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+      hzFrustum.setFromProjectionMatrix(hzMat);
+      return hzFrustum.intersectsSphere(hzSphere) && c.position.distanceTo(hzSphere.center) < 520;
+    });
+    if (!seen) continue;
+    hzSound.delete(id);
+    audio.play(e.phase === 'warn' ? e.kind + 'Warn' : e.kind);
+    if (e.phase === 'active') g.camera.shake = Math.max(g.camera.shake, e.kind === 'wave' ? 0.8 : 0.5);
+  }
 }
 
 /** Acoes de debug pedidas pelo teclado (dar item, renascer, explodir bots). */

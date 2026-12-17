@@ -1,10 +1,11 @@
-// node tools/perf-farm.js [high|low] [largura] [altura]
+// node tools/perf-farm.js [ultra|high|low] [largura] [altura] [pista=farm] [fracao=0.74] [png] [split]
+// Mede FPS com 8 bots num trecho da pista (Chrome headless com WebGL); png grava um quadro do trecho; split liga a camera de kart.
 // Usa o mesmo Chrome e puppeteer-core opcionais das ferramentas de captura.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
 
-const [quality = 'high', width = '1280', height = '720'] = process.argv.slice(2);
+const [quality = 'ultra', width = '1280', height = '720', trackId = 'farm', frac = '0.74', png = '', split = ''] = process.argv.slice(2);
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
 const app = await start(0);
@@ -21,39 +22,61 @@ try {
     return r.continue();
   });
   page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
-  await page.goto(origin + '/?track=farm&q=' + encodeURIComponent(quality));
+  await page.goto(origin + '/?track=' + trackId + '&q=' + encodeURIComponent(quality));
   await page.waitForFunction(() => window.__rw && window.__start);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async (trackId, frac, split, dur, pre) => {
     const state = window.__rw;
     for (let color = 0; color < 8; color++) state.bots.set(color, { color });
     await window.__start();
     const game = state.game, canvas = document.querySelector('#gl');
-    if (game.track.def.id !== 'farm' || game.cars.length !== 8) throw Error('Cenario incorreto');
-    game.startRound(game.track.length * 0.74);
+    if (game.track.def.id !== trackId || game.cars.length !== 8) throw Error('Cenario incorreto');
+    if (split) { state.camMode = 'split'; for (const c of game.cars.slice(0, Number(split))) state.kinds.set(c.id, 'kbd'); }
+    game.startRound(game.track.length * frac);
+    if (pre) new Function('game', 'state', pre)(game, state); // ajuste de cena para inspecao (env PRE)
     game.timer = 1;
     const frame = () => new Promise(requestAnimationFrame);
     while (game.state === 'COUNTDOWN') await frame();
-    const times = [], sizes = new Set();
+    const times = [], sizes = new Set(), tail = [];
     const start = performance.now();
     let last = start;
-    while (last - start < 7500) {
+    while (last - start < dur) {
       await frame();
       const now = performance.now();
       times.push(now - last);
+      if (now - start > dur - 3000) tail.push(now - last);
       sizes.add(canvas.width + 'x' + canvas.height);
       last = now;
     }
     times.sort((a, b) => a - b);
+    // maiores malhas da cena (triangulos x instancias), para achar o que pesa
+    function process_top() {
+      const out = [];
+      window.__sc.scene.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
+        let p = o, path = []; while (p && path.length < 3) { path.push(p.name || p.type); p = p.parent; }
+        out.push([Math.round(t), (o.material?.map ? 'tex ' : '') + (o.material?.type || '') + ' ' + (g.type || '') + ' n=' + (o.count || 1)]);
+      });
+      const agg = new Map();
+      for (const [t, k] of out) { const kk = k.replace(/n=\d+/, ''); agg.set(kk, (agg.get(kk) || 0) + t); }
+      return [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    }
     return {
       fps: +(1000 * times.length / (last - start)).toFixed(2),
+      fpsLast3s: +(1000 * tail.length / tail.reduce((a, b) => a + b, 0)).toFixed(1),
       medianMs: +times[Math.floor(times.length * 0.5)].toFixed(2),
       p95Ms: +times[Math.floor(times.length * 0.95)].toFixed(2),
       worstMs: +times[times.length - 1].toFixed(2),
       over33ms: times.filter(t => t > 33.34).length,
       resolutions: [...sizes],
       endProgress: Math.round(Math.max(...game.cars.map(c => c.progress)) / game.track.length * 100),
+      shadowStep: window.__sc.shadowStep,
+      top: process_top(),
+      calls: window.__sc.renderer.info.render.calls, tris: window.__sc.renderer.info.render.triangles,
+      gpu: (() => { const gl = window.__sc.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })(),
     };
-  });
+  }, trackId, Number(frac), split, Number(process.env.DUR || 7500), process.env.PRE || '');
+  if (png) await page.screenshot({ path: png });
   console.log({ quality, width, height, ...result });
 } finally {
   await browser?.close();

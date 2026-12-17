@@ -108,9 +108,10 @@ function scarecrowGeo() {
 /** Caule do girassol atravessavel (cabeca usa a mesma textura de farm.js, apontada para o sol!). */
 function sunflowerStemGeo() {
   return mergeGeometries([
-    colored(new THREE.CylinderGeometry(0.06, 0.08, 2.35, 5).translate(0, 1.18, 0), 0x4f7f26),
-    colored(new THREE.SphereGeometry(0.24, 5, 4).scale(1.6, 0.3, 0.8).translate(0.28, 1.1, 0), 0x5c8f2c),
-    colored(new THREE.SphereGeometry(0.24, 5, 4).scale(1.6, 0.3, 0.8).translate(-0.28, 1.6, 0), 0x5c8f2c),
+    // leve (~24 triangulos): o campo denso tem milhares de pes e a tela dividida desenha cada um N vezes
+    colored(new THREE.CylinderGeometry(0.06, 0.08, 2.35, 4, 1, true).translate(0, 1.18, 0), 0x4f7f26),
+    colored(new THREE.OctahedronGeometry(0.24, 0).scale(1.6, 0.3, 0.8).translate(0.28, 1.1, 0), 0x5c8f2c),
+    colored(new THREE.OctahedronGeometry(0.24, 0).scale(1.6, 0.3, 0.8).translate(-0.28, 1.6, 0), 0x5c8f2c),
   ]);
 }
 
@@ -121,18 +122,62 @@ function wheatClumpGeo() {
     const a = (k / 5) * 6.28, r = 0.25 + (k % 2) * 0.14;
     const ox = Math.cos(a) * r, oz = Math.sin(a) * r;
     parts.push(
-      colored(new THREE.CylinderGeometry(0.03, 0.04, 1.9, 4).rotateZ((k - 2) * 0.04).translate(ox, 0.95, oz), 0xc9a040),
-      colored(new THREE.SphereGeometry(0.11, 5, 4).scale(0.6, 2.6, 0.6).translate(ox, 1.95, oz), 0xe6c66b),
+      colored(new THREE.CylinderGeometry(0.03, 0.04, 1.9, 3, 1, true).rotateZ((k - 2) * 0.04).translate(ox, 0.95, oz), 0xc9a040),
+      colored(new THREE.OctahedronGeometry(0.11, 0).scale(0.6, 2.6, 0.6).translate(ox, 1.95, oz), 0xe6c66b),
     );
   }
   return mergeGeometries(parts);
 }
 
-/** Flor plantada em fileira (cor aplicada por instancia via setColorAt). */
+/** Touceira de flores plantada em fileira: folhagem verde + tres flores abertas (cor por instancia via setColorAt; a folhagem
+ * usa cor de vertice escura, que multiplicada pela cor da instancia continua verde-escura). Baixo custo: ~40 triangulos. */
+function rowLeafGeo() {
+  return mergeGeometries([
+    colored(new THREE.OctahedronGeometry(0.42, 0).scale(1.2, 0.55, 1.2).translate(0, 0.32, 0), 0x2f6a22),
+    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 3).translate(0.18, 0.55, 0.05), 0x3d7a2a),
+    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 3).translate(-0.16, 0.5, 0.16), 0x3d7a2a),
+  ]);
+}
 function rowFlowerGeo() {
   return mergeGeometries([
-    colored(new THREE.CylinderGeometry(0.045, 0.055, 0.95, 4).translate(0, 0.48, 0), 0x44802d),
-    colored(new THREE.SphereGeometry(0.32, 6, 5).scale(1.1, 0.6, 1.1).translate(0, 1.0, 0), 0xffffff),
+    colored(new THREE.OctahedronGeometry(0.2, 0).scale(1.3, 0.55, 1.3).translate(0.18, 0.78, 0.05), 0xffffff),
+    colored(new THREE.OctahedronGeometry(0.19, 0).scale(1.3, 0.55, 1.3).translate(-0.16, 0.7, 0.16), 0xffffff),
+    colored(new THREE.OctahedronGeometry(0.18, 0).scale(1.3, 0.55, 1.3).translate(-0.05, 0.86, -0.2), 0xffffff),
+    colored(new THREE.OctahedronGeometry(0.06, 0).translate(0.18, 0.84, 0.05), 0xfff1a8),
+  ]);
+}
+
+/** Canteiro de terra molhada (sulcos escuros com agua entre os camalhoes das fileiras de flores). */
+let wetSoilTex = null;
+function wetSoilTexture() {
+  if (wetSoilTex) return wetSoilTex;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#4a3122'; g.fillRect(0, 0, 64, 64); // camalhao (terra umida)
+  const grad = g.createLinearGradient(0, 0, 64, 0);
+  grad.addColorStop(0, '#1d140f'); grad.addColorStop(0.18, '#2c1d14'); grad.addColorStop(0.32, '#4a3122');
+  grad.addColorStop(0.68, '#4a3122'); grad.addColorStop(0.82, '#2c1d14'); grad.addColorStop(1, '#1d140f');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  // filete de agua brilhando no fundo do sulco
+  g.fillStyle = 'rgba(120,140,150,0.55)'; g.fillRect(0, 0, 3, 64); g.fillRect(61, 0, 3, 64);
+  for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${20 + Math.random() * 40},${14 + Math.random() * 20},${8 + Math.random() * 12},0.5)`; g.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
+  wetSoilTex = new THREE.CanvasTexture(c);
+  wetSoilTex.wrapS = wetSoilTex.wrapT = THREE.RepeatWrapping;
+  wetSoilTex.colorSpace = THREE.SRGBColorSpace;
+  wetSoilTex.anisotropy = 8;
+  return wetSoilTex;
+}
+
+/** Ovelha lanuda (eixo +X = frente). */
+function sheepGeo() {
+  const wool = 0xf1ede2, face = 0x2a2522;
+  const puffs = [[0, 0.95, 0, 0.55], [0.35, 1.0, 0.18, 0.42], [-0.35, 1.0, -0.15, 0.44], [0.3, 0.95, -0.25, 0.38], [-0.3, 0.92, 0.25, 0.4], [0, 1.22, 0, 0.38]];
+  return mergeGeometries([
+    ...puffs.map(([x, y, z, r]) => colored(new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), wool)),
+    colored(new THREE.BoxGeometry(0.36, 0.4, 0.3).translate(0.78, 1.12, 0), face),
+    colored(new THREE.BoxGeometry(0.14, 0.08, 0.22).translate(0.66, 1.3, 0.2), face),
+    colored(new THREE.BoxGeometry(0.14, 0.08, 0.22).translate(0.66, 1.3, -0.2), face),
+    ...[[0.4, 0.2], [0.4, -0.2], [-0.4, 0.2], [-0.4, -0.2]].map(([x, z]) => colored(new THREE.BoxGeometry(0.1, 0.55, 0.1).translate(x, 0.28, z), face)),
   ]);
 }
 
@@ -298,9 +343,9 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     tileInstances(group, base, 100, (id, mesh, slot) => {
       pending[id].im = mesh;
       pending[id].idx = slot;
-    }, 16);
+    }, 16, 190);
     // Cabecas e caules usam exatamente as mesmas matrizes.
-    if (head) tileInstances(group, head, 100, (id, mesh) => { pending[id].im2 = mesh; }, 16);
+    if (head) tileInstances(group, head, 100, (id, mesh) => { pending[id].im2 = mesh; }, 16, 190);
     pending.length = 0;
   };
   const activeFalling = []; // so anima o que esta caindo agora!
@@ -377,26 +422,25 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     registerSpecies(chickenGeo(false), smoothMat, chW);
     registerSpecies(chickenGeo(true), smoothMat, chB);
 
-    // pasto com vacas e porcos no meio do caminho!
-    const cows = [], pigs = [];
+    // pastos lotados de bichos no meio do caminho: vacas malhadas e marrons, porcos e ovelhas (todos ragdoll)
+    const cows = [], cowsB = [], pigs = [], sheep = [];
+    const herd = (z, n, spread, fn) => {
+      for (let k = 0; k < Math.round((low ? 0.55 : 1) * n); k++) {
+        const f = z.from + rng() * (z.to - z.from);
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + spread));
+        if (p.y >= -0.3 && !(T && T.waterAt(p.x, p.z))) fn(p, k);
+      }
+    };
     for (const z of liv.pasture || []) {
-      const nc = Math.round((low ? 0.55 : 1) * (z.cows || 12));
-      const np = Math.round((low ? 0.55 : 1) * (z.pigs || 16));
-      for (let k = 0; k < nc; k++) {
-        const f = z.from + rng() * (z.to - z.from);
-        const i = ((Math.floor(f * N) % N) + N) % N;
-        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + 5));
-        if (p.y >= -0.3) cows.push(mkRag({ x: p.x, z: p.z, scale: 1.15, walkR: 2.2, heavy: true }));
-      }
-      for (let k = 0; k < np; k++) {
-        const f = z.from + rng() * (z.to - z.from);
-        const i = ((Math.floor(f * N) % N) + N) % N;
-        const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + 5));
-        if (p.y >= -0.3) pigs.push(mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.2, walkR: 3.2 }));
-      }
+      herd(z, z.cows ?? 12, 6, (p, k) => (k % 3 === 2 ? cowsB : cows).push(mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.2, walkR: 2.2, heavy: true })));
+      herd(z, z.pigs ?? 16, 6, (p) => pigs.push(mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 3.2 })));
+      herd(z, z.sheep ?? 0, 7, (p) => sheep.push(mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 2.6 })));
     }
     registerSpecies(cowGeometry(true), flatMat, cows);
+    registerSpecies(cowGeometry(false), flatMat, cowsB);
     registerSpecies(pigGeo(), smoothMat, pigs);
+    registerSpecies(sheepGeo(), flatMat, sheep);
 
     // espantalhos quebraveis
     const scares = [];
@@ -415,16 +459,17 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       const spots = [];
       for (const z of liv.sunflowers || []) {
         const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-        const step = Math.max(2, Math.round((low ? 6.5 : 4.2) / track.ds));
+        const gap = z.gap ?? 4.2;
+        const step = Math.max(1, Math.round((low ? gap * 1.6 : gap) / track.ds));
         for (let i = a; i < b; i += step) {
           const k = i % N, hw = HW[k] + (z.extra ?? 7);
-          const countRow = Math.max(5, Math.round((hw * 2) / (low ? 6.5 : 4.2)));
+          const countRow = Math.max(5, Math.round((hw * 2) / (low ? gap * 1.6 : gap)));
           for (let c = 0; c < countRow; c++) {
             const lat = -hw + ((c + 0.5) / countRow) * hw * 2;
-            const x = X[k] + NX[k] * lat + (rng() - 0.5) * 1.1;
-            const z0 = Z[k] + NZ[k] * lat + (rng() - 0.5) * 1.1;
-            const y = gy(x, z0);
-            if (y >= -0.3) spots.push({ x, y, z: z0, s: 0.85 + rng() * 0.35 });
+            const x = X[k] + NX[k] * lat + (rng() - 0.5) * gap * 0.3;
+            const z0 = Z[k] + NZ[k] * lat + (rng() - 0.5) * gap * 0.3;
+            const y = Math.abs(lat) <= HW[k] + track.verge ? Math.max(ELEV[k], gy(x, z0)) : gy(x, z0);
+            if (y >= -0.3 && !(T && T.waterAt(x, z0))) spots.push({ x, y, z: z0, s: 0.85 + rng() * 0.35 });
           }
         }
       }
@@ -432,8 +477,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         const sn = track.theme?.sun || [0, 0, -95, 62, 55];
         const sunYaw = Math.atan2(sn[4], sn[2]);
         const sunElev = Math.atan2(sn[3], Math.hypot(sn[2], sn[4]));
-        const headGeo = new THREE.CircleGeometry(0.88, 10);
-        headGeo.rotateX(-sunElev * 0.65);
+        const headGeo = new THREE.CircleGeometry(0.88, 8);
+        headGeo.rotateX(-Math.min(0.55, sunElev * 0.65)); // sol a pino: a cabeca inclina, mas continua de frente para quem passa
         headGeo.rotateY(Math.PI / 2 - sunYaw);
         headGeo.translate(0, 2.45, 0);
         const headMat = new THREE.MeshStandardMaterial({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
@@ -481,35 +526,67 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       }
     }
 
-    // ---- Plantacao real de flores enfileiradas (fileiras retas por cor + sistema de irrigacao!)
+    // ---- Plantio de flores: fileiras densas de uma cor so, plantadas em camalhoes de terra molhada (sem irrigacao)
     {
-      const palette = [0xff4b6e, 0xffd23a, 0xa864ff, 0xff8a30, 0xfff4e0, 0xff70b8];
+      const palette = [0xff3b5c, 0xffd21f, 0x9b55ff, 0xff7a1f, 0xfff4e6, 0xff5fb0, 0xd9182f, 0x5f8dff];
+      const ROW = 2.0; // u entre fileiras (largura de um camalhao + sulco)
       const spots = [];
       for (const z of liv.flowerFarm || []) {
         const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-        const step = Math.max(2, Math.round((low ? 5.2 : 3.2) / track.ds));
+        const along = z.along ?? 0.9; // u entre touceiras na mesma fileira
+        const step = Math.max(1, Math.round((low ? along * 1.8 : along) / track.ds));
+        const W = Math.max(...Array.from({ length: Math.max(1, b - a) }, (_, q) => HW[(a + q) % N])) + (z.extra ?? 6);
+        const rows = Math.floor((W * 2) / ROW);
+        // canteiro de terra molhada embaixo das fileiras (malha que segue o terreno)
+        {
+          const cols = Math.ceil((W * 2) / 3) + 1, idxs = [];
+          const pos = [], uv = [];
+          let nk = 0;
+          for (let i = a; i <= b; i += step * 2, nk++) {
+            const k = i % N;
+            for (let c = 0; c < cols; c++) {
+              const lat = -W + (c / (cols - 1)) * W * 2;
+              const x = X[k] + NX[k] * lat, z0 = Z[k] + NZ[k] * lat;
+              const y = (Math.abs(lat) <= HW[k] + track.verge ? Math.max(ELEV[k], gy(x, z0)) : gy(x, z0)) + 0.3;
+              pos.push(x, y, z0); uv.push((lat + W) / ROW, (i * track.ds) / 6);
+            }
+          }
+          for (let r = 1; r < nk; r++) for (let c = 1; c < cols; c++) {
+            const p0 = (r - 1) * cols + c - 1, p1 = r * cols + c - 1;
+            idxs.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1);
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+          geo.setIndex(idxs);
+          geo.computeVertexNormals();
+          const soil = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: wetSoilTexture(), roughness: 0.38, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+          soil.receiveShadow = !low;
+          group.add(soil);
+        }
         for (let i = a; i < b; i += step) {
-          const k = i % N, hw = HW[k] + (z.extra ?? 6);
-          const nRows = Math.max(6, Math.round((hw * 2) / (low ? 4.6 : 3.2)));
-          for (let r = 0; r < nRows; r++) {
-            // fileiras organizadas paralelas ao eixo da plantacao (cada fileira tem sua cor!)
-            const lat = -hw + ((r + 0.5) / nRows) * hw * 2;
-            const x = X[k] + NX[k] * lat, z0 = Z[k] + NZ[k] * lat, y = gy(x, z0);
-            if (y >= -0.3) spots.push({ x, y, z: z0, yaw: (r * 0.7) % 6.28, s: 0.9 + (r % 3) * 0.1, color: palette[r % palette.length] });
+          const k = i % N;
+          for (let r = 0; r < rows; r++) {
+            const lat = -W + (r + 0.5) * ROW;
+            const x = X[k] + NX[k] * lat + TX[k] * (rng() - 0.5) * 0.25, z0 = Z[k] + NZ[k] * lat + TZ[k] * (rng() - 0.5) * 0.25;
+            const y = Math.abs(lat) <= HW[k] + track.verge ? Math.max(ELEV[k], gy(x, z0)) : gy(x, z0);
+            if (y >= -0.3 && !(T && T.waterAt(x, z0))) spots.push({ x, y: y + 0.28, z: z0, yaw: rng() * 6.28, s: 1.05 + rng() * 0.3, color: palette[r % palette.length] });
           }
         }
       }
       if (spots.length) {
+        const leaves = new THREE.InstancedMesh(rowLeafGeo(), flatMat, spots.length);
         const im = new THREE.InstancedMesh(rowFlowerGeo(), flatMat, spots.length);
-        im.frustumCulled = false;
+        im.frustumCulled = leaves.frustumCulled = false;
         const col = new THREE.Color();
         spots.forEach((sp, idx) => {
           E.set(0, sp.yaw, 0); Q.setFromEuler(E);
-          im.setMatrixAt(idx, M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s)));
+          M4.compose(P.set(sp.x, sp.y - 0.05, sp.z), Q, SC.set(sp.s, sp.s, sp.s));
+          leaves.setMatrixAt(idx, M4); im.setMatrixAt(idx, M4);
           col.setHex(sp.color); im.setColorAt(idx, col);
-          addFloraInstance(im, null, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
+          addFloraInstance(leaves, im, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
         });
-        finishPlants(im);
+        finishPlants(leaves, im);
       }
     }
 
@@ -662,18 +739,29 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           }
         }
       }
-      // 2. Checa colisoes carro x plantacoes usando grade espacial O(1)
+      // 2. Plantas tombam NA HORA em que o para-choque dianteiro encosta: testa o segmento do centro ate a frente do carro
+      //    (mais o que ele anda neste quadro), para nada ficar de pe na frente e cair so depois de o carro passar
+      const hx = Math.cos(c.h), hz = Math.sin(c.h);
+      const reach = 2.1 + Math.max(0, c.vx * hx + c.vz * hz) * Math.max(dt, 1 / 60) * 1.5;
+      const fx = c.x + hx * reach, fz = c.z + hz * reach;
+      const fcx = Math.floor(fx / CELL), fcz = Math.floor(fz / CELL);
+      const segLen2 = reach * reach;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        const bucket = floraGrid.get(cellKey(cx + a, cz + b));
-        if (!bucket) continue;
-        for (const fl of bucket) {
-          if (fl.down || c.y > fl.y + 3) continue;
-          const dx = fl.x - c.x, dz = fl.z - c.z;
-          if (dx * dx + dz * dz < 6.5) {
-            fl.down = true;
-            const l = Math.hypot(c.vx, c.vz) || 1;
-            fl.dirX = c.vx / l; fl.dirZ = c.vz / l;
-            activeFalling.push(fl);
+        for (const key of fcx === cx && fcz === cz ? [cellKey(cx + a, cz + b)] : [cellKey(cx + a, cz + b), cellKey(fcx + a, fcz + b)]) {
+          const bucket = floraGrid.get(key);
+          if (!bucket) continue;
+          for (const fl of bucket) {
+            if (fl.down || c.y > fl.y + 3) continue;
+            const dx = fl.x - c.x, dz = fl.z - c.z;
+            const u = Math.max(0, Math.min(segLen2, dx * hx * reach + dz * hz * reach)) / segLen2;
+            const ex = dx - hx * reach * u, ez = dz - hz * reach * u;
+            if (ex * ex + ez * ez < 4.4) {
+              fl.down = true;
+              const l = Math.hypot(c.vx, c.vz);
+              fl.dirX = l > 1 ? c.vx / l : hx; fl.dirZ = l > 1 ? c.vz / l : hz;
+              fl.ang = 0.9; // ja comeca bem inclinada: sem atraso visivel
+              activeFalling.push(fl);
+            }
           }
         }
       }
@@ -726,7 +814,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     if (activeFalling.length) {
       for (let i = activeFalling.length - 1; i >= 0; i--) {
         const fl = activeFalling[i];
-        fl.ang = Math.min(1.38, fl.ang + dt * 7.5);
+        fl.ang = Math.min(1.38, fl.ang + Math.max(dt, 1 / 60) * 16);
         E.set(fl.dirZ * fl.ang, fl.yaw, -fl.dirX * fl.ang, 'YXZ'); Q.setFromEuler(E);
         M4.compose(P.set(fl.x, fl.y - 0.05, fl.z), Q, SC.set(fl.s, fl.s, fl.s));
         fl.im.setMatrixAt(fl.idx, M4);

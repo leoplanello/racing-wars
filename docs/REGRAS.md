@@ -97,11 +97,15 @@ Serra nevada (tema `kind:'snow'`: céu frio, sol baixo, neve caindo, pinheiros c
 4. **Ponte** sobre o **desfiladeiro** do rio congelado.
 5. **Geleira**: subida longa de gelo liso para o norte, com o **maciço** (parede sólida) à esquerda e uma **fenda** (precipício) à direita; caixas na beirada da fenda (`boxRows`).
 6. Cume numa cumeeira, **descida** com um grampo (precipício por fora), **rampa de salto** em reta e a curva final para a largada.
+- **Gêiseres** (`def.geysers`, `Hazards.geysers`): quatro no meio da planície das fontes termais. Borbulham por ~1,3 s (aviso) e jorram por ~1,5 s: quem estiver em cima é **jogado para o alto** (`vy` ≈ 24, pouso tolerante como numa rampa) e **não morre**. Ciclo de ~7 s por gêiser, defasado entre eles.
+- **Árvores e blocos de gelo/neve têm física**: tombam e quebram ao toque (`knock`), tirando 22% (árvore) ou 30% (bloco) da velocidade, em vez de segurar o carro como parede. Voltam na rodada nova.
 
 ### Farm Jump (~3,2 min por volta, ~7,4 mil u)
-Estrada de terra batida numa fazenda no fim de tarde (tema `kind:'farm'`: céu laranja, sol baixo, morros suaves). Volta **horária**, terreno aberto (dá para sair da estrada e cortar pelas lavouras; plantas não seguram o carro). Em ordem: reta de largada com a **rampa 1**; curva nordeste por cima de um morro; reta leste com a **rampa 2** e uma lombada; reta sul com a **rampa 3** e a **ponte de madeira sobre o açude** (cair na água elimina); curva sudoeste e a reta do **terreiro de cascalho** (`SURF.STONE`) com a **rampa 4**, passando entre celeiro, silos, moinho, casa e trator; grampo num morro, volta pelo meio das lavouras e cascalho no morro oeste.
+Estrada de terra batida numa fazenda ao meio-dia (tema `kind:'farm'`: céu azul, sol alto, sombras curtas, morros suaves). Volta **horária**, terreno aberto (dá para sair da estrada e cortar pelas lavouras; plantas não seguram o carro). Em ordem: reta de largada com a **rampa 1**; curva nordeste por cima de um morro; reta leste com a **rampa 2** e uma lombada; reta sul com a **rampa 3** e a **ponte de madeira sobre o açude** (cair na água elimina); curva sudoeste e a reta do **terreiro de cascalho** (`SURF.STONE`) com a **rampa 4**, passando entre celeiro, silos, moinho, casa e trator; grampo num morro, volta pelo meio das lavouras e cascalho no morro oeste.
 - Celeiro, silos, moinho, casa e tratores são **sólidos e indestrutíveis**.
 - **Fardos de feno** (barreiras do lado de fora das curvas e pilhas no terreiro) quebram ao toque e tiram 15% da velocidade; voltam na rodada nova.
+- **Plantações** (girassóis, trigo, flores, milho): tombam no instante em que o para-choque dianteiro encosta (sem atraso atrás do carro). O **plantio de flores** são fileiras densas de uma cor em camalhões de terra molhada (sem irrigação). Os pastos têm muitas vacas, porcos, ovelhas e galinhas que voam quando atropelados (só visual).
+- **Milharal** encurtado (0,70–0,81 da volta): cada passagem cabe na faixa do milharal (`cornfield.mp3`, ~84 s), que toca **uma vez, sem repetir**; se acabar com alguém ainda dentro, volta a música normal. `node tools/cornfield-time.js` mede a ocupação com bots.
 - As cercas de madeira do pasto, a alguns metros da estrada, quebram como as cercas brancas.
 - **Milharal alto** (de ~69% a ~84% da volta, depois do terreiro, com 58 u para cada lado): a estrada atravessa um milharal mais alto que o carro, de borda a borda. Cada pé tomba na direção de quem passa e fica caído; os corredores abertos ficam até a rodada seguinte, quando o milho volta de pé. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock fica muda e toca em loop a faixa do milharal (`public/host/cornfield.mp3`). Se o MP3 não carregar, entra a trilha procedural de órgão com tique-taque (`setCornfield` em `public/host/audio.js`).
 
@@ -159,6 +163,8 @@ Caldeira vulcânica ativa (tema `kind:'volcano'`), rocha basáltica negra, cinza
 
 ## Largada e destroços
 - Ninguém nasce dentro de outro carro: a grade tem espaçamento maior, o respawn do debug usa vagas distintas e a contagem regressiva separa qualquer sobreposição antes do GO.
+- **Ninguém nasce de cara para um objeto sólido**: na largada, no reinício geral e ao renascer, o corredor de `spawnAhead` (24 u) à frente de cada vaga (meia-largura `spawnHalf`) precisa estar livre de cenário que segura o carro (barcos, contêineres, tratores, casas, pedras, pedregulhos do desmoronamento). Se não estiver, a grade avança (`clearFront`) ou o ponto seguro é trocado. A largura lateral da grade acompanha a pista (`gridSide`). Teste em `test/spawn.test.js`.
+- **Renascer é sempre para a frente**: o rumo é o da pista quando o ponto salvo apontava para outro lado, a ré automática é zerada e a ré do jogador (duas setas) só volta a valer depois de soltar as setas (`car.revHold`).
 - Pneus, carcaças e detritos que saem da pista sobre um **precipício ou rio** caem e somem (não flutuam).
 
 ## Editor de mapa

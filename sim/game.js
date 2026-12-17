@@ -40,6 +40,8 @@ export const RULES = {
   gridBehind: 10, // "um pouco antes" de onde o sobrevivente ficou
   regroupCooldown: 4, // corrida: minimo apos o GO para um novo reinicio geral (s)
   regroupAhead: 8, // corrida: o reinicio geral poe a frente da grade tanto a frente do lider (u), se o chao ali for vazio avanca mais
+  spawnAhead: 24, // largada/renascer: corredor livre de obstaculos solidos a frente de cada carro (u)
+  spawnHalf: 2.4, // meia-largura desse corredor (u)
 };
 
 /** Posicao do i-esimo carro na grade: distancia atras da frente e lado (-1/+1). */
@@ -123,15 +125,17 @@ export class Game {
   startRound(frontProgress, order = null) {
     this.round++;
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
+    this.items.reset();
+    this.hazards?.update(0, null); // perigos voltam ao repouso
+    if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
+    // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
+    const front = this.clearFront(frontProgress, cars.length);
     cars.forEach((car, i) => {
       const slot = gridSlot(i);
       car.hidden = false;
       car.wantFire = false;
-      placeCar(car, this.track, frontProgress - slot.back, slot.side * this.track.halfWidth * 0.36);
+      placeCar(car, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
     });
-    this.items.reset();
-    this.hazards?.update(0, null); // perigos voltam ao repouso
-    if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     this.wheels.length = 0;
     this.deaths = [];
     this.survivorId = -1;
@@ -515,9 +519,10 @@ export class Game {
       front += 8;
     }
     const order = racers.slice().sort((a, b) => b.progress - a.progress);
+    front = this.clearFront(front, order.length);
     order.forEach((c, i) => {
       const slot = gridSlot(i);
-      placeCar(c, this.track, front - slot.back, slot.side * this.track.halfWidth * 0.36);
+      placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
       c.hidden = false;
       c.wantFire = false;
       c.shield = RULES.shieldTime;
@@ -534,6 +539,49 @@ export class Game {
     this.countN = RULES.countdown;
     this.events.push({ type: 'countdown', n: this.countN });
     this.frameCamera(true);
+  }
+
+  /** Deslocamento lateral de um lugar da grade: estreita junto com a pista (pier, corredor de conteineres). */
+  gridSide(progress, side) {
+    const p = this.track.pointAt(progress);
+    return side * Math.min(this.track.halfWidth, this.track.hwAt(p.idx)) * 0.36;
+  }
+
+  /** Ha um obstaculo solido (cenario que segura o carro ou pedregulho) no corredor a frente de (x,z) no rumo h? */
+  blockedAhead(x, z, h, y = 0, ahead = RULES.spawnAhead, half = RULES.spawnHalf) {
+    const hx = Math.cos(h), hz = Math.sin(h);
+    const hit = (ox, oz, r) => {
+      const dx = ox - x, dz = oz - z, along = dx * hx + dz * hz;
+      if (along < -2.5 - r || along > ahead + r) return false;
+      return Math.abs(dz * hx - dx * hz) < half + r;
+    };
+    const sc = this.track.scenery;
+    if (sc) {
+      for (const o of sc.query(x + hx * ahead * 0.5, z + hz * ahead * 0.5, ahead * 0.5 + 4, this._bq || (this._bq = []))) {
+        if (o.dead || (o.beh && o.beh.knock)) continue; // cone, feno, arvore de gelo: tombam, nao seguram
+        if (o.top !== undefined && y > o.top) continue; // por baixo da ponte/rampa
+        if (hit(o.x, o.z, o.r)) return true;
+      }
+    }
+    for (const o of this.hazards?.obstacles || []) if (o.active !== false && hit(o.x, o.z, o.r)) return true;
+    return false;
+  }
+
+  /** A grade inteira de `n` carros com frente em `front` esta em chao firme e sem obstaculo a frente? */
+  gridClear(front, n) {
+    for (let i = 0; i < n; i++) {
+      const slot = gridSlot(i), prog = front - slot.back;
+      const p = this.track.pointAt(prog), d = this.gridSide(prog, slot.side), y = this.track.elevAt(prog);
+      const x = p.x + p.nx * d, z = p.z + p.nz * d;
+      if (!this.groundOk(x, z, y) || this.blockedAhead(x, z, Math.atan2(p.tz, p.tx), y)) return false;
+    }
+    return true;
+  }
+
+  /** Frente da grade mais proxima de `front` (primeiro para a frente) em que nenhum carro nasce de cara para um objeto. */
+  clearFront(front, n) {
+    for (const off of [0, 5, 10, 15, 20, 26, 32, 40, 48, 58, 70, 85, 100, 120, -6, -12, -20, -30]) if (this.gridClear(front + off, n)) return front + off;
+    return front;
   }
 
   /** O ponto (x,z,y) e chao de verdade (nao vazio nem poco de morte)? Pistas sem mapa sempre sao. */
@@ -567,7 +615,7 @@ export class Game {
     if (c.safeT > 0.5) {
       c.safeT = 0;
       const p = this.track.pointAt(c.progress);
-      const fwd = c.vx * p.tx + c.vz * p.tz > 0; // indo no sentido da pista
+      const fwd = c.vx * p.tx + c.vz * p.tz > 0 && Math.cos(c.h) * p.tx + Math.sin(c.h) * p.tz > 0.5; // indo e virado no sentido da pista
       if (!c.air && (c.surf || 0) < 4 && Math.abs(c.vy || 0) <= 2 && !c.contact && c.speed > 3 && fwd && Math.abs(c.near.d) < hw * 0.8 + 2 && this.groundOk(c.x, c.z, c.y)) {
         const list = c.safes || (c.safes = []);
         list.push({ x: c.x, z: c.z, y: c.y, h: c.h, progress: c.progress, d: Math.max(-hw * 0.5, Math.min(hw * 0.5, c.near.d)), t: this.time });
@@ -605,10 +653,19 @@ export class Game {
     }
     while (list.length) {
       const sp = list[list.length - 1];
-      if (this.groundOk(sp.x, sp.z, sp.y)) { at = { x: sp.x, z: sp.z, y: sp.y + 0.15, h: sp.h }; prog = sp.progress; d = sp.d; break; }
+      // sempre de frente para o sentido da pista (nunca renasce andando de re nem virado ao contrario)
+      const tp = this.track.pointAt(sp.progress), th = Math.atan2(tp.tz, tp.tx);
+      const h = Math.cos(sp.h - th) < 0.8 ? th : sp.h;
+      if (this.groundOk(sp.x, sp.z, sp.y) && !this.blockedAhead(sp.x, sp.z, h, sp.y)) { at = { x: sp.x, z: sp.z, y: sp.y + 0.15, h }; prog = sp.progress; d = sp.d; break; }
       list.pop();
     }
-    // sem ponto seguro: a linha central (validada na geracao) um pouco atras do progresso do carro
+    // sem ponto seguro: a linha central (validada na geracao) um pouco atras do progresso do carro, sem objeto a frente
+    if (!at) {
+      for (const off of [0, 6, 12, 18, 26, 34, 44, 56, 70, -8, -16]) {
+        const q = this.track.pointAt(prog + off), y = this.track.elevAt(prog + off);
+        if (this.groundOk(q.x, q.z, y) && !this.blockedAhead(q.x, q.z, Math.atan2(q.tz, q.tx), y)) { prog += off; break; }
+      }
+    }
     // nao nascer em cima de outro carro: recua ao longo do rumo
     if (at) {
       const hx = Math.cos(at.h), hz = Math.sin(at.h);
@@ -684,7 +741,7 @@ export class Game {
       const front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
       // varios renascendo juntos usam espacos da grade diferentes (nunca um dentro do outro)
       const slot = gridSlot(n++);
-      placeCar(c, this.track, front - slot.back, slot.side * this.track.halfWidth * 0.36);
+      placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
       c.hidden = false;
       c.locked = false;
       c.state = 'run';

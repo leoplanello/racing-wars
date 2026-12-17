@@ -8,7 +8,8 @@ const STEP = 2.5; // u entre amostras ao longo da pista
 export function buildHazardsView(track, parent) {
   const list = track.def.hazards || [];
   const winds = track.def.dustDevils || [];
-  if (!list.length && !winds.length) return null;
+  const geysers = track.def.geysers || [];
+  if (!list.length && !winds.length && !geysers.length) return null;
   const T = track.terrain;
   const gy = (x, z) => (T ? Math.max(T.heightAt(x, z), -26) : 0);
   const group = new THREE.Group();
@@ -38,6 +39,7 @@ export function buildHazardsView(track, parent) {
     return v;
   });
   const windViews = winds.map(() => windMeshes(group));
+  const geyserViews = geysers.map(() => geyserMeshes(group));
 
   function update(game, t) {
     const hz = game?.hazards?.list;
@@ -59,6 +61,8 @@ export function buildHazardsView(track, parent) {
       vw.funnel.rotation.y = t * 7.5 + i;
       vw.funnel.scale.setScalar(w.r / 9);
     }
+    const gs = game?.hazards?.geysers;
+    if (gs) for (let i = 0; i < geyserViews.length; i++) if (gs[i]) geyserUpdate(geyserViews[i], gs[i], t);
   }
   return { group, update };
 }
@@ -133,6 +137,52 @@ function windMeshes(group) {
   }
   group.add(funnel);
   return { funnel };
+}
+
+// ---- geiser da Geleira: piscina turquesa com borda de pedra; borbulha no aviso e jorra uma coluna d'agua com vapor
+function geyserMeshes(group) {
+  const root = new THREE.Group();
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.55, 6, 18).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.95, flatShading: true }));
+  rim.position.y = 0.12;
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2ec4c8, roughness: 0.15, metalness: 0.1, emissive: 0x0b5d63, emissiveIntensity: 0.35 }));
+  pool.position.y = 0.16;
+  const waterMat = new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.6, 1, 14, 1, true).translate(0, 0.5, 0), waterMat);
+  const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
+  const puffs = [];
+  for (let k = 0; k < 7; k++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), steamMat);
+    root.add(m); puffs.push(m);
+  }
+  const bubbles = [];
+  const bMat = new THREE.MeshBasicMaterial({ color: 0xbff6ff, transparent: true, opacity: 0.85, depthWrite: false });
+  for (let k = 0; k < 8; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 4), bMat); root.add(b); bubbles.push(b); }
+  root.add(rim, pool, jet);
+  group.add(root);
+  return { root, jet, puffs, bubbles, steamMat, waterMat, placed: false };
+}
+
+function geyserUpdate(v, g, t) {
+  if (!v.placed) { v.root.position.set(g.x, g.y, g.z); v.placed = true; }
+  const active = g.phase === 'active', warn = g.phase === 'warn';
+  // coluna sobe rapido, segura e desaba no fim da fase ativa
+  const k = g.k;
+  const hgt = active ? 22 * Math.min(1, k * 6) * (k > 0.8 ? (1 - k) / 0.2 : 1) : 0;
+  v.jet.visible = hgt > 0.2;
+  v.jet.scale.set(1 + Math.sin(t * 30) * 0.06, Math.max(0.01, hgt), 1 + Math.cos(t * 27) * 0.06);
+  v.waterMat.opacity = 0.65 + 0.2 * Math.sin(t * 18);
+  v.puffs.forEach((m, i) => {
+    const u = ((t * 0.55 + i / v.puffs.length) % 1);
+    const top = active ? hgt : warn ? 4 : 2.5;
+    m.position.set(Math.sin(i * 2.1 + t) * (0.6 + u * 1.6), 0.6 + u * (top + 3), Math.cos(i * 1.7 + t) * (0.6 + u * 1.6));
+    m.scale.setScalar((active ? 1.4 : 0.8) + u * (active ? 3.2 : 1.6));
+  });
+  v.steamMat.opacity = active ? 0.42 : warn ? 0.32 : 0.14;
+  v.bubbles.forEach((b, i) => {
+    b.visible = warn || active;
+    const u = ((t * 2.6 + i * 0.37) % 1);
+    b.position.set(Math.cos(i * 2.4) * 1.9 * (0.3 + (i % 3) * 0.3), 0.2 + u * (warn ? 0.9 + 1.5 * k : 0.6), Math.sin(i * 2.4) * 1.9 * (0.3 + (i % 3) * 0.3));
+  });
 }
 
 function lavaMeshes(group, hDef, v, gy, n) {

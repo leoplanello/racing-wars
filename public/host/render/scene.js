@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
+import { DETAIL } from './tiles.js';
+
+const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
 
 export function createScene(canvas, quality = 'high') {
   const qs = new URLSearchParams(location.search);
   const debug = qs.has('debug');
   const capture = qs.has('capture');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: debug });
-  const ceiling = quality === 'low' ? 1 : capture ? 2 : 1.5;
+  const ultra = quality === 'ultra';
+  const ceiling = quality === 'low' ? 1 : capture || ultra ? 2 : 1.5;
   let maxDpr = ceiling;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -15,7 +19,7 @@ export function createScene(canvas, quality = 'high') {
   const shadows = quality !== 'low';
   if (shadows) {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = ultra ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   }
 
   const scene = new THREE.Scene();
@@ -28,10 +32,10 @@ export function createScene(canvas, quality = 'high') {
   sun.position.set(-50, 90, 35);
   if (shadows) {
     sun.castShadow = true;
-    const smSize = capture ? 4096 : 1024;
+    const smSize = capture ? 4096 : ultra ? 2048 : 1024;
     sun.shadow.mapSize.set(smSize, smSize);
     const sc = sun.shadow.camera;
-    const sExt = capture ? 120 : 70;
+    const sExt = capture ? 120 : ultra ? 85 : 70;
     sc.left = -sExt; sc.right = sExt; sc.top = sExt; sc.bottom = -sExt; sc.near = 10; sc.far = 340;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
@@ -54,14 +58,36 @@ export function createScene(canvas, quality = 'high') {
   }
   resize();
   window.addEventListener('resize', resize);
+  // Ultra por padrao em qualquer aparelho; para segurar 60 FPS a resolucao interna cai em degraus e, se ja estiver no
+  // minimo e o FPS continuar baixo, a sombra perde nitidez (2048 -> 1024 -> 512). Quando sobra folga, volta tudo.
+  // ultimo degrau (0) = sem sombra do sol; volta assim que sobrar folga
+  const shadowSteps = [smSizeOf(), 1024, 512, 0].filter((v, i, a) => a.indexOf(v) === i);
+  let shadowStep = 0, shadowOff = false, sunShadowWant = true, splitOn = false;
+  function smSizeOf() { return capture ? 4096 : ultra ? 2048 : 1024; }
+  function setShadowStep(k) {
+    if (!shadows || k === shadowStep || k < 0 || k >= shadowSteps.length) return false;
+    shadowStep = k;
+    const sz = shadowSteps[k];
+    shadowOff = sz === 0;
+    sun.castShadow = sunShadowWant && sunShadowOn && !shadowOff;
+    if (shadowOff) return true;
+    sun.shadow.mapSize.set(sz, sz);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    return true;
+  }
   function adjustResolution(delta) {
-    if (capture || !delta) return;
+    if (capture || !delta) return false;
     const limit = Math.min(window.devicePixelRatio || 1, ceiling);
     const current = Math.min(limit, maxDpr);
+    if (delta > 0 && shadowStep > 0) return setShadowStep(shadowStep - 1); // primeiro devolve a sombra
+    // tela dividida: o custo vem de desenhar a cena N vezes (vertices), nao de pixels; cortar a sombra antes preserva a nitidez
+    if (delta < 0 && splitOn && shadowStep < shadowSteps.length - 1) return setShadowStep(shadowStep + 1);
     const next = Math.min(limit, Math.max(0.5, current + delta));
-    if (next === current) return;
+    if (next === current) return delta < 0 ? setShadowStep(shadowStep + 1) : false;
     maxDpr = next === limit ? ceiling : next;
     resize();
+    return true;
   }
 
   /** Posiciona a camera Three a partir da ChaseCamera da simulacao. */
@@ -76,6 +102,8 @@ export function createScene(canvas, quality = 'high') {
     camera.lookAt(camera.position.x + fx * 50, camera.position.y - sp * 50, camera.position.z + fz * 50);
     camera.updateMatrixWorld();
     // sombra e luz seguem o pelotao
+    const scm = sun.shadow.camera, ext0 = capture ? 120 : ultra ? 85 : 70;
+    if (shadows && scm.right !== ext0) { scm.left = -ext0; scm.right = ext0; scm.top = ext0; scm.bottom = -ext0; scm.updateProjectionMatrix(); }
     sun.target.position.set(cam.ax, cam.ay, cam.az);
     sun.position.set(cam.ax + sunOff.x, cam.ay + sunOff.y, cam.az + sunOff.z);
     sun.target.updateMatrixWorld();
@@ -146,6 +174,7 @@ export function createScene(canvas, quality = 'high') {
   // luz e o mapa ficam juntos. Cada camera dividida precisa do seu proprio passe.
   let reuseShadow = false;
   function render() {
+    splitOn = false;
     const reduced = shadows && !capture && renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1);
     sun.shadow.autoUpdate = !reduced || !reuseShadow;
     reuseShadow = reduced && sun.shadow.autoUpdate;
@@ -157,16 +186,44 @@ export function createScene(canvas, quality = 'high') {
   const vq = new THREE.Vector3();
 
   /** Liga/desliga a sombra do sol (com muitas celulas ela e re-renderizada em cada uma). */
-  function setSunShadow(on) { if (shadows) sun.castShadow = on && sunShadowOn; }
+  function setSunShadow(on) { sunShadowWant = on; if (shadows) sun.castShadow = on && sunShadowOn && !shadowOff; }
 
   /**
    * views: [{ rect:{x,y,w,h} (px CSS, origem no topo), fov (vertical), x,y,z (posicao), fx,fy,fz (frente),
    *           sunAt:{x,y,z} (para onde a luz/sombra aponta) }]. Preenche view.cam com a camera Three usada.
    */
   function renderViews(views) {
+    splitOn = views.length > 1;
     reuseShadow = false;
     sun.shadow.autoUpdate = true;
+    // uma unica sombra cobrindo todos os karts (centro e extensao ajustados ao grupo), reaproveitada em todas as celulas:
+    // a tela dividida custa 1 passe de sombra, nao N, e por isso pode manter sombra e resolucao altas
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    for (const v of views) if (v.sunAt) { sx += v.sunAt.x; sy += v.sunAt.y; sz += v.sunAt.z; n++; }
+    if (n) {
+      sx /= n; sy /= n; sz /= n;
+      let spread = 0;
+      for (const v of views) if (v.sunAt) spread = Math.max(spread, Math.hypot(v.sunAt.x - sx, v.sunAt.z - sz));
+      const ext = Math.min(170, (ultra ? 85 : 70) + spread);
+      const scm = sun.shadow.camera;
+      if (scm.right !== ext) { scm.left = -ext; scm.right = ext; scm.top = ext; scm.bottom = -ext; scm.updateProjectionMatrix(); }
+      sun.target.position.set(sx, sy, sz);
+      sun.position.set(sx + sunOff.x, sy + sunOff.y, sz + sunOff.z);
+      sun.target.updateMatrixWorld();
+    }
     const W = size.w, H = size.h;
+    // camera de kart (baixa, olhando o horizonte) enxerga o mapa inteiro em cada celula: a nevoa fecha mais perto e o
+    // plano de corte acompanha, para N celulas custarem perto de uma tela cheia
+    const fog = scene.fog, fogNear = fog?.near, fogFar = fog?.far;
+    const kFar = capture ? 5500 : Math.min(KART_FAR, fogFar ?? KART_FAR);
+    if (fog && !capture) { fog.far = Math.min(fogFar, KART_FAR - 20); fog.near = Math.min(fogNear, fog.far * 0.45); }
+    // setores de detalhe miudo que pertencem a cena atual (os de pistas anteriores saem da lista)
+    const details = [], kd = views.length >= 3 ? 0.7 : 1; // com 3+ celulas o detalhe miudo alcanca menos
+    for (const m of DETAIL) {
+      let o = m;
+      while (o.parent) o = o.parent;
+      if (o === scene) details.push(m); else if (!m.parent) DETAIL.delete(m);
+    }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
     renderer.setClearColor(0x05070c, 1);
@@ -175,22 +232,26 @@ export function createScene(canvas, quality = 'high') {
     views.forEach((v, i) => {
       const c = viewCams[i] || (viewCams[i] = new THREE.PerspectiveCamera(60, 1, 0.5, 1400));
       const r = v.rect;
-      c.fov = v.fov; c.aspect = r.w / r.h; c.updateProjectionMatrix();
+      c.fov = v.fov; c.aspect = r.w / r.h; c.far = kFar; c.updateProjectionMatrix();
       c.position.set(v.x, v.y, v.z);
       c.lookAt(v.x + v.fx * 50, v.y + v.fy * 50, v.z + v.fz * 50);
       c.updateMatrixWorld();
       v.cam = c;
-      if (v.sunAt) {
-        sunTarget.set(v.sunAt.x, v.sunAt.y, v.sunAt.z);
-        sun.target.position.copy(sunTarget);
-        sun.position.set(sunTarget.x + sunOff.x, sunTarget.y + sunOff.y, sunTarget.z + sunOff.z);
-        sun.target.updateMatrixWorld();
+      if (!capture) for (const m of details) {
+        const bs = m.boundingSphere;
+        m.visible = Math.hypot(bs.center.x - v.x, bs.center.z - v.z) - bs.radius < m.userData.detail * kd;
       }
       const gy = H - r.y - r.h;
       renderer.setViewport(r.x, gy, r.w, r.h);
       renderer.setScissor(r.x, gy, r.w, r.h);
       renderer.render(scene, c);
+      sun.shadow.autoUpdate = false; // as proximas celulas usam o mesmo mapa de sombra
+      scene.matrixWorldAutoUpdate = false; // as matrizes do mundo ja foram atualizadas na primeira celula
     });
+    scene.matrixWorldAutoUpdate = true;
+    sun.shadow.autoUpdate = true;
+    for (const m of details) m.visible = true;
+    if (fog && !capture) { fog.near = fogNear; fog.far = fogFar; }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
   }
@@ -204,5 +265,5 @@ export function createScene(canvas, quality = 'high') {
     return out;
   }
 
-  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows };
+  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get dpr() { return renderer.getPixelRatio(); } };
 }

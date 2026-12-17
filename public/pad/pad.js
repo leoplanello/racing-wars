@@ -45,7 +45,7 @@ function connect() {
         ws.onclose = null;
         ws.close();
         break;
-      case 'role': S.master = m.master; break;
+      case 'role': S.master = m.master; showPause(); break;
       case 'st': applyState(m); break;
       case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
       case 'pong': S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
@@ -77,11 +77,21 @@ function applyState(m) {
     $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM ITEM';
     $('act').style.opacity = m.item ? 1 : 0.6;
     S.mode = 'drive';
+    showPause();
   } else if (m.mode === 'menu') {
     showMode('menu', m);
   } else if (m.mode === 'dead') {
     showMode('dead');
   } else showMode('wait', { title: m.title || 'Aguardando…', sub: m.master ? '' : 'O Master controla os menus' });
+}
+
+// Master (jogador 1) pausa a partida pelo celular; pausado, o controle vira o menu (OK continua, VOLTAR sai)
+function showPause() { $('pausebtn').hidden = !(S.master && (S.mode === 'drive' || S.mode === 'dead')); }
+function pressPause() {
+  if (navigator.vibrate) navigator.vibrate(20);
+  $('pausebtn').classList.add('pressed');
+  setTimeout(() => $('pausebtn').classList.remove('pressed'), 150);
+  send({ t: 'menu', k: 'back' });
 }
 
 function showMode(kind, m) {
@@ -92,6 +102,7 @@ function showMode(kind, m) {
   $('editp').hidden = kind === 'drive' || kind === 'dead';
   if (kind === 'drive' || kind === 'dead') closeProfile();
   S.mode = kind;
+  showPause();
   S.steer = 0; S.fire = false; S.rev = false; S.held = { L: false, R: false }; touches.clear();
   if (kind === 'menu') {
     $('mtitle').textContent = m.title || '';
@@ -146,6 +157,8 @@ function sendInput() {
 
 
 function touchStart(e) {
+  // o botao de pausa fica fora das zonas de direcao (o preventDefault abaixo engoliria o clique)
+  if (e.target.closest?.('#pausebtn')) { e.preventDefault(); pressPause(); return; }
   if (S.mode !== 'drive') return;
   e.preventDefault();
   for (const t of e.changedTouches) touches.set(t.identifier, zoneAt(t.clientX, t.clientY));
@@ -175,6 +188,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 // mouse (teste no desktop): clicar nas zonas; tecla Espaco nao e usada aqui
 let mouseDown = false;
 document.addEventListener('mousedown', (e) => {
+  if (e.target.closest?.('#pausebtn')) { pressPause(); return; }
   if (S.mode !== 'drive') return;
   mouseDown = true;
   touches.set('m', zoneAt(e.clientX, e.clientY));

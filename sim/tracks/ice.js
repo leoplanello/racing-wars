@@ -123,6 +123,13 @@ export default {
     ],
     zones: [{ from: 0.8, to: 0.97, mode: 'ridge', slope: 0.6 }],
   },
+  // geiseres funcionais no meio da planicie das fontes termais: borbulham e jorram para cima jogando os carros para o alto
+  geysers: [
+    { at: 0.232, d: -7, offset: 0 },
+    { at: 0.247, d: 8, offset: 2.3 },
+    { at: 0.262, d: 0, offset: 4.6 },
+    { at: 0.277, d: -9, offset: 1.2 },
+  ],
   scenery: { trees: 480, rocks: 190, houses: 0 },
   theme: {
     kind: 'snow',

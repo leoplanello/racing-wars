@@ -112,6 +112,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.boost = car.stun = car.freeze = 0;
   car.fall = 0;
   car.hooked = false;
+  car.rev = 0; car.stuck = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
   car.alive = true;
   car.state = 'grid';
   car.locked = true;
@@ -440,7 +441,8 @@ function driveStep(car, surf, dt) {
   let target = CAR.cruise * SURF_SPEED[surf] * catchup * (car.throttle ?? 1);
   let cap = CAR.engineCap * catchup;
   if (car.rev > 0) { car.rev -= dt; target = -9; }
-  if (car.revIn) target = -CAR.reverseSpeed; // jogador segurou as duas setas
+  if (car.revHold) { if (!car.revIn) car.revHold = 0; } // re segurada desde antes de renascer/largar: so vale depois de soltar
+  else if (car.revIn) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (car.onVerge) target *= 0.8;
   let fx_drive = CAR.kp * (target - u);

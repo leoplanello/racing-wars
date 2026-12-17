@@ -1,6 +1,6 @@
 // Set-pieces vivos de cenario (Geleira e Farm Jump): fontes termais com geiseres, teleferico de esqui
-// andando por cima da pista, chales alpinos, arcos de gelo azul, bolas de neve rolando, sistema de irrigacao
-// com aspersores girando nas flores, trator arando lavoura e bandos de passaros levantando voo. Tudo procedural.
+// andando por cima da pista, chales alpinos, arcos de gelo azul, bolas de neve rolando,
+// trator arando lavoura e bandos de passaros levantando voo. Tudo procedural.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -233,59 +233,12 @@ export function buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low })
   }
 }
 
-/** Set-pieces da Fazenda: sistema de irrigacao com aspersores girando nas flores, trator vivo e bandos de passaros. */
+/** Set-pieces da Fazenda: trator vivo e bandos de passaros. */
 export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }) {
   const { N, X, Z, TX, TZ, NX, NZ, HW, UNMARKED } = track;
   const liv = track.def.living || {};
 
-  // ---- 1. Sistema de irrigacao (canos + aspersores girando com arcos de agua!) na plantacao de flores
-  const sprinklers = [];
-  const pipeGeo = new THREE.CylinderGeometry(0.11, 0.11, 1, 5);
-  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x7a8594, metalness: 0.45, roughness: 0.45 });
-  const sprayMat = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
-  const jetGeo = new THREE.ConeGeometry(0.45, 7.5, 5, 1, true).rotateZ(Math.PI / 2).translate(3.75, 0, 0);
-  const headGeo = mergeGeometries([
-    colored(new THREE.CylinderGeometry(0.12, 0.14, 1.5, 6).translate(0, 0.75, 0), 0x5c6775),
-    colored(new THREE.BoxGeometry(0.8, 0.16, 0.16).translate(0, 1.52, 0), 0xd4a438),
-  ]);
-  for (const z of liv.flowerFarm || []) {
-    const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-    const step = Math.round(34 / track.ds);
-    for (let i = a; i < b; i += step) {
-      const k = i % N;
-      const sg = ((i / step) | 0) % 2 ? 1 : -1;
-      const lat = sg * (HW[k] + 2.8);
-      const x = X[k] + NX[k] * lat, z0 = Z[k] + NZ[k] * lat, y = gy(x, z0);
-      const sp = new THREE.Group();
-      sp.position.set(x, y, z0);
-      sp.add(new THREE.Mesh(headGeo, flatMat));
-      const rot = new THREE.Group();
-      rot.position.y = 1.52;
-      const j1 = new THREE.Mesh(jetGeo, sprayMat);
-      j1.rotation.z = 0.22;
-      const j2 = new THREE.Mesh(jetGeo, sprayMat);
-      j2.rotation.y = Math.PI; j2.rotation.z = 0.22;
-      rot.add(j1, j2);
-      sp.add(rot);
-      group.add(sp);
-      sprinklers.push({ rot, ph: rng() * 6.28 });
-    }
-    // cano metalico correndo ao lado da plantacao de flores
-    const pipeMats = [];
-    for (let i = a; i < b; i += Math.round(12 / track.ds)) {
-      const k = i % N, yaw = Math.atan2(TZ[k], TX[k]);
-      const x = X[k] + NX[k] * (HW[k] + 3.0), z0 = Z[k] + NZ[k] * (HW[k] + 3.0);
-      E.set(0, -yaw, Math.PI / 2, 'YXZ'); Q.setFromEuler(E);
-      pipeMats.push(M4.compose(P.set(x, gy(x, z0) + 0.14, z0), Q, SC.set(1, 12.2, 1)).clone());
-    }
-    if (pipeMats.length) {
-      const im = new THREE.InstancedMesh(pipeGeo, pipeMat, pipeMats.length);
-      pipeMats.forEach((m, idx) => im.setMatrixAt(idx, m));
-      im.frustumCulled = false;
-      group.add(im);
-    }
-  }
-  if (sprinklers.length) anims.push((t) => { for (const s of sprinklers) s.rot.rotation.y = t * 2.8 + s.ph; });
+  // (o plantio de flores nao tem mais irrigacao: as fileiras ficam em terra molhada, desenhadas em critters.js)
 
   // ---- 2. Trator vivo andando devagar arando uma lavoura ao lado
   {

@@ -64,6 +64,16 @@ export class Hazards {
         phase: 'idle', k: 0, lo: 0, hi: 0, // k: progresso 0..1 da fase; [lo,hi]: faixa lateral coberta agora
       };
     });
+    // geiseres (Geleira): no meio do caminho, borbulham (aviso) e jorram para cima lancando os carros, sem matar
+    this.geysers = (track.def.geysers || []).map((g, id) => {
+      const s = g.at * L, pt = track.pointAt(s), d = g.d ?? 0;
+      const period = g.period ?? 7, warn = g.warn ?? 1.3, active = g.active ?? 1.5;
+      return {
+        id, s, d, r: g.r ?? 4.2, vy: g.vy ?? 24, period, warn, active, idle: Math.max(0.5, period - warn - active),
+        offset: g.offset ?? rng() * period, x: pt.x + pt.nx * d, z: pt.z + pt.nz * d, y: track.elevAt(s),
+        phase: 'idle', k: 0,
+      };
+    });
     // redemoinhos de poeira (Death Mountain): movem em circulos no planalto e empurram os carros sem matar
     this.winds = (track.def.dustDevils || []).map((w) => {
       const s0 = w.from * L, s1 = w.to * L;
@@ -142,6 +152,26 @@ export class Hazards {
       }
       if (!game) continue;
       for (const c of game.cars) if (this.hits(h, c)) this.strike(h, c, game);
+    }
+    for (const g of this.geysers) {
+      const [phase, k] = this.phaseAt(g, time);
+      if (phase !== g.phase) {
+        if (phase !== 'idle' && game) game.events.push({ type: 'hazard', id: 'g' + g.id, kind: 'geyser', phase, x: g.x, z: g.z });
+        g.phase = phase;
+      }
+      g.k = k;
+      if (phase !== 'active' || !game) continue;
+      for (const c of game.cars) {
+        if (!c.alive || c.state === 'falling' || c.locked || (c.air && c.vy > 6)) continue;
+        if (c.y > g.y + 3 || Math.hypot(c.x - g.x, c.z - g.z) > g.r) continue;
+        // jato d'agua fervente: joga o carro para o alto (pouso tolerante como numa rampa)
+        c.vy = Math.max(c.vy || 0, g.vy * (0.9 + 0.2 * (1 - k)));
+        c.y += 0.05;
+        c.air = true;
+        c.rampJump = true;
+        c.w = (c.w || 0) + (c.id % 2 ? 1.2 : -1.2);
+        game.events.push({ type: 'geyserHit', x: c.x, z: c.z, car: c.id });
+      }
     }
     // atualiza redemoinhos de poeira e aplica empurrao suave nos carros no chao
     for (const w of this.winds) {

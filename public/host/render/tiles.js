@@ -2,7 +2,11 @@ import * as THREE from 'three';
 
 // Divide objetos fixos por setor. Cada camera (inclusive a de sombras) descarta
 // setores inteiros. Quem anima ou esconde objetos guarda o novo indice local.
-export function tileInstances(parent, source, size = 160, bind, padding = 0) {
+// Setores de detalhe miudo (plantacoes, milho, flores): na tela dividida cada camera de kart so desenha os proximos
+// (`detail` = alcance em u); de longe a nevoa e o terreno ja escondem. Ver renderViews em scene.js.
+export const DETAIL = new Set();
+
+export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0) {
   const cells = new Map(), a = source.instanceMatrix.array;
   for (let i = 0; i < source.count; i++) {
     const key = Math.floor(a[i * 16 + 12] / size) + ',' + Math.floor(a[i * 16 + 14] / size);
@@ -28,6 +32,7 @@ export function tileInstances(parent, source, size = 160, bind, padding = 0) {
     mesh.computeBoundingBox();
     mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new THREE.Sphere());
     mesh.boundingSphere.radius += padding;
+    if (detail) { mesh.userData.detail = detail; DETAIL.add(mesh); }
     parent.add(mesh);
   }
 }

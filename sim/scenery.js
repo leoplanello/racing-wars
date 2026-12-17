@@ -169,8 +169,11 @@ export function buildScenery(track, seed = 99) {
   // colisores (circulos) + grade para consulta rapida
   const colliders = [];
   // dead: arvore/pedra destruida por um poder (some do cenario); idx = indice no array do render
-  trees.forEach((t, idx) => { t.dead = false; colliders.push({ x: t.x, z: t.z, r: t.r, kind: 'tree', top: (t.y || 0) + 6 * t.sy, idx, ref: t, dead: false }); });
-  rocks.forEach((r, idx) => { r.dead = false; colliders.push({ x: r.x, z: r.z, r: r.r, kind: 'rock', top: (r.y || 0) + 2.2 * r.s, idx, ref: r, dead: false }); });
+  // Geleira: arvores e blocos de gelo/neve tem fisica (tombam e quebram ao toque, tiram um pouco da velocidade) em vez de parede
+  const icy = track.def.theme?.kind === 'snow';
+  const ICY_TREE = { knock: true, soft: 0.22, icy: true }, ICY_ROCK = { knock: true, soft: 0.3, icy: true };
+  trees.forEach((t, idx) => { t.dead = false; const col = { x: t.x, z: t.z, r: t.r, kind: 'tree', top: (t.y || 0) + 6 * t.sy, idx, ref: t, dead: false, beh: icy ? ICY_TREE : undefined }; t.cols = [col]; colliders.push(col); });
+  rocks.forEach((r, idx) => { r.dead = false; const col = { x: r.x, z: r.z, r: r.r, kind: 'rock', top: (r.y || 0) + 2.2 * r.s, idx, ref: r, dead: false, beh: icy ? ICY_ROCK : undefined }; r.cols = [col]; colliders.push(col); });
   houses.forEach((h, idx) => {
     h.frozen = false;
     const c = Math.cos(h.yaw), s = Math.sin(h.yaw);

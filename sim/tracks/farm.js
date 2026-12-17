@@ -1,4 +1,4 @@
-// Farm Jump (compacta e viva): ~5,4 mil u (~2 min/volta), fim de tarde.
+// Farm Jump (compacta e viva): ~5,4 mil u (~2 min/volta), meio-dia de sol forte.
 // Maior parte fora de estrada marcada: atravessa campo de girassóis derrubáveis, pasto largo com galinhas ragdoll,
 // campo de flores silvestres, milharal alto com música de órgão, ponte estreita de tábuas sobre o açude e corredores
 // apertados de feno (1-2 carros). Celeiro e estruturas ficam ao lado do terreiro (sem atravessar o celeiro).
@@ -80,7 +80,7 @@ export default {
     { from: 0.22, to: 0.34, hw: 26 }, // pasto aberto com vacas/porcos + trigo
     { from: 0.401, to: 0.418, hw: 7.5 }, // ponte estreita sobre o acude (1-2 carros)
     { from: 0.45, to: 0.49, hw: 6.5 }, // corredor estreito de fardos de feno (1-2 carros)
-    { from: 0.635, to: 0.685, hw: 24 }, // plantacao de flores enfileiradas + irrigacao
+    { from: 0.635, to: 0.685, hw: 24 }, // plantio de flores enfileiradas em terra molhada
     { from: 0.69, to: 0.84, hw: 24 }, // milharal longo e aberto
     { from: 0.845, to: 0.88, hw: 8.5 }, // estreitamento nos tratores
   ],
@@ -88,13 +88,19 @@ export default {
   objects: [...yard, ...bales],
   scenery: { trees: 380, rocks: 55, houses: 0 },
   living: {
-    sunflowers: [{ from: 0.10, to: 0.19, extra: 7 }], // girassois apontados para o sol
-    pasture: [{ from: 0.21, to: 0.285, cows: 12, pigs: 16 }], // pasto aberto no meio de vacas e porcos
+    sunflowers: [{ from: 0.10, to: 0.19, extra: 16, gap: 2.3 }], // campo bem denso de girassois apontados para o sol
+    // pastos lotados: vacas, porcos e ovelhas no meio do caminho
+    pasture: [
+      { from: 0.205, to: 0.29, cows: 70, pigs: 80, sheep: 80 },
+      { from: 0.49, to: 0.545, cows: 18, pigs: 26, sheep: 36 },
+      { from: 0.555, to: 0.63, cows: 10, pigs: 22, sheep: 18 },
+    ],
     wheat: [{ from: 0.285, to: 0.355, extra: 10 }], // plantacao de trigo dourado sem cercas
-    flowerFarm: [{ from: 0.635, to: 0.685, extra: 6 }], // plantacao de flores enfileiradas + sistema de irrigacao
+    flowerFarm: [{ from: 0.635, to: 0.685, extra: 8, along: 0.55 }], // plantio de flores: fileiras densas em terra molhada
     chickens: [
-      { from: 0.22, to: 0.285, count: 16 },
-      { from: 0.49, to: 0.545, count: 14 },
+      { from: 0.205, to: 0.29, count: 90 },
+      { from: 0.49, to: 0.545, count: 50 },
+      { from: 0.555, to: 0.635, count: 60 },
     ],
     scarecrows: [
       { from: 0.11, to: 0.19, count: 4 },
@@ -115,15 +121,16 @@ export default {
     ],
   },
   farm: {
-    cornfield: { from: 0.69, to: 0.84, width: 58 },
+    cornfield: { from: 0.7, to: 0.81, width: 58 }, // encurtado: cada passagem cabe com folga na faixa (cornfield.mp3, ~84 s), sem repetir
     fields: [],
   },
   theme: {
     kind: 'farm',
-    sky: ['#504598', '#ff9566', '#ffe698'],
-    fog: [0xe8c49c, 260, 1400],
-    hemi: [0xffedd1, 0x6560a1, 1.23],
-    sun: [0xffc585, 2.85, -95, 62, 55],
-    exposure: 1.05,
+    // meio-dia: ceu azul limpo, sol alto e branco, sombras curtas
+    sky: ['#2f79d0', '#79b6ec', '#dcefff'],
+    fog: [0xcfe4f4, 300, 1500],
+    hemi: [0xeaf4ff, 0x6f8f4a, 1.2],
+    sun: [0xfff4e2, 3.1, -28, 135, 22],
+    exposure: 1.0,
   },
 };

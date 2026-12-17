@@ -72,3 +72,37 @@ test('geleira: bots dao a volta inteira sem cair no gelo', () => {
   }
   for (const [id, idx] of best) assert.ok(idx > track.N * 0.95, `bot ${id} parou em ${(idx / track.N).toFixed(2)}`);
 });
+
+test('geleira: geiseres no meio do caminho lancam o carro para o alto sem matar', async () => {
+  const { Game } = await import('../sim/game.js');
+  const iceDef = (await import('../sim/tracks/ice.js')).default;
+  const { buildTrack } = await import('../sim/track.js');
+  const tr = buildTrack(iceDef);
+  const g = new Game([{ id: 0, name: 'A', color: 0, isBot: true }], { track: tr });
+  assert.ok(g.hazards.geysers.length >= 3, 'poucos geiseres');
+  const gz = g.hazards.geysers[0];
+  // no meio do caminho: dentro da largura da pista
+  for (const x of g.hazards.geysers) assert.ok(Math.abs(x.d) < tr.hwAt(tr.pointAt(x.s).idx), 'geiser fora do caminho');
+  const c = g.cars[0];
+  c.alive = true; c.state = 'run'; c.locked = false; c.air = false; c.vy = 0;
+  c.x = gz.x; c.z = gz.z; c.y = gz.y;
+  // primeiro instante ativo do geiser
+  let t = 4;
+  while (g.hazards.phaseAt(gz, t)[0] !== 'active') t += 0.01;
+  g.hazards.update(t, g);
+  assert.ok(c.vy > 15 && c.air && c.rampJump, 'nao lancou');
+  assert.ok(c.alive, 'geiser matou');
+  assert.ok(g.events.some((e) => e.type === 'geyserHit'));
+});
+
+test('geleira: arvores e pedras de gelo tombam ao toque (nao seguram o carro como parede)', async () => {
+  const iceDef = (await import('../sim/tracks/ice.js')).default;
+  const { buildTrack } = await import('../sim/track.js');
+  const { buildScenery } = await import('../sim/scenery.js');
+  const tr = buildTrack(iceDef);
+  const sc = buildScenery(tr);
+  const trees = sc.colliders.filter((c) => c.kind === 'tree');
+  assert.ok(trees.length > 50);
+  assert.ok(trees.every((c) => c.beh?.knock), 'arvore sem fisica');
+  assert.ok(sc.colliders.filter((c) => c.kind === 'rock').every((c) => c.beh?.knock), 'gelo sem fisica');
+});

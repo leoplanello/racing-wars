@@ -206,6 +206,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
 
   for (const r of runs) {
     if (r.cls === 'unmarked') continue; // trecho aberto sem estrada marcada: carros andam direto sobre o terreno
+    if (desert && BRIDGE[r.a] === 1) continue; // ponte bamba: tabuas proprias que balancam (render/desert.js)
     const half = (BRIDGE[r.a] && (r.cls === 'wood' || volcano)) || r.cls === 'steel' ? EDGEf : HWf;
     add(strip(r.a, r.b, (k) => -half(k), half, 0.02, r.cls === 'dirt' || r.cls === 'sand' || r.cls === 'gravel' ? 12.8 : r.cls === 'cobble' ? 12.8 : 6.4, r.cls === 'cobble' || r.cls === 'gravel' ? 12.8 : 6.4), M[r.cls]);
     if ((!BRIDGE[r.a] || (r.cls !== 'wood' && !volcano)) && r.cls !== 'steel') {
@@ -285,7 +286,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     };
     const gd = build((k) => !BRIDGE[k] && !HSK[k] && !UNM?.[k], (k) => 0);
     const gv = build((k) => HSK[k] === 2, (k) => Math.max(0, ELEV[k] - 1.4));
-    const gb = build((k) => BRIDGE[k] === 1 && ELEV[k] < 6, () => -1.3);
+    const gb = build((k) => BRIDGE[k] === 1 && ELEV[k] < 6 && !desert, () => -1.3);
     const gt = build((k) => HSK[k] === 1, () => 0.4);
     if (gd) add(gd, snow || desert || volcano ? M.skirt : city ? new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }) : mountain ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0x8b8e98, roughness: 1, side: THREE.DoubleSide }) : skirtDirt);
     if (gv) add(gv, new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9, side: THREE.DoubleSide }));
@@ -575,7 +576,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       const hi = ELEV[run[Math.floor(run.length / 2)]] > 6;
       for (let j = 0; j < run.length; j += Math.round((hi ? 30 : 18) / ds)) {
         const k = run[j];
-        if (underRoad(k)) continue;
+        if (underRoad(k) || (desert && BRIDGE[k] === 1)) continue; // ponte bamba: sem pilar
         const yaw = Math.atan2(TZs[k], TXs[k]);
         const h = ELEV[k] + 2.4, wd = ELEV[k] > 6 ? 3 : 1.8;
         for (const sg of [-1, 1]) {

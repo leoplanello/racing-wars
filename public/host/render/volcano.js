@@ -260,7 +260,7 @@ export function volcanoTerrain(view, track, { low = false, fast = false } = {}) 
     const jx = 2 + Math.floor(rng() * (nx - 5)), jz = 2 + Math.floor(rng() * (nz - 5)), k = jz * nx + jx, h = H[k];
     if (h < -0.5 || h > pk * 0.85 || T.CORR[k]) continue;
     const x = x0 + (jx + rng() - 0.5) * cell, z = z0 + (jz + rng() - 0.5) * cell;
-    rocks.push([x, h - 0.15, z, 0.7 + rng() * 1.9, rng() * 6.28]);
+    rocks.push([x, track.terrain.heightAt(x, z) - 0.15, z, 0.7 + rng() * 1.9, rng() * 6.28]);
   }
   const im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true }), Math.max(1, rocks.length));
   const tc = new THREE.Color();

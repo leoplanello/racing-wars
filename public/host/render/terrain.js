@@ -200,12 +200,12 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       if (vnoise(x / 120, z / 120) < 0.4 + rng() * 0.12) continue; // so dentro de bosques
       const gx = (hAt(jx + 1, jz) - hAt(jx - 1, jz)) / (2 * cell), gz = (hAt(jx, jz + 1) - hAt(jx, jz - 1)) / (2 * cell);
       if (Math.hypot(gx, gz) > 0.8 || sand(x, z)) continue;
-      (rng() < 0.35 ? listB : listA).push([x, h - 0.3, z, 0.7 + rng() * 0.9, rng() * 6.28]);
+      (rng() < 0.35 ? listB : listA).push([x, track.terrain.heightAt(x, z) - 0.3, z, 0.7 + rng() * 0.9, rng() * 6.28]);
     }
     // floresta densa ao redor da ponte alta (vale e encostas ao longo dela)
     {
       const bs = [];
-      for (let i = 0; i < track.N; i += 6) if (track.BRIDGE[i] && track.ELEV[i] > 6) bs.push(i);
+      for (let i = 0; i < track.N; i += 6) if (track.BRIDGE[i] === 1 && track.ELEV[i] > 6) bs.push(i);
       const extra = low ? 500 : 2600;
       let tried = extra * 40, got = 0;
       while (bs.length && got < extra && tried-- > 0) {
@@ -244,7 +244,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       const gx = (hAt(jx + 1, jz) - hAt(jx - 1, jz)) / (2 * cell), gz = (hAt(jx, jz + 1) - hAt(jx, jz - 1)) / (2 * cell);
       const slope = Math.hypot(gx, gz);
       if (slope < 0.12 && rng() < 0.8) continue; // mais rochas nas encostas
-      rockList.push([x, h - 0.1, z, 0.6 + rng() * 1.8, rng() * 6.28]);
+      rockList.push([x, track.terrain.heightAt(x, z) - 0.1, z, 0.6 + rng() * 1.8, rng() * 6.28]);
     }
     const rg = new THREE.DodecahedronGeometry(1.5, 0).scale(1.3, 0.8, 1);
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b8e97, roughness: 1, flatShading: true });
@@ -261,7 +261,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       if (h < 0.2 || h > 22 || CORR[k]) continue;
       const x = x0 + (jx + rng() - 0.5) * cell, z = z0 + (jz + rng() - 0.5) * cell;
       if (sand(x, z) || vnoise(x / 60 + 3, z / 60) < 0.38) continue;
-      tl.push([x, h, z, 0.7 + rng() * 0.9, rng() * 6.28]);
+      tl.push([x, track.terrain.heightAt(x, z), z, 0.7 + rng() * 0.9, rng() * 6.28]);
     }
     const tufts = inst(cross, tl, tm);
     const tint = new THREE.Color();

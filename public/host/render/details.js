@@ -447,7 +447,7 @@ export function buildDetails(track, { low = false } = {}) {
     // cachoeiras nas encostas do desfiladeiro e nevoa sobre a agua
     {
       let ib = -1;
-      for (let i = 0; i < N; i++) if (BRIDGE[i] && ELEV[i] > 6 && (ib < 0 || ELEV[i] > ELEV[ib])) ib = i;
+      for (let i = 0; i < N; i++) if (BRIDGE[i] === 1 && ELEV[i] > 6 && (ib < 0 || ELEV[i] > ELEV[ib])) ib = i;
       if (ib >= 0) {
         const streak = TX.streakTexture();
         const wfMat = new THREE.MeshBasicMaterial({ map: streak, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -623,7 +623,7 @@ export function buildDetails(track, { low = false } = {}) {
       const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), sunDir);
       const spots = [];
       let ib = -1;
-      for (let i = 0; i < N; i++) if (BRIDGE[i] && ELEV[i] > 6 && (ib < 0 || ELEV[i] > ELEV[ib])) ib = i;
+      for (let i = 0; i < N; i++) if (BRIDGE[i] === 1 && ELEV[i] > 6 && (ib < 0 || ELEV[i] > ELEV[ib])) ib = i;
       if (ib >= 0) for (let n = 0; n < 4; n++) spots.push([X[ib] + (rng() - 0.5) * 120, Z[ib] + (rng() - 0.5) * 120]);
       for (let n = 0; n < 3; n++) { const i = Math.floor(rng() * N); spots.push([X[i] + (rng() - 0.5) * 200, Z[i] + (rng() - 0.5) * 200]); }
       for (const [x, z] of spots.slice(0, low ? 3 : 7)) {

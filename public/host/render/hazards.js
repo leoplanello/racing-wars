@@ -28,7 +28,7 @@ export function buildHazardsView(track, parent) {
     const [d0, d1] = h.d || [-track.halfWidth, track.halfWidth];
     // faixa de aviso: tiras transversais que pulsam
     const warnGeo = ribbon(pts, () => [d0, d1], (x, z) => Math.max(gy(x, z), track.elevAt(s0)), 0.25);
-    const warnMat = new THREE.MeshBasicMaterial({ color: h.kind === 'wave' ? 0x5fd0ff : 0xff5a1f, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const warnMat = new THREE.MeshBasicMaterial({ color: h.kind === 'wave' ? 0x5fd0ff : h.kind === 'herd' ? 0xffb347 : h.kind === 'avalanche' ? 0xe8f6ff : 0xff5a1f, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     const warn = new THREE.Mesh(warnGeo, warnMat);
     warn.renderOrder = 2;
     group.add(warn);
@@ -36,6 +36,7 @@ export function buildHazardsView(track, parent) {
     if (h.kind === 'wave') Object.assign(v, waveMeshes(group, n));
     if (h.kind === 'rock') Object.assign(v, rockMeshes(group, h.stones ?? 4));
     if (h.kind === 'lava') Object.assign(v, lavaMeshes(group, h, v, gy, n));
+    if (h.kind === 'herd' || h.kind === 'avalanche') Object.assign(v, herdMeshes(group, h));
     return v;
   });
   const windViews = winds.map(() => windMeshes(group));
@@ -52,6 +53,7 @@ export function buildHazardsView(track, parent) {
       if (v.wave) waveUpdate(v, h, (x, z) => Math.max(gy(x, z), -1.2), t);
       if (v.stones) rockUpdate(v, h, t);
       if (v.lava) lavaUpdate(v, h, gy, t);
+      if (v.herd) herdUpdate(v, h, track, gy, t);
     }
     const ws = game?.hazards?.winds;
     if (ws) for (let i = 0; i < windViews.length; i++) {
@@ -59,7 +61,7 @@ export function buildHazardsView(track, parent) {
       if (!w || !vw) continue;
       vw.funnel.position.set(w.x, w.y, w.z);
       vw.funnel.rotation.y = t * 7.5 + i;
-      vw.funnel.scale.setScalar(w.r / 9);
+      vw.funnel.scale.set(w.r / 9, w.lift ? 1.7 : w.r / 9, w.r / 9); // tornado que levanta: funil mais alto
     }
     const gs = game?.hazards?.geysers;
     if (gs) for (let i = 0; i < geyserViews.length; i++) if (gs[i]) geyserUpdate(geyserViews[i], gs[i], t);
@@ -122,6 +124,82 @@ function rockUpdate(v, h, t) {
     }
   }
   v.stones.instanceMatrix.needsUpdate = true;
+}
+
+// ---- manada de cavalos selvagens / avalanche (sim: faixa [lo, hi] atravessando a pista)
+const HERD_N = 16;
+function herdMeshes(group, def) {
+  const snow = def.kind === 'avalanche';
+  let geo;
+  if (snow) geo = new THREE.DodecahedronGeometry(1.6, 0);
+  else {
+    const parts = [
+      new THREE.BoxGeometry(2.0, 0.85, 0.72).translate(0, 1.25, 0),
+      new THREE.BoxGeometry(0.45, 0.95, 0.42).rotateZ(-0.45).translate(1.05, 1.75, 0),
+      new THREE.BoxGeometry(0.7, 0.38, 0.36).rotateZ(0.2).translate(1.38, 2.1, 0),
+      new THREE.BoxGeometry(0.14, 0.8, 0.3).translate(-1.02, 1.3, 0),
+      ...[[-0.7, 0.24], [-0.7, -0.24], [0.7, 0.24], [0.7, -0.24]].map(([x, z]) => new THREE.BoxGeometry(0.16, 0.9, 0.16).translate(x, 0.45, z)),
+    ];
+    geo = mergeGeo(parts);
+  }
+  const mat = snow ? new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.9, flatShading: true }) : new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  const herd = new THREE.InstancedMesh(geo, mat, HERD_N);
+  herd.castShadow = true; herd.frustumCulled = false;
+  const col = new THREE.Color();
+  const pal = [0x7c4322, 0x3b2316, 0xc49556, 0x5c3018, 0x9b572d, 0xe8e2d8, 0x2a2a2a, 0xa8763e];
+  if (!snow) for (let i = 0; i < HERD_N; i++) herd.setColorAt(i, col.setHex(pal[i % pal.length]));
+  const dust = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshBasicMaterial({ color: snow ? 0xffffff : 0xd9b48a, transparent: true, opacity: 0.35, depthWrite: false }), 10);
+  dust.frustumCulled = false;
+  for (let i = 0; i < HERD_N; i++) herd.setMatrixAt(i, ZERO);
+  for (let i = 0; i < 10; i++) dust.setMatrixAt(i, ZERO);
+  group.add(herd, dust);
+  const rnd = Array.from({ length: HERD_N }, (_, i) => [((i * 0.6180339) % 1), ((i * 0.7548776) % 1), 0.85 + ((i * 0.5698) % 1) * 0.4]);
+  return { herd, dust, rnd, snow };
+}
+function mergeGeo(list) {
+  let n = 0;
+  for (const g of list) n += (g.index ? g.toNonIndexed() : g).getAttribute('position').count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  let o = 0;
+  for (let g of list) {
+    g = g.index ? g.toNonIndexed() : g;
+    pos.set(g.getAttribute('position').array, o * 3); nor.set(g.getAttribute('normal').array, o * 3);
+    o += g.getAttribute('position').count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return out;
+}
+function herdUpdate(v, h, track, gy, t) {
+  const sg = Math.sign(v.d1 - v.d0) || 1;
+  const L = v.pts.length;
+  if (h.phase === 'idle') {
+    for (let i = 0; i < HERD_N; i++) v.herd.setMatrixAt(i, ZERO);
+    for (let i = 0; i < 10; i++) v.dust.setMatrixAt(i, ZERO);
+  } else {
+    // aviso: poeira (ou neve) levantando do lado de onde vem; ativo: a manada cruza a faixa
+    const front = h.phase === 'active' ? h.d0 + (h.d1 - h.d0) * Math.min(1, h.k) : h.d0 - sg * (14 - h.k * 10);
+    for (let i = 0; i < HERD_N; i++) {
+      const [a, b, sc] = v.rnd[i];
+      const pt = v.pts[Math.min(L - 1, Math.floor(a * L))];
+      const lat = front - sg * b * (v.snow ? 6 : 12);
+      const x = pt.x + pt.nx * lat, z = pt.z + pt.nz * lat;
+      const y = Math.max(gy(x, z), pt.y) + (v.snow ? 0.8 : Math.abs(Math.sin(t * 12 + i * 1.7)) * 0.45);
+      if (v.snow) E.set(t * 3 + i, i, t * 2); else E.set(0, Math.atan2(-(pt.nz * sg), pt.nx * sg), Math.sin(t * 12 + i) * 0.1);
+      Q.setFromEuler(E);
+      v.herd.setMatrixAt(i, h.phase === 'warn' && !v.snow ? ZERO : M4.compose(P.set(x, y, z), Q, SC.setScalar(sc * (v.snow ? 1.3 : 1.2))));
+    }
+    for (let i = 0; i < 10; i++) {
+      const pt = v.pts[Math.min(L - 1, Math.floor((i / 10 + 0.05) * L))];
+      const lat = front - sg * 4;
+      const x = pt.x + pt.nx * lat, z = pt.z + pt.nz * lat;
+      const s = 3 + Math.sin(t * 5 + i) * 0.8 + (h.phase === 'active' ? 2 : 0);
+      v.dust.setMatrixAt(i, M4.compose(P.set(x, Math.max(gy(x, z), pt.y) + s * 0.5, z), Q.identity(), SC.set(s, s * 0.7, s)));
+    }
+  }
+  v.herd.instanceMatrix.needsUpdate = true;
+  v.dust.instanceMatrix.needsUpdate = true;
 }
 
 function windMeshes(group) {

@@ -206,6 +206,67 @@ function models() {
     part(box(0.26, 0.36, 0.26), 0xffcf6a, 0.55, 1.7),
     part(box(0.3, 0.06, 0.3), 0x2b2e36, 0.55, 1.91),
   ]);
+  // ---- cidade de beira de estrada (Death Mountain, estilo Rota 66). +z = frente para a rua
+  m.gasstation = merge([
+    part(box(13, 0.3, 11), 0x8a8478, 0, 0.15),                          // patio de concreto
+    part(box(7.5, 4.6, 6), 0xf1e6cf, -2.5, 2.3, -2.4),                  // loja
+    part(box(7.7, 0.7, 6.2), 0xd8392b, -2.5, 4.9, -2.4),               // faixa vermelha
+    part(box(2.8, 2.2, 0.1), 0x9bd8ff, -3.6, 1.8, 0.62),               // vitrine
+    part(box(1.1, 2.3, 0.1), 0x5c4a3a, -0.8, 1.15, 0.62),              // porta
+    part(box(13, 0.55, 6), 0xf3f3f6, 0, 5.6, 2.4),                     // cobertura das bombas
+    part(box(13.1, 0.3, 6.1), 0xd8392b, 0, 5.25, 2.4),
+    ...[-4.6, 4.6].map((x) => part(box(0.5, 5.2, 0.5), 0xd9d4c8, x, 2.6, 2.4)),
+    part(cyl(0.12, 0.12, 9), 0x6b6f78, 6.1, 4.5, -3.8),               // mastro da placa redonda
+    part(cyl(1.6, 1.6, 0.3, 16).rotateX(Math.PI / 2), 0xf3f3f6, 6.1, 9.4, -3.8),
+    part(cyl(1.3, 1.3, 0.34, 16).rotateX(Math.PI / 2), 0xd8392b, 6.1, 9.4, -3.8),
+  ]);
+  m.gasstationNeon = merge([part(box(7.3, 0.25, 0.08), 0xff4a2a, -2.5, 4.9, 0.66), part(box(12.6, 0.12, 0.08), 0x6ff0ff, 0, 5.05, 5.46)]);
+  m.motel = merge([
+    part(box(20, 0.3, 7), 0x8a8478, 0, 0.15),
+    part(box(19, 3.6, 5.2), 0xe9b6a2, 0, 1.95, -0.6),                   // bloco de quartos
+    part(box(19.6, 0.4, 6.4), 0x5f7f86, 0, 3.95, 0),                    // telhado com beiral
+    ...[-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((x) => part(box(1.0, 2.1, 0.1), [0x2e8b8b, 0xd8392b, 0xf2c14e][Math.abs(x * 2) % 3 | 0], x, 1.25, 2.03)),
+    ...[-6, -3, 0, 3, 6].map((x) => part(box(1.3, 1.0, 0.1), 0x9bd8ff, x, 2.0, 2.03)),
+    ...[-9.2, -3, 3, 9.2].map((x) => part(box(0.2, 3.6, 0.2), 0xe8e2d0, x, 1.95, 2.9)),
+    part(box(0.4, 8, 0.4), 0x6b6f78, -10.5, 4, 2.6),                     // poste da placa
+    part(box(4.6, 2.2, 0.4), 0x2b3a5c, -10.5, 8.2, 2.6),
+  ]);
+  m.motelNeon = merge([part(box(4.0, 0.3, 0.1), 0xff4fa8, -10.5, 8.7, 2.85), part(box(3.2, 0.3, 0.1), 0x6ff0ff, -10.5, 7.9, 2.85), part(box(0.3, 1.4, 0.1), 0xffe14a, -8.2, 8.2, 2.85)]);
+  m.diner = merge([
+    part(box(12, 0.3, 8), 0x8a8478, 0, 0.15),
+    part(cyl(3.0, 3.0, 11, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(Math.PI / 2), 0xc9d1d9, 0, 0.3, 0), // vagao cromado
+    part(box(11, 0.9, 6.1), 0xd8392b, 0, 1.0, 0),
+    part(box(10, 1.1, 0.1), 0x9bd8ff, 0, 2.2, 3.0),
+    part(box(1.2, 2.3, 0.2), 0xd8392b, 4.6, 1.3, 3.0),
+    part(box(4.8, 1.4, 0.3), 0xf3f3f6, 0, 4.0, 1.2),                    // letreiro no teto
+  ]);
+  m.dinerNeon = merge([part(box(4.4, 0.35, 0.1), 0xff4a2a, 0, 4.2, 1.4), part(box(4.4, 0.2, 0.1), 0x6ff0ff, 0, 3.7, 1.4), part(box(10.6, 0.12, 0.1), 0xff4fa8, 0, 2.85, 3.08)]);
+  m.garage = merge([
+    part(box(12, 0.3, 9), 0x6f6a62, 0, 0.15),
+    part(box(11, 6, 7.5), 0xb88c5c, 0, 3, -0.5),
+    part(box(11.2, 1.4, 7.7), 0x8a5c34, 0, 6.6, -0.5),                  // fachada falsa
+    part(box(4.2, 4.0, 0.12), 0x7c8790, -2.5, 2.1, 3.28),               // porta de enrolar
+    ...[0, 1, 2, 3, 4, 5].map((k) => part(box(4.2, 0.08, 0.06), 0x5b646c, -2.5, 0.5 + k * 0.65, 3.36)),
+    part(box(1.0, 2.2, 0.12), 0x4a3628, 3.4, 1.1, 3.28),
+    part(box(5.4, 1.0, 0.2), 0xf3ddb1, 0, 6.6, 3.3),
+  ]);
+  m.oldcar = merge([
+    part(box(4.6, 0.8, 1.9), 0xffffff, 0, 0.75),                         // carroceria (cor por instancia)
+    part(box(2.4, 0.8, 1.7), 0xffffff, -0.3, 1.5),
+    part(box(2.2, 0.62, 1.74), 0x9bd8ff, -0.3, 1.52),                   // vidros
+    part(box(4.7, 0.18, 2.0), 0xd9dde2, 0, 0.42),                        // para-choques cromados
+    ...[[-1.5, 0.92], [1.5, 0.92], [-1.5, -0.92], [1.5, -0.92]].map(([x, z]) => part(cyl(0.42, 0.42, 0.3, 12).rotateX(Math.PI / 2), 0x1b1c20, x, 0.42, z)),
+    part(box(0.6, 0.1, 1.6), 0xf0e6a0, 2.25, 0.85),
+  ]);
+  m.neonsign = merge([
+    part(box(0.5, 8.5, 0.5), 0x6b6f78, 0, 4.25),
+    part(box(1.0, 3.4, 4.6), 0x2b3a5c, 0, 8.8, 0),
+    part(new THREE.ConeGeometry(0.8, 1.6, 4).rotateZ(-Math.PI / 2), 0x2b3a5c, 0, 7.0, 2.6),
+  ]);
+  m.neonsignNeon = merge([
+    part(box(1.1, 0.3, 4.0), 0xff4a2a, 0, 9.9, 0), part(box(1.1, 0.3, 4.0), 0xffe14a, 0, 8.8, 0), part(box(1.1, 0.3, 4.0), 0x6ff0ff, 0, 7.7, 0),
+    part(box(1.05, 0.25, 1.6).rotateY(0), 0xff4fa8, 0, 7.0, 2.6),
+  ]);
   // ---- deserto (Death Mountain)
   m.saloon = merge([
     part(box(9.6, 0.5, 7.6), 0x7c522e, 0, 0.25),
@@ -317,12 +378,25 @@ export class PropsView {
       });
     };
     for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep'],
+      ['gasstation', 'gasstation'], ['motel', 'motel'], ['diner', 'diner'], ['garage', 'garage'], ['neonsign', 'neonsign'],
       ['woodfence', 'woodfence'], ['mailbox', 'mailbox'], ['woodsign', 'woodsign'], ['tires', 'tires'], ['smallcrate', 'smallcrate'], ['snowman', 'snowman'], ['smallcactus', 'smallcactus'], ['lantern', 'lantern']]) place(type, key, std);
+    // neon da cidade (sem sombreamento, pisca de leve)
+    {
+      const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+      this.neonMat = neonMat;
+      for (const type of ['gasstation', 'motel', 'diner', 'neonsign']) {
+        const items = by[type] || [];
+        if (!items.length) continue;
+        const im = new THREE.InstancedMesh(G[type + 'Neon'], neonMat, items.length);
+        items.forEach((p, i) => im.setMatrixAt(i, matrix(p.x, p.y, p.z, p.yaw)));
+        this.group.add(im);
+      }
+    }
     // gelo translucido
     place('iceblock', 'iceblock', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.82, flatShading: true }));
     // orla: conteineres, barris e guarda-sois com cor por instancia (conteiner com 2 de altura quando `h` = 2)
     const tinted = { hut: [0x6ec6c9, 0xf2a7a0, 0xf7d774, 0x9fd8a4, 0xa9c4f5, 0xf5f1e6], container: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0x8e44ad, 0xd4ac0d], barrel: [0x2f6fb0, 0xc0392b, 0x2e8b57], umbrella: [0xf25c54, 0xffd23a, 0x3fa7d6, 0xffffff, 0x59cd90],
-      trashcan: [0x2e8b57, 0x5a6270, 0x1f6fb2], beachchair: [0xf25c54, 0x3fa7d6, 0xffd23a, 0x59cd90], pot: [0xffffff, 0xf1d8c4, 0xe9c2a6] };
+      trashcan: [0x2e8b57, 0x5a6270, 0x1f6fb2], oldcar: [0x4fb3c8, 0xd8392b, 0xf2c14e, 0x8fbf7a, 0xf1e6cf], beachchair: [0xf25c54, 0x3fa7d6, 0xffd23a, 0x59cd90], pot: [0xffffff, 0xf1d8c4, 0xe9c2a6] };
     for (const type of Object.keys(tinted)) {
       place(type, type, std);
       const im = this.meshes[type];
@@ -470,6 +544,7 @@ export class PropsView {
 
   /** Ciclo dos semaforos (verde, amarelo, vermelho). */
   update(t) {
+    if (this.neonMat) this.neonMat.color.setScalar(Math.sin(t * 23) > 0.97 ? 0.55 : 0.92 + 0.08 * Math.sin(t * 5)); // neon tremulando
     if (!this.lamps) return;
     const step = Math.floor(t * 2);
     if (step === this.lastLight) return;

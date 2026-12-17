@@ -323,6 +323,12 @@ export class GameAudio {
         this.tone(900 + Math.random() * 500, 500, 0.05, 'triangle', 0.08);
         break;
       }
+      case 'gunshot': this.noise(t, 0.09, 5000, 900, 0.32 * (arg || 1)); this.tone(220, 60, 0.12, 'square', 0.12 * (arg || 1)); this.noise(t + 0.1, 0.5, 1400, 300, 0.08, 'bandpass'); break; // estampido + eco
+      case 'twister': this.noise(t, 1.4, 300, 2600, 0.35, 'bandpass'); this.noise(t + 0.3, 1.0, 2600, 500, 0.2, 'bandpass'); break;
+      case 'herdWarn': for (let k = 0; k < 8; k++) this.noise(t + k * 0.16, 0.06, 500, 150, 0.22 + k * 0.02); break; // galope chegando
+      case 'herd': for (let k = 0; k < 14; k++) this.noise(t + k * 0.11, 0.07, 600, 160, 0.38); this.tone(330, 260, 0.5, 'sawtooth', 0.05, 0.2); break; // tropel + relincho
+      case 'avalancheWarn': this.noise(t, 1.6, 120, 60, 0.5); this.tone(50, 40, 1.4, 'sine', 0.35); break;
+      case 'avalanche': this.noise(t, 2.2, 1600, 120, 0.7); this.tone(60, 30, 1.2, 'sine', 0.5); break;
       case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;
     }

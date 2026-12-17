@@ -73,22 +73,22 @@ const peaks = [
 
 // cidade Rota 66 (largada), mina e destrocos (fora da faixa da pista; `ground` = assenta no relevo)
 const objs = [
-  // cidade: rua principal 0.955..0.035 (hw 22 -> borda ~25 u). d < 0 = lado norte, d > 0 = lado sul
-  { type: 'gasstation', at: [0.008, -34], ground: true },
-  { type: 'pump', at: [0.006, -24.5] },
-  { type: 'pump', at: [0.011, -24.5] },
-  { type: 'motel', at: [0.022, 37], ground: true },
-  { type: 'diner', at: [0.982, 33], ground: true },
-  { type: 'garage', at: [0.972, -34], ground: true },
-  { type: 'saloon', at: [0.029, -33], ground: true },
-  { type: 'watertower', at: [0.962, 34], ground: true },
-  { type: 'windpump', at: [0.044, -32], ground: true },
-  { type: 'oldcar', at: [0.003, 26.5], yaw: 0.3, ground: true },
-  { type: 'oldcar', at: [0.016, -27], yaw: -0.2, ground: true },
-  { type: 'oldcar', at: [0.978, -27], yaw: 2.8, ground: true },
-  { type: 'oldcar', at: [0.989, 26.5], yaw: 0.1, ground: true },
-  { type: 'neonsign', at: [0.014, 27], ground: true },
-  { type: 'neonsign', at: [0.966, -27], ground: true },
+  // cidade: rua principal 0.955..0.035 (hw 14 -> borda ~17 u). d < 0 = lado norte, d > 0 = lado sul
+  { type: 'gasstation', at: [0.008, -26], ground: true },
+  { type: 'pump', at: [0.006, -19.2] },
+  { type: 'pump', at: [0.011, -19.2] },
+  { type: 'motel', at: [0.022, 24], ground: true },
+  { type: 'diner', at: [0.982, 24], ground: true },
+  { type: 'garage', at: [0.972, -24], ground: true },
+  { type: 'saloon', at: [0.029, -24], ground: true },
+  { type: 'watertower', at: [0.962, 26], ground: true },
+  { type: 'windpump', at: [0.044, -26], ground: true },
+  { type: 'oldcar', at: [0.003, 19.5], yaw: 0.3, ground: true },
+  { type: 'oldcar', at: [0.016, -19.5], yaw: -0.2, ground: true },
+  { type: 'oldcar', at: [0.978, -19.5], yaw: 2.8, ground: true },
+  { type: 'oldcar', at: [0.989, 19.5], yaw: 0.1, ground: true },
+  { type: 'neonsign', at: [0.014, 19], ground: true },
+  { type: 'neonsign', at: [0.966, -19], ground: true },
   { type: 'skull', at: [0.06, -24] },
   { type: 'skull', at: [0.89, 22] },
   // mina abandonada e dinamites em cadeia (patio 0.555..0.60, hw 10.5)
@@ -129,16 +129,17 @@ export default {
   scenery: { trees: 0, rocks: 140, houses: 0 },
   objects: objs,
   widths: [
-    { from: 0.955, to: 0.035, hw: 22, blend: 40 }, // rua larga da cidade
+    { from: 0.955, to: 0.035, hw: 14, blend: 40 }, // rua principal asfaltada da cidade
     { from: 0.045, to: 0.105, hw: 20, blend: 45 }, // deserto aberto
     { from: 0.126, to: 0.144, hw: 9.5, blend: 30 }, // viaduto
     { from: 0.396, to: 0.431, hw: 3.6, blend: 26 }, // ponte bamba: cabem 2 carros lado a lado
     { from: 0.463, to: 0.518, hw: 7.2, blend: 30 }, // canion alto
     { from: 0.523, to: 0.552, hw: 8.5, blend: 25 }, // tunel
     { from: 0.69, to: 0.73, hw: 16, blend: 40 }, // reta da manada
-    { from: 0.765, to: 0.905, hw: 20, blend: 50 }, // planicie dos cowboys
+    { from: 0.765, to: 0.905, hw: 22, blend: 50 }, // planicie dos cowboys
   ],
   surfaces: [
+    { from: 0.955, to: 0.035, type: SURF.ASPHALT }, // Rota 66: asfalto com faixa amarela na cidade
     { from: 0.040, to: 0.110, type: SURF.SAND },   // areia no deserto aberto (com manchas de areia fofa)
     { from: 0.160, to: 0.345, type: SURF.GRAVEL }, // cascalho na serra
     { from: 0.455, to: 0.52, type: SURF.SAND },    // areia vermelha no canion

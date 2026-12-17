@@ -107,6 +107,14 @@ export const desertSandTexture = memo(() => {
   }));
 });
 
+const plankTexture = memo(() => {
+  const [c, g] = canvas(128, 64);
+  g.fillStyle = '#8a5a34'; g.fillRect(0, 0, 128, 64);
+  for (let y = 0; y < 64; y += 2) { g.fillStyle = `rgba(${60 + (y * 7) % 40},${36 + (y * 5) % 20},18,0.35)`; g.fillRect(0, y, 128, 1); }
+  g.fillStyle = 'rgba(40,24,12,0.8)'; for (const x of [10, 118]) { g.beginPath(); g.arc(x, 32, 3, 0, 6.3); g.fill(); }
+  return toTex(c);
+});
+
 export const desertRockTexture = memo(() => {
   const S = 512;
   return toTex(seamless(S, 349, (g, rng) => {
@@ -216,7 +224,7 @@ export function desertTerrain(view, track, { low = false, fast = false } = {}) {
     const jx = 2 + Math.floor(rng() * (nx - 5)), jz = 2 + Math.floor(rng() * (nz - 5)), k = jz * nx + jx, h = H[k];
     if (h < -1 || h > pk * 0.85 || T.CORR[k]) continue;
     const x = x0 + (jx + rng() - 0.5) * cell, z = z0 + (jz + rng() - 0.5) * cell;
-    rockSpots.push([x, h - 0.15, z, 0.7 + rng() * 1.9, rng() * 6.28]);
+    rockSpots.push([x, T.heightAt(x, z) - 0.15, z, 0.7 + rng() * 1.9, rng() * 6.28]); // altura no ponto exato (nao no centro da celula)
   }
   guard = (low ? 320 : 950) * 24;
   const maxScrub = low ? 320 : 950;
@@ -225,7 +233,7 @@ export function desertTerrain(view, track, { low = false, fast = false } = {}) {
     if (h < 0 || h > 26 || T.CORR[k]) continue;
     const x = x0 + (jx + rng() - 0.5) * cell, z = z0 + (jz + rng() - 0.5) * cell;
     if (vnoise(x / 75, z / 75) < 0.36) continue;
-    scrubSpots.push([x, h, z, 0.65 + rng() * 0.9, rng() * 6.28]);
+    scrubSpots.push([x, T.heightAt(x, z) - 0.1, z, 0.65 + rng() * 0.9, rng() * 6.28]);
   }
   const inst = (geo, list, mat, tintFn) => {
     const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
@@ -322,52 +330,111 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
   const { N, X, Z, TX, TZ, NX, NZ, ELEV, BRIDGE, HW, ds } = track;
   const edgeAt = (k) => HW[k] + track.verge;
 
-  // ---- 1. Ponte de corda sem guarda-corpo: pilares de madeira nas cabeceiras e cordas pendentes abaixo do tabuleiro
-  {
-    const wood = new THREE.MeshStandardMaterial({ color: 0x6e4726, roughness: 0.95 });
-    const rope = new THREE.MeshStandardMaterial({ color: 0xb98d56, roughness: 1 });
-    const pylons = [], cables = [], ties = [];
-    for (const b of track.def.bridges || []) {
-      const a0 = ((Math.floor(b.from * N) % N) + N) % N;
-      const b0 = ((Math.floor(b.to * N) % N) + N) % N;
-      for (const k of [a0, b0]) {
-        const yaw = Math.atan2(TZ[k], TX[k]);
-        for (const sg of [-1, 1]) {
-          const o = (edgeAt(k) + 0.55) * sg;
-          pylons.push(M4.compose(P.set(X[k] + NX[k] * o, ELEV[k] + 2.2, Z[k] + NZ[k] * o), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(0.75, 5.2, 0.75)).clone());
-        }
-      }
-      const step = Math.max(2, Math.round(7 / ds));
-      let lenIdx = Math.floor(b.from * N), endIdx = Math.ceil(b.to * N);
-      if (b.to < b.from) endIdx += N;
-      const spanN = Math.max(1, endIdx - lenIdx);
-      for (let i = lenIdx; i < endIdx; i += step) {
-        const k0 = ((i % N) + N) % N, k1 = (((Math.min(i + step, endIdx)) % N) + N) % N;
-        const tMid = ((i - lenIdx) + step * 0.5) / spanN;
-        const sag = Math.sin(tMid * Math.PI) * 3.8; // corda suspensa sob a ponte
-        const topSag = Math.pow(Math.abs(tMid - 0.5) * 2, 1.4) * 3.4; // cabo superior preso nos porticos das cabeceiras
-        for (const sg of [-1, 1]) {
-          const o0 = (edgeAt(k0) + 0.5) * sg, o1 = (edgeAt(k1) + 0.5) * sg;
-          const x0 = X[k0] + NX[k0] * o0, z0 = Z[k0] + NZ[k0] * o0;
-          const x1 = X[k1] + NX[k1] * o1, z1 = Z[k1] + NZ[k1] * o1;
-          const l = Math.hypot(x1 - x0, z1 - z0) || 1, yaw = Math.atan2(z1 - z0, x1 - x0);
-          const yM = (ELEV[k0] + ELEV[k1]) * 0.5;
-          cables.push(M4.compose(P.set((x0 + x1) / 2, yM - 0.55 - sag, (z0 + z1) / 2), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(l + 0.2, 0.22, 0.22)).clone());
-          cables.push(M4.compose(P.set((x0 + x1) / 2, yM + 0.65 + topSag, (z0 + z1) / 2), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(l + 0.2, 0.2, 0.2)).clone());
-          ties.push(M4.compose(P.set(x0, ELEV[k0] - (sag + 0.55) * 0.5, z0), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(0.2, Math.max(0.4, sag + 0.55), 0.2)).clone());
-        }
+  // ---- 1. Ponte bamba de tabuas (BRIDGE 1): tabuas soltas, cordas de corrimao e cabeceiras de pedra apoiadas no chao.
+  // O tabuleiro inteiro inclina com `hzLive.bridge.a` (sim/hazards.js); as tabuas sob os carros afundam um pouco.
+  for (const b of track.def.bridges || []) {
+    if (b.overpass) continue;
+    const a0 = ((Math.floor(b.from * N) % N) + N) % N;
+    let n = Math.ceil(b.to * N) - Math.floor(b.from * N);
+    if (n < 0) n += N;
+    const b0 = (a0 + n) % N;
+    const mid = (a0 + (n >> 1)) % N;
+    const cx = X[mid], cz = Z[mid], cy = ELEV[mid];
+    const yaw = Math.atan2(TZ[mid], TX[mid]);
+    const pivot = new THREE.Group();
+    pivot.position.set(cx, cy, cz);
+    pivot.rotation.order = 'YXZ';
+    pivot.rotation.y = -yaw;
+    group.add(pivot);
+    // coordenadas locais do pivo: x ao longo da ponte, z para a lateral
+    const loc = (k, d, y) => {
+      const dx = X[k] + NX[k] * d - cx, dz = Z[k] + NZ[k] * d - cz;
+      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      return [dx * c + dz * sn, y - cy, -dx * sn + dz * c];
+    };
+    const planks = [], ropes = [], posts = [];
+    const step = Math.max(1, Math.round(1.25 / ds));
+    for (let i = 0; i <= n; i += step) {
+      const k = (a0 + i) % N, w = (HW[k] + 0.9) * 2;
+      const [lx, ly, lz] = loc(k, 0, ELEV[k]);
+      const jig = ((k * 7919) % 13) / 13 - 0.5; // tabuas desalinhadas
+      planks.push({ m: [lx, ly - 0.12, lz, jig * 0.08, w * (0.94 + 0.06 * jig)], k });
+    }
+    const postStep = Math.max(2, Math.round(10 / ds));
+    for (let i = 0; i <= n; i += postStep) {
+      const k = (a0 + i) % N;
+      for (const sg of [-1, 1]) {
+        const [lx, ly, lz] = loc(k, sg * (HW[k] + 0.9), ELEV[k]);
+        posts.push(M4.compose(P.set(lx, ly + 0.7, lz), Q.identity(), SC.set(0.28, 1.6, 0.28)).clone());
       }
     }
-    const mkIm = (list, geo, mat) => {
-      if (!list.length) return;
-      const im = new THREE.InstancedMesh(geo, mat, list.length);
+    // cordas de corrimao (catenaria entre os postes) e cordas inferiores
+    const rstep = Math.max(2, Math.round(4 / ds));
+    for (let i = 0; i < n; i += rstep) {
+      const k0 = (a0 + i) % N, k1 = (a0 + Math.min(n, i + rstep)) % N;
+      const tm = (i + rstep / 2) / n, sag = Math.sin(tm * Math.PI) * 1.2;
+      for (const sg of [-1, 1]) {
+        const p0 = loc(k0, sg * (HW[k0] + 0.9), ELEV[k0]), p1 = loc(k1, sg * (HW[k1] + 0.9), ELEV[k1]);
+        const l = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) + 0.1;
+        ropes.push(M4.compose(P.set((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 1.4 - sag * 0.25, (p0[2] + p1[2]) / 2), Q.identity(), SC.set(l, 0.12, 0.12)).clone());
+        ropes.push(M4.compose(P.set((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 - 0.5 - sag, (p0[2] + p1[2]) / 2), Q.identity(), SC.set(l, 0.16, 0.16)).clone());
+      }
+    }
+    const wood = new THREE.MeshStandardMaterial({ map: plankTexture(), color: 0xc9a27a, roughness: 0.95 });
+    const rope = new THREE.MeshStandardMaterial({ color: 0xc8a06a, roughness: 1 });
+    const postM = new THREE.MeshStandardMaterial({ color: 0x5c3a1f, roughness: 0.95 });
+    const plankIm = new THREE.InstancedMesh(box(1.05, 0.22, 1), wood, planks.length);
+    plankIm.castShadow = !low; plankIm.receiveShadow = true; plankIm.frustumCulled = false;
+    pivot.add(plankIm);
+    const setPlanks = (cars, t) => {
+      planks.forEach((pl, i) => {
+        const [x, y, z, rot, w] = pl.m;
+        let dip = 0;
+        if (cars) for (const c of cars) {
+          if (!c.alive || !c.near) continue;
+          const dk = Math.abs(c.near.idx - pl.k);
+          if (dk < 4) dip = Math.max(dip, (1 - dk / 4) * 0.18);
+        }
+        E.set(0, rot, 0); Q.setFromEuler(E);
+        plankIm.setMatrixAt(i, M4.compose(P.set(x, y - dip + Math.sin(t * 3 + i * 0.7) * 0.02, z), Q, SC.set(1, 1, w)));
+      });
+      plankIm.instanceMatrix.needsUpdate = true;
+    };
+    setPlanks(null, 0);
+    for (const [list, mat] of [[ropes, rope], [posts, postM]]) {
+      const im = new THREE.InstancedMesh(box(1, 1, 1), mat, list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.castShadow = !low;
-      group.add(im);
-    };
-    mkIm(pylons, box(1, 1, 1), wood);
-    mkIm(cables, box(1, 1, 1), rope);
-    mkIm(ties, box(1, 1, 1), rope);
+      pivot.add(im);
+    }
+    // cabeceiras: blocos de pedra e portico de troncos assentados no terreno (fora do pivo: nao balancam)
+    const stone = new THREE.MeshStandardMaterial({ map: desertRockTexture(), color: 0xb0734c, roughness: 1, flatShading: true });
+    for (const [k, dir] of [[a0, -1], [b0, 1]]) {
+      const ky = Math.atan2(TZ[k], TX[k]);
+      const gz = gy(X[k], Z[k]);
+      const abut = new THREE.Mesh(box(7, Math.max(2, ELEV[k] - gz + 3), HW[k] * 2 + 5), stone);
+      abut.position.set(X[k] - TX[k] * dir * 2.5, (ELEV[k] + gz - 3) / 2 - 0.1, Z[k] - TZ[k] * dir * 2.5);
+      abut.rotation.y = -ky;
+      abut.castShadow = !low; abut.receiveShadow = true;
+      group.add(abut);
+      for (const sg of [-1, 1]) {
+        const o = (HW[k] + 1.6) * sg;
+        const post = new THREE.Mesh(cyl(0.45, 0.55, 6.5), postM);
+        post.position.set(X[k] + NX[k] * o, ELEV[k] + 3.2, Z[k] + NZ[k] * o);
+        post.castShadow = !low;
+        group.add(post);
+      }
+      const beam = new THREE.Mesh(box(0.6, 0.6, HW[k] * 2 + 4.4), postM);
+      beam.position.set(X[k], ELEV[k] + 6.1, Z[k]);
+      beam.rotation.y = -ky;
+      group.add(beam);
+    }
+    anims.push((t, dt, cars) => {
+      const br = track.hzLive?.bridge;
+      const a = br ? br.a : 0;
+      pivot.rotation.x = a * 0.14 + Math.sin(t * 1.3) * 0.012; // inclina para o lado em que o sim empurra
+      setPlanks(cars, t);
+    });
   }
 
   // ---- 2. Arco natural de pedra sobre a pista
@@ -539,4 +606,149 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
       });
     }
   }
+
+  // ---- 7. Tunel dentro da montanha: abobada de rocha sobre a pista (o relevo ja forma as paredes), portais de pedra e
+  // lampioes. Na camera de cima o teto fica quase transparente quando ha carro dentro; na camera de kart fica opaco (escuro).
+  if (track.def.tunnel) {
+    const { from, to, roof = 14 } = track.def.tunnel;
+    const a = Math.floor(from * N), b = Math.ceil(to * N);
+    const parts = [], lamps = [];
+    const step = Math.max(2, Math.round(6 / ds));
+    for (let i = a; i <= b; i += step) {
+      const k = ((i % N) + N) % N;
+      const w = edgeAt(k) + 3.5;
+      for (let q = -3; q <= 3; q++) {
+        const lat = (q / 3) * w;
+        const h = roof + 2 + (1 - Math.abs(q) / 3) * 5 + ((k * 31 + q * 17) % 7) * 0.5;
+        const x = X[k] + NX[k] * lat, z = Z[k] + NZ[k] * lat;
+        E.set((k % 5) * 0.4, k * 0.37 + q, (q * 3) % 2); Q.setFromEuler(E);
+        parts.push(M4.compose(P.set(x, ELEV[k] + h - 4, z), Q, SC.set(7.5, 6 + (1 - Math.abs(q) / 3) * 4, 7.5)).clone());
+      }
+      if ((i - a) % (step * 2) === 0) for (const sg of [-1, 1]) lamps.push([X[k] + NX[k] * (edgeAt(k) - 0.4) * sg, ELEV[k] + 4.2, Z[k] + NZ[k] * (edgeAt(k) - 0.4) * sg]);
+    }
+    const roofMat = new THREE.MeshStandardMaterial({ map: desertRockTexture(), color: 0xb5643a, roughness: 1, flatShading: true, transparent: true, opacity: 1 });
+    const roofIm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.75, 0), roofMat, parts.length);
+    parts.forEach((m, i) => roofIm.setMatrixAt(i, m));
+    roofIm.castShadow = true; roofIm.receiveShadow = true; roofIm.frustumCulled = false;
+    group.add(roofIm);
+    // forro interno (escuro) logo abaixo da abobada: na camera de kart o carro corre por dentro de um tunel de verdade
+    const linGeo = [];
+    for (let i = a; i < b; i += step) {
+      const k = ((i % N) + N) % N, k1 = (((i + step) % N) + N) % N;
+      const yaw = Math.atan2(Z[k1] - Z[k], X[k1] - X[k]), l = Math.hypot(X[k1] - X[k], Z[k1] - Z[k]) + 0.3;
+      const g = box(l, 0.6, (edgeAt(k) + 1.5) * 2).rotateY(-yaw).translate((X[k] + X[k1]) / 2, ELEV[k] + roof - 6.5, (Z[k] + Z[k1]) / 2);
+      linGeo.push(colored(g, 0x3a2418));
+      for (const sg of [-1, 1]) linGeo.push(colored(box(l, roof - 6, 1.2).rotateY(-yaw).translate((X[k] + X[k1]) / 2 + NX[k] * (edgeAt(k) + 1.4) * sg, ELEV[k] + (roof - 6) / 2, (Z[k] + Z[k1]) / 2 + NZ[k] * (edgeAt(k) + 1.4) * sg), 0x5a3420));
+    }
+    const linMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: true, opacity: 1 });
+    const lining = new THREE.Mesh(mergeGeometries(linGeo), linMat);
+    lining.castShadow = true;
+    group.add(lining);
+    // portais de pedra nas duas bocas
+    for (const k of [((a % N) + N) % N, ((b % N) + N) % N]) {
+      const yaw = Math.atan2(TZ[k], TX[k]), w = edgeAt(k) + 1.5;
+      const fr = [];
+      for (const sg of [-1, 1]) fr.push(colored(box(2.4, roof - 5, 2.4).translate(0, (roof - 5) / 2, w * sg), 0x8a5a3c));
+      fr.push(colored(box(2.6, 2.4, w * 2 + 2.4).translate(0, roof - 5.4, 0), 0x7a4a2e));
+      fr.push(colored(box(2.7, 0.8, w * 1.2).translate(0, roof - 3.8, 0), 0xe8d3a0)); // placa "TUNEL"
+      const m = new THREE.Mesh(mergeGeometries(fr), flatMat);
+      m.position.set(X[k], ELEV[k], Z[k]); m.rotation.y = -yaw; m.castShadow = !low;
+      group.add(m);
+    }
+    const lIm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 7, 5), new THREE.MeshBasicMaterial({ color: 0xffc15e, toneMapped: false }), lamps.length);
+    lamps.forEach(([x, y, z], i) => lIm.setMatrixAt(i, M4.makeTranslation(x, y, z)));
+    group.add(lIm);
+    const s0 = from * track.length, len = (to - from) * track.length;
+    let op = 1;
+    anims.push((t, dt, cars) => {
+      let inside = false;
+      if (cars && !track.kartView) for (const c of cars) if (c.alive && c.near && track.wrapS(c.near.s - s0 + 20) < len + 40) { inside = true; break; }
+      const want = inside ? 0.12 : 1;
+      op += (want - op) * Math.min(1, (dt || 0.016) * 4);
+      roofMat.opacity = op; linMat.opacity = op;
+      roofMat.depthWrite = linMat.depthWrite = op > 0.95;
+      roofIm.castShadow = lining.castShadow = op > 0.5;
+    });
+  }
+
+  // ---- 8. Manchas de areia fofa: dunas baixas e claras sobre a pista
+  if (track.sandPatches?.length) {
+    const [c, g] = canvas(128, 128);
+    const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(240,206,150,0.95)'); gr.addColorStop(0.7, 'rgba(226,186,128,0.8)'); gr.addColorStop(1, 'rgba(220,180,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(190,150,96,0.55)'; g.lineWidth = 2;
+    for (let y = 20; y < 110; y += 9) { g.beginPath(); g.moveTo(12, y); g.bezierCurveTo(40, y - 5, 80, y + 6, 116, y); g.stroke(); }
+    const mat = new THREE.MeshStandardMaterial({ map: toTex(c), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4 });
+    const geo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, Math.max(0, 1 - (x * x + z * z)) * 0.06); }
+    const im = new THREE.InstancedMesh(geo, mat, track.sandPatches.length);
+    track.sandPatches.forEach((p, i) => { E.set(0, i * 1.7, 0); Q.setFromEuler(E); im.setMatrixAt(i, M4.compose(P.set(p.x, p.y + 0.05, p.z), Q, SC.set(p.r * 1.1, 6, p.r))); });
+    im.receiveShadow = true;
+    group.add(im);
+  }
+
+  // ---- 9. Acampamento: barracas, fogueira acesa, troncos e carroca
+  if (liv.camp) {
+    const p = atFrac(liv.camp.at, liv.camp.lat);
+    const parts = [];
+    const tents = [[0, 0, 0xd8a24a], [8, -5, 0x3f7a8c], [-7, -6, 0xb5432e], [4, 8, 0xe8dcc0]];
+    for (const [x, z, col] of tents) {
+      parts.push(colored(new THREE.ConeGeometry(2.6, 3.2, 4).rotateY(Math.PI / 4).translate(x, 1.6, z), col));
+      parts.push(colored(box(0.8, 1.8, 0.05).translate(x, 0.9, z + 1.85), 0x2b1d14));
+    }
+    for (let k = 0; k < 6; k++) { const a = k * 1.05; parts.push(colored(cyl(0.22, 0.22, 2.2).rotateZ(Math.PI / 2).rotateY(a).translate(Math.cos(a) * 3.4, 0.25, Math.sin(a) * 3.4 + 0), 0x5c3a1e)); }
+    parts.push(colored(cyl(0.9, 1.1, 0.4, 10).translate(0, 0.2, 0), 0x55504a)); // pedras da fogueira
+    // carroca coberta
+    parts.push(colored(box(4.4, 0.9, 2.2).translate(-12, 1.4, 4), 0x7a4a24));
+    parts.push(colored(cyl(1.3, 1.3, 4.2, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(-12, 1.85, 4), 0xf1e6cf));
+    for (const [x, z] of [[-13.5, 2.8], [-10.5, 2.8], [-13.5, 5.2], [-10.5, 5.2]]) parts.push(colored(cyl(0.7, 0.7, 0.15, 10).rotateX(Math.PI / 2).translate(x, 0.7, z), 0x3b2a1c));
+    const camp = new THREE.Mesh(mergeGeometries(parts), flatMat);
+    camp.position.set(p.x, gy(p.x, p.z), p.z);
+    camp.rotation.y = -p.yaw;
+    camp.castShadow = !low; camp.receiveShadow = true;
+    group.add(camp);
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 7), new THREE.MeshBasicMaterial({ color: 0xffa02a, toneMapped: false, transparent: true, opacity: 0.9 }));
+    fire.position.set(p.x, gy(p.x, p.z) + 0.9, p.z);
+    group.add(fire);
+    anims.push((t) => { fire.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 17 + 1) * 0.25, 1 + Math.cos(t * 11) * 0.12); fire.rotation.y = t * 2; });
+  }
+
+  // ---- 10. Cowboys a cavalo (sim: hazards.riders): galopam ao lado dos carros; o tiro (evento 'shot') e desenhado em main.js
+  {
+    const total = (track.def.cowboys || []).reduce((n, g) => n + (g.count ?? 2), 0);
+    if (total) {
+      const geo = mergeGeometries([
+        horseGeo(),
+        colored(box(0.5, 0.9, 0.62).translate(-0.05, 2.15, 0), 0xb33a2b),    // tronco do cowboy
+        colored(box(0.5, 0.75, 0.2).translate(0.0, 1.6, 0.42), 0x3c4f7a),    // pernas
+        colored(box(0.5, 0.75, 0.2).translate(0.0, 1.6, -0.42), 0x3c4f7a),
+        colored(new THREE.SphereGeometry(0.24, 8, 6).translate(0, 2.85, 0), 0xd9a476),
+        colored(cyl(0.55, 0.55, 0.06, 12).translate(0, 3.05, 0), 0x6b4226), // chapeu
+        colored(cyl(0.22, 0.26, 0.3, 10).translate(0, 3.2, 0), 0x6b4226),
+        colored(box(0.75, 0.12, 0.12).translate(0.55, 2.45, -0.38), 0x2b2b30), // revolver apontado
+        colored(box(0.14, 0.5, 0.14).rotateZ(-1.2).translate(0.2, 2.4, -0.38), 0xb33a2b),
+      ]);
+      const im = new THREE.InstancedMesh(geo, smoothMat, total);
+      const col = new THREE.Color();
+      for (let i = 0; i < total; i++) im.setColorAt(i, col.setHex([0xd09060, 0xa06a44, 0xf0d0a0, 0xc07a48, 0xf4eee4][i % 5])); // claro: a cor multiplica o cavaleiro tambem
+      im.castShadow = !low; im.frustumCulled = false;
+      group.add(im);
+      anims.push((t) => {
+        const rs = track.hzLive?.riders;
+        if (!rs) return;
+        for (let i = 0; i < total; i++) {
+          const r = rs[i];
+          if (!r) { im.setMatrixAt(i, M4.makeScale(0, 0, 0)); continue; }
+          const gal = Math.min(1, Math.abs(r.sp) / 20);
+          const yaw = Math.atan2(r.tz, r.tx) + (r.sp < -1 ? Math.PI : 0);
+          E.set(0, -yaw, Math.sin(t * 12 + i) * 0.1 * gal);
+          im.setMatrixAt(i, M4.compose(P.set(r.x, r.y + Math.abs(Math.sin(t * 12 + i)) * 0.4 * gal, r.z), Q.setFromEuler(E), SC.setScalar(1.25)));
+        }
+        im.instanceMatrix.needsUpdate = true;
+      });
+    }
+  }
+
 }

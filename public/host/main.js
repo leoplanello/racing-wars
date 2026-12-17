@@ -688,7 +688,39 @@ function handleEvents(events) {
         hzSound.set(e.id, e);
         break;
       }
-      case 'hazardHit': fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
+      case 'hazardHit': {
+        const g0 = gnd(e.x, e.z);
+        if (e.kind === 'herd' || e.kind === 'avalanche') {
+          vib(e.car, [200, 50, 200]);
+          if (!onScreen(e.x, g0, e.z, 6)) break;
+          for (let i = 0; i < 6; i++) fx.dust(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, e.kind === 'herd' ? [0.8, 0.66, 0.48] : [0.96, 0.98, 1], g0);
+          audio.play(e.kind === 'herd' ? 'bump' : 'whomp', 0.8);
+          break;
+        }
+        fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
+      }
+      case 'aim': { // cowboy mirando: brilho no cano
+        if (onScreen(e.x, e.y, e.z, 4)) fx.flash(e.x, e.z, 0.25, e.y, 0xfff2a0);
+        break;
+      }
+      case 'shot': { // tiro do cowboy: rastro, clarao no cano e poeira/faiscas no ponto atingido
+        const gy0 = gnd(e.x, e.z);
+        if (e.hit) vib(e.car, [90, 30, 90]);
+        if (!onScreen(e.x0, e.y0, e.z0, 6) && !onScreen(e.x, gy0, e.z, 6)) break;
+        fx.beam(e.x0, e.y0, e.z0, e.x, gy0 + 1, e.z, 0.12);
+        fx.flash(e.x0, e.z0, 0.35, e.y0, 0xffd27a);
+        if (e.hit) fx.sparks(e.x, e.z, 10, 0, 0, gy0); else for (let i = 0; i < 3; i++) fx.dust(e.x, e.z, [0.8, 0.66, 0.48], gy0);
+        audio.play('gunshot', e.hit ? 1 : 0.6);
+        break;
+      }
+      case 'twister': { // tornado levantou um carro
+        const g0 = gnd(e.x, e.z);
+        vib(e.car, [150, 40, 150]);
+        if (!onScreen(e.x, g0, e.z, 8)) break;
+        for (let i = 0; i < 8; i++) fx.dust(e.x + (Math.random() - 0.5) * 6, e.z + (Math.random() - 0.5) * 6, [0.86, 0.68, 0.48], g0);
+        audio.play('twister');
+        break;
+      }
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
         const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
@@ -832,6 +864,8 @@ function tick(dt, now, runAi = true) {
     dbg.updateHitboxes(g, HULL, CAR.circleR);
     actors.update(g, now / 1000, dt);
     if (!S.paused) for (const c of g.cars) if (c.alive && c.draft > 0.25 && Math.random() < c.draft * 0.9) fx.draftWind(c, c.draft); // vacuo
+    g.track.hzLive = g.hazards; // render dos set-pieces (ponte bamba, cowboys, tunel) le o estado vivo do sim
+    g.track.kartView = !!split; // camera de kart: teto do tunel fica opaco (o carro entra no escuro)
     if (world) {
       for (const b of world.update(now / 1000, g.cars)) {
         if (!onScreen(b.x, b.y, b.z, 6)) continue; // cerca quebrada longe da tela: sem pedacos nem som
@@ -924,7 +958,7 @@ function hazardSounds(g, split) {
     if (!onScreen(h.x, y + 2, h.z, e.kind === 'geyser' ? 6 : Math.max(10, (h.r || 20) * 0.7))) continue;
     hzSound.delete(id);
     audio.play(e.phase === 'warn' ? e.kind + 'Warn' : e.kind);
-    const big = e.kind === 'wave' ? 0.8 : e.kind === 'geyser' ? 0.5 : 1.6;
+    const big = e.kind === 'wave' ? 0.8 : e.kind === 'geyser' ? 0.5 : e.kind === 'herd' ? 0.6 : e.kind === 'avalanche' ? 1.0 : 1.6;
     if (e.phase === 'active') g.camera.shake = Math.max(g.camera.shake, big);
     else if (e.kind !== 'wave') g.camera.shake = Math.max(g.camera.shake, 0.5);
   }

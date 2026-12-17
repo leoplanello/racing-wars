@@ -9,7 +9,7 @@ import { makeRng } from '../sim/rng.js';
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'Bot ' + i, color: i, isBot: true }));
 
-test('vulcao: ~5-6 mil u, curvas viaveis e trechos distantes separados', () => {
+test('vulcao: ~5-6 mil u, curvas viaveis e trechos distantes separados (fora o viaduto)', () => {
   const tr = buildTrack(volcano);
   assert.ok(tr.length > 5000 && tr.length < 6200, `comprimento ${tr.length}`);
   assert.ok(tr.minRadius() > 16, `curva fechada demais: ${tr.minRadius()}`);
@@ -17,6 +17,7 @@ test('vulcao: ~5-6 mil u, curvas viaveis e trechos distantes separados', () => {
     for (let j = i + 2; j < tr.N; j += 2) {
       const ds = Math.min(j - i, tr.N - (j - i)) * tr.ds;
       if (ds < 240) continue;
+      if (Math.abs(tr.ELEV[i] - tr.ELEV[j]) > 8) continue; // viaduto: niveis diferentes
       const d = Math.hypot(tr.X[i] - tr.X[j], tr.Z[i] - tr.Z[j]);
       assert.ok(d > tr.HW[i] + tr.HW[j] + 18, `trechos proximos em ${i}/${j}: ${d.toFixed(1)}`);
     }
@@ -62,7 +63,7 @@ test('vulcao: objetos solidos fora da pista, rampas lancam e pousam e bots compl
       assert.ok(Math.abs(nr.d) > tr.HW[nr.idx] + 1, `${c.kind} na pista d=${nr.d}`);
     }
   }
-  for (const h of volcano.hills) {
+  for (const h of volcano.hills.filter((x) => x.height < 5)) { // rampas de salto (o viaduto e uma colina alta)
     const c = g0.cars[0];
     const s0 = ((h.from * tr.length - (h.rise ?? 22) - 20) + tr.length) % tr.length;
     placeCar(c, tr, s0, 0);
@@ -97,4 +98,31 @@ test('vulcao: objetos solidos fora da pista, rampas lancam e pousam e bots compl
     if (maxProg >= tr.length) break;
   }
   assert.ok(maxProg >= tr.length, `bots avancaram apenas ${maxProg.toFixed(0)}/${tr.length.toFixed(0)}`);
+});
+
+test('vulcao: viaduto em 8 - quem passa por cima fica no tabuleiro e quem passa por baixo fica no chao, sem bater', () => {
+  const tr = buildTrack(volcano);
+  let up = -1, lo = -1, bd = Infinity;
+  for (let u = 0; u < tr.N; u++) {
+    if (tr.BRIDGE[u] !== 2) continue;
+    for (let i = 0; i < tr.N; i++) {
+      if (Math.abs(i - u) < 600) continue;
+      const d = Math.hypot(tr.X[i] - tr.X[u], tr.Z[i] - tr.Z[u]);
+      if (d < bd) { bd = d; lo = i; up = u; }
+    }
+  }
+  assert.ok(bd < 4, `a estrada de baixo nao cruza o viaduto (${bd.toFixed(1)})`);
+  assert.ok(tr.ELEV[up] - tr.ELEV[lo] > 8.5, `folga pequena: ${tr.ELEV[up]} x ${tr.ELEV[lo]}`);
+  assert.ok(tr.terrain.heightAt(tr.X[lo], tr.Z[lo]) < tr.ELEV[lo] + 0.6, 'terreno cobre a estrada de baixo');
+  const g = new Game(players(2), { track: tr, cup: 'war', seed: 3 });
+  g.state = 'RACING';
+  const [a, b] = g.cars;
+  placeCar(a, tr, (up - 30) * tr.ds, 0);
+  placeCar(b, tr, (lo - 30) * tr.ds, 0);
+  for (const c of [a, b]) { c.locked = false; c.state = 'run'; c.alive = true; c.vx = Math.cos(c.h) * 34; c.vz = Math.sin(c.h) * 34; }
+  for (let k = 0; k < 120; k++) g.step(1 / 120);
+  assert.ok(a.alive && b.alive, 'alguem morreu no cruzamento');
+  assert.ok(a.y > tr.ELEV[lo] + 7 && Math.abs(a.near.idx - up) < 300, `carro de cima caiu de nivel: y=${a.y.toFixed(1)}`);
+  assert.ok(b.y < tr.ELEV[lo] + 2 && Math.abs(b.near.idx - lo) < 300, `carro de baixo subiu: y=${b.y.toFixed(1)}`);
+  assert.equal(tr.hardWall(up, 1), true);
 });

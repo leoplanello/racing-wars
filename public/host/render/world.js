@@ -589,7 +589,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     }
     // ponte alta: laje inferior continua (sem a cortina de aco ate o chao)
     // viaduto de pedra (deserto): laje e pilares de rocha em vez de aco
-    const PM = desert ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0xc98a5e, roughness: 1, side: THREE.DoubleSide }) : M.steel;
+    const PM = desert ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0xc98a5e, roughness: 1, side: THREE.DoubleSide }) : volcano ? new THREE.MeshStandardMaterial({ map: VOLCANO.volcanoRockTexture(), color: 0x6a5450, roughness: 1, side: THREE.DoubleSide }) : M.steel; // vulcao: viaduto de basalto
     for (const run of high) add(strip(run[0], run[run.length - 1] + 1, (k) => -EDGEf(k), (k) => EDGEf(k), -1.4, 6.4, 6.4), PM);
     if (pil.length) {
       group.add(instanced(new THREE.BoxGeometry(1, 1, 1), PM, pil));

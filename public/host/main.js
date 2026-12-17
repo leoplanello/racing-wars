@@ -631,7 +631,7 @@ function handleEvents(events) {
         if (e.kind === 'woodfence' || e.kind === 'smallcrate' || e.kind === 'woodsign') fx.woodChips(e.x, e.z, e.vx / sp, e.vz / sp, sp, g0 + 0.8);
         if (e.kind === 'iceblock') debris.iceShards(e.x, e.z, e.vx, e.vz, g0);
         if (e.kind === 'snowman') for (let i = 0; i < 5; i++) fx.dust(e.x, e.z, [0.95, 0.97, 1], g0 + 0.5);
-        audio.play(e.kind === 'iceblock' ? 'iceBurst' : 'wall', 0.22);
+        audio.play('snap');
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }

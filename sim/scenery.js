@@ -48,6 +48,13 @@ export const PROPS = {
   basalt: { r: 1.4, top: 8, solid: true, immune: true },
   volcStation: { r: 3.8, top: 8, solid: true, immune: true, circles: [-2.6, 2.6] },
   jeep: { r: 1.6, top: 2.6, solid: true, immune: true, circles: [-1.1, 1.1] },
+  // cidade de beira de estrada (Death Mountain, estilo Rota 66): modelos em public/host/render/props.js
+  gasstation: { r: 4.4, top: 8, solid: true, immune: true, circles: [-4.5, 0, 4.5] }, // posto antigo com cobertura
+  motel: { r: 4.2, top: 7, solid: true, immune: true, circles: [-7, -2.4, 2.4, 7] },
+  diner: { r: 4.4, top: 7, solid: true, immune: true, circles: [-3.6, 3.6] }, // lanchonete cromada
+  garage: { r: 4.6, top: 8, solid: true, immune: true, circles: [-3.6, 3.6] }, // oficina com porta de enrolar
+  oldcar: { r: 1.25, top: 2.2, solid: true, immune: true, circles: [-1.2, 1.2] }, // carro antigo parado
+  neonsign: { r: 0.6, top: 10, solid: true, immune: true }, // placa alta de neon
   // destrutiveis espalhados perto da pista em todos os mapas (def.breakables): quebram e voam, quase sem atrasar
   woodfence: { r: 0.5, top: 1.4, knock: true, soft: 0.03, circles: [-1.4, 0, 1.4] }, // trecho de cerca de madeira
   mailbox: { r: 0.4, top: 1.5, knock: true, soft: 0.02 },

@@ -164,7 +164,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
   const UNM = track.UNMARKED;
-  const classOf = (i) => (BRIDGE[i] ? (volcano ? 'cobble' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const classOf = (i) => (BRIDGE[i] === 2 ? 'cobble' : BRIDGE[i] ? (volcano ? 'cobble' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -587,10 +587,12 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       if (hi) high.push(run);
     }
     // ponte alta: laje inferior continua (sem a cortina de aco ate o chao)
-    for (const run of high) add(strip(run[0], run[run.length - 1] + 1, (k) => -EDGEf(k), (k) => EDGEf(k), -1.4, 6.4, 6.4), M.steel);
+    // viaduto de pedra (deserto): laje e pilares de rocha em vez de aco
+    const PM = desert ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0xc98a5e, roughness: 1, side: THREE.DoubleSide }) : M.steel;
+    for (const run of high) add(strip(run[0], run[run.length - 1] + 1, (k) => -EDGEf(k), (k) => EDGEf(k), -1.4, 6.4, 6.4), PM);
     if (pil.length) {
-      group.add(instanced(new THREE.BoxGeometry(1, 1, 1), M.steel, pil));
-      group.add(instanced(new THREE.BoxGeometry(1, 1, 1), M.steel, beams));
+      group.add(instanced(new THREE.BoxGeometry(1, 1, 1), PM, pil));
+      group.add(instanced(new THREE.BoxGeometry(1, 1, 1), PM, beams));
     }
   }
 

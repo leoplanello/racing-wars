@@ -85,7 +85,7 @@ export function makeCar(id, opts = {}) {
     boost: 0, stun: 0, freeze: 0, mass: 1, throttle: 1, // throttle 0..1: so os bots mexem (Facil segura o ritmo)
     alive: false, state: 'dead', // grid | run | stun | falling | dead
     locked: true, fall: 0, item: null,
-    near: null, nearC: null, progress: 0, prevS: 0, slip: 0, speed: 0, draft: 0, surf: 0, onVerge: false, drive: 0,
+    near: null, nearC: null, progress: 0, prevS: 0, slip: 0, speed: 0, draft: 0, buried: 0, surf: 0, onVerge: false, drive: 0,
     lastBig: 0, catchup: 0, destab: 0,
     pitch: 0, roll: 0, q: [0, 0, 0, 1], ox: 0, oz: 0, air: false, upY: 1, grounded: true, asleep: false, thrust: 0, restT: 0,
   };
@@ -113,13 +113,14 @@ export function placeCar(car, track, progress, d, at = null) {
   car.boost = car.stun = car.freeze = 0;
   car.fall = 0;
   car.hooked = false;
-  car.rev = 0; car.stuck = 0; car.draft = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
+  car.rev = 0; car.stuck = 0; car.draft = 0; car.buried = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
   car.alive = true;
   car.state = 'grid';
   car.locked = true;
   car.item = null;
   car.near = track.newNear();
-  track.nearest(car.x, car.z, -1, car.near);
+  // dica = indice do proprio trecho: no cruzamento (viaduto) o carro fica no nivel certo
+  track.nearest(car.x, car.z, Math.floor(track.wrapS ? track.wrapS(progress) / track.ds : 0) % track.N, car.near);
   car.nearC = HULL.map(() => track.newNear());
   car.prevS = car.near.s;
   car.progress = progress;
@@ -193,7 +194,9 @@ export function stepCar(car, track, dt, events, obstacles = null) {
     car.freeze -= dt;
     if (car.freeze <= 0) { car.freeze = 0; if (events) events.push({ type: 'unfreeze', car: car.id, x: car.x, y: car.y, z: car.z }); }
   }
-  const surf = track.map ? mapSurface(car, track, events) : car.near ? track.surfaceAt(car.near.idx) : 0;
+  let surf = track.map ? mapSurface(car, track, events) : car.near ? track.surfaceAt(car.near.idx) : 0;
+  if (track.sandPatches?.length && !car.air && track.sandAt(car.x, car.z)) surf = 11; // areia fofa: ~25% mais lento
+  if (car.buried > 0) car.buried = Math.max(0, car.buried - dt); // avalanche: enterrado na neve, lento por alguns segundos
   car.surf = surf;
   car.contactPrev = car.contact;
   car.contact = false;
@@ -446,6 +449,7 @@ function driveStep(car, surf, dt) {
   else if (car.revIn) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (car.onVerge) target *= 0.8;
+  if (car.buried > 0) { target *= 0.45; cap *= 0.6; }
   if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
   fx_drive = Math.max(-CAR.brakeCap, Math.min(cap, fx_drive));

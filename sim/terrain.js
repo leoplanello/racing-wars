@@ -76,6 +76,7 @@ export function buildTerrain(track) {
   const SANDD = new Float32Array(nx * nz).fill(255); // distancia ate a borda de uma pista de areia (praia)
   const SD = new Float32Array(nx * nz).fill(-999); // distancia com sinal ate a margem do mar (+ dentro do mar)
   const { N, X, Z, NX, NZ, ELEV, BRIDGE, HW, SOLID, CH, CHG, CHW, CHWATER } = track;
+  const WSLOPE = track.WSLOPE;
 
   // modo por amostra (0 = cut, 1 = ridge) e inclinacao da cumeeira
   const MODE = new Uint8Array(N), SLOPE = new Float32Array(N).fill(1.2);
@@ -169,7 +170,7 @@ export function buildTerrain(track) {
             if (a <= 0) { hr = deck; ROAD[kk] = 1; }
             else if (MODE[bi] === 1) hr = Math.max(base, Math.max(0, deck - SLOPE[bi] * a));
             else if (MODE[bi] === 2) hr = Math.max(0, deck - SLOPE[bi] * a);
-            else if (SOLID[bi] & (sg > 0 ? 2 : 1)) hr = Math.max(deck, Math.min(base, deck + 1.1 * a)); // lado da montanha
+            else if (SOLID[bi] & (sg > 0 ? 2 : 1)) hr = Math.max(deck, Math.min(base, deck + (WSLOPE ? WSLOPE[bi] : 1.1) * a)); // lado da montanha / paredao
             else hr = base < deck ? Math.max(base, deck - 1.1 * a) : Math.max(0, Math.min(base, deck - 1.2 * a)); // talude continuo sem degrau na borda
             h = hr + (base - hr) * smooth(reach * 0.75, reach, d);
             // fosso/lago ao lado da pista: margem suave com contorno organico (sem degrau quadriculado)
@@ -191,6 +192,17 @@ export function buildTerrain(track) {
   // sob as pontes o terreno fica abaixo do tabuleiro (nunca atravessa a pista) e, onde o vale e baixo, vira desfiladeiro com agua
   const RIVER = track.riverHalf ?? 34;
   const BD = new Float32Array(nx * nz).fill(999); // distancia ate a ponte mais proxima
+  // `bridgeEndClear` (u): a ravina so e escavada a partir desse trecho das cabeceiras (as pontas da ponte apoiam no chao)
+  const endClear = track.def.bridgeEndClear ?? 0;
+  const toEnd = new Float32Array(N).fill(1e9);
+  if (endClear > 0) {
+    for (let i = 0; i < N; i++) if (BRIDGE[i] === 1) {
+      let a = 0, b = 0;
+      while (a < N && BRIDGE[(i - a + N) % N] === 1) a++;
+      while (b < N && BRIDGE[(i + b) % N] === 1) b++;
+      toEnd[i] = Math.min(a, b) * track.ds;
+    }
+  }
   for (let i = 0; i < N; i += 2) {
     if (!BRIDGE[i]) continue;
     const rad = RIVER + 24;
@@ -201,6 +213,7 @@ export function buildTerrain(track) {
       if (ROAD[k]) continue;
       const d = Math.hypot(x0 + jx * cell - X[i], z0 + jz * cell - Z[i]);
       if (d < HW[i] + track.verge + 4) H[k] = Math.min(H[k], ELEV[i] - 2.5); // fora do tabuleiro, abaixo dele
+      if (BRIDGE[i] === 2 || toEnd[i] < endClear) continue; // viaduto nao escava; cabeceiras apoiam no chao
       if (d < BD[k]) BD[k] = d;
     }
   }

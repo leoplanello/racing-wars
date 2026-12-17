@@ -765,8 +765,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         const p = atFrac(f % 1, lat);
         if (track.chasmContains(p.x, p.z) || (T && T.waterAt(p.x, p.z))) continue;
         if (Math.abs(gy(p.x, p.z) - ELEV[i]) > 2.5) continue; // nada de gente em barranco ou no ar
-        const v = Math.floor(rng() * outfit.length), sk = Math.floor(rng() * SKINS.length);
-        const key = (z.outfit || 'townsfolk') + v + '_' + sk;
+        const v = Math.floor(rng() * outfit.length), sk = (v * 3 + (z.outfit || '').length) % SKINS.length; // 1 malha por variante (poucas draw calls)
+        const key = (z.outfit || 'townsfolk') + v;
         let list = byKey.get(key);
         if (!list) byKey.set(key, (list = { geo: [outfit[v], SKINS[sk]], items: [] }));
         const r = mkRag({ x: p.x, z: p.z, scale: 0.95 + rng() * 0.15, walkR: z.walkR ?? (rng() < 0.3 ? 1.5 : 0) });

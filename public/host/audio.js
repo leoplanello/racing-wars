@@ -316,6 +316,13 @@ export class GameAudio {
       case 'rock': this.noise(t, 1.4, 900, 60, 0.8); this.tone(70, 30, 0.9, 'sine', 0.6); break;
       case 'lavaWarn': this.tone(45, 70, 1.4, 'sawtooth', 0.25); this.noise(t, 1.4, 120, 400, 0.45); break;
       case 'lava': this.noise(t, 1.1, 2600, 90, 0.85); this.tone(90, 28, 0.8, 'sine', 0.7); this.noise(t + 0.2, 1.5, 4000, 1500, 0.25, 'highpass'); break;
+      case 'snap': { // destrutivel quebrando: estalo curto e agudo (madeira/plastico), sem grave; no maximo 1 a cada 150 ms
+        if (t - (this.lastSnap || 0) < 0.15) break;
+        this.lastSnap = t;
+        this.noise(t, 0.06, 5200, 2400, 0.16, 'highpass');
+        this.tone(900 + Math.random() * 500, 500, 0.05, 'triangle', 0.08);
+        break;
+      }
       case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;
     }

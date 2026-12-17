@@ -9,6 +9,10 @@ export const HAZARD = {
   grace: 4, // s depois do GO sem nenhum perigo ativo
   jumpClear: 2.4, // carro no ar a mais de 2,4 u do chão passa por cima
   causes: { wave: 'wave', rock: 'rock', lava: 'lava' },
+  // perigos que nao matam: manada (tranco forte), avalanche (empurra e enterra)
+  nonLethal: { herd: true, avalanche: true },
+  // cowboys: velocidade maxima do cavalo, alcance do tiro, aviso (brilho do cano), raio do acerto e tranco
+  cowboy: { speed: 47, range: 34, aim: 0.5, hitR: 2.6, every: [2.2, 4.2], slow: 0.8, kick: 6 },
 };
 
 export class Hazards {
@@ -51,6 +55,7 @@ export class Hazards {
       }) : [];
       return {
         id, kind: h.kind, sweep: !!h.sweep, oneSided: h.kind === 'wave' || !!h.sweep || h.safe !== undefined,
+        nonLethal: !!HAZARD.nonLethal[h.kind], band: h.band ?? 0,
         period, warn, active, idle,
         offset: rng() * idle, s0, len, d0, d1, loD, hiD, dm, safe, safeDir: Math.sign(safe - dm) || 1,
         x: mid.x + mid.nx * dm, z: mid.z + mid.nz * dm, r: Math.max(len / 2, Math.abs(d1 - d0) / 2),
@@ -80,11 +85,122 @@ export class Hazards {
       const p = track.pointAt((s0 + s1) / 2);
       return {
         s0, s1, d0: w.d ?? 0, ampS: w.ampS ?? 30, ampD: w.ampD ?? 12,
-        r: w.r ?? 9, force: w.force ?? 22, spin: w.spin ?? 2.2,
+        r: w.r ?? 9, force: w.force ?? 22, spin: w.spin ?? 2.2, lift: w.lift ?? 0,
         speed: w.speed ?? 0.55, ph: rng() * 6.28,
         x: p.x, z: p.z, y: track.elevAt((s0 + s1) / 2),
       };
     });
+    this.resetExtras(seed);
+    this.lastT = 0;
+  }
+
+  /** Cowboys e ponte bamba (Death Mountain): estado inicial; chamado no construtor e a cada rodada nova. */
+  resetExtras(seed = 1) {
+    const track = this.track, L = track.length;
+    const rng = makeRng(((seed >>> 0) ^ 0x2c1b3c6d) >>> 0);
+    this.rng = rng;
+    this.riders = [];
+    for (const g of track.def.cowboys || []) {
+      const s0 = g.from * L, len = ((((g.to - g.from) % 1) + 1) % 1) * L;
+      for (let q = 0; q < (g.count ?? 2); q++) {
+        const s = s0 + len * (q + 0.5) / (g.count ?? 2);
+        this.riders.push({ s0, len, s, u: (q + 0.5) / (g.count ?? 2) * len, side: g.side ?? 1, gap: g.gap ?? 8, lead: (rng() - 0.3) * 14,
+          x: 0, y: 0, z: 0, h: 0, sp: 0, fireIn: 1.5 + rng() * 2, aimT: -1, ax: 0, az: 0, target: -1, weave: rng() * 6.28 });
+      }
+    }
+    this.placeRiders(0);
+    const wb = track.def.wobblyBridge;
+    this.bridge = wb ? { s0: wb.from * L, len: ((((wb.to - wb.from) % 1) + 1) % 1) * L, sway: wb.sway ?? 1.5, push: wb.push ?? 7, a: 0, v: 0 } : null;
+  }
+
+  placeRiders(dt) {
+    const track = this.track;
+    for (const r of this.riders) {
+      const pt = track.pointAt(r.s0 + r.u);
+      const d = r.side * (track.HW[pt.idx] + track.verge + r.gap + Math.sin(r.weave) * 1.5);
+      const nx = pt.x + pt.nx * d, nz = pt.z + pt.nz * d;
+      if (dt > 0) r.h = Math.atan2(nz - r.z, nx - r.x);
+      r.x = nx; r.z = nz;
+      r.y = track.terrain ? track.terrain.heightAt(nx, nz) : track.elevAt(r.s0 + r.u);
+      r.tx = pt.tx; r.tz = pt.tz; r.nx = pt.nx * r.side; r.nz = pt.nz * r.side;
+    }
+  }
+
+  /** Cowboys cavalgam acompanhando o carro mais proximo do trecho e atiram de tempos em tempos (tranco, sem matar). */
+  updateRiders(time, game, dt) {
+    if (!this.riders.length) return;
+    const C = HAZARD.cowboy, track = this.track;
+    for (const r of this.riders) {
+      // alvo: carro vivo dentro do trecho (mais perto do cowboy)
+      let best = null, bd = Infinity;
+      if (game && game.state === 'RACING' && time > HAZARD.grace) for (const c of game.cars) {
+        if (!c.alive || c.state !== 'run' || !c.near) continue;
+        const u = track.wrapS(c.near.s - r.s0);
+        if (u > r.len) continue;
+        const dd = Math.abs(u - r.u);
+        if (dd < bd) { bd = dd; best = c; }
+      }
+      let want;
+      if (best) want = Math.max(0, Math.min(r.len, track.wrapS(best.near.s - r.s0) + r.lead));
+      else want = r.len * 0.5 + Math.sin(time * 0.2 + r.weave) * r.len * 0.3; // sem carros: trota pelo trecho
+      const maxV = best ? C.speed : 9;
+      const diff = want - r.u;
+      const v = Math.max(-maxV, Math.min(maxV, diff * 2.2));
+      r.sp = v;
+      r.u = Math.max(0, Math.min(r.len, r.u + v * dt));
+      r.weave += dt * (0.8 + Math.abs(v) * 0.03);
+      // tiro: mira (brilho do cano) e dispara; acerta quem ainda estiver perto do ponto mirado
+      if (r.aimT >= 0) {
+        r.aimT += dt;
+        if (r.aimT >= C.aim) {
+          r.aimT = -1;
+          let hit = null;
+          if (game) for (const c of game.cars) {
+            if (!c.alive || c.state !== 'run' || c.god || c.shield > 0 || c.air) continue;
+            if (Math.hypot(c.x - r.ax, c.z - r.az) < C.hitR) { hit = c; break; }
+          }
+          if (game) game.events.push({ type: 'shot', x0: r.x, y0: r.y + 3.1, z0: r.z, x: hit ? hit.x : r.ax, z: hit ? hit.z : r.az, hit: !!hit, car: hit ? hit.id : -1 });
+          if (hit) {
+            hit.vx *= C.slow; hit.vz *= C.slow;
+            const dx = hit.x - r.x, dz = hit.z - r.z, l = Math.hypot(dx, dz) || 1;
+            hit.vx += (dx / l) * C.kick; hit.vz += (dz / l) * C.kick;
+            hit.w += (this.rng() < 0.5 ? -1 : 1) * 1.6;
+            hit.destab = Math.max(hit.destab || 0, 0.35);
+          }
+          r.fireIn = C.every[0] + this.rng() * (C.every[1] - C.every[0]);
+        }
+      } else if (best) {
+        r.fireIn -= dt;
+        if (r.fireIn <= 0 && Math.hypot(best.x - r.x, best.z - r.z) < C.range) {
+          r.aimT = 0;
+          r.ax = best.x + best.vx * C.aim; r.az = best.z + best.vz * C.aim; // mira um pouco a frente
+          r.target = best.id;
+          if (game) game.events.push({ type: 'aim', x: r.x, y: r.y + 3.1, z: r.z, car: best.id });
+        }
+      }
+    }
+    this.placeRiders(dt);
+  }
+
+  /** Ponte bamba: mola amortecida movida pelo peso fora do centro e pela velocidade dos carros; empurra para o lado. */
+  updateBridge(time, game, dt) {
+    const b = this.bridge;
+    if (!b || dt <= 0) return;
+    let force = 0;
+    const on = [];
+    if (game) for (const c of game.cars) {
+      if (!c.alive || c.state !== 'run' || c.air || !c.near) continue;
+      if (this.track.wrapS(c.near.s - b.s0) > b.len) continue;
+      on.push(c);
+      force += c.near.d * 0.9 + Math.sin(time * 4.2 + c.id) * c.speed * 0.035;
+    }
+    // a = inclinacao (-1..1); mola k, amortecimento c
+    b.v += (force * 0.35 - 5.5 * b.a - 1.4 * b.v) * dt;
+    b.a = Math.max(-1, Math.min(1, b.a + b.v * dt));
+    for (const c of on) {
+      const pt = this.track.pointAt(c.near.s);
+      c.vx += pt.nx * b.a * b.push * dt; c.vz += pt.nz * b.a * b.push * dt; // escorrega para o lado que desce
+    }
   }
 
   /** Fase de cada perigo para o tempo `time` (s desde o GO da rodada). */
@@ -119,7 +235,12 @@ export class Hazards {
         for (const st of h.stones) { st.placed = false; st.active = false; }
       }
       this.obstacles.length = 0;
+      this.resetExtras(1);
     }
+    const dtx = Math.max(0, Math.min(0.05, time - (this.lastT ?? 0)));
+    this.lastT = time;
+    this.updateRiders(time, game, dtx);
+    this.updateBridge(time, game, dtx);
     for (const h of this.list) {
       const [phase, k] = this.phaseAt(h, time);
       if (phase !== h.phase) {
@@ -142,9 +263,13 @@ export class Hazards {
         continue;
       }
       // sweep: onda avança e recua; desmoronamento rola de d0 ate d1 e fica por lá
-      const f = h.kind === 'rock' ? Math.min(1, k * 1.4) : h.sweep ? Math.sin(Math.PI * Math.min(1, k)) : 1;
+      const f = h.kind === 'rock' ? Math.min(1, k * 1.4) : h.band ? Math.min(1, k) : h.sweep ? Math.sin(Math.PI * Math.min(1, k)) : 1;
       const front = h.d0 + (h.d1 - h.d0) * f;
       h.lo = Math.min(h.d0, front); h.hi = Math.max(h.d0, front);
+      if (h.band) { // manada: faixa de `band` u de largura que atravessa a pista de d0 ate d1
+        const back = front - Math.sign(h.d1 - h.d0) * h.band;
+        h.lo = Math.min(front, back); h.hi = Math.max(front, back);
+      }
       if (h.kind === 'rock' && k >= 0.75) {
         for (const st of h.stones) if (!st.placed) { st.placed = true; st.active = true; this.obstacles.push(st); }
         h.lo = h.hi = 0; // pedregulhos assentaram na pista: viram obstaculos fisicos ate a proxima rodada
@@ -192,6 +317,14 @@ export class Hazards {
         c.vx += (tx * 0.65 + (dx / dist) * 0.5) * f;
         c.vz += (tz * 0.65 + (dz / dist) * 0.5) * f;
         c.w += w.spin * k * (1 / 120);
+        // tornado: no olho do redemoinho o carro e levantado e solto (pouso tolerante como numa rampa)
+        if (w.lift && k > 0.55 && !(c.liftT > time)) {
+          c.liftT = time + 2.5;
+          c.vy = Math.max(c.vy || 0, w.lift);
+          c.y += 0.05; c.air = true; c.rampJump = true;
+          c.w += w.spin * 0.8;
+          game.events.push({ type: 'twister', x: c.x, z: c.z, car: c.id });
+        }
       }
     }
   }
@@ -218,6 +351,28 @@ export class Hazards {
 
   strike(h, c, game) {
     const cause = HAZARD.causes[h.kind] || h.kind;
+    if (h.kind === 'herd') {
+      // manada: tranco forte para o lado em que os cavalos correm, metade da velocidade e um giro (uma vez por passagem)
+      if (c.herdHit === h.id + ':' + Math.floor(game.time / h.period)) return;
+      c.herdHit = h.id + ':' + Math.floor(game.time / h.period);
+      const pt = this.track.pointAt(c.near.s);
+      const sg = Math.sign(h.d1 - h.d0) || 1;
+      c.vx = c.vx * 0.5 + pt.nx * sg * 13; c.vz = c.vz * 0.5 + pt.nz * sg * 13;
+      c.w += sg * 2.4;
+      c.destab = Math.max(c.destab || 0, 0.6);
+      game.events.push({ type: 'hazardHit', kind: 'herd', x: c.x, z: c.z, car: c.id });
+      return;
+    }
+    if (h.kind === 'avalanche') {
+      // avalanche: empurra morro abaixo e enterra (lento por ~2 s), sem matar
+      if (c.buried > 0.5) return;
+      const pt = this.track.pointAt(c.near.s);
+      const sg = Math.sign(h.d1 - h.d0) || 1;
+      c.vx = c.vx * 0.4 + pt.nx * sg * 9; c.vz = c.vz * 0.4 + pt.nz * sg * 9;
+      c.buried = 2.2;
+      game.events.push({ type: 'hazardHit', kind: 'avalanche', x: c.x, z: c.z, car: c.id });
+      return;
+    }
     if (h.kind === 'wave') {
       // a onda arrasta o carro para o lado de onde veio (o mar) e o afoga
       const pt = this.track.pointAt(c.near.s);
@@ -233,7 +388,7 @@ export class Hazards {
   /** Perigos que o bot deve evitar perto de `s` (aviso ou ativo, até `range` à frente). */
   *ahead(s, range) {
     for (const h of this.list) {
-      if (h.phase === 'idle') continue;
+      if (h.phase === 'idle' || h.nonLethal) continue;
       const u = this.track.wrapS(h.s0 - s);
       const behind = this.track.wrapS(s - h.s0);
       if (u <= range || behind <= h.len) yield h;

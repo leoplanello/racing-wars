@@ -4,10 +4,10 @@ import { buildTerrain } from './terrain.js';
 // Rumo h: frente = (cos h, sin h); aumentar h = virar para a direita. Normal "direita" = (-tz, tx).
 
 // OFF1..OFF3 = fora de pista do SRB2Kart (forca 1-3: velocidade x0,5 / x0,33 / x0,25); ICE = gelo (so pistas de mapa)
-export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8, SHALLOW: 9, GRAVEL: 10 }; // SHALLOW = agua rasa (mangue); GRAVEL = cascalho solto (deserto)
+export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8, SHALLOW: 9, GRAVEL: 10, SOFTSAND: 11 }; // SOFTSAND = manchas de areia fofa (def.sandPatches) // SHALLOW = agua rasa (mangue); GRAVEL = cascalho solto (deserto)
 // coeficiente de atrito por superficie (escala a aderencia dos pneus) e fator da velocidade de cruzeiro
-export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8, 0.72, 0.72];
-export const SURF_SPEED = [1, 0.98, 0.97, 1, 0.5, 0.34, 0.25, 1, 0.97, 0.8, 0.96];
+export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8, 0.72, 0.72, 0.7];
+export const SURF_SPEED = [1, 0.98, 0.97, 1, 0.5, 0.34, 0.25, 1, 0.97, 0.8, 0.96, 0.75];
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t;
@@ -74,7 +74,9 @@ export function buildTrack(def, spacing = 1) {
     for (let i = a; i < b; i++) fn(((i % N) + N) % N);
   };
   for (const s of def.surfaces || []) mark(s.from, s.to, (i) => (SURFACE[i] = s.type));
-  for (const b of def.bridges || []) mark(b.from, b.to, (i) => { BRIDGE[i] = 1; SURFACE[i] = b.surface ?? 1; });
+  // ponte: 1 = sobre ravina/rio (sem mureta se bridgeWalls=false; cair = morte); 2 = viaduto (`overpass`): passa por cima da
+  // propria pista, com mureta, sem escavar ravina embaixo
+  for (const b of def.bridges || []) mark(b.from, b.to, (i) => { BRIDGE[i] = b.overpass ? 2 : 1; SURFACE[i] = b.surface ?? (b.overpass ? 0 : 1); });
   for (const u of def.unmarked || []) mark(u.from, u.to, (i) => (UNMARKED[i] = 1));
   // elevacao visual do tabuleiro (a fisica continua 2D): rampas suaves nas cabeceiras
   const deck = def.deckHeight ?? 1.6;
@@ -148,9 +150,10 @@ export function buildTrack(def, spacing = 1) {
   }
   // paredes solidas por lado em terra aberta (`solidWalls`: {from,to,side}): ex.: a parede da montanha
   const SOLID = new Uint8Array(N);
+  const WSLOPE = new Float32Array(N).fill(1.1); // inclinacao da parede de rocha (1,1 = encosta; 3+ = paredao de canion)
   for (const z of def.solidWalls || []) {
     const bit = z.side === 0 || z.side === undefined ? 3 : z.side === 1 ? 2 : 1;
-    mark(z.from, z.to, (i) => { SOLID[i] |= bit; });
+    mark(z.from, z.to, (i) => { SOLID[i] |= bit; if (z.slope) WSLOPE[i] = Math.max(WSLOPE[i], z.slope); });
   }
   const halfWidth = def.halfWidth ?? 10;
   const HW = new Float64Array(N).fill(halfWidth);
@@ -178,7 +181,7 @@ export function buildTrack(def, spacing = 1) {
 
   const track = {
     def, name: def.name, N, ds, length: N * ds,
-    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, SOLID, OPEN, WALL, HSKIN,
+    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, SOLID, WSLOPE, OPEN, WALL, HSKIN,
     halfWidth, verge: def.verge ?? 0, boundary: def.boundary || 'wall',
     theme: def.theme || {},
     newNear: () => ({ idx: -1, s: 0, d: 0, nx: 0, nz: 1, tx: 1, tz: 0, cx: 0, cz: 0, dist: 0 }),
@@ -238,6 +241,11 @@ export function buildTrack(def, spacing = 1) {
       return out;
     },
     surfaceAt(idx) { return SURFACE[idx]; },
+    /** Mancha de areia fofa sob (x,z)? (`def.sandPatches`: [{at, d, r}], posicoes em `sandPatches`) */
+    sandAt(x, z) {
+      for (const p of this.sandPatches) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < p.r * p.r) return true; }
+      return false;
+    },
     /** Altura visual do tabuleiro em s (interpolada). */
     elevAt(s) {
       const w = this.wrapS(s) / ds;
@@ -301,13 +309,13 @@ export function buildTrack(def, spacing = 1) {
     },
     /** A pista tem trechos acima do chao (rampas, plateau, ponte)? */
     hasElev: ELEV.some((v) => v > 0.05),
-    wallStyle(i) { return BRIDGE[i] ? (def.bridgeWalls === false ? 'none' : 'truss') : WALLS[WALL[i]]; },
+    wallStyle(i) { return BRIDGE[i] === 2 ? 'jersey' : BRIDGE[i] ? (def.bridgeWalls === false ? 'none' : 'truss') : WALLS[WALL[i]]; },
     /**
      * Muro solido neste ponto? Em pistas com `openLand`, so a ponte tem muro; em terra da para sair.
      * Nas `openZones` o lado aberto (d>=0 direita) nao tem muro.
      */
     hardWall(i, d = 0) {
-      if (def.openLand) return (BRIDGE[i] === 1 && def.bridgeWalls !== false) || (SOLID[i] & (d >= 0 ? 2 : 1)) !== 0;
+      if (def.openLand) return BRIDGE[i] === 2 || (BRIDGE[i] === 1 && def.bridgeWalls !== false) || (SOLID[i] & (d >= 0 ? 2 : 1)) !== 0;
       const o = OPEN[i];
       if (!o) return true;
       return !(o & (d >= 0 ? 2 : 1));
@@ -350,6 +358,11 @@ export function buildTrack(def, spacing = 1) {
       return m;
     },
   };
+  // manchas de areia fofa: circulos na pista (fracao `at`, deslocamento lateral `d`, raio `r`)
+  track.sandPatches = (def.sandPatches || []).map((p) => {
+    const pt = track.pointAt(p.at * track.length);
+    return { x: pt.x + pt.nx * (p.d ?? 0), z: pt.z + pt.nz * (p.d ?? 0), r: p.r ?? 7, y: track.elevAt(p.at * track.length) };
+  });
   track.terrain = buildTerrain(track);
   return track;
 }

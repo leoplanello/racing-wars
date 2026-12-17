@@ -189,14 +189,14 @@ export class FX {
   }
 
   /** Feixe do laser: nucleo branco fino e halo magenta largo entre dois pontos, com centelhas ao longo dele. */
-  beam(x0, y0, z0, x1, y1, z1, life = 0.4) {
+  beam(x0, y0, z0, x1, y1, z1, life = 0.4, tracer = false) { // tracer: rastro fino amarelo de bala (cowboys)
     const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1);
     const len = Math.max(0.01, a.distanceTo(b));
     const dir = b.clone().sub(a).divideScalar(len);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false };
     const grp = new THREE.Group();
-    const layers = [[0.12, 0xffffff, 1], [0.35, 0xff6ae8, 0.8], [0.9, 0xb020ff, 0.35]].map(([r, color, op]) => {
+    const layers = (tracer ? [[0.06, 0xfff4c0, 1], [0.16, 0xffb030, 0.5]] : [[0.12, 0xffffff, 1], [0.35, 0xff6ae8, 0.8], [0.9, 0xb020ff, 0.35]]).map(([r, color, op]) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10, 1, true).translate(0, len / 2, 0), new THREE.MeshBasicMaterial({ color, opacity: op, ...add }));
       m.userData.op = op;
       grp.add(m);
@@ -206,7 +206,7 @@ export class FX {
     grp.quaternion.copy(q);
     this.scene.add(grp);
     this.beams.push({ grp, layers, t: 0, life });
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < (tracer ? 0 : 40); i++) {
       const k = Math.random();
       this.emit({ x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, y: y0 + (y1 - y0) * k, vx: (Math.random() - 0.5) * 4, vz: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 3, g: 3, life: 0.3 + Math.random() * 0.4, s0: 0.9, s1: 0.1, c0: [1, 0.75, 1], c1: [0.7, 0.2, 1], a0: 1, a1: 0 });
     }

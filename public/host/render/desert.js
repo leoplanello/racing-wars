@@ -671,8 +671,11 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     });
   }
 
-  // ---- 8. Manchas de areia fofa: dunas baixas e claras sobre a pista
-  if (track.sandPatches?.length) {
+  // ---- 8. Manchas de areia fofa (sim: sandPatches) + areia trazida pelo vento nas pontas do asfalto (so visual:
+  // quebra a borda reta entre a rua da cidade e o deserto)
+  const drifts = (liv.sandDrifts || []).map((d) => { const q = atFrac(d.at, d.d ?? 0); return { x: q.x, z: q.z, y: q.y, r: d.r ?? 8 }; });
+  const patches = [...(track.sandPatches || []), ...drifts];
+  if (patches.length) {
     const [c, g] = canvas(128, 128);
     const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64);
     gr.addColorStop(0, 'rgba(240,206,150,0.95)'); gr.addColorStop(0.7, 'rgba(226,186,128,0.8)'); gr.addColorStop(1, 'rgba(220,180,120,0)');
@@ -683,8 +686,8 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     const geo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
     const pos = geo.getAttribute('position');
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, Math.max(0, 1 - (x * x + z * z)) * 0.06); }
-    const im = new THREE.InstancedMesh(geo, mat, track.sandPatches.length);
-    track.sandPatches.forEach((p, i) => { E.set(0, i * 1.7, 0); Q.setFromEuler(E); im.setMatrixAt(i, M4.compose(P.set(p.x, p.y + 0.05, p.z), Q, SC.set(p.r * 1.1, 6, p.r))); });
+    const im = new THREE.InstancedMesh(geo, mat, patches.length);
+    patches.forEach((p, i) => { E.set(0, i * 1.7, 0); Q.setFromEuler(E); im.setMatrixAt(i, M4.compose(P.set(p.x, p.y + 0.05, p.z), Q, SC.set(p.r * 1.1, 6, p.r))); });
     im.receiveShadow = true;
     group.add(im);
   }

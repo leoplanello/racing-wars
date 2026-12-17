@@ -154,11 +154,11 @@ export default {
     { at: 0.79, d: -10, r: 9 }, { at: 0.83, d: 9, r: 9 }, { at: 0.87, d: -8, r: 8.5 },
   ],
   unmarked: [
-    { from: 0.040, to: 0.115 }, // deserto aberto (sem estrada: areia)
+    { from: 0.035, to: 0.115 }, // deserto aberto (sem estrada: areia)
     { from: 0.160, to: 0.392 }, // serra
     { from: 0.437, to: 0.52 },  // arco + canion
     { from: 0.60, to: 0.62 },
-    { from: 0.66, to: 0.95 },   // manada + cowboys + acampamento
+    { from: 0.66, to: 0.955 },  // manada + cowboys + acampamento
   ],
   bridges: [
     { from: 0.1294, to: 0.1410, overpass: true, surface: SURF.STONE }, // viaduto de pedra sobre a estrada da mina
@@ -222,6 +222,12 @@ export default {
     vultures: [{ from: 0.19, to: 0.34, count: 7 }, { from: 0.77, to: 0.9, count: 6 }],
     horses: [{ from: 0.67, to: 0.73, side: 1, count: 6 }, { from: 0.77, to: 0.9, side: -1, count: 5 }],
     camp: { at: 0.918, lat: 34 },
+    // areia trazida pelo vento nas duas pontas do asfalto da cidade e nas bordas da rua (so visual)
+    sandDrifts: [
+      { at: 0.9555, d: 0, r: 17 }, { at: 0.952, d: 9, r: 10 }, { at: 0.958, d: -10, r: 9 }, { at: 0.949, d: -5, r: 8 },
+      { at: 0.0345, d: 0, r: 17 }, { at: 0.038, d: -9, r: 10 }, { at: 0.032, d: 10, r: 9 }, { at: 0.041, d: 5, r: 8 },
+      { at: 0.965, d: 14, r: 5 }, { at: 0.978, d: -14, r: 5 }, { at: 0.995, d: 14, r: 4.5 }, { at: 0.012, d: -14, r: 5 }, { at: 0.024, d: 14, r: 5 },
+    ],
     people: [
       { from: 0.958, to: 0.032, count: 26, outfit: 'townsfolk', d0: 1.0, d1: 6 },
       { from: 0.97, to: 0.02, count: 8, outfit: 'cowboy', d0: 1.0, d1: 6 },

@@ -341,6 +341,52 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
     });
   }
 
+  // ---- 2b. Aviao agricola: a cada ~18 s passa voando baixo por cima do pelotao (vem de tras, ultrapassa e some a frente),
+  // soltando um rastro de pulverizacao. Fica sempre perto da camera, que segue os carros.
+  {
+    const plane = new THREE.Group();
+    plane.add(new THREE.Mesh(mergeGeometries([
+      colored(new THREE.CylinderGeometry(0.55, 0.4, 5.2, 8).rotateZ(Math.PI / 2), 0xf2c230), // fuselagem
+      colored(new THREE.BoxGeometry(1.4, 0.12, 9.5).translate(0.4, 0.55, 0), 0xf2c230),      // asa de cima
+      colored(new THREE.BoxGeometry(1.3, 0.12, 8.6).translate(0.4, -0.35, 0), 0xd9a820),    // asa de baixo
+      colored(new THREE.BoxGeometry(0.9, 0.1, 3.2).translate(-2.4, 0.1, 0), 0xf2c230),      // estabilizador
+      colored(new THREE.BoxGeometry(0.9, 1.3, 0.1).translate(-2.4, 0.7, 0), 0xc0392b),      // leme
+      colored(new THREE.BoxGeometry(0.7, 0.6, 0.8).translate(0.3, 0.75, 0), 0x2b3648),      // cabine
+      colored(new THREE.BoxGeometry(0.1, 2.6, 0.25).translate(2.7, 0, 0), 0x30343d),        // helice
+      colored(new THREE.BoxGeometry(5.4, 0.15, 0.15).translate(0, -0.6, 0), 0x30343d),      // barra de pulverizar
+    ]), flatMat));
+    plane.children[0].castShadow = true;
+    plane.visible = false;
+    group.add(plane);
+    const spray = new THREE.Mesh(new THREE.ConeGeometry(4.5, 26, 10, 1, true).rotateZ(Math.PI / 2).translate(-14, -2, 0),
+      new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    plane.add(spray);
+    if (typeof window !== 'undefined') window.__plane = plane; // gancho de teste (tools/hazcheck.js plane)
+    const L = track.length, PERIOD = 13, FLY = 8, SPEED = 72;
+    let base = null, lastCycle = -1;
+    anims.push((t, dt, cars) => {
+      const cyc = Math.floor(t / PERIOD), tc = t % PERIOD;
+      if (cyc !== lastCycle || base === null) { // novo voo: parte ~140 u atras do lider e passa por cima do pelotao
+        if (cyc !== lastCycle) base = null;
+        lastCycle = cyc;
+        let best = -1;
+        for (const c of cars || []) if (c.alive && c.near && (best < 0 || track.wrapS(c.near.s - best) < L / 2)) best = c.near.s;
+        if (best >= 0) base = best - 110 - tc * SPEED;
+      }
+      if (base === null || tc > FLY) { plane.visible = false; return; }
+      const s = base + tc * SPEED;
+      const sw = ((s % L) + L) % L;
+      const p = track.pointAt(sw, {});
+      const p2 = track.pointAt((sw + 8) % L, {});
+      const lat = Math.sin(t * 0.4) * 8;
+      const x = p.x + p.nx * lat, z = p.z + p.nz * lat;
+      plane.visible = true;
+      plane.position.set(x, Math.max(gy(x, z), track.elevAt(sw)) + 14 + Math.sin(t * 1.3) * 1.5, z);
+      plane.rotation.set(Math.sin(t * 0.8) * 0.18, -Math.atan2(p2.z - p.z, p2.x - p.x), 0);
+      spray.material.opacity = 0.12 + 0.08 * Math.sin(t * 9);
+    });
+  }
+
   // ---- 3. Bandos de passaros instanciados (1 draw call!) que levantam voo quando um carro chega perto
   {
     const birdGeo = mergeGeometries([

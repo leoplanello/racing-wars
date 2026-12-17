@@ -707,7 +707,7 @@ function handleEvents(events) {
         const gy0 = gnd(e.x, e.z);
         if (e.hit) vib(e.car, [90, 30, 90]);
         if (!onScreen(e.x0, e.y0, e.z0, 6) && !onScreen(e.x, gy0, e.z, 6)) break;
-        fx.beam(e.x0, e.y0, e.z0, e.x, gy0 + 1, e.z, 0.12);
+        fx.beam(e.x0, e.y0, e.z0, e.x, gy0 + 1, e.z, 0.12, true);
         fx.flash(e.x0, e.z0, 0.35, e.y0, 0xffd27a);
         if (e.hit) fx.sparks(e.x, e.z, 10, 0, 0, gy0); else for (let i = 0; i < 3; i++) fx.dust(e.x, e.z, [0.8, 0.66, 0.48], gy0);
         audio.play('gunshot', e.hit ? 1 : 0.6);

@@ -127,7 +127,7 @@ function rockUpdate(v, h, t) {
 }
 
 // ---- manada de cavalos selvagens / avalanche (sim: faixa [lo, hi] atravessando a pista)
-const HERD_N = 16;
+const HERD_N = 26;
 function herdMeshes(group, def) {
   const snow = def.kind === 'avalanche';
   let geo;
@@ -183,12 +183,12 @@ function herdUpdate(v, h, track, gy, t) {
     for (let i = 0; i < HERD_N; i++) {
       const [a, b, sc] = v.rnd[i];
       const pt = v.pts[Math.min(L - 1, Math.floor(a * L))];
-      const lat = front - sg * b * (v.snow ? 6 : 12);
+      const lat = front - sg * b * (v.snow ? 11 : 14);
       const x = pt.x + pt.nx * lat, z = pt.z + pt.nz * lat;
       const y = Math.max(gy(x, z), pt.y) + (v.snow ? 0.8 : Math.abs(Math.sin(t * 12 + i * 1.7)) * 0.45);
       if (v.snow) E.set(t * 3 + i, i, t * 2); else E.set(0, Math.atan2(-(pt.nz * sg), pt.nx * sg), Math.sin(t * 12 + i) * 0.1);
       Q.setFromEuler(E);
-      v.herd.setMatrixAt(i, h.phase === 'warn' && !v.snow ? ZERO : M4.compose(P.set(x, y, z), Q, SC.setScalar(sc * (v.snow ? 1.3 : 1.2))));
+      v.herd.setMatrixAt(i, h.phase === 'warn' && !v.snow ? ZERO : M4.compose(P.set(x, y, z), Q, SC.setScalar(sc * (v.snow ? 1.4 : 1.65))));
     }
     for (let i = 0; i < 10; i++) {
       const pt = v.pts[Math.min(L - 1, Math.floor((i / 10 + 0.05) * L))];

@@ -117,6 +117,7 @@ Estrada de terra batida numa fazenda ao meio-dia (tema `kind:'farm'`: céu azul,
 - As cercas de madeira do pasto, a alguns metros da estrada, quebram como as cercas brancas.
 - **Milharal alto** (58 u para cada lado da estrada): o milho é mais alto que o carro. Só tomba o pé que o carro realmente toca (caixa do carro orientada), sem círculo em volta; os corredores abertos ficam até a rodada seguinte. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock fica muda e toca a faixa do milharal (`public/host/cornfield.mp3`). Se o MP3 não carregar, entra a trilha procedural de órgão com tique-taque (`setCornfield` em `public/host/audio.js`).
 - Fazendeiros, visitantes e destrutíveis (cercas, caixas de correio, caixotes, pneus, vasos) na beira da pista.
+- **Avião agrícola** (`render/setpieces.js`): a cada ~13 s passa voando baixo por cima do pelotão, vindo de trás, com rastro de pulverização. Só visual.
 
 ### Water Hill (~2 min por volta, ~5,2 mil u)
 Orla tropical no fim da tarde (tema `kind:'coast'`), volta **horária** com o mar ao sul. A maior parte da volta (64%) fica fora de estrada marcada. Em ordem:
@@ -132,7 +133,7 @@ No mar: golfinhos saltando, baleia com jato, veleiros e jet-ski.
 
 ### Death Mountain (~3 min por volta, ~7,7 mil u)
 Desfiladeiro vermelho e arenito (tema `kind:'desert'`, sem água no mapa), com a maior parte da volta sem marcação de pista e cascalho solto que facilita o drift. Em ordem:
-1. **Cidade de beira de estrada** (estilo Rota 66, original): rua principal asfaltada (meia-largura 14) com posto de gasolina antigo, motel e lanchonete com placas de neon, oficina, carros velhos parados, moradores e cowboys na calçada e muitos destrutíveis.
+1. **Cidade de beira de estrada** (estilo Rota 66, original): rua principal asfaltada (meia-largura 14) com posto de gasolina antigo, motel e lanchonete com placas de neon, oficina, carros velhos parados, moradores e cowboys na calçada e muitos destrutíveis. Nas duas pontas, a rua termina em areia trazida pelo vento (`living.sandDrifts`, só visual).
 2. **Deserto aberto** com cactos, fenos rolantes, **manchas de areia fofa** (`sandPatches`, `SURF.SOFTSAND`: 25% mais lento), cowboys a cavalo e **tornados** que levantam o carro.
 3. **Viaduto de pedra** (`overpass: true`, `BRIDGE` = 2): a pista sobe num aterro de 11 u e passa **por cima de um trecho que ainda vai ser percorrido** (a estrada da mina passa por baixo). Tem mureta dos dois lados.
 4. **Serra vermelha** com paredão à direita e **desmoronamento** (pedregulhos ficam na pista até a rodada seguinte).

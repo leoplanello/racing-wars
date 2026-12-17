@@ -106,7 +106,22 @@ export default {
       { from: 0.11, to: 0.19, count: 4 },
       { from: 0.29, to: 0.35, count: 4 },
     ],
+    // fazendeiros e visitantes na beira da pista (pulam quando os carros passam)
+    people: [
+      { from: 0.96, to: 0.06, count: 14, outfit: 'farmer', d0: 2, d1: 9 },
+      { from: 0.11, to: 0.19, count: 8, outfit: 'farmer', d0: 2, d1: 8 },
+      { from: 0.205, to: 0.29, count: 8, outfit: 'farmer', d0: 3, d1: 10 },
+      { from: 0.635, to: 0.685, count: 10, outfit: 'tourist', d0: 2, d1: 8 },
+      { from: 0.82, to: 0.93, count: 10, outfit: 'townsfolk', d0: 2, d1: 9 },
+    ],
   },
+  breakables: [
+    { from: 0.96, to: 0.06, count: 30, types: ['woodfence', 'mailbox', 'smallcrate', 'tires', 'pot'], d0: 0.3, d1: 5, road: 0.06 },
+    { from: 0.10, to: 0.19, count: 18, types: ['woodfence', 'woodsign', 'smallcrate'], d0: 0.3, d1: 4 },
+    { from: 0.29, to: 0.48, count: 30, types: ['woodfence', 'smallcrate', 'tires', 'woodsign', 'mailbox'], d0: 0.3, d1: 6, road: 0.08 },
+    { from: 0.635, to: 0.685, count: 16, types: ['pot', 'smallcrate', 'woodsign'], d0: 0.3, d1: 4 },
+    { from: 0.82, to: 0.95, count: 30, types: ['woodfence', 'smallcrate', 'tires', 'trashcan', 'mailbox'], d0: 0.3, d1: 6, road: 0.08 },
+  ],
   terrain: {
     box: [-1100, -840, 1140, 1060],
     cell: 5.5,

@@ -59,7 +59,7 @@ test('fazenda: lavouras fora da estrada e sem arvores dentro; estruturas solidas
   for (const tr of sc.trees) assert.ok(!sc.inField(tr.x, tr.z), 'arvore dentro da lavoura');
   const edge = t.halfWidth + t.verge;
   for (const p of sc.props) {
-    if (p.type === 'hay') continue;
+    if (p.type === 'hay' || p.breakable) continue; // destrutiveis ficam na beira de proposito
     for (const c of p.cols) assert.ok(sc.dist(c.x, c.z) > edge + c.r + 2, `${p.type} invade a estrada`);
   }
   const b = farm.bridges[0], s = ((b.from + b.to) / 2) * L, p = t.pointAt(s);

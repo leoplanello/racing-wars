@@ -231,8 +231,8 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       return im;
     };
     const pineMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
-    tileInstances(decor, inst(pineA, listA, pineMat), 220);
-    tileInstances(decor, inst(pineB, listB, pineMat), 220);
+    tileInstances(decor, inst(pineA, listA, pineMat), 220, null, 0, 450);
+    tileInstances(decor, inst(pineB, listB, pineMat), 220, null, 0, 450);
 
     // rochas e pedregulhos nos taludes e nas margens
     const rockList = [];
@@ -248,7 +248,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     }
     const rg = new THREE.DodecahedronGeometry(1.5, 0).scale(1.3, 0.8, 1);
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b8e97, roughness: 1, flatShading: true });
-    tileInstances(decor, inst(rg, rockList, rockMat), 260);
+    tileInstances(decor, inst(rg, rockList, rockMat), 260, null, 0, 350);
 
     // tufos de capim nos pastos (planos cruzados com alfa)
     const gt = new THREE.PlaneGeometry(2.6, 2.0).translate(0, 1.0, 0);
@@ -267,7 +267,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     const tint = new THREE.Color();
     tl.forEach((_, i) => { tint.setHSL(0.22 + rng() * 0.1, 0.5, 0.45 + rng() * 0.3); tufts.setColorAt(i, tint); });
     tufts.castShadow = false;
-    tileInstances(decor, tufts, 220);
+    tileInstances(decor, tufts, 220, null, 0, 200);
   }
   return { mesh, water, waterMat, decor };
 }

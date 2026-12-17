@@ -837,7 +837,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       tileInstances(decor, source, 180, (id, mesh, slot) => {
         items[id][key] = mesh;
         items[id].slot = slot;
-      });
+      }, 0, 330); // na tela dividida, cada camera de kart pula os setores distantes
       source.removeFromParent();
       delete scn[key];
     }

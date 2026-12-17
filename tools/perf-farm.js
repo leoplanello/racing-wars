@@ -22,6 +22,7 @@ try {
     return r.continue();
   });
   page.on('pageerror', e => { console.error(e); process.exitCode = 1; });
+  page.on('console', m => { if (process.env.PRE) console.log('[page]', m.text()); });
   await page.goto(origin + '/?track=' + trackId + '&q=' + encodeURIComponent(quality));
   await page.waitForFunction(() => window.__rw && window.__start);
   const result = await page.evaluate(async (trackId, frac, split, dur, pre) => {
@@ -55,7 +56,7 @@ try {
         if (!o.isMesh || !o.visible) return;
         const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
         let p = o, path = []; while (p && path.length < 3) { path.push(p.name || p.type); p = p.parent; }
-        out.push([Math.round(t), (o.material?.map ? 'tex ' : '') + (o.material?.type || '') + ' ' + (g.type || '') + ' n=' + (o.count || 1)]);
+        out.push([Math.round(t), path.join('<') + ' ' + (o.userData.detail || '') + ' ' + (o.material?.map ? 'tex ' : '') + (o.material?.type || '') + ' ' + (g.type || '') + ' n=' + (o.count || 1)]);
       });
       const agg = new Map();
       for (const [t, k] of out) { const kk = k.replace(/n=\d+/, ''); agg.set(kk, (agg.get(kk) || 0) + t); }

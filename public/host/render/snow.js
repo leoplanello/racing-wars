@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
+import { tileInstances } from './tiles.js';
 import { SURF } from '/sim/track.js';
 
 const NL = String.fromCharCode(10);
@@ -431,14 +432,17 @@ function snowDecor(track, { low, pk }) {
     return (0.6 + rng() * 0.9) * (1 - sm(pk * 0.25, pk * 0.42, h) * 0.5);
   });
   const half = Math.floor(pines.length * 0.6);
-  decor.add(inst(snowPineGeometry(), pines.slice(0, half), vmat), inst(snowPineGeometry(0x2a4a33, 0x30553a, 0x376041), pines.slice(half), vmat));
+  // em setores: cada camera (e a da sombra) descarta setores fora da vista; na tela dividida os distantes somem (detail)
+  const add = (im, detail) => tileInstances(decor, im, 220, null, 0, detail);
+  add(inst(snowPineGeometry(), pines.slice(0, half), vmat), 450);
+  add(inst(snowPineGeometry(0x2a4a33, 0x30553a, 0x376041), pines.slice(half), vmat), 450);
   // pinheiros secos/pequenos espalhados (quebram o branco)
-  decor.add(inst(snowPineGeometry(0x354a3c, 0x3b5442, 0x425c49, 0x4b3420), pick(low ? 150 : 500, (x, z, h, s) => (h > 0.5 && h < pk * 0.5 && s < 0.6 ? 0.35 + rng() * 0.35 : 0)), vmat));
+  add(inst(snowPineGeometry(0x354a3c, 0x3b5442, 0x425c49, 0x4b3420), pick(low ? 150 : 500, (x, z, h, s) => (h > 0.5 && h < pk * 0.5 && s < 0.6 ? 0.35 + rng() * 0.35 : 0)), vmat), 300);
   // pedras com neve nas encostas
-  decor.add(inst(snowRockGeometry(), pick(low ? 220 : 800, (x, z, h, s) => (h > -0.2 && h < pk * 0.8 && (s > 0.15 || rng() < 0.2) ? 0.6 + rng() * 2 : 0)), vmat));
+  add(inst(snowRockGeometry(), pick(low ? 220 : 800, (x, z, h, s) => (h > -0.2 && h < pk * 0.8 && (s > 0.15 || rng() < 0.2) ? 0.6 + rng() * 2 : 0)), vmat), 350);
   // montes de neve soprada (elipsoides baixos) nas planicies
   const drift = flat(new THREE.SphereGeometry(3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.8, 0.45, 1), 0xf2f6fb);
-  decor.add(inst(drift, pick(low ? 150 : 600, (x, z, h, s) => (h > 0.2 && h < 20 && s < 0.25 ? 0.6 + rng() * 1.4 : 0)), vmat, false));
+  add(inst(drift, pick(low ? 150 : 600, (x, z, h, s) => (h > 0.2 && h < 20 && s < 0.25 ? 0.6 + rng() * 1.4 : 0)), vmat, false), 300);
   return decor;
 }
 

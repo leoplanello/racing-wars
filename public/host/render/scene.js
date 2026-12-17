@@ -61,6 +61,7 @@ export function createScene(canvas, quality = 'high') {
   // Ultra por padrao em qualquer aparelho; para segurar 60 FPS a resolucao interna cai em degraus e, se ja estiver no
   // minimo e o FPS continuar baixo, a sombra perde nitidez (2048 -> 1024 -> 512). Quando sobra folga, volta tudo.
   // ultimo degrau (0) = sem sombra do sol; volta assim que sobrar folga
+  const shadowIntensity = sun.shadow.intensity;
   const shadowSteps = [smSizeOf(), 1024, 512, 0].filter((v, i, a) => a.indexOf(v) === i);
   let shadowStep = 0, shadowOff = false, sunShadowWant = true, splitOn = false;
   function smSizeOf() { return capture ? 4096 : ultra ? 2048 : 1024; }
@@ -69,8 +70,10 @@ export function createScene(canvas, quality = 'high') {
     shadowStep = k;
     const sz = shadowSteps[k];
     shadowOff = sz === 0;
-    sun.castShadow = sunShadowWant && sunShadowOn && !shadowOff;
-    if (shadowOff) return true;
+    // desligar a sombra pelo castShadow recompila todos os shaders (engasgo a cada sondagem do degrau); em vez disso o
+    // mapa congela (sem passe de sombra) e a intensidade vai a zero
+    sun.shadow.intensity = shadowOff ? 0 : shadowIntensity;
+    if (shadowOff) { sun.shadow.autoUpdate = false; return true; }
     sun.shadow.mapSize.set(sz, sz);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
@@ -176,7 +179,7 @@ export function createScene(canvas, quality = 'high') {
   function render() {
     splitOn = false;
     const reduced = shadows && !capture && renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1);
-    sun.shadow.autoUpdate = !reduced || !reuseShadow;
+    sun.shadow.autoUpdate = !shadowOff && (!reduced || !reuseShadow);
     reuseShadow = reduced && sun.shadow.autoUpdate;
     renderer.render(scene, camera);
   }
@@ -186,16 +189,18 @@ export function createScene(canvas, quality = 'high') {
   const vq = new THREE.Vector3();
 
   /** Liga/desliga a sombra do sol (com muitas celulas ela e re-renderizada em cada uma). */
-  function setSunShadow(on) { sunShadowWant = on; if (shadows) sun.castShadow = on && sunShadowOn && !shadowOff; }
+  function setSunShadow(on) { sunShadowWant = on; if (shadows) sun.castShadow = on && sunShadowOn; }
 
   /**
    * views: [{ rect:{x,y,w,h} (px CSS, origem no topo), fov (vertical), x,y,z (posicao), fx,fy,fz (frente),
    *           sunAt:{x,y,z} (para onde a luz/sombra aponta) }]. Preenche view.cam com a camera Three usada.
    */
   function renderViews(views) {
+    // camera de kart: nevoa e plano de corte mais perto, para N celulas custarem perto de uma tela cheia
+    const fog = scene.fog; let fogSave = null, kFar = 1400;
     splitOn = views.length > 1;
     reuseShadow = false;
-    sun.shadow.autoUpdate = true;
+    sun.shadow.autoUpdate = !shadowOff;
     // uma unica sombra cobrindo todos os karts (centro e extensao ajustados ao grupo), reaproveitada em todas as celulas:
     // a tela dividida custa 1 passe de sombra, nao N, e por isso pode manter sombra e resolucao altas
     let sx = 0, sy = 0, sz = 0, n = 0;
@@ -212,17 +217,12 @@ export function createScene(canvas, quality = 'high') {
       sun.target.updateMatrixWorld();
     }
     const W = size.w, H = size.h;
-    // camera de kart (baixa, olhando o horizonte) enxerga o mapa inteiro em cada celula: a nevoa fecha mais perto e o
-    // plano de corte acompanha, para N celulas custarem perto de uma tela cheia
-    const fog = scene.fog, fogNear = fog?.near, fogFar = fog?.far;
-    const kFar = capture ? 5500 : Math.min(KART_FAR, fogFar ?? KART_FAR);
-    if (fog && !capture) { fog.far = Math.min(fogFar, KART_FAR - 20); fog.near = Math.min(fogNear, fog.far * 0.45); }
     // setores de detalhe miudo que pertencem a cena atual (os de pistas anteriores saem da lista)
     const details = [], kd = views.length >= 3 ? 0.7 : 1; // com 3+ celulas o detalhe miudo alcanca menos
     for (const m of DETAIL) {
       let o = m;
       while (o.parent) o = o.parent;
-      if (o === scene) details.push(m); else if (!m.parent) DETAIL.delete(m);
+      if (o === scene) details.push(m); else DETAIL.delete(m); // pista anterior (grupo desligado da cena)
     }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
@@ -230,6 +230,11 @@ export function createScene(canvas, quality = 'high') {
     renderer.clear(); // divisorias e celulas livres
     renderer.setScissorTest(true);
     views.forEach((v, i) => {
+      if (i === 0) {
+        fogSave = fog && [fog.near, fog.far];
+        kFar = capture ? 5500 : Math.min(globalThis.__kartFar ?? KART_FAR, fog?.far ?? 1e9);
+        if (fog && !capture) { fog.far = Math.min(fog.far, kFar - 20); fog.near = Math.min(fog.near, fog.far * 0.45); }
+      }
       const c = viewCams[i] || (viewCams[i] = new THREE.PerspectiveCamera(60, 1, 0.5, 1400));
       const r = v.rect;
       c.fov = v.fov; c.aspect = r.w / r.h; c.far = kFar; c.updateProjectionMatrix();
@@ -249,9 +254,9 @@ export function createScene(canvas, quality = 'high') {
       scene.matrixWorldAutoUpdate = false; // as matrizes do mundo ja foram atualizadas na primeira celula
     });
     scene.matrixWorldAutoUpdate = true;
-    sun.shadow.autoUpdate = true;
+    sun.shadow.autoUpdate = !shadowOff;
+    if (fogSave) { fog.near = fogSave[0]; fog.far = fogSave[1]; }
     for (const m of details) m.visible = true;
-    if (fog && !capture) { fog.near = fogNear; fog.far = fogFar; }
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
   }
@@ -265,5 +270,7 @@ export function createScene(canvas, quality = 'high') {
     return out;
   }
 
-  return { THREE, renderer, scene, camera, sun, size, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get dpr() { return renderer.getPixelRatio(); } };
+  /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
+  function forgetWorld(root) { root.traverse((o) => DETAIL.delete(o)); }
+  return { THREE, renderer, scene, camera, sun, size, forgetWorld, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get dpr() { return renderer.getPixelRatio(); } };
 }

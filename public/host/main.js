@@ -484,6 +484,7 @@ async function startGame(opts = {}) {
   S.brains = new Map(list.filter((p) => p.isBot).map((p) => [p.id, makeBrain(rng, null, S.difficulty)]));
   if (world) {
     sc.scene.remove(world.group);
+    sc.forgetWorld?.(world.group);
     const geometries = new Set();
     world.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();

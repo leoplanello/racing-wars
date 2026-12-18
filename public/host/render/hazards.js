@@ -304,15 +304,15 @@ function lavaMeshes(group, hDef, v, gy, n) {
 
 function lavaUpdate(v, h, gy, t) {
   if (v.lavaFlow) {
-    if (h.phase !== 'active' && h.phase !== 'warn') { v.lavaFlow.visible = false; return; }
+    if (h.phase !== 'active') { v.lavaFlow.visible = false; return; } // so desenha quando queima (lava visivel = lava que mata)
     v.lavaFlow.visible = true;
-    const f = h.phase === 'warn' ? 0.08 * h.k : Math.sin(Math.PI * Math.min(1, h.k));
+    const f = Math.sin(Math.PI * Math.min(1, h.k));
     const front = v.d0 + (v.d1 - v.d0) * f;
     const dir = Math.sign(v.d1 - v.d0) || 1;
     const wp = v.lavaFlow.geometry.getAttribute('position');
     v.pts.forEach((p, k) => {
       const endU = Math.min(1, Math.min(k, v.n - 1 - k) / Math.max(2, v.n * 0.14));
-      const height = (h.phase === 'warn' ? 0.6 : 2.6 * endU) * (0.85 + 0.15 * Math.sin(t * 7 + k * 0.5));
+      const height = 2.6 * endU * (0.85 + 0.15 * Math.sin(t * 7 + k * 0.5));
       for (let c = 0; c < PROFILE.length; c++) {
         const [o, yk] = PROFILE[c];
         const d = front + o * dir * 0.55;

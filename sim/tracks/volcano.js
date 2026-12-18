@@ -35,6 +35,10 @@ const points = [
 const objs = [];
 for (let f = 0.222; f <= 0.245; f += 0.0045) objs.push({ type: 'basalt', at: [f, -6.5] });
 
+// costa da ilha (volta fechada): praia ao sul, o vulcao quase encostando no mar ao norte
+const COAST = [[-880, 650], [-450, 640], [0, 665], [450, 640], [880, 650], [940, 350], [930, 0], [950, -350], [900, -700],
+  [700, -1000], [300, -1120], [-200, -1160], [-650, -1120], [-930, -900], [-960, -500], [-940, -100], [-920, 300], [-880, 650]];
+
 const RIM = 30;
 const profile = [
   [0, 0], [2, 0], [3, 1.5], [5, 3], [7, 3], [8, 4], [11, 3], [12, 3], [13, 12], [14, 24],
@@ -76,8 +80,8 @@ export default {
   unmarked: [{ from: 0, to: 1 }],
   bridges: [
     { from: 0.4265, to: 0.4395, overpass: true, surface: SURF.STONE }, // viaduto: passa por cima do vale (0.819)
-    { from: 0.844, to: 0.853, surface: SURF.STONE },  // ponte de pedra sobre o canal de lava 1
-    { from: 0.859, to: 0.879, surface: SURF.STONE },  // ponte larga (metade cai na última volta)
+    { from: 0.842, to: 0.858, surface: SURF.STONE },  // ponte de pedra sobre o canal de lava 1
+    { from: 0.86, to: 0.88, surface: SURF.STONE },  // ponte larga (metade cai na última volta)
   ],
   bridgeEndClear: 30,
   hills: [
@@ -97,6 +101,9 @@ export default {
     { kind: 'lava', from: 0.861, to: 0.879, d: [1, 26], finalLap: true, safe: -9 },
   ],
   lavaTube: { from: 0.924, to: 0.952 },
+  waterfall: { x: 522, z: -20, top: 36, width: 26, yaw: 1.45 }, // cai do penhasco no lago, ao lado do atalho
+  pineapples: { from: 0.296, to: 0.348 },
+  village: { from: 0.35, to: 0.4 },
   living: {
     people: [
       { from: 0.955, to: 0.06, count: 22, outfit: 'tourist', d0: 1.5, d1: 9 },
@@ -108,6 +115,9 @@ export default {
     turtles: [{ from: 0.97, to: 0.08, count: 6 }],
     gulls: [{ from: 0.0, to: 0.1, count: 10 }],
     goats: [{ from: 0.58, to: 0.65, side: 1, count: 6 }],
+    fumaroles: [{ from: 0.6, to: 0.78, count: 9 }],
+    birds: [{ from: 0.15, to: 0.3, count: 16 }, { from: 0.0, to: 0.08, count: 6 }], // papagaios na selva
+    monkeys: [{ from: 0.16, to: 0.29, count: 14 }],
     salamanders: [{ from: 0.8, to: 0.9, count: 8 }],
   },
   breakables: [
@@ -116,14 +126,14 @@ export default {
     { from: 0.79, to: 0.84, count: 14, types: ['smallcrate', 'lantern', 'woodsign'], d0: 0.3, d1: 6, road: 0.08 },
   ],
   terrain: {
-    box: [-1000, -900, 1000, 900],
+    box: [-1150, -1250, 1150, 950],
     cell: 8,
     reach: 80,
     noise: 4,
     rolling: { scale: 160, amp: 7 },
     peaks: [
       { x: -430, z: -780, r1: 330, h: 120, power: 1.1, plateau: 40 }, // o vulcão (marco visível de todo lugar)
-      { x: 470, z: -30, r1: 90, h: 34, power: 0.9, plateau: 20 },     // penhasco da cachoeira (oeste do lago)
+      { x: 495, z: -20, r1: 62, h: 40, power: 0.7, plateau: 24 },     // penhasco da cachoeira (oeste do lago)
       { x: -265, z: 430, r1: 80, h: 22, power: 0.8, plateau: 25 },    // morro de rocha do tubo de lava
       { x: 820, z: 120, r1: 200, h: 40, power: 1.2 },                 // morros verdes a leste
     ],
@@ -131,7 +141,7 @@ export default {
       { from: 0.58, to: 0.77, mode: 'ridge', slope: 0.7 },
       { from: 0.92, to: 0.956, mode: 'cut', slope: 3 },
     ],
-    ocean: { shore: [[-1000, 650], [-500, 640], [0, 660], [500, 640], [1000, 650]], polygon: [[-1000, 650], [-500, 640], [0, 660], [500, 640], [1000, 650], [1000, 900], [-1000, 900]] },
+    ocean: { shore: COAST, polygon: [[-1400, 650], [-1400, 1200], [1400, 1200], [1400, -1500], [-1400, -1500], [-1400, 650], ...COAST] }, // mar em volta da ilha inteira
     rivers: [
       // lago da cachoeira, colado na faixa de dentro do atalho (cair nele = afundar)
       { points: [[560, 40], [548, -20], [535, -80]], width: 34, bank: 10, depth: 2 },

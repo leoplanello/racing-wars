@@ -508,9 +508,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const uv = gg.getAttribute('uv'), gp = gg.getAttribute('position');
     for (let i = 0; i < uv.count; i++) uv.setXY(i, gp.getX(i) / 11, gp.getZ(i) / 11);
     const dt = TX.rockDetailTexture();
-    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: snow ? SNOW.snowDetailTexture() : desert ? DESERT.desertRockTexture() : volcano ? VOLCANO.volcanoRockTexture() : dt, color: snow ? 0xf2f6fa : desert ? 0x9b4623 : volcano ? 0x262229 : GROUND_COLOR, roughness: 1 }));
+    const ground = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: snow ? SNOW.snowDetailTexture() : desert ? DESERT.desertRockTexture()  : volcano ? TX.grassDetailTexture() : dt, color: snow ? 0xf2f6fa : desert ? 0x9b4623 : volcano ? 0x3f8a34 : GROUND_COLOR, roughness: 1 }));
     ground.position.y = -0.05;
     ground.receiveShadow = true;
+    if (volcano) { ground.material = new THREE.MeshStandardMaterial({ color: 0x1b7fa3, roughness: 0.25, metalness: 0.1 }); ground.position.y = -1.1; } // ilha: mar aberto ate o horizonte
     group.add(ground);
   } else if (!poly.length && !chasmPolys.length && !seaPolys.length) {
     const gg = new THREE.PlaneGeometry(GROUND_R * 2, GROUND_R * 2).translate((bx0 + bx1) / 2, (bz0 + bz1) / 2, 0).rotateX(-Math.PI / 2);
@@ -1107,7 +1108,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       const m = matrix(r.x, (r.y || 0) + 0.2, r.z, r.yaw, r.s * 1.3, r.s * 0.8, r.s);
       rk.setMatrixAt(i, m);
       if (desert) tint.setHSL(0.04 + r.tone * 0.03, 0.52, 0.34 + r.tone * 0.14);
-      else if (track.theme?.kind === 'volcano') tint.setHSL(0.02, 0.1, 0.16 + r.tone * 0.12);
+      else if (track.theme?.kind === 'volcano') tint.setHSL(0.07, 0.12, 0.3 + r.tone * 0.18); // pedra de lava cinza (ilha clara)
       else tint.setHSL(0.08, 0.05, 0.4 + r.tone * 0.2);
       rk.setColorAt(i, tint);
       scn.rock.push({ m: m.clone(), c: tint.clone() });

@@ -631,8 +631,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
-  // ==================================================================== WATER HILL
-  if (kind === 'coast') {
+  // ==================================================================== WATER HILL (e a praia da ilha do Vulcao)
+  if (kind === 'coast' || (kind === 'volcano' && (liv.crabs || liv.turtles || liv.gulls))) {
     const scatter = (zones, def, spread, fn) => {
       const out = [];
       for (const z of zones || []) {
@@ -654,7 +654,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     registerSpecies(standingGullGeo(), smoothMat, scatter(liv.gulls, 12, 6, (p) => mkRag({ x: p.x, z: p.z, scale: 1 + rng() * 0.3, walkR: 1.6 })));
     // castelos de areia (desmancham voando)
     registerSpecies(castleGeo(), flatMat, scatter(liv.castles, 8, -4, (p) => mkRag({ x: p.x, z: p.z, scale: 0.9 + rng() * 0.5, walkR: 0 })));
-    buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low });
+    if (kind === 'coast') buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
   // ==================================================================== DEATH MOUNTAIN

@@ -1,6 +1,7 @@
 // Visual dos perigos com hora marcada (sim/hazards.js): faixa de aviso pulsando sobre a área e o evento em si.
 // Onda: no aviso o mar recua e a parede de água cresce ao largo; no ativo ela varre a praia até a frente da faixa e volta.
 // Lava/pedras usam o mesmo aviso; os efeitos de cada um vêm de `kinds` (preenchido pelos módulos dos mapas).
+import { makeLavaMaterial } from './volcano.js';
 import * as THREE from 'three';
 import { buildMoversView } from './movers.js';
 
@@ -261,6 +262,44 @@ function geyserUpdate(v, g, t) {
 }
 
 function lavaMeshes(group, hDef, v, gy, n) {
+  if (hDef.finalLap) {
+    // transbordo da ultima volta: lamina de lava sobre a faixa [d0,d1] (cobre metade da ponte) + vapor na volta anterior
+    const g = new THREE.BufferGeometry(), cols = 6;
+    const pos = new Float32Array(n * cols * 3), idx = [];
+    v.pts.forEach((p, k) => {
+      for (let c = 0; c < cols; c++) {
+        const d = v.d0 + ((v.d1 - v.d0) * c) / (cols - 1);
+        const x = p.x + p.nx * d, z = p.z + p.nz * d;
+        pos.set([x, Math.max(p.y || 0, gy(x, z)) + 0.35, z], (k * cols + c) * 3);
+      }
+    });
+    for (let k = 1; k < n; k++) for (let c = 1; c < cols; c++) { const a = (k - 1) * cols + c - 1, b = k * cols + c - 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * cols * 2).map((_, i) => (i % 2 ? Math.floor(i / 2 / cols) / 3 : (Math.floor(i / 2) % cols) / 3)), 2));
+    g.setAttribute('aDepth', new THREE.BufferAttribute(new Float32Array(n * cols).fill(1), 1));
+    g.setIndex(idx);
+    const sheet = new THREE.Mesh(g, makeLavaMaterial());
+    sheet.visible = false; sheet.frustumCulled = false;
+    const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+    const steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.6, 1), steamMat, 14);
+    steam.frustumCulled = false;
+    for (let i = 0; i < 14; i++) steam.setMatrixAt(i, ZERO);
+    group.add(sheet, steam);
+    return { lava: true, overflow: sheet, steam, steamMat };
+  }
+  if (hDef.bombs) {
+    // bombas: pedra incandescente caindo do alto e sombra crescendo no chao (o aviso); o impacto deixa a cratera acesa
+    const cnt = hDef.pools ?? 3;
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false });
+    const shadows = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), shadowMat, cnt);
+    const poolMat = new THREE.MeshBasicMaterial({ color: 0xff7014, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), poolMat, cnt);
+    const poolCores = new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), cnt);
+    const bombs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.3, 0), new THREE.MeshBasicMaterial({ color: 0xffa020, toneMapped: false }), cnt);
+    for (const m of [shadows, pools, poolCores, bombs]) { m.frustumCulled = false; for (let i = 0; i < cnt; i++) m.setMatrixAt(i, ZERO); }
+    group.add(shadows, pools, poolCores, bombs);
+    return { lava: true, bombsOnly: true, shadows, shadowMat, pools, poolCores, poolMat, bombs };
+  }
   if (hDef.sweep) {
     // lingua de lava: usa malha de onda quente que escorre e volta pela pista
     const gFlow = new THREE.BufferGeometry();
@@ -303,6 +342,45 @@ function lavaMeshes(group, hDef, v, gy, n) {
 }
 
 function lavaUpdate(v, h, gy, t) {
+  if (v.overflow) {
+    v.overflow.visible = h.phase === 'active';
+    if (v.overflow.visible) v.overflow.material.userData.uTime.value = t;
+    // volta anterior: o canal ferve, vapor subindo dos dois lados da ponte
+    const on = h.phase === 'warn' || h.phase === 'active';
+    v.steamMat.opacity = on ? 0.45 : 0;
+    for (let i = 0; i < 14; i++) {
+      if (!on) { v.steam.setMatrixAt(i, ZERO); continue; }
+      const p = v.pts[(i * 5) % v.pts.length], u = (t * 0.35 + i * 0.37) % 1;
+      const d = v.d0 + (v.d1 - v.d0) * ((i * 0.61) % 1) + (i % 2 ? 8 : -8);
+      v.steam.setMatrixAt(i, M4.compose(P.set(p.x + p.nx * d, (p.y || 0) - 1 + u * 12, p.z + p.nz * d), Q.identity(), SC.setScalar(1 + u * 2.2)));
+    }
+    v.steam.instanceMatrix.needsUpdate = true;
+    return;
+  }
+  if (v.bombsOnly) {
+    const warn = h.phase === 'warn', k = h.k;
+    v.shadowMat.opacity = warn ? 0.15 + 0.4 * k : 0;
+    h.pools.forEach((pl, i) => {
+      if (warn) {
+        v.shadows.setMatrixAt(i, M4.compose(P.set(pl.x, pl.y + 0.12, pl.z), Q.identity(), SC.setScalar(pl.r * (0.3 + 0.8 * k))));
+        E.set(t * 6 + i, t * 4, 0);
+        v.bombs.setMatrixAt(i, M4.compose(P.set(pl.x + (1 - k) * 18, pl.y + 2 + (1 - k) * (1 - k) * 90, pl.z - (1 - k) * 10), Q.setFromEuler(E), SC.setScalar(1 + 0.3 * Math.sin(t * 20))));
+      } else { v.shadows.setMatrixAt(i, ZERO); v.bombs.setMatrixAt(i, ZERO); }
+    });
+    v.shadows.instanceMatrix.needsUpdate = true;
+    v.bombs.instanceMatrix.needsUpdate = true;
+    if (h.poolsActive) {
+      v.poolMat.opacity = 0.85 * Math.min(1, h.poolFade * 1.25);
+      h.pools.forEach((pl, i) => {
+        const s = pl.r * (0.95 + 0.08 * Math.sin(t * 6 + i));
+        v.pools.setMatrixAt(i, M4.compose(P.set(pl.x, pl.y + 0.16, pl.z), Q.setFromEuler(E.set(0, i, 0)), SC.setScalar(s)));
+        v.poolCores.setMatrixAt(i, M4.compose(P.set(pl.x, pl.y + 0.2, pl.z), Q.setFromEuler(E.set(0, -i, 0)), SC.setScalar(s * (0.7 + 0.3 * h.poolFade))));
+      });
+    } else for (let i = 0; i < h.pools.length; i++) { v.pools.setMatrixAt(i, ZERO); v.poolCores.setMatrixAt(i, ZERO); }
+    v.pools.instanceMatrix.needsUpdate = true;
+    v.poolCores.instanceMatrix.needsUpdate = true;
+    return;
+  }
   if (v.lavaFlow) {
     if (h.phase !== 'active') { v.lavaFlow.visible = false; return; } // so desenha quando queima (lava visivel = lava que mata)
     v.lavaFlow.visible = true;

@@ -217,6 +217,8 @@ export function buildTerrain(track) {
       if (d < BD[k]) BD[k] = d;
     }
   }
+  const LAVA = new Uint8Array(nx * nz); // canais de lava (`rivers` com lava: true e vaos de ponte em pista de lava): mesma mascara no sim (morte 'lava') e no render
+  const bridgeLava = track.def.bridgeDeathCause === 'lava' && !def.lavaLake;
   const bCeil = def.bridgeCeiling ?? track.def.bridgeCeiling ?? 3;
   const bDepth = def.bridgeDepth ?? track.def.bridgeDepth ?? -2.6;
   for (let k = 0; k < H.length; k++) {
@@ -224,6 +226,7 @@ export function buildTerrain(track) {
     // desfiladeiro: margens largas e suaves (so onde o vale e baixo; sobre colinas altas nao escava)
     const c = (1 - smooth(RIVER * 0.45, RIVER + 22, BD[k])) * (1 - smooth(bCeil, bCeil + 6, H[k]));
     if (c > 0) H[k] = H[k] + (bDepth - H[k]) * c;
+    if (c > 0.05 && bridgeLava) LAVA[k] = 1; // pista em que toda ponte passa sobre lava: o vao escavado tambem e lava
   }
 
   // mar: distancia com sinal ate a margem (+ dentro do mar). Dentro: plataforma rasa e depois mais fundo; fora: praia plana ao redor
@@ -255,7 +258,6 @@ export function buildTerrain(track) {
     }
   }
   // rios e lagos: polilinha suavizada (Catmull-Rom) e margens organicas (passa sob pontes, respeita aterros da estrada)
-  const LAVA = new Uint8Array(nx * nz); // canais de lava (`rivers` com lava: true): mesma mascara no sim (morte 'lava') e no render
   for (const rv of def.rivers || []) {
     const pts = smoothPoly(rv.points, 5);
     const half = rv.width / 2, bank = rv.bank ?? 14, depth = rv.depth ?? 2.6;

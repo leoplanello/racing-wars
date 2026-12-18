@@ -84,7 +84,7 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
       const rings = new THREE.InstancedMesh(ringGeo, ringMat, pods.length * per);
       rings.frustumCulled = false;
       group.add(rings);
-      const list = pods.map((d, i) => { const p = atFrac(d.at, d.lat); return { x: p.x, z: p.z, dir: rng() * 6.28, ph: rng() * 10, per: 5 + rng() * 2 }; });
+      const list = pods.map((d, i) => { const p = atFrac(d.at, d.lat); return { x: p.x, z: p.z, crossing: d.crossing, dir: d.crossing ? p.yaw + Math.PI / 2 : rng() * 6.28, ph: rng() * 10, per: 5 + rng() * 2 }; });
       anims.push((t) => {
         list.forEach((d, i) => {
           for (let k = 0; k < per; k++) {
@@ -92,14 +92,14 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
             const id = i * per + k;
             const cx = d.x + Math.cos(d.dir + t * 0.05) * (k - 1) * 4, cz = d.z + Math.sin(d.dir + t * 0.05) * (k - 1) * 4;
             if (u > 0 && u < 1) {
-              const along = (u - 0.5) * 18;
-              const y = -1 + Math.sin(u * Math.PI) * 6.5;
+              const along = (u - 0.5) * (d.crossing ? 46 : 18);
+              const y = -1 + Math.sin(u * Math.PI) * (d.crossing ? 15 : 6.5);
               E.set(0, -d.dir, Math.cos(u * Math.PI) * 1.1); Q.setFromEuler(E);
               im.setMatrixAt(id, M4.compose(P.set(cx + Math.cos(d.dir) * along, y, cz + Math.sin(d.dir) * along), Q, SC.set(1, 1, 1)));
             } else im.setMatrixAt(id, M4.compose(P.set(cx, -8, cz), Q.identity(), SC.set(0.001, 0.001, 0.001)));
             // respingo ao entrar/sair da agua
             const near = u > 0.85 && u < 1.35 ? (u - 0.85) / 0.5 : u > -0.25 && u < 0.1 ? (u + 0.25) / 0.35 : -1;
-            const sx = cx + Math.cos(d.dir) * (u > 0.5 ? 9 : -9), sz = cz + Math.sin(d.dir) * (u > 0.5 ? 9 : -9);
+            const sx = cx + Math.cos(d.dir) * (u > 0.5 ? 1 : -1) * (d.crossing ? 23 : 9), sz = cz + Math.sin(d.dir) * (u > 0.5 ? 1 : -1) * (d.crossing ? 23 : 9);
             const s = near >= 0 ? 1 + near * 3 : 0.001;
             rings.setMatrixAt(id, M4.compose(P.set(sx, -0.9, sz), Q.identity(), SC.set(s, 1, s)));
           }
@@ -126,7 +126,8 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
     anims.push((t) => {
       const c = (t % 18) / 18; // ciclo de 18 s
       const up = c < 0.5 ? Math.sin((c / 0.5) * Math.PI) : 0;
-      body.position.y = -6 + up * 5.4;
+      body.position.y = -7 + up * 16;
+      body.position.x = p.x + (c - 0.25) * 65;
       body.rotation.z = c > 0.38 && c < 0.55 ? Math.sin(((c - 0.38) / 0.17) * Math.PI) * 0.35 : 0;
       const sp = c > 0.18 && c < 0.32 ? Math.sin(((c - 0.18) / 0.14) * Math.PI) : 0;
       spout.material.opacity = sp * 0.7;
@@ -136,36 +137,7 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
     });
   }
 
-  // ---- 4. Veleiros e jet-ski no mar
-  {
-    const sail = mergeGeometries([
-      colored(box(7, 1.3, 2.4).translate(0, 0.4, 0), 0xf5f5f5),
-      colored(box(7.1, 0.3, 2.5).translate(0, -0.15, 0), 0x1f4e79),
-      colored(cyl(0.1, 0.12, 9).translate(0.4, 5.4, 0), 0xdcdcdc),
-      colored(tri([0.5, 1.4], [0.5, 9.6], [-3.2, 1.6]), 0xfffbf0),
-      colored(tri([0.7, 1.4], [0.7, 8.6], [3.6, 1.5]), 0xe53935),
-    ]);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, flatShading: true });
-    const boats = (liv.boats || []).map((b) => { const p = atFrac(b.at, b.lat); const m = new THREE.Mesh(sail, mat); m.position.set(p.x, -0.6, p.z); group.add(m); return { m, x: p.x, z: p.z, ph: rng() * 6.28, r: 14 + rng() * 20 }; });
-    const ski = new THREE.Mesh(mergeGeometries([colored(box(2.6, 0.6, 1.1).translate(0, 0.2, 0), 0xffd23a), colored(box(0.6, 0.9, 0.5).translate(-0.3, 0.9, 0), 0x263238)]), flatMat);
-    const wake = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2).rotateX(-Math.PI / 2).translate(-7.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
-    group.add(ski, wake);
-    const sk = boats[0] || { x: 0, z: 0 };
-    anims.push((t) => {
-      for (const b of boats) {
-        const a = t * 0.04 + b.ph;
-        b.m.position.set(b.x + Math.cos(a) * b.r, -0.6 + Math.sin(t * 1.3 + b.ph) * 0.25, b.z + Math.sin(a) * b.r);
-        b.m.rotation.set(Math.sin(t * 1.1 + b.ph) * 0.06, -a - Math.PI / 2, Math.sin(t * 0.9 + b.ph) * 0.08);
-      }
-      const a = t * 0.45;
-      const x = sk.x + 60 + Math.cos(a) * 45, z = sk.z + Math.sin(a * 1.6) * 28;
-      const yaw = Math.atan2(Math.cos(a * 1.6) * 28 * 1.6, -Math.sin(a) * 45);
-      ski.position.set(x, -0.7 + Math.abs(Math.sin(t * 9)) * 0.3, z);
-      ski.rotation.set(0, -yaw, Math.sin(t * 3) * 0.2);
-      wake.position.set(x, -0.85, z);
-      wake.rotation.y = -yaw;
-    });
-  }
+  buildBoats(liv, group, anims, atFrac, rng);
 
   // ---- 5. Guindaste do porto: torre, lanca girando e conteiner balancando no cabo
   if (liv.crane) {
@@ -187,7 +159,7 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
     jib.add(cable, box1);
     group.add(jib);
     anims.push((t) => {
-      jib.rotation.y = Math.sin(t * 0.18) * 1.4;
+      jib.rotation.y = -p.yaw - Math.PI / 2 + Math.sin(t * 0.18) * 1.4;
       const r = 20 + Math.sin(t * 0.3) * 6, drop = 14 + Math.sin(t * 0.25) * 6;
       const sw = Math.sin(t * 1.4) * 0.12;
       cable.position.set(r, 0, 0); cable.scale.set(1, drop, 1); cable.rotation.z = sw;
@@ -398,5 +370,38 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
       racks.forEach((m, i) => { rp.setMatrixAt(i, m); rn.setMatrixAt(i, m); });
       group.add(rp, rn);
     }
+  }
+}
+
+export function buildBoats(liv, group, anims, atFrac, rng) {
+  // ---- 4. Veleiros e jet-ski no mar
+  {
+    const sail = mergeGeometries([
+      colored(box(7, 1.3, 2.4).translate(0, 0.4, 0), 0xf5f5f5),
+      colored(box(7.1, 0.3, 2.5).translate(0, -0.15, 0), 0x1f4e79),
+      colored(cyl(0.1, 0.12, 9).translate(0.4, 5.4, 0), 0xdcdcdc),
+      colored(tri([0.5, 1.4], [0.5, 9.6], [-3.2, 1.6]), 0xfffbf0),
+      colored(tri([0.7, 1.4], [0.7, 8.6], [3.6, 1.5]), 0xe53935),
+    ]);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, flatShading: true });
+    const boats = (liv.boats || []).map((b) => { const p = atFrac(b.at, b.lat); const m = new THREE.Mesh(sail, mat); m.position.set(p.x, -0.6, p.z); group.add(m); return { m, x: p.x, z: p.z, ph: rng() * 6.28, r: 14 + rng() * 20 }; });
+    const ski = new THREE.Mesh(mergeGeometries([colored(box(2.6, 0.6, 1.1).translate(0, 0.2, 0), 0xffd23a), colored(box(0.6, 0.9, 0.5).translate(-0.3, 0.9, 0), 0x263238)]), flatMat);
+    const wake = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2).rotateX(-Math.PI / 2).translate(-7.5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
+    group.add(ski, wake);
+    const sk = boats[0] || { x: 0, z: 0 };
+    anims.push((t) => {
+      for (const b of boats) {
+        const a = t * 0.04 + b.ph;
+        b.m.position.set(b.x + Math.cos(a) * b.r, -0.6 + Math.sin(t * 1.3 + b.ph) * 0.25, b.z + Math.sin(a) * b.r);
+        b.m.rotation.set(Math.sin(t * 1.1 + b.ph) * 0.06, -a - Math.PI / 2, Math.sin(t * 0.9 + b.ph) * 0.08);
+      }
+      const a = t * 0.45;
+      const x = sk.x + 60 + Math.cos(a) * 45, z = sk.z + Math.sin(a * 1.6) * 28;
+      const yaw = Math.atan2(Math.cos(a * 1.6) * 28 * 1.6, -Math.sin(a) * 45);
+      ski.position.set(x, -0.7 + Math.abs(Math.sin(t * 9)) * 0.3, z);
+      ski.rotation.set(0, -yaw, Math.sin(t * 3) * 0.2);
+      wake.position.set(x, -0.85, z);
+      wake.rotation.y = -yaw;
+    });
   }
 }

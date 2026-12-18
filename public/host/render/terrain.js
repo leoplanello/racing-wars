@@ -165,6 +165,13 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     wg.setIndex(new THREE.BufferAttribute(new Uint32Array(widx), 1));
     wg.computeVertexNormals();
     waterMat = makeWaterMaterial({ depth: true });
+    if (T.tunnelDistance) {
+      // O mar continua acima do túnel, mas a câmera de cima enxerga os carros.
+      const tint = new Float32Array(nx * nz * 4).fill(1);
+      for (let k = 0; k < nx * nz; k++) tint[4 * k + 3] = Math.min(1, 0.13 + Math.max(0, T.tunnelDistance[k] - 11) / 14);
+      wg.setAttribute('color', new THREE.BufferAttribute(tint, 4));
+      waterMat.vertexColors = true;
+    }
     water = new THREE.Mesh(wg, waterMat);
     water.renderOrder = 2;
     water.receiveShadow = true;

@@ -33,10 +33,10 @@ const points = [
 
 // rocha que divide a cachoeira em duas faixas (dentro: mais curta e colada no lago; fora: larga)
 const objs = [];
-for (let f = 0.222; f <= 0.245; f += 0.0045) objs.push({ type: 'basalt', at: [f, -6.5] });
+for (let f = 0.222; f <= 0.245; f += 0.0045) objs.push({ type: 'mossRock', at: [f, -6.5] });
 
 // costa da ilha (volta fechada): praia ao sul, o vulcao quase encostando no mar ao norte
-const COAST = [[-880, 650], [-450, 640], [0, 665], [450, 640], [880, 650], [940, 350], [930, 0], [950, -350], [900, -700],
+const COAST = [[-880, 650], [-450, 640], [0, 606], [240, 610], [450, 572], [880, 650], [940, 350], [930, 0], [950, -350], [900, -700],
   [700, -1000], [300, -1120], [-200, -1160], [-650, -1120], [-930, -900], [-960, -500], [-940, -100], [-920, 300], [-880, 650]];
 
 const RIM = 30;
@@ -101,10 +101,12 @@ export default {
     { kind: 'lava', from: 0.861, to: 0.879, d: [1, 26], finalLap: true, safe: -9 },
   ],
   lavaTube: { from: 0.924, to: 0.952 },
-  waterfall: { x: 522, z: -20, top: 36, width: 26, yaw: 1.45 }, // cai do penhasco no lago, ao lado do atalho
+  waterfall: { x: 545, z: -20, top: 36, width: 26, yaw: 1.45 }, // cai do penhasco no lago, ao lado do atalho
   pineapples: { from: 0.296, to: 0.348 },
   village: { from: 0.35, to: 0.4 },
   living: {
+    boats: [{ at: 0.018, lat: 116 }, { at: 0.055, lat: 111 }],
+    kiosks: [0.021, 0.042],
     people: [
       { from: 0.955, to: 0.06, count: 22, outfit: 'tourist', d0: 1.5, d1: 9 },
       { from: 0.33, to: 0.375, count: 14, outfit: 'farmer', d0: 1.5, d1: 7 },

@@ -213,7 +213,12 @@ export function stepCar(car, track, dt, events, obstacles = null) {
     car.state = 'run';
     if (car.air) airStep(car, dt);
     else if (car.freeze > 0) freezeStep(car, dt);
-    else driveStep(car, surf, dt);
+    else {
+      const flow = track.def.current;
+      const inStream = flow && car.near.s >= flow.from * track.length && car.near.s <= flow.to * track.length;
+      const boost = inStream ? Math.max(0, 1 - Math.abs(car.near.d) / flow.width) : 0;
+      driveStep(car, surf, dt, boost);
+    }
   }
 
   car.x += car.vx * dt;
@@ -403,7 +408,7 @@ function cliffContact(car, track, i, events) {
 }
 
 /** Dinamica do carro rodando: motor no eixo traseiro, esterco no dianteiro. */
-function driveStep(car, surf, dt) {
+function driveStep(car, surf, dt, boost) {
   const fx = Math.cos(car.h), fz = Math.sin(car.h);
   const rx = -fz, rz = fx;
   let u = car.vx * fx + car.vz * fz; // longitudinal
@@ -443,7 +448,7 @@ function driveStep(car, surf, dt) {
   else car.stuck = Math.max(0, car.stuck - 2 * dt);
   if (car.stuck > 0.45 && car.rev <= 0) { car.rev = 0.9; car.stuck = 0; }
   const catchup = 1 + CAR.catchupBoost * car.catchup;
-  let target = CAR.cruise * SURF_SPEED[surf] * catchup * (car.throttle ?? 1);
+  let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * catchup * (car.throttle ?? 1);
   let cap = CAR.engineCap * catchup;
   if (car.rev > 0) { car.rev -= dt; target = -9; }
   if (car.revHold) { if (!car.revIn) car.revHold = 0; } // re segurada desde antes de renascer/largar: so vale depois de soltar

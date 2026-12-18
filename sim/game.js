@@ -442,7 +442,7 @@ export class Game {
           else startFall(c, this.events, wCause);
         } else if (c.state !== 'falling' && c.y <= 0.3 && this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
         else if (c.state !== 'falling' && this.fellOffBridge(c)) startFall(c, this.events, 'chasm');
-        else if (c.state !== 'falling' && c.y <= 0.3 && this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) {
+        else if (c.state !== 'falling' && c.y <= 0.3 && this.track.terrain && this.track.terrain.waterAt(c.x, c.z) && !this.track.inTunnel?.(c.near)) {
           if (this.track.terrain.lavaAt(c.x, c.z)) this.explodeCar(c, 'lava');
           else startFall(c, this.events, 'fall');
         }
@@ -452,7 +452,7 @@ export class Game {
         // carcaca jogada no rio/precipicio/lava tambem cai (nao fica flutuando)
         if (this.track.inWater(c.near)) startFall(c, this.events, wCause === 'lava' ? 'fall' : wCause);
         else if (this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
-        else if (this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) startFall(c, this.events, 'fall');
+        else if (this.track.terrain && this.track.terrain.waterAt(c.x, c.z) && !this.track.inTunnel?.(c.near)) startFall(c, this.events, 'fall');
       }
       // agua: some ao fim da animacao; precipicio: despenca ate sair do enquadramento (corte da camera), com limite de seguranca
       if (c.alive && c.state === 'falling' && (c.fallCause !== 'chasm' || c.fall > RULES.chasmFallMax)) this.kill(c, c.fallCause === 'chasm' ? 'chasm' : 'fall');

@@ -14,6 +14,14 @@ try {
   browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
+  // O teste local não deve registrar visitas na telemetria de produção.
+  await page.setRequestInterception(true);
+  page.on('request', r => {
+    const url = new URL(r.url());
+    if (url.protocol === 'https:') return r.respond({ status: 204 });
+    return r.continue();
+  });
+  page.on('response', r => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url().split('?')[0]); });
   page.on('pageerror', (e) => { errors++; console.error('PAGEERROR', e.message); });
   page.on('console', (m) => { if (m.type() === 'error') { errors++; console.error('CONSOLE', m.text()); } });
   await page.goto('http://127.0.0.1:' + app.port + '/?track=' + track + '&q=ultra');

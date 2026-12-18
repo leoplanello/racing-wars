@@ -141,6 +141,14 @@ export function buildTrack(def, spacing = 1) {
       if (h.skin === 'viaduct' && k > 0.02) HSKIN[i] = 2;
     }
   }
+  // A entrada e a saída do túnel têm a mesma inclinação do tabuleiro.
+  const submerged = (def.bridges || []).filter(b => b.dip);
+  const tunnel = new Uint8Array(N);
+  for (const b of submerged) mark(b.from, b.to, i => {
+    const u = Math.max(0, Math.min(1, (i / N - b.from) / (b.to - b.from)));
+    tunnel[i] = 1;
+    ELEV[i] -= b.dip * Math.sin(Math.PI * u) ** 2;
+  });
   // precipicios: fosso fundo ao lado da pista (side: 1 direita, -1 esquerda, 0 os dois); sem cerca desse lado
   // `gap`: distancia entre a borda e o inicio do precipicio (praia); `water`: oceano (render com agua)
   const CH = new Int8Array(N), CHW = new Float32Array(N), CHG = new Float32Array(N).fill(0.3), CHWATER = new Uint8Array(N);
@@ -315,6 +323,7 @@ export function buildTrack(def, spacing = 1) {
      * Nas `openZones` o lado aberto (d>=0 direita) nao tem muro.
      */
     hardWall(i, d = 0) {
+      if (tunnel[i]) return true;
       if (def.openLand) return BRIDGE[i] === 2 || (BRIDGE[i] === 1 && def.bridgeWalls !== false) || (SOLID[i] & (d >= 0 ? 2 : 1)) !== 0;
       const o = OPEN[i];
       if (!o) return true;
@@ -342,7 +351,9 @@ export function buildTrack(def, spacing = 1) {
     hasOpen: OPEN.some((v) => v !== 0),
     riverHalf: def.riverHalf ?? 34,
     bridgeDeathCause: def.bridgeDeathCause || (def.bridgeWater === false ? 'chasm' : 'fall'),
-    /** O ponto (dado seu `near`) esta dentro do rio (ou lago de lava) ao lado da ponte? */
+    inTunnel(near) {
+      return !!tunnel[near.idx] && Math.abs(near.d) <= HW[near.idx] + this.verge;
+    },
     inWater(near) {
       return def.openLand && def.bridgeWater !== false && BRIDGE[near.idx] === 1 && Math.abs(near.d) > HW[near.idx] + this.verge + 0.5 && Math.abs(near.d) < (def.riverHalf ?? 34);
     },

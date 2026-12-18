@@ -3,6 +3,7 @@
 //   from/to: trecho da volta (fração); d: faixa lateral (u, + = direita); sweep: a frente avança de d0 até d1 e volta
 //   (onda que varre a praia, pedregulhos rolando, língua de lava). Sem sweep a área inteira fica ativa (jato de lava).
 // Durante `warn` nunca mata: o render desenha o aviso e toca o som. Carro no ar bem acima do chão passa por cima.
+import { startFall } from './car.js';
 import { makeRng } from './rng.js';
 import { buildMovers, updateMovers } from './movers.js';
 
@@ -55,7 +56,7 @@ export class Hazards {
         };
       }) : [];
       return {
-        finalLap: !!h.finalLap, bombs: !!h.bombs,
+        tide: h.tide, baseFront: d1, baseSafe: safe, finalLap: !!h.finalLap, bombs: !!h.bombs,
         id, kind: h.kind, sweep: !!h.sweep, oneSided: h.kind === 'wave' || !!h.sweep || h.safe !== undefined,
         nonLethal: !!HAZARD.nonLethal[h.kind], band: h.band ?? 0,
         period, warn, active, idle,
@@ -259,6 +260,11 @@ export class Hazards {
     updateMovers(this.movers, time, game);
     this.updateBridge(time, game, dtx);
     for (const h of this.list) {
+      if (h.tide) {
+        const rise = h.tide * (Math.min(this.lapNow, this.track.def.laps ?? 3) - 1);
+        h.d1 = h.hiD = h.baseFront + rise;
+        h.safe = h.baseSafe + rise;
+      }
       const [phase, k] = this.phaseAt(h, time);
       if (phase !== h.phase) {
         if (phase !== 'idle' && game) game.events.push({ type: 'hazard', id: h.id, kind: h.kind, phase, x: h.x, z: h.z });
@@ -367,6 +373,7 @@ export class Hazards {
   }
 
   strike(h, c, game) {
+    if (h.kind === 'ice') return startFall(c, game.events, 'fall');
     const cause = HAZARD.causes[h.kind] || h.kind;
     if (h.kind === 'herd') {
       // manada: tranco forte para o lado em que os cavalos correm, metade da velocidade e um giro (uma vez por passagem)

@@ -2,6 +2,7 @@
 // recoloracao do terreno em arenito vermelho e ocre, mesas planas no horizonte, ponte de corda
 // sem guarda-corpo, arco natural de pedra, tunel da mina com trilhos e lampioes, cidade fantasma
 // (calcadoes de madeira), fenos rolantes (tumbleweeds), abutres em circulos e cavalos selvagens.
+import { tileInstances } from './tiles.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
@@ -248,7 +249,7 @@ export function desertTerrain(view, track, { low = false, fast = false } = {}) {
     im.count = list.length;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.castShadow = !low;
-    decor.add(im);
+    tileInstances(decor, im, 240, null, 0, 340);
   };
   inst(new THREE.DodecahedronGeometry(1.5, 0), rockSpots, new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), (tc) => tc.setHSL(0.04 + rng() * 0.03, 0.5, 0.34 + rng() * 0.16));
   inst(new THREE.IcosahedronGeometry(0.95, 0), scrubSpots, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), (tc) => tc.setHSL(0.14 + rng() * 0.09, 0.32, 0.36 + rng() * 0.14));

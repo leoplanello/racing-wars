@@ -1,7 +1,7 @@
-// Water Hill: orla tropical no fim da tarde, ~5,5 mil u (~2 min/volta). Volta horaria; o mar fica ao sul.
+// Water Hill: orla tropical ao meio-dia, ~5,5 mil u (~2 min/volta). Volta horaria; o mar fica ao sul.
 // Avenida da orla na largada, depois quase tudo fora de estrada marcada: praia leste larga com ONDAS GIGANTES que
 // varrem a faixa perto da agua (aviso: o mar recua), cabo do farol subindo pelo penhasco (sem grade; cair = mar),
-// pier estreito de tabuas so para 1-2 carros, praia oeste do surfe com outra onda, porto com corredor de conteineres,
+// túnel de vidro sob a enseada, praia oeste do surfe com outra onda, porto com corredor de conteineres,
 // vila de pescadores com barcos na areia e mangue raso. Golfinhos, baleia, gaivotas, caranguejos e tartarugas.
 const S = 2.4;
 const w = (pts) => pts.map(([x, z]) => [Math.round(x * S), Math.round(z * S)]);
@@ -46,7 +46,7 @@ export default {
   baseSurface: 8, // areia
   openLand: true,
   wallStyle: 'none',
-  bridgeWalls: false, // pier sem guarda-corpo: quem escorrega cai no mar
+  bridgeWalls: false, // a própria parede do túnel segura o carro
   points: [
     // 0-3 avenida da orla (largada), indo para leste
     [-110, -190], [-20, -192], [70, -190], [150, -182],
@@ -78,7 +78,8 @@ export default {
     { from: 0.6, to: 0.725 },
     { from: 0.8, to: 0.95 },
   ],
-  bridges: [{ from: 0.624, to: 0.641 }], // pier estreito de tabuas sobre a enseada
+  bridgeDepth: -17,
+  bridges: [{ from: 0.624, to: 0.641, dip: 13, surface: 3 }], // passagem submersa
   hills: [
     { from: 0.42, to: 0.61, height: 0.01, rise: 1, fall: 1, rails: false }, // penhasco sem grade
     { from: 0.205, to: 0.205, height: 3.4, rise: 18, fall: 0, rails: true }, // rampa sobre as dunas
@@ -99,27 +100,32 @@ export default {
   ],
   // ondas gigantes: varrem a faixa do mar da praia (o lado de terra fica seguro)
   hazards: [
-    { kind: 'wave', from: 0.288, to: 0.338, d: [-38, -3], period: 11, warn: 2, active: 2.6, sweep: true },
-    { kind: 'wave', from: 0.348, to: 0.398, d: [-38, -1], period: 13, warn: 2, active: 2.6, sweep: true },
-    { kind: 'wave', from: 0.655, to: 0.71, d: [-37, -2], period: 12, warn: 2, active: 2.6, sweep: true },
+    { kind: 'wave', tide: 3, from: 0.288, to: 0.338, d: [-38, -3], period: 11, warn: 2, active: 2.6, sweep: true },
+    { kind: 'wave', tide: 3, from: 0.348, to: 0.398, d: [-38, -1], period: 13, warn: 2, active: 2.6, sweep: true },
+    { kind: 'wave', tide: 3, from: 0.655, to: 0.71, d: [-37, -2], period: 12, warn: 2, active: 2.6, sweep: true },
   ],
   boxGroups: [0.035, 0.09, 0.16, 0.235, 0.3, 0.37, 0.46, 0.53, 0.585, 0.67, 0.73, 0.82, 0.87, 0.93],
   objects: objs,
   scenery: { trees: 150, rocks: 110, houses: 0 },
+  current: { from: 0.562, to: 0.611, width: 6 },
   living: {
+    kiosks: [0.016, 0.033, 0.05],
+    goats: [{ from: 0.51, to: 0.55, count: 8 }],
+    canopy: { from: 0.624, to: 0.641, radius: 8, marine: true },
     crabs: [{ from: 0.285, to: 0.4, count: 26 }, { from: 0.652, to: 0.712, count: 16 }],
     turtles: [{ from: 0.3, to: 0.39, count: 8 }],
     gulls: [{ from: 0.15, to: 0.4, count: 18 }, { from: 0.81, to: 0.88, count: 14 }],
     castles: [{ from: 0.285, to: 0.4, count: 10 }, { from: 0.652, to: 0.712, count: 6 }],
     lighthouse: { at: 0.53, lat: 48 },
-    dolphins: [{ at: 0.33, lat: -110 }, { at: 0.69, lat: -105 }, { at: 0.5, lat: -95 }],
-    whale: { at: 0.36, lat: -300 },
+    dolphins: [{ at: 0.632, lat: 0, crossing: true }, { at: 0.33, lat: -110 }, { at: 0.69, lat: -105 }, { at: 0.5, lat: -95 }],
+    whale: { at: 0.36, lat: -82 },
     waterfall: { at: 0.585, lat: -24 },
     boats: [{ at: 0.31, lat: -190 }, { at: 0.53, lat: -200 }, { at: 0.7, lat: -170 }, { at: 0.77, lat: -80 }],
     crane: { at: 0.765, lat: -18 },
     mangrove: [{ from: 0.885, to: 0.915 }],
     // gente perto da pista: banhistas nas praias, pescadores e moradores na vila, campistas no cabo
     people: [
+      { from: 0.98, to: 0.05, count: 26, outfit: 'tourist', d0: 2, d1: 8 },
       { from: 0.29, to: 0.4, count: 26, outfit: 'tourist', d0: 1.5, d1: 9 },
       { from: 0.652, to: 0.712, count: 16, outfit: 'tourist', d0: 1.5, d1: 8 },
       { from: 0.74, to: 0.8, count: 18, outfit: 'townsfolk', d0: 1.2, d1: 6 },
@@ -129,6 +135,7 @@ export default {
   },
   // destrutiveis espalhados na beira da pista (quebram e voam, quase sem atrasar)
   breakables: [
+    { from: 0.007, to: 0.1, count: 36, types: ['umbrella', 'beachchair', 'smallcrate'], d0: 0.3, d1: 6, road: 0.35 },
     { from: 0.29, to: 0.4, count: 34, types: ['beachchair', 'trashcan', 'smallcrate'], d0: 0.4, d1: 6, road: 0.08 },
     { from: 0.652, to: 0.712, count: 18, types: ['beachchair', 'trashcan'], d0: 0.4, d1: 5 },
     { from: 0.73, to: 0.81, count: 30, types: ['smallcrate', 'trashcan', 'tires', 'woodfence', 'pot'], d0: 0.3, d1: 5, road: 0.1 },
@@ -154,10 +161,10 @@ export default {
   },
   theme: {
     kind: 'coast',
-    sky: ['#3f6fb4', '#f0a874', '#ffe0b0'],
-    fog: [0xf2cfa8, 240, 1300],
-    hemi: [0xffe6c8, 0x4f6a72, 1.05],
-    sun: [0xffc58a, 2.7, -80, 55, 90],
+    sky: ['#3386da', '#88dafa', '#fffce5'],
+    fog: [0xcceafa, 240, 1300],
+    hemi: [0xfff7e7, 0x4f6a72, 1.05],
+    sun: [0xfff6de, 2.6, -45, 98, 40],
     exposure: 1.05,
   },
 };

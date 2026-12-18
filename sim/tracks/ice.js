@@ -67,6 +67,8 @@ export default {
   boxRows: [{ from: 0.645, to: 0.705, every: 60, side: 'R', inset: 4 }],
   // vida do mapa (critters.js + setpieces.js): pinguins ragdoll, fontes termais com geiseres, estacao de esqui com teleferico e slalom, canion de arcos de gelo, chales e bolas de neve
   living: {
+    canopy: { from: 0.345, to: 0.382, radius: 10 },
+    iceFall: { at: 0.525, lat: -22 },
     penguins: [
       { from: 0.045, to: 0.14, count: 22, spread: 8 },
       { from: 0.225, to: 0.29, count: 16, spread: 8 },
@@ -82,26 +84,21 @@ export default {
       { at: 0.26, lat: 29, r: 13, geyser: true },
       { at: 0.285, lat: -26, r: 10, geyser: false },
     ],
-    skiLift: { at: 0.59, height: 12, span: 38, cabins: 8 }, // teleferico baixo cruzando por cima da pista
+    skiLift: { at: 0.036, height: 12, span: 38, cabins: 8 }, // teleferico baixo cruzando por cima da pista
     // vila esquimo colada na pista (clareira dos pinguins): iglus, varais de peixe, caiaques, buracos de pesca, trenos com caes
-    eskimoVillage: { from: 0.045, to: 0.135, count: 14 },
+    eskimoVillage: { from: 0.555, to: 0.63, count: 14 },
     people: [
-      { from: 0.045, to: 0.135, count: 18, outfit: 'eskimo', d0: 1.5, d1: 10 },
-      { from: 0.555, to: 0.63, count: 16, outfit: 'skier', d0: 1.5, d1: 9 },
+      { from: 0.045, to: 0.135, count: 18, outfit: 'skier', d0: 1.5, d1: 10 },
+      { from: 0.555, to: 0.63, count: 16, outfit: 'eskimo', d0: 1.5, d1: 9 },
       { from: 0.225, to: 0.29, count: 10, outfit: 'tourist', d0: 3, d1: 12 },
       { from: 0.915, to: 0.96, count: 8, outfit: 'eskimo', d0: 2, d1: 9 },
     ],
     chalets: [
-      { at: 0.565, lat: -27 },
-      { at: 0.605, lat: 28 },
-      { at: 0.625, lat: -26 },
+      { at: 0.012, lat: -27 },
+      { at: 0.035, lat: 28 },
+      { at: 0.058, lat: -26 },
     ],
-    slalom: [{ from: 0.555, to: 0.63, count: 10 }],
-    snowballs: [
-      { at: 0.75, lat: -36 },
-      { at: 0.81, lat: 34 },
-      { at: 0.86, lat: -34 },
-    ],
+    slalom: [{ from: 0.913, to: 0.982, count: 14 }],
     camps: [
       { at: 0.08, lat: -26 },
       { at: 0.93, lat: 26 },
@@ -139,7 +136,17 @@ export default {
     { at: 0.277, d: -9, offset: 1.2 },
   ],
   // AVALANCHES na descida: ronco e neve caindo do morro; empurram e enterram (lento ~2 s), sem matar
+  movers: [
+    { kind: 'penguin', path: [[0.158, -17], [0.164, 16], [0.171, 19], [0.165, -18]], count: 10, spacing: 9, speed: 11, kick: 4, slow: 0.91 },
+    { kind: 'reindeer', path: [[0.406, 20], [0.426, -16], [0.445, -20], [0.438, 20]], count: 7, spacing: 7, speed: 5, slow: 0.9, kick: 5 },
+    { kind: 'sled', path: [[0.4, 17], [0.435, 18], [0.458, 17], [0.45, 27], [0.412, 26]], count: 6, spacing: 3, speed: 16, effect: 'none' },
+    ...[0.75, 0.81, 0.86].map((at, i) => ({
+      kind: 'snowball', path: [[at, i === 1 ? 42 : -42], [at + 0.004, i === 1 ? -42 : 42]],
+      open: true, gap: 48, phase: i / 3, speed: 20, r: 2.2, effect: 'bury',
+    })),
+  ],
   hazards: [
+    { kind: 'ice', from: 0.177, to: 0.193, d: [-16, 1], finalLap: true, safe: 9 },
     { kind: 'avalanche', from: 0.742, to: 0.762, d: [-26, 26], period: 17, warn: 2.4, active: 3.0, sweep: true, band: 12 },
     { kind: 'avalanche', from: 0.838, to: 0.852, d: [24, -24], period: 21, warn: 2.4, active: 3.0, sweep: true, band: 12 },
   ],

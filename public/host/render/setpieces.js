@@ -365,14 +365,14 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
     // so voa quando o lider entra numa lavoura (girassol, trigo, flores), no maximo uma vez por volta
     const L = track.length, FLY = 8, SPEED = 72;
     const crops = [...(liv.sunflowers || []), ...(liv.wheat || []), ...(liv.flowerFarm || [])].map((z) => [z.from * L, z.to * L]);
-    let base = null, t0 = 0, lastProg = -Infinity;
+    let base = null, t0 = 0, lastLap = -1;
     anims.push((t, dt, cars) => {
       let lead = null;
       for (const c of cars || []) if (c.alive && c.near && (!lead || (c.progress ?? 0) > (lead.progress ?? 0))) lead = c;
-      if (lead && (lead.progress ?? 0) < lastProg) lastProg = -Infinity; // rodada nova
-      if (base === null && lead && (lead.progress ?? 0) - lastProg > L * 0.8) {
+      const lap = lead ? Math.floor(lead.progress / L) : -1;
+      if (base === null && lap > lastLap) {
         const sL = lead.near.s;
-        if (crops.some(([a0, a1]) => sL >= a0 && sL <= a1)) { base = sL - 110; t0 = t; lastProg = lead.progress ?? 0; }
+        if (crops.some(([a0, a1]) => sL >= a0 && sL <= a1)) { base = sL - 110; t0 = t; lastLap = lap; }
       }
       const tc = t - t0;
       if (base === null || tc > FLY || tc < 0) { plane.visible = false; if (tc > FLY || tc < 0) base = null; return; }

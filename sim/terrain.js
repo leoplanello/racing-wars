@@ -299,6 +299,7 @@ export function buildTerrain(track) {
   }
 
   const terrain = {
+    tunnelDistance: track.def.bridges?.some(b => b.dip) ? BD : null,
     box: def.box, cell, nx, nz, H, ROAD, CORR, RD, SANDD, SD, baseAt,
     contains(x, z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1; },
     /** Altura bilinear; fora da caixa vale 0. */

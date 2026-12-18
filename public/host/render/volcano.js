@@ -1,6 +1,7 @@
 // Vulcao (theme.kind 'volcano'): cinzas vulcanicas, rocha basaltica escura, shader animado de lago de lava,
 // vulcoes fumegantes com cratera incandescente no horizonte, tubo de lava iluminado por dentro, fumarolas com vapor,
 // cinza caindo + relampagos nas nuvens e bandos de passaros em fuga. Tudo procedural.
+import { tileInstances } from './tiles.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
@@ -243,12 +244,12 @@ export function volcanoTerrain(view, track, { low = false, fast = false } = {}) 
         c.copy(PAL.jungle).lerp(PAL.jungleDark, sm(0.35, 0.75, p1)).lerp(PAL.grass, sm(0.55, 0.85, p2) * 0.5);
         c.lerp(PAL.cliff, sm(0.12, 0.3, slope) * 0.85);
         const sd = SD ? SD[k] : -999;
-        if (sd > -999) { const beach = sm(-46, -20, sd); c.lerp(PAL.sand, beach); if (sd > -6) c.lerp(PAL.wetSand, sm(-6, 2, sd)); }
+        if (sd > -999) { const beach = sm(-100, -45, sd); c.lerp(PAL.sand, beach); if (sd > -6) c.lerp(PAL.wetSand, sm(-6, 2, sd)); }
         if (h < -0.4 && !(LV && LV[k])) c.lerp(PAL.wetSand, 0.7); // fundo de lago
         const rock = new THREE.Color().copy(PAL.ash).lerp(PAL.scoria, sm(0.3, 0.8, p1)).lerp(PAL.basalt, sm(0.3, 0.9, h / pk));
         c.lerp(rock, volc);
         if (h / pk > 0.82) c.lerp(PAL.ember, sm(0.82, 0.99, h / pk) * 0.5); // boca da cratera brilhando
-        if (RD[k] < 10 && volc < 0.5) c.lerp(PAL.redDirt, (1 - sm(1, 9, RD[k])) * 0.55); // terra vermelha na beira da estrada
+        if (RD[k] < 10 && volc < 0.5 && sd < -85) c.lerp(PAL.redDirt, (1 - sm(1, 9, RD[k])) * 0.55); // terra vermelha na beira da estrada
       }
       c.multiplyScalar(0.92 + n * 0.14);
       col.setXYZ(k, c.r, c.g, c.b);
@@ -302,7 +303,7 @@ export function volcanoTerrain(view, track, { low = false, fast = false } = {}) 
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach(([x, y, z, r], i) => { E.set(0, r * 6.28, 0); Q.setFromEuler(E); const sc = scl(r); im.setMatrixAt(i, M4.compose(P.set(x, y, z), Q, SC.set(sc, sc * (0.9 + r * 0.25), sc))); });
     im.castShadow = !low;
-    decor.add(im);
+    tileInstances(decor, im, 240, null, 0, 340);
   };
   const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true, side: THREE.DoubleSide });
   // coqueiro: tronco curvo + leque de folhas + cocos
@@ -349,7 +350,7 @@ export function volcanoTerrain(view, track, { low = false, fast = false } = {}) 
     });
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.castShadow = !low;
-    decor.add(im);
+    tileInstances(decor, im, 240, null, 0, 340);
   }
   return decor;
 }
@@ -539,6 +540,9 @@ export function buildVolcanoSetPieces(track, { group, anims, rng, gy, atFrac, lo
     const fallMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false });
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(wf.width, wf.top + 1.5, 1, 1).translate(0, (wf.top + 1.5) / 2 - 1.1, 0), fallMat);
     sheet.position.set(wf.x, 0, wf.z); sheet.rotation.y = wf.yaw;
+    // A lâmina sai do topo do penhasco e avança até o lago.
+    sheet.geometry.attributes.position.setZ(0, -25);
+    sheet.geometry.attributes.position.setZ(1, -25);
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
     const mist = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mistMat, 10);
     mist.frustumCulled = false;

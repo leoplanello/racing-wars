@@ -98,6 +98,7 @@ export default {
     wheat: [{ from: 0.285, to: 0.355, extra: 10 }], // plantacao de trigo dourado sem cercas
     flowerFarm: [{ from: 0.635, to: 0.685, extra: 8, along: 0.55 }], // plantio de flores: fileiras densas em terra molhada
     chickens: [
+      { from: 0.035, to: 0.075, count: 24 },
       { from: 0.205, to: 0.29, count: 90 },
       { from: 0.49, to: 0.545, count: 50 },
       { from: 0.555, to: 0.635, count: 60 },
@@ -108,6 +109,7 @@ export default {
     ],
     // fazendeiros e visitantes na beira da pista (pulam quando os carros passam)
     people: [
+      { from: 0.49, to: 0.54, count: 18, outfit: 'farmer' },
       { from: 0.96, to: 0.06, count: 14, outfit: 'farmer', d0: 2, d1: 9 },
       { from: 0.11, to: 0.19, count: 8, outfit: 'farmer', d0: 2, d1: 8 },
       { from: 0.205, to: 0.29, count: 8, outfit: 'farmer', d0: 3, d1: 10 },
@@ -116,6 +118,7 @@ export default {
     ],
   },
   breakables: [
+    { from: 0.18, to: 0.63, count: 45, types: ['smallcrate', 'pot', 'tires'], road: 0.8 },
     { from: 0.96, to: 0.06, count: 30, types: ['woodfence', 'mailbox', 'smallcrate', 'tires', 'pot'], d0: 0.3, d1: 5, road: 0.06 },
     { from: 0.10, to: 0.19, count: 18, types: ['woodfence', 'woodsign', 'smallcrate'], d0: 0.3, d1: 4 },
     { from: 0.29, to: 0.48, count: 30, types: ['woodfence', 'smallcrate', 'tires', 'woodsign', 'mailbox'], d0: 0.3, d1: 6, road: 0.08 },

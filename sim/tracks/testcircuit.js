@@ -31,5 +31,12 @@ export default {
   // precipicio na parte externa da curva grande do leste: fosso fundo sem cerca (quem cai morre)
   chasms: [{ from: 0.17, to: 0.29, side: -1, width: 55 }],
   boxGroups: [0.08, 0.2, 0.3, 0.45, 0.58, 0.7, 0.88],
+  living: {
+    goats: [{ from: 0.32, to: 0.55, count: 14 }],
+    people: [{ from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],
+  },
+  breakables: [
+    { from: 0.13, to: 0.72, count: 38, types: ['woodsign', 'smallcrate', 'tires', 'pot'], road: 0.42 },
+  ],
   theme: {},
 };

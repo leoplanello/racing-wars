@@ -27,20 +27,35 @@ test('water hill: maior parte fora de estrada, areas largas e gargalos de 1-2 ca
   assert.ok(narrow * track.ds > 300, 'poucos gargalos');
 });
 
-test('water hill: nenhuma agua sobre a estrada; mar ao lado das praias; pier sem guarda-corpo sobre a agua', () => {
+test('water hill: nenhuma agua sobre a estrada; mar ao lado das praias; túnel fechado sob a água', () => {
   for (let i = 0; i < track.N; i += 2) if (!track.BRIDGE[i]) assert.ok(!track.terrain.waterAt(track.X[i], track.Z[i]), 'agua na estrada em ' + (i / track.N).toFixed(3));
   for (const h of water.hazards) {
     const p = track.pointAt(((h.from + h.to) / 2) * L);
     assert.ok(track.terrain.waterAt(p.x + p.nx * (h.d[0] - 8), p.z + p.nz * (h.d[0] - 8)), 'onda sem mar atras');
   }
   const b = water.bridges[0], i = Math.floor(((b.from + b.to) / 2) * track.N);
-  assert.equal(track.hardWall(i, 1), false);
+  assert.equal(track.hardWall(i, 1), true);
   assert.equal(track.wallStyle(i), 'none');
   const p = track.pointAt(((b.from + b.to) / 2) * L);
   assert.ok(track.terrain.waterAt(p.x + p.nx * 16, p.z + p.nz * 16) && track.terrain.waterAt(p.x - p.nx * 16, p.z - p.nz * 16), 'agua sob o pier');
 });
 
-test('water hill: quem sai do pier cai no mar', () => {
+test('Water Hill mantém o carro seco no fundo da passagem submersa', () => {
+  const g = new Game(players(2), { track, cup: 'war', seed: 4 });
+  const b = water.bridges[0], s = (b.from + b.to) * L / 2;
+  const c = g.cars[0];
+  placeCar(c, track, s, 0);
+  assert.ok(track.elevAt(s) + water.living.canopy.radius < -1.1);
+  assert.ok(track.terrain.heightAt(c.x, c.z) < track.elevAt(s));
+  c.alive = true;
+  c.state = 'run';
+  g.state = 'RACING';
+  g.debug.noCut = true;
+  for (let i = 0; i < 30; i++) g.step(DT);
+  assert.ok(c.alive && c.state !== 'falling');
+});
+
+test('Water Hill segura o carro contra a parede de vidro', () => {
   const g = new Game(players(2), { track: buildTrack(water), cup: 'fast', seed: 4 });
   g.state = 'RACING'; g.time = 0;
   const b = water.bridges[0], car = g.cars[0];
@@ -50,7 +65,7 @@ test('water hill: quem sai do pier cai no mar', () => {
   car.h = Math.atan2(p.nz, p.nx); // de lado, para fora do pier
   car.vx = p.nx * 20; car.vz = p.nz * 20;
   for (let k = 0; k < 120 * 4 && car.alive; k++) { car.steer = 0; g.step(DT); }
-  assert.ok(!car.alive || car.state === 'falling', 'carro nao caiu');
+  assert.ok(car.alive && car.state !== 'falling', 'atravessou a parede do túnel');
 });
 
 test('water hill: conteineres e casas fora da estrada; rampas lancam e pousam', () => {

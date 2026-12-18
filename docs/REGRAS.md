@@ -10,7 +10,7 @@ Ser o último carro vivo em cada rodada e chegar a **20 pontos**, ou ter mais po
 - **Carros explodidos viram carcaças** que ficam no mapa (escuras, soltando fumaça) e **continuam sólidas**: batem nos outros, no cenário e nos muros até o próximo spawn. A carcaça **mantém a velocidade** do carro (o motor "preso" ainda empurra ~1 s), é **~2,5× mais pesada** e capota e rola pela física, sem animação fixa. Os 4 **pneus saem do carro** como corpos físicos (veja Efeitos).
 - **Retardatário acelera**: quem está perto de sair do quadro (por trás) ganha até **+20%** de velocidade até voltar para perto do centro da tela. O líder não recebe o bônus.
 - Um marcador pulsante avisa que um carro está perto de ser cortado ou de se perder no mato.
-- **Perigos com hora marcada** (`def.hazards`, `sim/hazards.js`): ondas gigantes, desmoronamentos e lava. Cada um repete um ciclo **repouso → aviso → ativo** sorteado pela semente da partida. Nos primeiros 4 s depois do GO nada fica ativo. O **aviso** dura de 1,5 a 2 s (faixa pulsando no chão, som próprio e tremor da câmera) e **nunca mata**; na fase **ativa**, quem estiver dentro da área é eliminado (causas `wave`, `rock`, `lava`). Imortal e escudo protegem, e carro no ar a mais de 2,4 u do chão passa por cima. A onda (`sweep`) avança do mar até a frente da faixa e volta: o lado de terra da praia fica sempre seguro. Os bots puxam o volante para o lado seguro durante o aviso.
+- **Perigos**. Observe a espuma, o vapor e as sombras. Os avisos dão tempo de desviar e não causam dano. Os bots também procuram o lado seguro. Escudo e imortalidade protegem contra os perigos temporizados. Manadas, trens e animais seguem trajetórias contínuas.
 - **Câmera: estilo atual ou tela dividida (kart).** No lobby há a opção "Câmera" e a tecla **C** alterna (também durante a partida); a escolha fica salva no navegador (`rw-camera-mode`). Na **tela dividida** cada jogador humano (celular ou teclado) ganha uma célula com a **câmera tradicional de jogos de kart**, atrás do próprio carro (`KartCamera` em `sim/camera.js`, com os valores do SRB2Kart: 160 atrás, 82 acima, mira 64 à frente, filtros de rumo/altura/inclinação, deslocamento lateral na derrapagem, aproximação com nitro, recuo em alta velocidade). Layout: 2 jogadores = uma célula em cima da outra; 3-4 = 2×2; 5-6 = 3×2; 7-9 = 3×3; 10-12 = 4×3; 13-15 = 4×4 (a célula livre mostra a classificação). Bots não ganham célula; sem humanos, volta ao estilo atual. Quem morre passa a acompanhar o líder. Cada câmera **não atravessa paredes nem objetos**: se há parede (`MapWorld.nearestWall`), objeto do cenário ou muro entre o kart e a câmera, ela se aproxima na hora e volta devagar quando livre (`camBlocked`); a câmera de cima (só na posição de render `vx/vy/vz`; o enquadramento e o corte seguem a posição das regras) se aproxima da mira pelo mesmo critério. Nenhuma das duas fica **acima de teto** (setor sem céu aberto ou base de piso 3D que cobre o carro), atravessa parede nem entra em objeto do cenário (`camFrac`/`camBlocked` em `sim/camera.js`, `MapWorld.solidAt`). **É só visual**: as regras (corte de quem fica para trás, pontos) continuam na câmera compartilhada, e cada célula mostra "VOLTE PARA O PELOTÃO!" quando o carro está perto de ser cortado. Com 5 ou mais células a sombra do sol é desligada (ela seria renderizada uma vez por célula). A freecam do debug sempre usa tela cheia.
 
 ## Rodadas
@@ -94,19 +94,13 @@ Mesmo estilo da Ponte do Rio, numa serra (tema `kind:'mountain'`: céu frio, pic
 2. **Montanha A**: uma montanha de verdade, com **pico** (~100 u). A estrada sobe em **espiral de 2 voltas à esquerda** (piso de 0 a ~58 u): **montanha (parede sólida) à esquerda**, **queda à direita** (falésia: quem sai da estrada cai no terreno de baixo e é eliminado por sair da pista) e **caixas na beirada da queda** (`boxRows`).
 3. **Ponte alta e montanha B**: do cume a ponte reta segue por cima das voltas de baixo e de um desfiladeiro (com rio) até o topo da **montanha B**; curva larga, **descida reta sem voltas** com uma **rampa de salto** e a curva final para a largada.
 
-### Geleira (~3,2 min por volta, ~7,4 mil u)
-Serra nevada (tema `kind:'snow'`: céu frio, sol baixo, neve caindo, pinheiros com neve). Volta **horária**. A estrada é de **neve compactada** (física de terra) e tem dois trechos de **gelo liso** (`SURF.ICE`, aderência 0,25: o carro desliza e demora a frear e a virar), só em retas e curvas abertas, nunca em grampo. Em ordem:
-1. Reta de largada no vale e curva longa para o sul.
-2. **Lago congelado**: a estrada de gelo atravessa o lago num aterro, com o lago dos dois lados. Quem sai do aterro quebra o gelo e afunda (eliminado, como na água). A curva de saída do lago já é de neve.
-3. **Rampa de salto** em reta e **serpentina** que sobe até uma mesa, com **precipícios** por fora das curvas.
-4. **Ponte** sobre o **desfiladeiro** do rio congelado.
-5. **Geleira**: subida longa de gelo liso para o norte, com o **maciço** (parede sólida) à esquerda e uma **fenda** (precipício) à direita; caixas na beirada da fenda (`boxRows`).
-6. Cume numa cumeeira, **descida** com um grampo (precipício por fora), **rampa de salto** em reta e a curva final para a largada.
-- **Gêiseres** (`def.geysers`, `Hazards.geysers`): quatro no meio da planície das fontes termais. Borbulham por ~1,3 s (aviso) e jorram por ~1,5 s: quem estiver em cima é **jogado para o alto** (`vy` ≈ 24, pouso tolerante como numa rampa) e **não morre**. Ciclo de ~7 s por gêiser, defasado entre eles.
-- **Vila esquimó** colada na pista (clareira dos pinguins): iglus, varais de peixe, caiaques, buracos de pesca, trenós com cães e esquimós.
-- **Teleférico baixo** (cabo a ~12 u) cruzando por cima da pista na vila alpina, com 8 cabines grandes indo e voltando, bem visíveis na câmera de cima. Esquiadores na vila e turistas nas fontes termais.
-- **Avalanches** (`kind: 'avalanche'`) na descida: ronco e neve caindo do morro como aviso, depois a neve varre parte da largura. Quem é pego leva um empurrão e fica **enterrado** por ~2 s (`car.buried`: bem mais lento), **sem morrer**.
-- **Árvores e blocos de gelo/neve têm física**: tombam e quebram ao toque (`knock`), tirando 22% (árvore) ou 30% (bloco) da velocidade, em vez de segurar o carro como parede. Voltam na rodada nova.
+### Geleira
+
+A largada passa pelos chalés e pelo teleférico. No lago, desvie dos pinguins e observe as rachaduras. Na segunda volta elas se espalham. Na última, o gelo abre à esquerda. Passe pela direita.
+
+Os gêiseres lançam os carros para cima. Depois da rampa, os arcos azuis formam a caverna. O teto fica transparente quando o pelotão entra, na câmera de cima. Renas e um trenó passam entre os pinheiros a caminho da ponte da cachoeira congelada e da vila de iglus.
+
+Na descida, as bolas de neve e as avalanches enterram o carro por alguns segundos. A última rampa leva ao slalom de bandeiras derrubáveis.
 
 ### Farm Jump (~3,2 min por volta, ~7,4 mil u)
 Estrada de terra batida numa fazenda ao meio-dia (tema `kind:'farm'`: céu azul, sol alto, sombras curtas, morros suaves). Volta **horária**, terreno aberto (dá para sair da estrada e cortar pelas lavouras; plantas não seguram o carro). Em ordem: reta de largada com a **rampa 1**; curva nordeste por cima de um morro; reta leste com a **rampa 2** e uma lombada; reta sul com a **rampa 3** e a **ponte de madeira sobre o açude** (cair na água elimina); curva sudoeste e a reta do **terreiro de cascalho** (`SURF.STONE`) com a **rampa 4**, passando entre celeiro, silos, moinho, casa e trator; grampo num morro, volta pelo meio das lavouras e cascalho no morro oeste.
@@ -117,45 +111,25 @@ Estrada de terra batida numa fazenda ao meio-dia (tema `kind:'farm'`: céu azul,
 - As cercas de madeira do pasto, a alguns metros da estrada, quebram como as cercas brancas.
 - **Milharal alto** (58 u para cada lado da estrada): o milho é mais alto que o carro. Só tomba o pé que o carro realmente toca (caixa do carro orientada), sem círculo em volta; os corredores abertos ficam até a rodada seguinte. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock fica muda e toca a faixa do milharal (`public/host/cornfield.mp3`). Se o MP3 não carregar, entra a trilha procedural de órgão com tique-taque (`setCornfield` em `public/host/audio.js`).
 - Fazendeiros, visitantes e destrutíveis (cercas, caixas de correio, caixotes, pneus, vasos) na beira da pista.
-- **Avião agrícola** (`render/setpieces.js`): a cada ~13 s passa voando baixo por cima do pelotão, vindo de trás, com rastro de pulverização. Só visual.
+- O avião agrícola passa sobre as lavouras quando o pelotão chega, no máximo uma vez por volta.
 
-### Water Hill (~2 min por volta, ~5,2 mil u)
-Orla tropical no fim da tarde (tema `kind:'coast'`), volta **horária** com o mar ao sul. A maior parte da volta (64%) fica fora de estrada marcada. Em ordem:
-1. **Avenida da orla** de asfalto na largada e descida pelas **dunas** com uma **rampa de salto**.
-2. **Praia leste** bem larga (meia-largura 25) com o mar à esquerda e **duas ondas gigantes**: no aviso o mar recua e a parede de água cresce ao largo; depois a onda inunda a faixa perto da água. Caranguejos, tartarugas, gaivotas e castelos de areia voam quando atropelados; guarda-sóis e barris tombam; a torre do guarda-vidas é sólida.
-3. **Cabo do farol**: trilha de pedra que sobe pelo penhasco até ~16 u, com um **trecho de 1-2 carros** (meia-largura 7) e **sem grade** (cair é ir para o mar), o **mirante largo** do farol (facho girando) e a descida pela **cachoeira**.
-4. **Píer estreito** de tábuas (meia-largura 6,5) **sem guarda-corpo** sobre a enseada: quem escorrega cai no mar.
-5. **Praia do surfe** larga com a terceira onda, pranchas e uma rampa.
-6. **Porto**: **corredor de contêineres** empilhados dos dois lados (1-2 carros) no cais, com o mar à esquerda e o guindaste girando.
-7. **Vila de pescadores** larga com casas coloridas (sólidas), barcos de pesca na areia no meio do caminho (sólidos), barris e caixotes.
-8. **Mangue** com água rasa (`SURF.SHALLOW`: freia um pouco), raízes aéreas e garças que levantam voo.
-No mar: golfinhos saltando, baleia com jato, veleiros e jet-ski.
+### Water Hill
 
-### Death Mountain (~3 min por volta, ~7,7 mil u)
-Desfiladeiro vermelho e arenito (tema `kind:'desert'`, sem água no mapa), com a maior parte da volta sem marcação de pista e cascalho solto que facilita o drift. Em ordem:
-1. **Cidade de beira de estrada** (estilo Rota 66, original): rua principal asfaltada (meia-largura 14) com posto de gasolina antigo, motel e lanchonete com placas de neon, oficina, carros velhos parados, moradores e cowboys na calçada e muitos destrutíveis. Nas duas pontas, a rua termina em areia trazida pelo vento (`living.sandDrifts`, só visual).
-2. **Deserto aberto** com cactos, fenos rolantes, **manchas de areia fofa** (`sandPatches`, `SURF.SOFTSAND`: 25% mais lento), cowboys a cavalo e **tornados** que levantam o carro.
-3. **Viaduto de pedra** (`overpass: true`, `BRIDGE` = 2): a pista sobe num aterro de 11 u e passa **por cima de um trecho que ainda vai ser percorrido** (a estrada da mina passa por baixo). Tem mureta dos dois lados.
-4. **Serra vermelha** com paredão à direita e **desmoronamento** (pedregulhos ficam na pista até a rodada seguinte).
-5. **Ponte bamba de tábuas** (meia-largura 3,6: só cabem 2 carros) sem guarda-corpo sobre a ravina. As cabeceiras apoiam em terra firme (`bridgeEndClear`). A ponte **balança** com o peso e a velocidade dos carros (`wobblyBridge`) e empurra para os lados; cair na ravina elimina (`chasm`). Depois vem o **arco natural de pedra**.
-6. **Cânion** de paredões quase verticais (`solidWalls` com `slope` alto) e lagartos no chão.
-7. **Túnel dentro da montanha** (`tunnel`): na câmera de cima o teto fica quase transparente enquanto há carro dentro; na câmera de kart o carro entra no escuro, com lampiões.
-8. **Mina abandonada** com vigas, trilhos, carrinhos e dinamite.
-9. **Planície dos cavalos**: **manadas de cavalos selvagens** de várias cores atravessam a pista (`kind: 'herd'`): antes vem poeira e galope; quem bate leva um tranco forte para o lado e perde metade da velocidade, **sem morrer**. **Cowboys a cavalo** (`def.cowboys`) acompanham os carros pelos lados, miram (brilho no cano) e atiram; o tiro que acerta dá um tranco e tira um pouco de velocidade, **sem matar**.
-10. **Acampamento** com barracas, fogueira, carroça e campistas, e a volta para a cidade.
-- **Tornados** (`dustDevils` com `lift`): puxam, giram e **levantam** o carro, que cai sem morrer (como no gêiser).
+A corrida começa no calçadão. Na praia leste e na praia do surfe, o recuo da espuma avisa que vem onda. A cada volta, a água avança mais três unidades. O lado de terra continua livre.
 
-### Vulcão (~2 min por volta, ~5,8 mil u)
-Caldeira vulcânica ativa (tema `kind:'volcano'`), rocha basáltica negra, cinzas e céu alaranjado sob nuvens com relâmpagos. Mais de 70% da volta fica em área aberta sem marcação de pista (`unmarked`). Em ordem:
-1. **Estação vulcanológica** na reta de largada, com abrigo de pesquisa, jipe abandonado e caixotes.
-2. **Planície de cinzas** larga (meia-largura 24) em `SURF.GRAVEL`, com **erupção 1** (`kind:'lava'`: fendas brilhantes no aviso -> jato vertical e bombas em arco deixando **poças incandescentes** que permanecem ativas por ~3 s), bandos de pássaros que voam sobre o local e a **rampa 1** em reta.
-3. **Borda da caldeira**: subida entre abismo à esquerda, **floresta queimada** derrubável com pontas em brasa, **fumarolas** com vapor, cabras de montanha e uma **língua de lava** (`sweep: true`) que escorre e volta varrendo a pista.
-4. **Ponte de basalto** estreita (meia-largura 6,5) **sem guarda-corpo** sobre o **lago de lava** (`lavaLake: true`, `bridgeDeathCause: 'lava'`): sair da ponte derrete na lava imediatamente.
-5. **Campo de colunas hexagonais de basalto**: trecho largo de slalom entre pilares negros seguido de um corredor estreito de 1–2 carros com paredões de basalto. Logo depois, a pista passa **por baixo do viaduto**.
-6. **Planície das salamandras** com cabras, turistas, a **rampa da cratera** e a **erupção 2**.
-7. **Descida para o tubo** com **lava escorrendo pela esquerda**, o **tubo de lava** (túnel escuro com veios incandescentes) e a subida pelo **viaduto de basalto** (aterro de 13 u, mureta dos dois lados), que passa por cima do trecho 5-6. O traçado vira um 8.
-- **Lava escorrendo pelo lado** (`kind:'lava'` com `sweep: true` numa faixa lateral): na borda da caldeira e na descida para o tubo, a lava desce e ocupa a faixa da beira por ~3 s; quem estiver nela **queima e é eliminado**. O outro lado fica livre.
-- Vulcanólogos na estação e na planície de cinzas, turistas e campistas, e destrutíveis (caixotes, pneus, placas, lampiões).
+Depois do farol, siga o centro da correnteza para ganhar até 35% na velocidade de cruzeiro. A pista desce sob a enseada por um túnel de vidro. As laterais seguram os carros. Na saída vêm a praia do surfe, o porto com guindaste, a vila e o mangue. A água rasa do mangue reduz a velocidade.
+
+### Death Mountain
+
+A rua de terra da vila leva às dunas. Os cowboys trocam tiros entre si. Os cavalos e o trem dão um tranco ao bater, e os redemoinhos levantam os carros.
+
+A rampa joga o pelotão no leito seco do cânion. A trilha sobe e cruza o mesmo trecho por uma ponte de tábuas com espaço para dois carros. Cair da ponte elimina o jogador. Na mina, o teto desaparece para a câmera de cima quando um carro entra.
+
+### Vulcão
+
+A largada fica na praia. Na selva, as pedras com musgo dividem a pista. O caminho de dentro é mais curto e passa junto ao lago. Depois da plantação e da vila, o viaduto leva à subida da cratera.
+
+O mar afunda o carro. A lava que aparece nos canais queima ao contato. As sombras crescentes avisam onde as bombas vão cair. A partir do impacto, evite as poças acesas. Na penúltima volta, o canal solta vapor. Na última, a lava cobre a metade direita da ponte larga. Passe pela esquerda e siga pelo tubo até a praia.
 
 ## Modo corrida (pistas do SRB2Kart)
 - As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha, Farm Jump) seguem na sobrevivência.

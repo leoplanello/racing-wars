@@ -49,7 +49,7 @@ test('vulcao: mar afunda (nao e lava) e canal de lava queima', () => {
 test('vulcao: atalho da cachoeira tem duas faixas separadas por rocha', () => {
   const tr = buildTrack(volcano);
   new Game(players(1), { track: tr, cup: 'war', seed: 5 }); // monta o cenario
-  const rocks = tr.scenery.colliders.filter((c) => c.kind === 'basalt');
+  const rocks = tr.scenery.colliders.filter((c) => c.kind === 'mossRock');
   assert.ok(rocks.length >= 4, 'sem rocha no meio');
   for (const r of rocks) {
     const nr = tr.nearest(r.x, r.z, -1, tr.newNear());

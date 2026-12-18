@@ -8,7 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { sunflowerHeadTexture, cowGeometry } from './farm.js';
 import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
-import { buildCoastSetPieces } from './coast.js';
+import { buildSections } from './sections.js';
+import { buildBoats, buildCoastSetPieces } from './coast.js';
 import { buildDesertSetPieces } from './desert.js';
 import { buildVolcanoSetPieces } from './volcano.js';
 
@@ -327,7 +328,7 @@ function salamanderGeo() {
 
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
-  if (kind !== 'snow' && kind !== 'farm' && kind !== 'coast' && kind !== 'desert' && kind !== 'volcano') return null;
+  if (!track.def.living && kind !== 'snow' && kind !== 'farm' && kind !== 'coast' && kind !== 'desert' && kind !== 'volcano') return null;
   const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : kind === 'desert' ? 6644 : kind === 'volcano' ? 5533 : 8822);
   const group = new THREE.Group();
   parent.add(group);
@@ -398,6 +399,18 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
 
   const anims = [];
   const liv = track.def.living || {};
+  if (liv.canopy || liv.kiosks) buildSections(track, { group, anims, atFrac, gy });
+  if (kind === 'volcano') buildBoats(liv, group, anims, atFrac, rng);
+  if (liv.goats && kind !== 'volcano') {
+    const goats = [];
+    for (const zone of liv.goats) for (let i = 0; i < zone.count; i++) {
+      const f = zone.from + rng() * (zone.to - zone.from);
+      const p = atFrac(f, (i % 2 ? -1 : 1) * (HW[Math.floor(f * N)] + 3));
+      if (T?.waterAt(p.x, p.z) || track.chasmContains(p.x, p.z) || Math.abs(gy(p.x, p.z) - ELEV[p.i]) > 3) continue;
+      goats.push(mkRag({ x: p.x, z: p.z, scale: 1.2, walkR: 2.5 }));
+    }
+    registerSpecies(goatGeo(), flatMat, goats);
+  }
 
   // ==================================================================== GELEIRA
   if (kind === 'snow') {
@@ -638,7 +651,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       for (const z of zones || []) {
         const n = Math.round((low ? 0.55 : 1) * (z.count || def));
         for (let k = 0; k < n; k++) {
-          const f = z.from + rng() * (z.to - z.from);
+          const f = z.from + rng() * ((z.to < z.from ? 1 : 0) + z.to - z.from);
           const i = ((Math.floor(f * N) % N) + N) % N;
           const p = atFrac(f, (rng() - 0.5) * 2 * (HW[i] + spread));
           if (p.y >= -0.4 && !(T && T.waterAt(p.x, p.z))) out.push(fn(p));

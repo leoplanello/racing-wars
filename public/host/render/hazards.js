@@ -1,6 +1,5 @@
-// Visual dos perigos com hora marcada (sim/hazards.js): faixa de aviso pulsando sobre a área e o evento em si.
-// Onda: no aviso o mar recua e a parede de água cresce ao largo; no ativo ela varre a praia até a frente da faixa e volta.
-// Lava/pedras usam o mesmo aviso; os efeitos de cada um vêm de `kinds` (preenchido pelos módulos dos mapas).
+// Perigos sinalizados pelo cenário.
+import { strip } from './sections.js';
 import { makeLavaMaterial } from './volcano.js';
 import * as THREE from 'three';
 import { buildMoversView } from './movers.js';
@@ -30,6 +29,25 @@ export function buildHazardsView(track, parent) {
     const [d0, d1] = h.d || [-track.halfWidth, track.halfWidth];
     // sem faixa pintada no chao: o aviso vem do proprio cenario (mar recuando, canal de lava brilhando, poeira, ronco)
     const v = { h, pts, d0, d1, n };
+    if (h.kind === 'ice') {
+      v.hole = strip(track, h.from, h.to, d0, d1, 0.22, new THREE.MeshBasicMaterial({ color: 0x07587c, side: THREE.DoubleSide }));
+      const vertices = [];
+      for (let i = 0; i < 9; i++) {
+        let previous;
+        for (let j = 0; j <= 8; j++) {
+          const s = s0 + len * ((i + 0.5 + 0.28 * Math.sin(j * 47 + i)) / 9);
+          const p = track.pointAt(s), d = d0 + (d1 - d0) * j / 8;
+          const point = [p.x + p.nx * d, track.elevAt(s) + 0.26, p.z + p.nz * d];
+          if (previous) vertices.push(...previous, ...point);
+          previous = point;
+        }
+      }
+      const cracks = new THREE.BufferGeometry();
+      cracks.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      v.cracks = new THREE.LineSegments(cracks, new THREE.LineBasicMaterial({ color: 0x11465f }));
+      v.hole.visible = false;
+      group.add(v.hole, v.cracks);
+    }
     if (h.kind === 'wave') Object.assign(v, waveMeshes(group, n));
     if (h.kind === 'rock') Object.assign(v, rockMeshes(group, h.stones ?? 4));
     if (h.kind === 'lava') Object.assign(v, lavaMeshes(group, h, v, gy, n));
@@ -47,6 +65,11 @@ export function buildHazardsView(track, parent) {
     if (hz) for (let i = 0; i < views.length; i++) {
       const v = views[i], h = hz[i];
       if (!h) continue;
+      if (v.hole) {
+        v.hole.visible = h.phase === 'active';
+        v.cracks.visible = !v.hole.visible;
+        v.cracks.geometry.setDrawRange(0, h.phase === 'warn' ? 144 : 48);
+      }
       if (v.wave) waveUpdate(v, h, (x, z) => Math.max(gy(x, z), -1.2), t);
       if (v.stones) rockUpdate(v, h, t);
       if (v.lava) lavaUpdate(v, h, gy, t);
@@ -385,7 +408,7 @@ function lavaUpdate(v, h, gy, t) {
     if (h.phase !== 'active') { v.lavaFlow.visible = false; return; } // so desenha quando queima (lava visivel = lava que mata)
     v.lavaFlow.visible = true;
     const f = Math.sin(Math.PI * Math.min(1, h.k));
-    const front = v.d0 + (v.d1 - v.d0) * f;
+    const front = h.d0 + (h.d1 - h.d0) * f;
     const dir = Math.sign(v.d1 - v.d0) || 1;
     const wp = v.lavaFlow.geometry.getAttribute('position');
     v.pts.forEach((p, k) => {
@@ -469,10 +492,10 @@ function waveUpdate(v, h, gy, t) {
   // frente lateral e altura: cresce ao largo no aviso, varre no ativo e some ao voltar
   const sea = v.d0 - 14 * Math.sign(v.d1 - v.d0 || -1);
   let front, height;
-  if (h.phase === 'warn') { front = sea + (v.d0 - sea) * h.k * 0.6; height = 1 + 5.5 * h.k; }
+  if (h.phase === 'warn') { front = v.d0 - 11 * Math.sin(Math.PI * h.k); height = 1 + 5.5 * h.k; }
   else if (h.phase === 'active') {
     const f = Math.sin(Math.PI * Math.min(1, h.k));
-    front = v.d0 + (v.d1 - v.d0) * f;
+    front = h.d0 + (h.d1 - h.d0) * f;
     height = h.k < 0.5 ? 6.5 - 2.5 * h.k : Math.max(0.3, 5.25 * (1 - h.k) * 2 - 0.2);
   } else { v.wave.visible = v.foam.visible = v.flood.visible = false; return; }
   v.wave.visible = v.foam.visible = v.flood.visible = true;

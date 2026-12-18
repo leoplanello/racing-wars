@@ -45,6 +45,7 @@ export const PROPS = {
   dynamite: { r: 0.95, top: 1.8, explosive: true },
   skull: { r: 0.85, top: 1.4, knock: true, soft: 0.06 },
   // vulcao (Vulcano): colunas hexagonais de basalto e estacao vulcanologica
+  mossRock: { r: 1.65, top: 2.8, solid: true, immune: true },
   basalt: { r: 1.4, top: 8, solid: true, immune: true },
   volcStation: { r: 3.8, top: 8, solid: true, immune: true, circles: [-2.6, 2.6] },
   jeep: { r: 1.6, top: 2.6, solid: true, immune: true, circles: [-1.1, 1.1] },

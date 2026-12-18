@@ -85,6 +85,13 @@ export default {
     zones: [{ from: 0.8438, to: 0.9494, mode: 'ridge', slope: 0.7 }], // descida da B: cumeeira
   },
   scenery: { trees: 650, rocks: 260, houses: 0 },
+  living: {
+    goats: [{ from: 0.32, to: 0.55, count: 14 }],
+    people: [{ from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],
+  },
+  breakables: [
+    { from: 0.13, to: 0.72, count: 60, types: ['woodsign', 'smallcrate', 'tires', 'pot'], road: 0.55 },
+  ],
   theme: {
     kind: 'mountain',
     sky: ['#3d6fb0', '#8fb8e0', '#e6f0f7'],

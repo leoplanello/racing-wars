@@ -361,6 +361,11 @@ function models() {
     part(cyl(0.08, 0.16, 0.75).rotateZ(-Math.PI * 0.36), 0xe8ddc8, -0.62, 0.42, -0.15),
   ]);
   // ---- vulcao (Vulcano): colunas hexagonais de basalto, estacao vulcanologica e jipe
+  m.mossRock = merge([
+    part(new THREE.DodecahedronGeometry(1.75).scale(1, 0.85, 0.95), 0x726b5d, 0, 1.05),
+    part(new THREE.IcosahedronGeometry(1.55, 1).scale(1, 0.55, 0.94), 0x639838, 0, 1.87),
+    part(new THREE.DodecahedronGeometry(0.74), 0x95be49, 0.6, 2.02, 0.48),
+  ]);
   m.basalt = merge([
     part(cyl(0.95, 1.05, 7.6, 6), 0x26242b, 0, 3.8),
     part(cyl(0.65, 0.72, 4.6, 6), 0x1d1b21, 0.72, 2.3, 0.48),
@@ -423,7 +428,7 @@ export class PropsView {
         this.slot[p.idx] = { mesh: im, i, mtx };
       });
     };
-    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep'],
+    for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['mossRock', 'mossRock'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep'],
       ['gasstation', 'gasstation'], ['motel', 'motel'], ['diner', 'diner'], ['garage', 'garage'], ['neonsign', 'neonsign'],
       ['store', 'store'], ['sheriff', 'sheriff'], ['station', 'station'], ['wagon', 'wagon'], ['trough', 'trough'], ['hitchrail', 'hitchrail'], ['tent', 'tent'], ['haybale', 'haybale'],
       ['woodfence', 'woodfence'], ['mailbox', 'mailbox'], ['woodsign', 'woodsign'], ['tires', 'tires'], ['smallcrate', 'smallcrate'], ['snowman', 'snowman'], ['smallcactus', 'smallcactus'], ['lantern', 'lantern']]) place(type, key, std);

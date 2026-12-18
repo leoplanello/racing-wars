@@ -319,7 +319,7 @@ export function buildDetails(track, { low = false } = {}) {
       curv[i] = Math.acos(dot) / (k * track.ds);
       turn[i] = TXs[i] * TZs[j] - TZs[i] * TXs[j]; // = T'.N
     }
-    const thr = 1 / 70;
+    const thr = track.theme?.kind === 'volcano' ? 1 / 160 : 1 / 70;
     const boards = [], posts = [];
     let i = 0;
     while (i < N) {

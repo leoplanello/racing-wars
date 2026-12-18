@@ -258,3 +258,31 @@ body.split #hud .kill { top: auto; bottom: 8px; }
   .how div { padding: 4px 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .streaks i, .splash .logo img, .splash .btn.go, .joincard .qr, .pg-bg, #loader img { animation: none; } }
+
+/* Sala cheia. Os nomes seguem a ordem de classificação de cima para baixo. */
+.lobby .slots { gap: .52vh; width: min(640px, 54vw); }
+.lobby .slot { min-height: 3.8vh; padding: .38vh .65vw; gap: .4vw; }
+#hud .cards.crowded { flex-wrap: wrap; height: 89vh; gap: .35vh; }
+.crowded .card-p { height: min(28px, 5.45vh); }
+.crowded .card-p .av { width: min(28px, 5.45vh); }
+.tables.many { gap: 1.5vw; flex-wrap: nowrap; }
+.many .table, .table.many { min-width: 0; }
+.many tbody { display: grid; grid-auto-flow: column; grid-template-rows: repeat(15, auto); column-gap: 1vw; }
+.many tr { display: flex; align-items: center; }
+.many .table td, .many .table tr.first td, .table.many td, .table.many tr.first td {
+  padding: .48vh .3vw; font-size: min(1.25vw, 2.1vh); white-space: nowrap;
+}
+.many td:nth-child(2) { flex: 1; text-align: left; max-width: 12vw; overflow: hidden; text-overflow: ellipsis; }
+.many .dot { width: 1.3vh; height: 1.3vh; margin-right: .35vw; }
+#vps.tiny .vp-top, #vps.tiny .vp-rank { font-size: min(1vw, 1.7vh); }
+#vps.tiny .vp-name { max-width: 9vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#vps.tiny .vp-pts { top: 3.5vh; left: .6vw; font-size: .65vw; letter-spacing: 0; }
+#vps.tiny .vp-item { left: .5vw; bottom: .7vh; width: 4vh; height: 4vh; font-size: 2.5vh; border-radius: 6px; border-width: 1px; }
+#vps.tiny .vp-item:not(.on) { visibility: hidden; }
+#vps.tiny .vp-warn { font-size: min(.86vw, 1.5vh); -webkit-text-stroke-width: 2px; }
+#vps.tiny .vp-rank { right: .55vw; font-size: 2.45vh; -webkit-text-stroke-width: 2px; }
+#vps.tiny .vp-top { top: .6vh; left: .55vw; right: .55vw; -webkit-text-stroke-width: 2px; }
+@media (max-height: 600px) {
+  .lobby .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lobby .slot { padding: 1px 3px; min-height: 4vh; }
+}

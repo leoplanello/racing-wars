@@ -187,6 +187,13 @@ export function buildTrack(def, spacing = 1) {
   const WALL = new Uint8Array(N).fill(Math.max(0, WALLS.indexOf(def.wallStyle || 'fence')));
   for (const w of def.walls || []) mark(w.from, w.to, (i) => { WALL[i] = Math.max(0, WALLS.indexOf(w.style)); });
 
+  // Limites por trecho permitem descartar blocos inteiros na busca global.
+  const stride = 32, bounds = [];
+  for (let i = 0; i < N; i += stride) {
+    const end = Math.min(N, i + stride);
+    const xs = X.subarray(i, end), zs = Z.subarray(i, end);
+    bounds.push({ i, end, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+  }
   const track = {
     def, name: def.name, N, ds, length: N * ds,
     X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, SOLID, WSLOPE, OPEN, WALL, HSKIN,
@@ -214,14 +221,19 @@ export function buildTrack(def, spacing = 1) {
     nearest(x, z, hint, out) {
       let best = Infinity, bi = 0;
       if (hint < 0) {
-        for (let i = 0; i < N; i++) {
-          const dx = x - X[i], dz = z - Z[i], d2 = dx * dx + dz * dz;
-          if (d2 < best) { best = d2; bi = i; }
+        for (const b of bounds) {
+          const u = Math.max(0, b.x0 - x, x - b.x1), v = Math.max(0, b.z0 - z, z - b.z1);
+          if (u * u + v * v >= best) continue;
+          for (let i = b.i; i < b.end; i++) {
+            const dx = x - X[i], dz = z - Z[i], d2 = dx * dx + dz * dz;
+            if (d2 < best) { best = d2; bi = i; }
+          }
         }
       } else {
         const W = 40;
-        for (let o = -W; o <= W; o++) {
-          const i = (hint + o + N) % N;
+        let i = (hint - W + N) % N;
+        for (let o = -W; o <= W; o++, i++) {
+          if (i === N) i = 0;
           const dx = x - X[i], dz = z - Z[i], d2 = dx * dx + dz * dz;
           if (d2 < best) { best = d2; bi = i; }
         }

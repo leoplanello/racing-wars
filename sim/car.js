@@ -165,7 +165,7 @@ export function impulseCar(car, jx, jy, jz, rx, ry, rz, mass = 1) {
 }
 
 const GP = { y: 0, nx: 0, ny: 1, nz: 0 };
-const HP = { x: 0, z: 0 }, HQ = { x: 0, z: 0 };
+const HP = { x: 0, z: 0 };
 const CL = { pen: 0, nx: 0, nz: 0 };
 const TILT = { pitch: 0, roll: 0 };
 
@@ -736,6 +736,7 @@ function collideMass(c) {
  * sao resolvidos juntos por impulsos sequenciais acumulados (8 iteracoes), entao o impulso se divide entre eles e
  * uma batida de topo nao gira o carro.
  */
+const hullB = HULL.map(() => ({ x: 0, z: 0 }));
 export function collideCars(a, b, events) {
   if (a.state === 'falling' || b.state === 'falling' || a.state === 'dead' || b.state === 'dead') return;
   if (Math.abs(a.y - b.y) > 2.2) return; // alturas diferentes (um em cima do plateau): nao se tocam
@@ -743,12 +744,13 @@ export function collideCars(a, b, events) {
   const R2 = CAR.circleR * 2;
   const ma = collideMass(a), mb = collideMass(b);
   const Ia = CAR.inertia * ma, Ib = CAR.inertia * mb;
+  for (let k = 0; k < HULL.length; k++) hullPos(b, k, hullB[k]);
   let n = 0, deep = 0, sx = 0, sz = 0;
   for (let i = 0; i < HULL.length; i++) {
     hullPos(a, i, HP);
     const ax = HP.x, az = HP.z;
     for (let k = 0; k < HULL.length; k++) {
-      hullPos(b, k, HQ);
+      const HQ = hullB[k];
       const dx = HQ.x - ax, dz = HQ.z - az;
       const d2 = dx * dx + dz * dz;
       if (d2 >= R2 * R2 || d2 < 1e-8) continue;

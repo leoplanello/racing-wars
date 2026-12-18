@@ -5,7 +5,7 @@ import { KartCamera, KART_CAM, kartFovV } from '../sim/camera.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} != ${b}`);
 
-test('grade da tela dividida: 1 cheia, 2 empilhadas, 3-4 em 2x2, 5-6 em 3x2, 7-9 em 3x3, 10-12 em 4x3, 13-16 em 4x4', () => {
+test('grade da tela dividida: 1 cheia, 2 empilhadas, 3-4 em 2x2, 5-6 em 3x2, 7-9 em 3x3, 10-12 em 4x3, 13-16 em 4x4 e até 30 em 6x5', () => {
   assert.deepEqual(splitGrid(1), [1, 1]);
   assert.deepEqual(splitGrid(2), [1, 2]);
   assert.deepEqual(splitGrid(3), [2, 2]);
@@ -20,10 +20,14 @@ test('grade da tela dividida: 1 cheia, 2 empilhadas, 3-4 em 2x2, 5-6 em 3x2, 7-9
   assert.deepEqual(splitGrid(13), [4, 4]);
   assert.deepEqual(splitGrid(15), [4, 4]);
   assert.deepEqual(splitGrid(16), [4, 4]);
+  assert.deepEqual(splitGrid(17), [5, 4]);
+  assert.deepEqual(splitGrid(21), [5, 5]);
+  assert.deepEqual(splitGrid(26), [6, 5]);
+  assert.deepEqual(splitGrid(30), [6, 5]);
 });
 
 test('retangulos: cobrem a tela sem sobrepor e a sobra fica no fim', () => {
-  for (let n = 1; n <= 16; n++) {
+  for (let n = 1; n <= 30; n++) {
     const L = splitRects(n, 1600, 900, 4);
     assert.equal(L.rects.length, n);
     for (const r of L.rects) {

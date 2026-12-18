@@ -1,6 +1,8 @@
 # Racing Wars
 
-Corrida *top-down* para até 15 jogadores. A tela principal roda no navegador (PC ou TV) e **cada celular vira um controle** (escaneie o QR Code). Inspirado no Racing Wars da AirConsole (Big Hut Games): picapes de brinquedo em pistas 3D, câmera atrás do pelotão e eliminação de quem fica para trás da câmera.
+Corrida *top-down* para até 30 jogadores. A tela principal roda no navegador (PC ou TV) e **cada celular vira um controle** (escaneie o QR Code). Inspirado no Racing Wars da AirConsole (Big Hut Games): picapes de brinquedo em pistas 3D, câmera atrás do pelotão e eliminação de quem fica para trás da câmera.
+
+Em salas grandes, use a câmera compartilhada. A tecla **C** alterna para a visão de kart. Nela, o computador desenha uma cena por jogador humano. Os bots só ocupam uma vaga na corrida.
 
 ## Como rodar
 
@@ -39,8 +41,10 @@ No Windows também dá para dar dois cliques em `Iniciar Racing Wars.bat`.
 ## Testes
 ```bash
 npm test         # simulação (regras, pista, câmera, pontuação)
-npm run smoke    # servidor + host falso + 15 celulares falsos
-npm run phones   # enche uma sala aberta com celulares simulados
+npm run smoke    # servidor + host falso + 30 celulares falsos
+npm run phones -- ABCD 30  # substitua ABCD pelo código da sala local
 ```
+
+Para medir o desempenho no milharal com 30 bots, use o Chrome e o pacote opcional `puppeteer-core`. No PowerShell, rode `$env:BOTS=30` e depois `node tools/perf-farm.js ultra 1280 720 farm 0.74`. Acrescente `quadro.png 4` para salvar uma imagem com quatro câmeras. O relatório mostra a média, os tempos de quadro e as resoluções usadas pelo ajuste automático.
 
 Parâmetros de URL do host: `?debug=1` (FPS/latência), `?q=low` (qualidade baixa), `?safe=t,r,b,l` (margens de área segura em px).

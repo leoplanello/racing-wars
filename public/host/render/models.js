@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { steelTexture, glowTexture, iceTexture } from './textures.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...o });
-const rbox = (w, h, d, r = 0.15) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01));
+const rbox = (w, h, d, r = 0.15) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01));
 
 const shared = {};
 function mats() {
@@ -170,6 +170,7 @@ export function buildTruck(hex) {
     }
   }
   batchBody(g);
+  const panels = g.children.filter(o => o.isMesh);
   // chama do nitro
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.7, 3.4, 8).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffa726 }));
   flame.position.set(-4.3, 1.2, 0);
@@ -178,7 +179,14 @@ export function buildTruck(hex) {
 
   // ---- poderes montados no carro (aparecem ao coletar e somem ao usar) ----
   const items = {};
-  const holder = (name) => { const grp = new THREE.Group(); grp.visible = false; g.add(grp); items[name] = grp; return grp; };
+  const holder = (name) => {
+    const grp = new THREE.Group();
+    // Um piloto usa no máximo um item. Os demais ficam fora da atualização de matrizes.
+    grp.updateMatrixWorld = function(force) {
+      if (this.visible) THREE.Group.prototype.updateMatrixWorld.call(this, force);
+    };
+    grp.visible = false; g.add(grp); items[name] = grp; return grp;
+  };
   const metal = std(0x8a93a6, { roughness: 0.3, metalness: 0.8 });
   const glowBlue = new THREE.MeshStandardMaterial({ color: 0x1f6bff, emissive: 0x2a8cff, emissiveIntensity: 1.6, transparent: true, opacity: 0.8, roughness: 0.2 });
 
@@ -361,7 +369,7 @@ export function buildTruck(hex) {
   return {
     group: g,
     flame,
-    wheels,
+    wheels, panels, body,
     /** Mostra o poder guardado montado no carro (null = nenhum). */
     setItem(kind, time = 0) {
       if (wrecked) kind = null;

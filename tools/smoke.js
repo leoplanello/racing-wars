@@ -60,14 +60,25 @@ try {
   assert.equal((await bad.next((m) => m.t === 'err')).reason, 'noroom');
 
   // input binario chega ao host com deviceId
-  phones[3].ws.send(encodeInput(-0.5, 1, 7), { binary: true });
+  phones[MAX_PLAYERS - 1].ws.send(encodeInput(-0.5, 1, 7), { binary: true });
   const b = await host.next((m) => m.bin);
   assert.equal(b.bin[0], HOST_INPUT);
   const d = decodeHostInput(b.bin);
-  assert.equal(d.id, 3);
+  assert.equal(d.id, MAX_PLAYERS - 1);
   assert.ok(Math.abs(d.steer + 0.5) < 0.01);
   assert.equal(d.buttons, 1);
   assert.equal(d.seq, 7);
+
+  // Uma entrada por controle no mesmo instante, sem misturar os IDs.
+  for (let i = 0; i < phones.length; i++) phones[i].ws.send(encodeInput(0, i % 2, 40 + i), { binary: true });
+  const received = new Set();
+  for (let i = 0; i < phones.length; i++) {
+    const msg = decodeHostInput((await host.next((m) => m.bin)).bin);
+    assert.equal(msg.seq, 40 + msg.id);
+    assert.equal(msg.buttons, msg.id % 2);
+    received.add(msg.id);
+  }
+  assert.equal(received.size, MAX_PLAYERS);
 
   // JSON do celular -> host, e host -> celular
   phones[2].send({ t: 'menu', k: 'ok' });
@@ -111,7 +122,7 @@ try {
   q.ws.send(encodeInput(0.25, 0, 1), { binary: true });
   const b2 = await host2.next((m) => m.bin);
   assert.equal(decodeHostInput(b2.bin).id, 0);
-  phones[3].ws.send(encodeInput(0.9, 1, 99), { binary: true });
+  phones[MAX_PLAYERS - 1].ws.send(encodeInput(0.9, 1, 99), { binary: true });
   const b1 = await host.next((m) => m.bin);
   assert.equal(decodeHostInput(b1.bin).seq, 99, 'input da sala 1 so chega ao host 1');
   await assert.rejects(host2.next((m) => m.bin, 300), /timeout/, 'host 2 nao recebe input da sala 1');

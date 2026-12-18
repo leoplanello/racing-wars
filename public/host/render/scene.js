@@ -176,12 +176,22 @@ export function createScene(canvas, quality = 'high') {
   // Em GPUs sobrecarregadas, reutiliza a sombra por um quadro. A matriz da
   // luz e o mapa ficam juntos. Cada camera dividida precisa do seu proprio passe.
   let reuseShadow = false;
-  function render() {
+  function limitDetails(x, z, factor) {
+    for (const m of DETAIL) {
+      const bs = m.boundingSphere;
+      const dx = bs.center.x - x, dz = bs.center.z - z;
+      const reach = bs.radius + m.userData.detail * factor;
+      m.visible = dx * dx + dz * dz < reach * reach;
+    }
+  }
+  function render(crowded = false) {
     splitOn = false;
-    const reduced = shadows && !capture && renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1);
+    const reduced = shadows && !capture && (crowded || renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1));
     sun.shadow.autoUpdate = !shadowOff && (!reduced || !reuseShadow);
     reuseShadow = reduced && sun.shadow.autoUpdate;
+    if (crowded && !capture && !debug) limitDetails(camera.position.x, camera.position.z, 1);
     renderer.render(scene, camera);
+    if (crowded && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
   const viewCams = [];
   const sunTarget = new THREE.Vector3();
@@ -218,12 +228,8 @@ export function createScene(canvas, quality = 'high') {
     }
     const W = size.w, H = size.h;
     // setores de detalhe miudo que pertencem a cena atual (os de pistas anteriores saem da lista)
-    const details = [], kd = views.length >= 3 ? 0.7 : 1; // com 3+ celulas o detalhe miudo alcanca menos
-    for (const m of DETAIL) {
-      let o = m;
-      while (o.parent) o = o.parent;
-      if (o === scene) details.push(m); else DETAIL.delete(m); // pista anterior (grupo desligado da cena)
-    }
+    const kd = views.length >= 10 ? 0.35 : views.length >= 3 ? 0.55 : 1; // com 3+ celulas o detalhe miudo alcanca menos
+    // forgetWorld remove os setores da pista antiga quando a cena é desmontada.
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
     renderer.setClearColor(0x05070c, 1);
@@ -232,7 +238,7 @@ export function createScene(canvas, quality = 'high') {
     views.forEach((v, i) => {
       if (i === 0) {
         fogSave = fog && [fog.near, fog.far];
-        kFar = capture ? 5500 : Math.min(globalThis.__kartFar ?? KART_FAR, fog?.far ?? 1e9);
+        kFar = capture ? 5500 : Math.min(globalThis.__kartFar ?? (views.length >= 10 ? 175 : views.length >= 3 ? 340 : KART_FAR), fog?.far ?? 1e9);
         if (fog && !capture) { fog.far = Math.min(fog.far, kFar - 20); fog.near = Math.min(fog.near, fog.far * 0.45); }
       }
       const c = viewCams[i] || (viewCams[i] = new THREE.PerspectiveCamera(60, 1, 0.5, 1400));
@@ -242,10 +248,7 @@ export function createScene(canvas, quality = 'high') {
       c.lookAt(v.x + v.fx * 50, v.y + v.fy * 50, v.z + v.fz * 50);
       c.updateMatrixWorld();
       v.cam = c;
-      if (!capture) for (const m of details) {
-        const bs = m.boundingSphere;
-        m.visible = Math.hypot(bs.center.x - v.x, bs.center.z - v.z) - bs.radius < m.userData.detail * kd;
-      }
+      if (!capture) limitDetails(v.x, v.z, kd);
       const gy = H - r.y - r.h;
       renderer.setViewport(r.x, gy, r.w, r.h);
       renderer.setScissor(r.x, gy, r.w, r.h);
@@ -256,7 +259,7 @@ export function createScene(canvas, quality = 'high') {
     scene.matrixWorldAutoUpdate = true;
     sun.shadow.autoUpdate = !shadowOff;
     if (fogSave) { fog.near = fogSave[0]; fog.far = fogSave[1]; }
-    for (const m of details) m.visible = true;
+    for (const m of DETAIL) m.visible = true;
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
   }

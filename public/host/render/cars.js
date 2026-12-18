@@ -36,9 +36,60 @@ export class Actors {
   }
 
   clear() {
+    if (this.fleet) {
+      for (const mesh of this.fleet) mesh.dispose();
+      this.paint.dispose();
+      this.fleet = null;
+    }
     this.root.clear();
     this.cars.clear();
     this.boxes.length = this.mines.length = this.missiles.length = this.shocks.length = this.trails.length = this.wheelViews.length = this.mortarViews.length = this.clawViews.length = 0;
+  }
+
+  // Os painéis saem de batchBody na mesma ordem para toda a frota.
+  // Itens, fogo e destroços continuam individuais.
+  batchFleet(n) {
+    const { truck } = this.cars.values().next().value;
+    this.paint = truck.body.clone();
+    this.paint.color.set(0xffffff);
+    this.paint.emissive.set(0);
+    this.fleet = [...truck.panels, truck.wheels[0].tire].map((part, i) => {
+      const painted = part.material === truck.body;
+      const mesh = new THREE.InstancedMesh(part.geometry, painted ? this.paint : part.material,
+        i === truck.panels.length ? 4 * n : n);
+      mesh.castShadow = part.castShadow;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // Crie o atributo antes do aquecimento para compilar a variante com cor.
+      if (painted) {
+        mesh.setColorAt(0, truck.body.color);
+        mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      }
+      this.root.add(mesh);
+      return mesh;
+    });
+    this.wheelMatrix = new THREE.Matrix4();
+    this.wheelPose = new THREE.Object3D();
+    this.wheelPose.scale.setScalar(CAR_SCALE);
+  }
+
+  writeTruck(truck, wreck) {
+    for (const part of truck.panels) part.visible = wreck;
+    for (const w of truck.wheels) w.tire.visible = false;
+    if (wreck) return;
+    truck.group.updateMatrix();
+    const m = truck.group.matrix;
+    for (let i = 0; i < truck.panels.length; i++) {
+      const mesh = this.fleet[i];
+      if (mesh.material === this.paint) mesh.setColorAt(mesh.count, truck.body.color);
+      mesh.setMatrixAt(mesh.count++, m);
+    }
+    const tires = this.fleet[truck.panels.length];
+    for (const { pivot, tire } of truck.wheels) {
+      pivot.updateMatrix();
+      tire.updateMatrix();
+      this.wheelMatrix.multiplyMatrices(m, pivot.matrix).multiply(tire.matrix);
+      tires.setMatrixAt(tires.count++, this.wheelMatrix);
+    }
   }
 
   setup(game) {
@@ -61,6 +112,7 @@ export class Actors {
       truck.group.add(cube);
       this.cars.set(c.id, { truck, blob, cube, bounce: Math.random() * 6 });
     }
+    if (game.cars.length >= 10) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();
       const m = new THREE.Mesh(this.boxGeo, this.boxMat);
@@ -75,6 +127,7 @@ export class Actors {
 
   update(game, time, dt) {
     const track = game.track;
+    if (this.fleet) for (const mesh of this.fleet) mesh.count = 0;
     for (const c of game.cars) {
       const v = this.cars.get(c.id);
       if (!v) continue;
@@ -109,6 +162,7 @@ export class Actors {
       if (v.cube.visible) v.cube.userData.setOpacity(c.freeze < 0.7 ? 0.55 + 0.27 * Math.abs(Math.sin(time * 28)) : 1); // pisca antes de quebrar
       truck.setSteer(c.steerSm);
       truck.spin((c.speed * dt) / (0.82 * CAR_SCALE));
+      if (this.fleet) this.writeTruck(truck, c.state === 'wreck');
       truck.flame.visible = c.boost > 0;
       if (c.boost > 0) truck.flame.scale.set(0.8 + Math.random() * 0.7, 1, 1);
       if (v.blob) {
@@ -118,6 +172,28 @@ export class Actors {
         v.blob.rotation.y = -c.h;
         v.blob.scale.setScalar(Math.max(0.35, 1 - Math.max(0, c.y) * 0.06));
       }
+    }
+    // Reaproveita as vagas dos pneus dos carros que explodiram.
+    // No modo com respawn pode haver mais pneus que vagas. O excedente
+    // usa os modelos individuais, sem descartar nenhum corpo da simulação.
+    let loose = game.wheels;
+    if (this.fleet && loose.length) {
+      const tires = this.fleet[this.fleet.length - 1], pose = this.wheelPose;
+      const n = Math.min(loose.length, tires.instanceMatrix.count - tires.count);
+      for (let i = 0; i < n; i++) {
+        const wheel = loose[i];
+        if (wheel.dead) continue;
+        pose.position.set(wheel.x, wheel.y, wheel.z);
+        pose.quaternion.fromArray(wheel.q);
+        pose.updateMatrix();
+        tires.setMatrixAt(tires.count++, pose.matrix);
+      }
+      loose = loose.slice(n);
+    }
+    if (this.fleet) for (const mesh of this.fleet) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
     }
     // caixas de item
     game.items.boxes.forEach((b, i) => {
@@ -149,7 +225,7 @@ export class Actors {
       spr.visible = k < 0.97;
     }, (spr) => this.root.remove(spr));
     // pneus soltos (fisica da simulacao)
-    sync(this.wheelViews, game.wheels, () => {
+    sync(this.wheelViews, loose, () => {
       const g = buildWheel();
       g.scale.setScalar(CAR_SCALE);
       this.root.add(g);

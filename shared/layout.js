@@ -1,5 +1,5 @@
 // Layout da tela dividida (puro, sem DOM): quantas colunas/linhas para n jogadores e o retangulo de cada celula.
-// 1 = tela cheia; 2 = uma em cima da outra (como o SRB2Kart); 3-4 = 2x2; 5-6 = 3x2; 7-9 = 3x3; 10-12 = 4x3; 13-16 = 4x4.
+// 1 = tela cheia; 2 = uma em cima da outra (como o SRB2Kart); 3-4 = 2x2; 5-6 = 3x2; 7-9 = 3x3; 10-12 = 4x3; 13-16 = 4x4; 17-20 = 5x4; 21-25 = 5x5; 26-30 = 6x5.
 // Coordenadas em pixels CSS com a origem no canto superior esquerdo.
 
 /** [colunas, linhas] da grade para n celulas. */
@@ -10,7 +10,10 @@ export function splitGrid(n) {
   if (n <= 6) return [3, 2];
   if (n <= 9) return [3, 3];
   if (n <= 12) return [4, 3];
-  return [4, 4];
+  if (n <= 16) return [4, 4];
+  if (n <= 20) return [5, 4];
+  if (n <= 25) return [5, 5];
+  return [6, 5];
 }
 
 /**

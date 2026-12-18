@@ -46,12 +46,14 @@ export const RULES = {
 };
 
 /** Posicao do i-esimo carro na grade: distancia atras da frente e lado (-1/+1). */
-export function gridSlot(i) {
+export function gridSlot(i, n = 2) {
+  // Quatro por fila nas salas grandes. As vagas centrais saem primeiro.
+  if (n > 16) return { back: Math.floor(i / 4) * 6.4 + (i % 2) * 1.2, side: [-0.5, 0.5, -1.5, 1.5][i % 4] };
   const row = Math.floor(i / 2), col = i % 2;
   return { back: row * RULES.gridRowGap + col * 2.5, side: col ? 1 : -1 };
 }
 
-/** Pontos por posicao na corrida (os 8 primeiros); a partir da 9a, 0 (vale com ate 15 jogadores). */
+/** Pontos por posicao na corrida (os 8 primeiros); a partir da 9a, 0 (vale com ate 30 jogadores). */
 export const RACE_POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 
 /** Aplica a pontuacao da rodada. `deaths` = ids na ordem em que morreram. Retorna {id: delta}. */
@@ -132,7 +134,7 @@ export class Game {
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
     cars.forEach((car, i) => {
-      const slot = gridSlot(i);
+      const slot = gridSlot(i, cars.length);
       car.hidden = false;
       car.wantFire = false;
       placeCar(car, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
@@ -283,6 +285,9 @@ export class Game {
     const tr = this.track;
     for (const c of this.cars) {
       if (c.state === 'falling' || c.state === 'dead' || w.y > c.y + 2.4 || w.y < c.y - 0.5) continue;
+      // Raio do casco até o centro mais distante (1,25) + dois raios.
+      const dx0 = w.x - c.x, dz0 = w.z - c.z, reach = 1.25 + CAR.circleR + rw;
+      if (dx0 * dx0 + dz0 * dz0 > reach * reach) continue;
       const mc = c.state === 'wreck' ? CAR.wreckMass : 1;
       for (let i = 0; i < HULL.length; i++) {
         hullPos(c, i, HPW);
@@ -562,7 +567,7 @@ export class Game {
     const order = racers.slice().sort((a, b) => b.progress - a.progress);
     front = this.clearFront(front, order.length);
     order.forEach((c, i) => {
-      const slot = gridSlot(i);
+      const slot = gridSlot(i, order.length);
       placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
       c.hidden = false;
       c.wantFire = false;
@@ -612,9 +617,10 @@ export class Game {
   /** A grade inteira de `n` carros com frente em `front` esta em chao firme e sem obstaculo a frente? */
   gridClear(front, n) {
     for (let i = 0; i < n; i++) {
-      const slot = gridSlot(i), prog = front - slot.back;
+      const slot = gridSlot(i, n), prog = front - slot.back;
       const p = this.track.pointAt(prog), d = this.gridSide(prog, slot.side), y = this.track.elevAt(prog);
       const x = p.x + p.nx * d, z = p.z + p.nz * d;
+      if (n > 16 && this.track.hwAt(p.idx) < 9) return false;
       if (!this.groundOk(x, z, y) || this.blockedAhead(x, z, Math.atan2(p.tz, p.tx), y)) return false;
     }
     return true;
@@ -623,6 +629,12 @@ export class Game {
   /** Frente da grade mais proxima de `front` (primeiro para a frente) em que nenhum carro nasce de cara para um objeto. */
   clearFront(front, n) {
     for (const off of [0, 5, 10, 15, 20, 26, 32, 40, 48, 58, 70, 85, 100, 120, -6, -12, -20, -30]) if (this.gridClear(front + off, n)) return front + off;
+    if (n > 16) {
+      for (let off = 40; off < this.track.length; off += 10) {
+        if (this.gridClear(front - off, n)) return front - off;
+        if (off > 120 && this.gridClear(front + off, n)) return front + off;
+      }
+    }
     return front;
   }
 

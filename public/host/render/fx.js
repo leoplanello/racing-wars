@@ -133,19 +133,24 @@ export class FX {
     this.lightT = 0.45;
     this.light.position.set(x, y0 + 4, z);
     this.scorch(x, z, 3.2 * big, y0 + 0.06);
+    // Evita sobrepor centenas de partículas translúcidas nas colisões
+    // em cadeia. Preserva o clarão, o raio e a duração de cada explosão.
+    const density = Math.max(0.4, 1 / (1 + (this.burstLoad || 0) * 0.35));
+    this.burstLoad = (this.burstLoad || 0) + 1;
     // bola de fogo: sobe e se espalha
-    for (let i = 0; i < 34 * big; i++) {
+    for (let i = 0; i < 34 * big * density; i++) {
       const a = Math.random() * 6.283, s = (1 + Math.random() * 9) * big;
       this.emit({ x, z, y: y0 + 0.8 + Math.random() * 2, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 3 + Math.random() * 12, g: 6, life: 0.45 + Math.random() * 0.6, s0: 3 * big, s1: 7 * big, c0: [1, 0.9, 0.35], c1: [0.9, 0.2, 0.04], a0: 1, a1: 0, drag: 1.6 });
     }
     // coluna de fumaca escura que sobe devagar
-    for (let i = 0; i < 22 * big; i++) {
+    for (let i = 0; i < 22 * big * density; i++) {
       const a = Math.random() * 6.283, s = Math.random() * 3;
       this.emit({ x: x + Math.cos(a) * 0.8, z: z + Math.sin(a) * 0.8, y: y0 + 1.5 + Math.random() * 2, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 5 + Math.random() * 8, life: 1.6 + Math.random() * 1.4, s0: 3, s1: 10, c0: [0.2, 0.2, 0.22], a0: 0.75, a1: 0, drag: 0.9 });
     }
     // anel de poeira da onda de choque
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * 6.283;
+    const ringCount = Math.round(24 * density);
+    for (let i = 0; i < ringCount; i++) {
+      const a = (i / ringCount) * 6.283;
       this.emit({ x, z, y: y0 + 0.4, vx: Math.cos(a) * 20 * big, vz: Math.sin(a) * 20 * big, vy: 0.5, life: 0.6, s0: 2, s1: 5, c0: [0.8, 0.72, 0.6], a0: 0.45, a1: 0, drag: 3 });
     }
     this.sparks(x, z, 22, 0, 0, y0);
@@ -234,8 +239,13 @@ export class FX {
     this.beam(0, 1, 0, 5, 1, 5); this.beam(0, 1, 0, 5, 1, 5, 0.1, true); this.warp(0, 0); this.clang(0, 0);
     this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0);
   }
-  unwarm() { this.update(60, 1); this.clearScorch?.(); }
+  unwarm() {
+    this.burstLoad = 0;
+    this.update(60, 1);
+    this.clearScorch?.();
+  }
   update(dt, scale) {
+    if (this.burstLoad) this.burstLoad = Math.max(0, this.burstLoad - dt * 5);
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const fl = this.flashes[i];
       fl.t += dt;

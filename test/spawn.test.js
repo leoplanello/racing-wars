@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import { Game, gridSlot } from '../sim/game.js';
+import circuit from '../sim/tracks/testcircuit.js';
+import mountain from '../sim/tracks/mountain.js';
 import water from '../sim/tracks/water.js';
 import farm from '../sim/tracks/farm.js';
 import desert from '../sim/tracks/desert.js';
@@ -63,6 +65,23 @@ test('renascer: re segurada desde antes so vale depois de soltar', async () => {
   const q = track.pointAt(c.progress);
   assert.ok(c.vx * q.tx + c.vz * q.tz < 0, 'depois de soltar e segurar de novo a re funciona');
 });
+
+for (const def of [circuit, mountain, water, farm, desert, ice, volcano]) {
+  test(`${def.id}: 30 carros cabem na câmera e na pista ao largar e reagrupar`, () => {
+    const track = buildTrack(def);
+    const g = new Game(players(30), { track });
+    for (let s = 0; s < track.length; s += 50) {
+      g.startRound(s);
+      for (const c of g.cars) {
+        assert.ok(!g.camera.isCut(c.x, c.z, c.y), 'fora da câmera em ' + s);
+        assert.ok(!g.blockedAhead(c.x, c.z, c.h, c.y), 'obstáculo em ' + s);
+        for (const b of g.cars) if (b.id < c.id) {
+          assert.ok(Math.hypot(c.x - b.x, c.z - b.z) > 3, 'sobreposição em ' + s);
+        }
+      }
+    }
+  });
+}
 
 test('gridSlot: grade em fila dupla', () => {
   assert.deepEqual(gridSlot(1).side, 1);

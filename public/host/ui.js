@@ -114,7 +114,7 @@ export class UI {
     // o editor de mapa so aparece com o debug ligado (F3 ou ?debug)
     this.screen.innerHTML = `<div class="scr splash" data-nav="ok">
       <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="logo"><img src="${LOGO}" alt="" width="256" height="256">RACING<br>WARS<small>ATÉ 15 JOGADORES · CELULAR É O CONTROLE</small></div>
+      <div class="logo"><img src="${LOGO}" alt="" width="256" height="256">RACING<br>WARS<small>ATÉ 30 JOGADORES · CELULAR É O CONTROLE</small></div>
       <button class="btn go" data-nav="ok">▶ CLIQUE PARA COMEÇAR</button>
       ${this.debug ? '<a class="btn btn2" href="editor/" onclick="event.stopPropagation()">🗺 EDITOR DE MAPA</a>' : ''}
       <div class="how"><div><i>🖥️</i>Esta tela mostra a corrida</div><div><i>📱</i>Escaneie o QR Code com o celular</div><div><i>🏁</i>Celular vira volante</div></div>
@@ -201,7 +201,7 @@ export class UI {
     const sub = rounds > 1 ? `Pista ${round} de ${rounds}${last ? ' — fim do campeonato' : ''}` : 'Fim da corrida';
     this.screen.innerHTML = `<div class="scr"><div class="logo" style="font-size:min(7vw,11vh,64px)">${title}</div>
       <div class="hint">${sub}</div>
-      <div class="tables"><div><h3>${esc(trackName)}</h3><table class="table">${raceRows}</table></div>
+      <div class="tables${race.length > 10 ? ' many' : ''}"><div><h3>${esc(trackName)}</h3><table class="table">${raceRows}</table></div>
       ${total ? `<div><h3>Classificação geral</h3><table class="table">${totRows}</table></div>` : ''}</div>
       <button class="btn" data-nav="ok">${last ? 'VOLTAR AO LOBBY' : 'PRÓXIMA PISTA ▶'}</button>
       ${last ? '' : '<button class="btn btn2" data-nav="back" style="margin:0">SAIR PARA O LOBBY</button>'}</div>`;
@@ -212,7 +212,7 @@ export class UI {
     const body = rows.map((r, i) => `<tr class="${i === 0 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${i === 0 ? '🏆' : i + 1 + 'º'}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${r.points} pts</td></tr>`).join('');
     this.screen.innerHTML = `<div class="scr"><div class="logo" style="font-size:min(9vw,84px)">${esc(title)}</div>
       <div class="hint">${reason === 'points' ? 'Chegou ao máximo de pontos!' : 'Fim da corrida — vence quem tem mais pontos.'}</div>
-      <table class="table">${body}</table><button class="btn" data-nav="ok">VOLTAR AO LOBBY</button></div>`;
+      <table class="table${rows.length > 10 ? ' many' : ''}">${body}</table><button class="btn" data-nav="ok">VOLTAR AO LOBBY</button></div>`;
   }
 
   // ---------- HUD ----------
@@ -224,6 +224,7 @@ export class UI {
     this.hud.innerHTML = `<div class="cards"></div><div class="lap"><b>LAP <span class="lapn">1/${this.laps}</span></b><small class="info"></small></div><div class="kill"></div>`;
     this.chips.clear();
     const top = this.hud.querySelector('.cards');
+    top.classList.toggle('crowded', game.cars.length > 16);
     const GLYPH = ['▲', '●', '■', '◆', '★', '✚', '⬢', '♥'];
     for (const c of game.cars) {
       const el = document.createElement('div');
@@ -292,7 +293,6 @@ export class UI {
 
   updateHud(game) {
     const order = this.order(game);
-    const ord = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
     for (const c of game.cars) {
       const ch = this.chips.get(c.id);
       if (!ch) continue;
@@ -304,18 +304,26 @@ export class UI {
       }
       ch.el.classList.toggle('dead', !c.alive);
       const pos = order.indexOf(c.id);
-      ch.el.style.order = pos;
-      ch.rk.textContent = ord[pos] || '';
+      if (ch.pos !== pos) {
+        ch.pos = pos;
+        ch.el.style.order = pos;
+        ch.rk.textContent = pos < 0 ? '' : (pos + 1) + 'º';
+      }
       const ic = c.alive && c.item ? c.item : '';
       if (ch.itKind !== ic) { ch.itKind = ic; if (ic === 'mine') ch.it.innerHTML = '<span class="mine-ico"></span>'; else ch.it.textContent = ic ? ITEM_ICON[ic] : ''; }
     }
     const lead = this.race ? game.raceOrder()[0] : game.ranking()[0];
     const lap = lead ? Math.min(game.lapOf(lead), this.laps) : 1;
-    this.hud.querySelector('.lapn').textContent = `${lap}/${this.laps}`;
+    const lapLabel = this.hud.querySelector('.lapn');
+    const lapText = `${lap}/${this.laps}`;
+    if (lapLabel.textContent !== lapText) lapLabel.textContent = lapText;
     if (this.race) {
       const t = Math.max(0, game.time || 0), m = Math.floor(t / 60);
       this.info.textContent = `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`;
-    } else this.info.textContent = `Rodada ${game.round} · ${game.aliveCars().length} vivos`;
+    } else {
+      const info = `Rodada ${game.round} · ${game.aliveCars().length} vivos`;
+      if (this.info.textContent !== info) this.info.textContent = info;
+    }
   }
 
   killfeed(text, color) {
@@ -357,7 +365,7 @@ export class UI {
     document.body.classList.toggle('split', !!cells);
     const cardsEl = this.hud.querySelector('.cards');
     if (cardsEl) {
-      if (cells && spare) Object.assign(cardsEl.style, { left: spare.x + 8 + 'px', top: spare.y + 8 + 'px', display: 'flex', maxHeight: spare.h - 16 + 'px' });
+      if (cells && spare && spare.h > game.cars.length * 31 + 16) Object.assign(cardsEl.style, { left: spare.x + 8 + 'px', top: spare.y + 8 + 'px', display: 'flex', maxHeight: spare.h - 16 + 'px' });
       else if (cells) cardsEl.style.display = 'none';
       else { cardsEl.style.left = cardsEl.style.top = cardsEl.style.maxHeight = ''; cardsEl.style.display = ''; }
     }
@@ -366,6 +374,7 @@ export class UI {
     if (!this.vpRoot) { this.vpRoot = document.createElement('div'); this.vpRoot.id = 'vps'; this.hud.appendChild(this.vpRoot); }
     if (key !== this.vpKey) {
       this.vpKey = key;
+      this.vpRoot.classList.toggle('tiny', cells.length > 12);
       this.vpRoot.innerHTML = '';
       this.vpEls = new Map();
       for (const c of cells) {
@@ -379,14 +388,15 @@ export class UI {
       }
     }
     const order = this.order(game);
-    const ord = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
     for (const c of cells) {
       const e = this.vpEls.get(c.id), car = game.carById(c.id);
       if (!e || !car) continue;
       const nm = names.get(c.id) || 'Piloto';
       if (e.name.textContent !== nm) e.name.textContent = nm;
-      e.lap.textContent = `LAP ${Math.min(game.lapOf(car), game.track.def.laps ?? 3)}/${game.track.def.laps ?? 3}`;
-      e.rank.textContent = car.alive ? ord[order.indexOf(c.id)] || '' : '✖';
+      const lap = Math.min(game.lapOf(car), this.laps);
+      if (e.lapV !== lap) { e.lapV = lap; e.lap.textContent = `LAP ${lap}/${this.laps}`; }
+      const rank = car.alive ? (order.indexOf(c.id) + 1) + 'º' : '✖';
+      if (e.rankV !== rank) { e.rankV = rank; e.rank.textContent = rank; }
       e.rank.classList.toggle('dead', !car.alive);
       const ic = car.alive && car.item ? car.item : '';
       if (e.itemKind !== ic) { e.itemKind = ic; if (ic === 'mine') e.item.innerHTML = '<span class="mine-ico"></span>'; else e.item.textContent = ic ? ITEM_ICON[ic] : ''; e.item.classList.toggle('on', !!ic); }

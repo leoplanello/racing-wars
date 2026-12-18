@@ -5,7 +5,7 @@ Jogo web: host (tela principal) + celulares como controle. UI em português (pt-
 ## Comandos
 - `npm start`: servidor em http://localhost:3000
 - `npm test`: testes da simulação (`node --test test/`)
-- `npm run smoke`: teste de rede com host e 15 celulares falsos (MAX_PLAYERS)
+- `npm run smoke`: teste de rede com host e 30 celulares falsos (MAX_PLAYERS)
 
 ## Convenções
 - **Aviso no Telegram (Leo Central)**: `server/notify.js` manda `POST /hub/game/event` ao serviço `dash` (rede interna, `DASH_NOTIFY_URL` + segredo `hub_game_secret`) 5 s depois de cada celular entrar numa sala (nome, sala, jogadores e país via `cf-ipcountry`) e quando ele sai e não volta em 90 s (nome, sala, quem ficou e minutos jogados). Reconexão do mesmo `clientId` dentro desse prazo não avisa. Sem as variáveis, fica desligado (local e testes).

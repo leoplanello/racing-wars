@@ -1,4 +1,4 @@
-// Limite de 15 jogadores: cores, grade de largada, partida com 15 carros e pontuacao.
+// Limite de 30 jogadores: cores, grade de largada, partida com 30 carros e pontuacao.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_PLAYERS, COLORS } from '../shared/protocol.js';
@@ -10,8 +10,8 @@ import { makeRng } from '../sim/rng.js';
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 
-test('limite: 15 jogadores e uma cor distinta para cada um', () => {
-  assert.equal(MAX_PLAYERS, 15);
+test('limite: 30 jogadores e uma cor distinta para cada um', () => {
+  assert.equal(MAX_PLAYERS, 30);
   assert.ok(COLORS.length >= MAX_PLAYERS);
   const hex = new Set(COLORS.slice(0, MAX_PLAYERS).map((c) => c.hex.toLowerCase()));
   assert.equal(hex.size, MAX_PLAYERS, 'cores repetidas');
@@ -19,17 +19,17 @@ test('limite: 15 jogadores e uma cor distinta para cada um', () => {
   assert.equal(names.size, MAX_PLAYERS, 'nomes repetidos');
 });
 
-test('grade de largada: 15 posicoes distintas, todas atras da frente', () => {
+test('grade de largada: 30 posicoes distintas, todas atras da frente', () => {
   const spots = new Set();
   for (let i = 0; i < MAX_PLAYERS; i++) {
-    const s = gridSlot(i);
-    assert.ok(s.back >= 0 && (s.side === 1 || s.side === -1));
+    const s = gridSlot(i, MAX_PLAYERS);
+    assert.ok(s.back >= 0 && Math.abs(s.side) <= 1.5);
     spots.add(`${s.back}|${s.side}`);
   }
   assert.equal(spots.size, MAX_PLAYERS, 'dois carros na mesma posicao da grade');
 });
 
-test('corrida com 15 carros: todos ficam na pista, colocacao unica e pontos so para os 8 primeiros', () => {
+test('corrida com 30 carros: todos ficam na pista, colocacao unica e pontos so para os 8 primeiros', () => {
   const track = buildTrack({ ...testCircuit, laps: 1 });
   const game = new Game(players(MAX_PLAYERS), { track, cup: 'fast', seed: 3, mode: 'race' });
   const rng = makeRng(7);
@@ -49,7 +49,7 @@ test('corrida com 15 carros: todos ficam na pista, colocacao unica e pontos so p
   assert.ok(end.results.slice(8).every((r) => r.points === 0), 'a partir da 9a posicao nao pontua');
 });
 
-test('partida com 15 bots: rodadas terminam uma por vez e todos renascem juntos', () => {
+test('partida com 30 bots: rodadas terminam uma por vez e todos renascem juntos', () => {
   const track = buildTrack(testCircuit);
   const game = new Game(players(MAX_PLAYERS), { track, cup: 'war', seed: 1 });
   const rng = makeRng(7);
@@ -70,7 +70,7 @@ test('partida com 15 bots: rodadas terminam uma por vez e todos renascem juntos'
   for (const [, p] of game.points) assert.ok(p >= 0 && p <= RULES.maxPoints);
 });
 
-test('pontuacao da rodada com 15 carros: um primeiro a morrer, um sobrevivente, o resto perde 1', () => {
+test('pontuacao da rodada com 30 carros: um primeiro a morrer, um sobrevivente, o resto perde 1', () => {
   const ids = Array.from({ length: MAX_PLAYERS }, (_, i) => i);
   const deaths = ids.filter((i) => i !== 0); // 0 sobrevive
   const d = scoreRound(deaths, 0, ids);

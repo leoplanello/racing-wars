@@ -32,7 +32,8 @@ export class Debris {
 
   /** Uma peca: posicao, velocidade, tamanho (sx,sy,sz), cor, velocidade angular. */
   piece(o) {
-    const p = this.p[this.next];
+    const slot = this.next, p = this.p[slot];
+    p._ti = -1;
     this.next = (this.next + 1) % MAX;
     p.life = p.max = o.life ?? rnd(2.2, 3.2);
     p.x = o.x; p.y = o.y; p.z = o.z;
@@ -42,7 +43,7 @@ export class Debris {
     p.sx = o.sx; p.sy = o.sy; p.sz = o.sz;
     p.gy = o.gy ?? 0;
     p.pit = false;
-    this.mesh.setColorAt(this.p.indexOf(p), this.col.setHex(o.color));
+    this.mesh.setColorAt(slot, this.col.setHex(o.color));
     this.mesh.instanceColor.needsUpdate = true;
   }
 
@@ -124,7 +125,7 @@ export class Debris {
       p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
       // o chao e relido (a cada 3 quadros por peca): fora do tabuleiro cai para o terreno; sobre precipicio/rio cai e some
       if (this.probe && (this.frame + i) % 3 === 0) {
-        this.probe(p.x, p.z, this.pg);
+        this.probe(p.x, p.z, this.pg, p._ti);
         p.gy = this.pg.y; p.pit = this.pg.pit;
       }
       if (p.pit) { if (p.y < -8) p.life = Math.min(p.life, 0.3); }

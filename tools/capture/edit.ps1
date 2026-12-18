@@ -21,7 +21,7 @@ $X = 0.3 # duracao de cada transicao (s)
 # a pagina mostra o texto em HTML (o video fica escurecido e cortado pelo object-fit, o texto nao).
 $shots = @(
   @{ dir = 'mtn-open';     from = 0;  n = 168 }
-  @{ dir = 'mtn-beach';    from = 0;  n = 104; text = 'Até 15 jogadores' }
+  @{ dir = 'mtn-beach';    from = 0;  n = 104; text = 'Até 30 jogadores' }
   @{ dir = 'test-ducks';   from = 20; n = 140 }
   @{ dir = 'test-ice';     from = 92; n = 108; text = 'O celular é o volante' }
   @{ dir = 'mtn-missile';  from = 24; n = 180 }

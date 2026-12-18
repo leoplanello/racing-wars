@@ -115,6 +115,7 @@ const R3 = [0, 0, 0], N3 = [0, 1, 0], V3 = [0, 0, 0], W3 = [0, 0, 0], M9 = new A
  * Le/escreve: car.q, car.vx/vy/vz, car.w (=-omega_y), car.ox/oz, car.y e car.h. A posicao x,z e integrada fora.
  * `p` = { g, heavy, righting }. Retorna true se tocou o chao.
  */
+const corners = Array.from({ length: 8 }, () => ({ y: 0, nx: 0, ny: 1, nz: 0 }));
 export function tumbleStep(car, track, dt, p) {
   V3[0] = car.vx; V3[1] = car.vy - p.g * dt; V3[2] = car.vz;
   W3[0] = car.ox; W3[1] = -car.w; W3[2] = car.oz;
@@ -140,14 +141,18 @@ export function tumbleStep(car, track, dt, p) {
       R3[2] = M9[6] * lx + M9[7] * ly + M9[8] * lz;
       const px = cgx + R3[0], pz = cgz + R3[2];
       const py = car.y + B.cg * M9[4] + R3[1];
-      track.groundAt(px, pz, hint, GN, py);
-      const pen = GN.y - py;
+      // As três iterações só alteram a altura. Mapas com pisos sobrepostos
+      // ainda precisam selecionar o piso de cada canto com base nessa altura.
+      const ground = corners[c];
+      if (!it || track.map) track.groundAt(px, pz, hint, ground, py);
+      const pen = ground.y - py;
       if (pen < -0.03) continue;
       touched = true;
       if (pen > worst) worst = Math.min(pen, 1.5);
-      N3[0] = GN.nx; N3[1] = GN.ny; N3[2] = GN.nz;
+      N3[0] = ground.nx; N3[1] = ground.ny; N3[2] = ground.nz;
       contactImpulse(V3, W3, M9, B.inertia, 1, 1, R3, N3, e, mu);
     }
+    if (!touched) break;
     if (worst > 0) car.y += worst * 0.9;
   }
   if (touched) {
@@ -187,6 +192,13 @@ export function makeWheel(id, x, y, z, v, w, q, hint = -1) {
 
 const WI = [0.5 * WHEEL.r * WHEEL.r, (3 * WHEEL.r * WHEEL.r + 4 * WHEEL.hw * WHEEL.hw) / 12, 0];
 
+const wheelInertia = [WI[1], WI[1], WI[0]];
+const rim = Array.from({ length: 8 }, (_, a) => {
+  const th = (a / 8) * Math.PI * 2;
+  return { x: Math.cos(th) * WHEEL.r, y: Math.sin(th) * WHEEL.r };
+});
+const wheelBound = Math.hypot(WHEEL.r, WHEEL.hw);
+
 /** Passo de fisica de um pneu: cilindro rigido de eixo local z rolando sobre o terreno. */
 export function stepWheel(wh, track, dt, g) {
   if (wh.dead || wh.asleep) return;
@@ -197,17 +209,17 @@ export function stepWheel(wh, track, dt, g) {
   qintegrate(wh.q, wh.w, dt);
   qmat(wh.q, M9);
   // eixo local z (cilindro): inercia no corpo = [perp, perp, axial]
-  const I = [WI[1], WI[1], WI[0]];
+  const I = wheelInertia;
   track.groundAt(wh.x, wh.z, wh.hint, GN, wh.y + 0.5);
   if (track._gn) wh.hint = track._gn.idx;
   let touched = false, worst = 0;
   const gyAt = (px, pz) => GN.y - GN.nx / GN.ny * (px - wh.x) - GN.nz / GN.ny * (pz - wh.z);
-  for (let it = 0; it < 2; it++) {
+  const nearGround = (wh.y - GN.y - 0.03) * GN.ny <= wheelBound;
+  for (let it = 0; nearGround && it < 2; it++) {
     worst = 0;
     for (let s = -1; s <= 1; s += 2) {
       for (let a = 0; a < 8; a++) {
-        const th = (a / 8) * Math.PI * 2;
-        const lx = Math.cos(th) * WHEEL.r, ly = Math.sin(th) * WHEEL.r, lz = s * WHEEL.hw;
+        const lx = rim[a].x, ly = rim[a].y, lz = s * WHEEL.hw;
         R3[0] = M9[0] * lx + M9[1] * ly + M9[2] * lz;
         R3[1] = M9[3] * lx + M9[4] * ly + M9[5] * lz;
         R3[2] = M9[6] * lx + M9[7] * ly + M9[8] * lz;

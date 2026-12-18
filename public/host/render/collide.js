@@ -14,15 +14,20 @@ export function bounce(track, o, px, py, pz, ground, radius = 0.3) {
   if (!track) return false;
   let nx = 0, nz = 0;
   // 1) relevo: o chao a frente sobe acima do objeto (encosta do canion, penhasco, plateau)
-  const gNew = ground(o.x, o.z);
+  // A mesma projeção serve ao relevo e ao muro. O índice acompanha a peça
+  // inclusive nos cruzamentos em que há dois pisos na mesma coordenada.
+  let nr = null;
+  if (track.HW && track.hardWall && track.newNear) {
+    nr = o._nr || (o._nr = track.newNear());
+    track.nearest(o.x, o.z, o._ti ?? -1, nr);
+    o._ti = nr.idx;
+  }
+  const gNew = ground(o.x, o.z, nr);
   if (gNew > o.y + STEP && gNew > py + STEP * 0.5) {
     nx = px - o.x; nz = pz - o.z;
   }
   // 2) muro da pista: cruzou a borda num trecho com muro
-  if (!nx && !nz && track.HW && track.hardWall && track.newNear) {
-    const nr = o._nr || (o._nr = track.newNear());
-    track.nearest(o.x, o.z, o._ti ?? -1, nr);
-    o._ti = nr.idx;
+  if (!nx && !nz && nr) {
     const edge = track.HW[nr.idx] + track.verge;
     if (Math.abs(nr.d) < edge + 6) {
       const dPrev = (px - nr.cx) * nr.nx + (pz - nr.cz) * nr.nz;

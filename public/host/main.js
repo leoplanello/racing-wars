@@ -300,8 +300,9 @@ function phoneView(id) {
 function syncPhones() {
   for (const d of S.devices.values()) {
     if (!d.connected) continue;
-    const v = JSON.stringify(phoneView(d.id));
-    if (v !== d.sent) { d.sent = v; net.sendTo(d.id, JSON.parse(v)); }
+    const view = phoneView(d.id);
+    const v = JSON.stringify(view);
+    if (v !== d.sent) { d.sent = v; net.sendTo(d.id, view); }
   }
 }
 setInterval(syncPhones, 120);
@@ -547,11 +548,16 @@ const ptmp = { y: 0, nx: 0, ny: 1, nz: 0 };
 /** Chao para os detritos: altura sob (x,z) e se e precipicio/rio (a peca cai em vez de flutuar). */
 const gyTmp = { y: 0, nx: 0, ny: 1, nz: 0 };
 /** Altura do chao em (x, z) na pista atual (tabuleiro dentro da faixa, terreno fora). */
-function groundY(x, z) { const t = S.game?.track; return t ? t.groundAt(x, z, -1, gyTmp).y : 0; }
-function debrisProbe(x, z, out) {
+function groundY(x, z, near) {
+  const t = S.game?.track;
+  if (!t) return 0;
+  if (near && !t.map) return t.groundFromNear(near, gyTmp, x, z).y;
+  return t.groundAt(x, z, -1, gyTmp).y;
+}
+function debrisProbe(x, z, out, hint = -1) {
   const t = S.game && S.game.track;
   if (!t) { out.y = 0; out.pit = false; return; }
-  out.y = t.groundAt(x, z, -1, ptmp).y;
+  out.y = t.groundAt(x, z, hint, ptmp).y;
   const nr = t._gn;
   out.pit = !!nr && out.y <= 0.3 && (t.inWater(nr) || (t.hasChasm && t.chasmAt(nr)));
 }
@@ -589,10 +595,13 @@ function handleEvents(events) {
         const big = e.kind === 'missile' ? 1.25 : 1;
         const c = e.car >= 0 ? g.carById(e.car) : null;
         const y0 = c ? c.y : gnd(e.x, e.z);
+        // O corte elimina grupos inteiros fora do enquadramento. A simulação,
+        // a classificação e a vibração continuam independentes do efeito.
+        if (e.kind === 'cut' && !onScreen(e.x, y0 + 1, e.z, 6)) break;
         fx.explosion(e.x, e.z, big, y0);
         if (c) {
           const sp = Math.hypot(c.vx, c.vz) || 1;
-          debris.carBlast(e.x, e.z, parseInt(COLORS[c.color % 8].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
+          debris.carBlast(e.x, e.z, parseInt(COLORS[c.color % COLORS.length].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
         }
         audio.play('explode', e.kind === 'missile' ? 2 : 1);
         cam.shake = Math.max(cam.shake, e.kind === 'cut' ? 1.6 : 3.4);
@@ -908,7 +917,7 @@ function tick(dt, now, runAi = true) {
     }
     world?.hazards?.update(g, now / 1000, S.paused ? null : fx); // aviso e evento dos perigos (onda, lava, pedras) e coisas andando
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
-    ui.updateHud(g);
+    if (!split || (split.spare && split.spare.h > g.cars.length * 31 + 16)) ui.updateHud(g);
     let fovV = CAMERA.fov, hFrac = 1;
     if (split) {
       ui.hideDanger();
@@ -929,7 +938,7 @@ function tick(dt, now, runAi = true) {
     if (split) { sc.renderViews(split.views); drawn = true; }
     hazardSounds(g, split);
   }
-  if (!drawn) sc.render();
+  if (!drawn) sc.render(g?.cars.length > 16);
   if (dbg.on) {
     const rt = [...S.devices.values()].map((d) => `${d.id}:${d.rtt}ms${d.away ? '(away)' : ''}`).join(' ');
     dbg.text(fps, `fase ${S.phase}${g ? ' · ' + g.state + ' · rodada ' + g.round : ''}
@@ -945,7 +954,9 @@ ${rt}`);
 const kfwd = { x: 0, y: 0, z: 0 };
 function splitViews(g, dt) {
   if (S.camMode !== 'split' || S.phase === 'results' || (dbg.on && dbg.free)) return null;
-  const humans = g.cars.filter((c) => S.kinds.get(c.id) !== 'bot').sort((a, b) => a.id - b.id);
+  const humans = LOCAL_HOST && S.previewBots
+    ? g.cars.slice(0, S.previewBots)
+    : g.cars.filter((c) => S.kinds.get(c.id) !== 'bot').sort((a, b) => a.id - b.id);
   if (!humans.length) return null;
   const lay = splitRects(humans.length, sc.size.w, sc.size.h);
   const lead = g.ranking()[0];
@@ -1040,6 +1051,7 @@ function ambient(g, dt) {
   for (const m of g.items.mortars) fx.iceTrail(m.x, m.z, m.y);
   for (const c of g.cars) {
     if (c.state === 'wreck') {
+      if (!onScreen(c.x, c.y, c.z, 8)) continue;
       // carcaca: fumaca escura e chamas nos primeiros segundos
       if (Math.random() < dt * (c.wreckT < 4 ? 26 : 9)) fx.smoke(c.x + (Math.random() - 0.5) * 1.5, c.z + (Math.random() - 0.5) * 1.5, 1.4, c.y);
       if (c.wreckT < 4 && Math.random() < dt * 18) fx.fire(c.x, c.z, 0, 0, c.y);

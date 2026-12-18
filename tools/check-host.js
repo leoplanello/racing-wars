@@ -21,6 +21,65 @@ try {
     await page.waitForFunction(() => window.__rw && window.__start);
     return page;
   }
+  // Sala cheia e classificação sem perder o último piloto ou os botões.
+  {
+    const page = await open('test');
+    for (const [width, height] of [[1280, 720], [960, 540]]) {
+      await page.setViewport({ width, height });
+      const result = await page.evaluate(async () => {
+        const { UI, qrSvg } = await import('/host/ui.js');
+        const ui = new UI();
+        const rows = Array.from({ length: 30 }, (_, color) => ({
+          color, kind: 'phone', place: color + 1, name: 'Piloto Teste ' + color, points: 20, time: '02:34.5'
+        }));
+        const visible = (selector, count) => {
+          const list = [...document.querySelectorAll(selector)];
+          return list.length === count && list.every(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+          });
+        };
+        ui.lobby({ slots: rows, code: 'ABCD', bots: 0, difficulty: 'Normal', qr: qrSvg('ABCD'), padUrl: 'jogar.test' });
+        const lobby = visible('.slot.on', 30) && visible('.go-lobby', 1);
+        ui.raceResults({ race: rows, total: rows, trackName: 'Teste', last: false, round: 1, rounds: 3 });
+        const race = visible('.tables tr', 60) && visible('#screen button', 2);
+        ui.results(rows, 'Fim', 'points');
+        return { lobby, race, final: visible('.table tr', 30) && visible('#screen button', 1) };
+      });
+      for (const [name, passed] of Object.entries(result)) ok(passed, `30 jogadores em ${width}x${height} (${name})`);
+    }
+    await page.close();
+  }
+  // Teste integrado do relay, host e HUD. Os controles entram em paralelo e
+  // usam o ID entregue pelo servidor, independente da ordem de conexão.
+  {
+    const page = await open('test');
+    await page.waitForFunction(() => window.__rw.code);
+    await page.evaluate(async () => {
+      const { encodeInput } = await import('/shared/protocol.js');
+      window.testPads = Array.from({ length: 30 }, (_, i) => {
+        const ws = new WebSocket('ws://' + location.host + '/ws');
+        ws.onopen = () => ws.send(JSON.stringify({
+          t: 'join', room: window.__rw.code, clientId: 'test-' + i, name: 'Piloto ' + i
+        }));
+        ws.onmessage = ({ data }) => {
+          const m = JSON.parse(data);
+          if (m.t === 'joined') ws.send(encodeInput((m.id + 1) / 32, 0, 1));
+        };
+        return ws;
+      });
+    });
+    await page.waitForFunction(() => window.__rw.devices.size === 30 &&
+      [...window.__rw.devices.values()].every(d => Math.abs(d.steer - (d.id + 1) / 32) < 0.005));
+    await page.evaluate(() => window.__start());
+    await page.waitForFunction(() => document.querySelectorAll('.card-p .rk').length === 30);
+    const result = await page.evaluate(() => {
+      const ranks = [...document.querySelectorAll('.card-p .rk')].map(el => el.textContent);
+      return { phones: window.__rw.game.cars.filter(c => !c.isBot).length, ranks: new Set(ranks).size, last: ranks.includes('30º') };
+    });
+    ok(result.phones === 30 && result.ranks === 30 && result.last, '30 controles com direção própria e placar até 30º');
+    await page.close();
+  }
   // ---- 1) som da onda
   for (const [frac, expectSound] of [[0.3, true], [0.86, false]]) {
     const page = await open('water');

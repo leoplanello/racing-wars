@@ -1,12 +1,17 @@
 // node tools/perf-farm.js [ultra|high|low] [largura] [altura] [pista=farm] [fracao=0.74] [png] [split]
-// Mede FPS com 8 bots num trecho da pista (Chrome headless com WebGL); png grava um quadro do trecho; split liga a camera de kart.
+// Mede FPS com BOTS bots (padrão 8) num trecho da pista (Chrome headless com WebGL); png grava um quadro do trecho; split liga a camera de kart.
 // Usa o mesmo Chrome e puppeteer-core opcionais das ferramentas de captura.
 import fs from 'node:fs';
+import { MAX_PLAYERS } from '../shared/protocol.js';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
 
 const [quality = 'ultra', width = '1280', height = '720', trackId = 'farm', frac = '0.74', png = '', split = ''] = process.argv.slice(2);
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+const bots = Number(process.env.BOTS || 8);
+if (!Number.isInteger(bots) || bots < 1 || bots > MAX_PLAYERS || !Number.isInteger(+split) || +split < 0 || +split > bots) {
+  throw new Error(`Use BOTS entre 1 e ${MAX_PLAYERS} e até uma câmera por piloto.`);
+}
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
 const app = await start(0);
 let browser;
@@ -25,18 +30,27 @@ try {
   page.on('console', m => { if (process.env.PRE) console.log('[page]', m.text()); });
   await page.goto(origin + '/?track=' + trackId + '&q=' + encodeURIComponent(quality));
   await page.waitForFunction(() => window.__rw && window.__start);
-  const result = await page.evaluate(async (trackId, frac, split, dur, pre) => {
+  const profiler = process.env.PROFILE ? await page.createCDPSession() : null;
+  if (profiler) {
+    await profiler.send('Profiler.enable');
+    await page.exposeFunction('startProfile', () => profiler.send('Profiler.start'));
+  }
+  const result = await page.evaluate(async (trackId, frac, split, dur, pre, bots) => {
     const state = window.__rw;
-    for (let color = 0; color < 8; color++) state.bots.set(color, { color });
+    for (let color = 0; color < bots; color++) state.bots.set(color, { color });
     await window.__start();
     const game = state.game, canvas = document.querySelector('#gl');
-    if (game.track.def.id !== trackId || game.cars.length !== 8) throw Error('Cenario incorreto');
-    if (split) { state.camMode = 'split'; for (const c of game.cars.slice(0, Number(split))) state.kinds.set(c.id, 'kbd'); }
+    if (game.track.def.id !== trackId || game.cars.length !== bots) throw Error('Cenario incorreto');
+    // Os bots continuam pilotando. Trocar o tipo para teclado deixava os carros
+    // parados e, depois do corte, todas as câmeras seguiam o mesmo líder.
+    state.camMode = Number(split) > 0 ? 'split' : 'classic';
+    state.previewBots = Number(split);
     game.startRound(game.track.length * frac);
     if (pre) new Function('game', 'state', pre)(game, state); // ajuste de cena para inspecao (env PRE)
     game.timer = 1;
     const frame = () => new Promise(requestAnimationFrame);
     while (game.state === 'COUNTDOWN') await frame();
+    if (window.startProfile) await window.startProfile();
     const times = [], sizes = new Set(), tail = [], slow = [];
     const info = window.__sc.renderer.info;
     const seen = new Set((info.programs || []).map((q) => q.name + '|' + q.cacheKey)), newProgs = [];
@@ -44,7 +58,7 @@ try {
     const start = performance.now();
     const added = [];
     const O3 = window.__sc.THREE.Object3D.prototype, add0 = O3.add;
-    O3.add = function (...objs) { for (const o of objs) if (o && o.material && added.length < 80) added.push(Math.round(performance.now() - start) + ' ' + o.type + ' ' + (o.material.type || '') + ' ' + (o.name || '') + '<' + (this.name || this.type) + ' ' + (new Error().stack.split('\n')[2] || '').trim().slice(0, 90)); return add0.apply(this, objs); };
+    if (window.startProfile) O3.add = function (...objs) { for (const o of objs) if (o && o.material && added.length < 80) added.push(Math.round(performance.now() - start) + ' ' + o.type + ' ' + (o.material.type || '') + ' ' + (o.name || '') + '<' + (this.name || this.type) + ' ' + (new Error().stack.split('\n')[2] || '').trim().slice(0, 90)); return add0.apply(this, objs); };
     let last = start;
     while (last - start < dur) {
       await frame();
@@ -87,9 +101,18 @@ try {
       calls: window.__sc.renderer.info.render.calls, tris: window.__sc.renderer.info.render.triangles,
       gpu: (() => { const gl = window.__sc.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })(),
     };
-  }, trackId, Number(frac), split, Number(process.env.DUR || 7500), process.env.PRE || '');
+  }, trackId, Number(frac), split, Number(process.env.DUR || 7500), process.env.PRE || '', bots);
+  if (profiler) {
+    const { profile } = await profiler.send('Profiler.stop');
+    const samples = new Map();
+    for (const { callFrame: f, hitCount } of profile.nodes) {
+      const key = f.url.split('/').pop() + ':' + (f.lineNumber + 1) + ' ' + f.functionName;
+      samples.set(key, (samples.get(key) || 0) + hitCount);
+    }
+    console.table([...samples].sort((a,b) => b[1] - a[1]).slice(0, 24));
+  }
   if (png) await page.screenshot({ path: png });
-  console.log({ quality, width, height, ...result });
+  console.log({ bots, split: Number(split), quality, width, height, ...result });
 } finally {
   await browser?.close();
   await app.close();

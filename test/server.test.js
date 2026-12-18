@@ -117,9 +117,9 @@ test('arquivos versionados (_v/<ver>/) furam o cache a cada deploy', async () =>
   }
 });
 
-test('Leo Central: um aviso por jogador novo, com nome do perfil, sala e pais; reconexao nao repete', async () => {
+test('Leo Central: aviso de entrada e de saida por jogador; reconexao dentro do prazo nao avisa', async () => {
   const avisos = [];
-  const app = await start(0, { notify: (e) => avisos.push(e), notifyDelay: 60 });
+  const app = await start(0, { notify: (e) => avisos.push(e), notifyDelay: 60, leaveGrace: 300 });
   const socks = [];
   const abrir = async (headers) => { const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers }); socks.push(ws); await new Promise((r) => ws.on('open', r)); return ws; };
   const msg = (ws) => new Promise((r) => ws.once('message', (d) => r(JSON.parse(d.toString()))));
@@ -139,6 +139,16 @@ test('Leo Central: um aviso por jogador novo, com nome do perfil, sala e pais; r
     m = msg(outro); outro.send(JSON.stringify({ t: 'join', room: code, clientId: 'c2', name: 'Leo' })); await m;
     await new Promise((r) => setTimeout(r, 150));
     assert.deepEqual(avisos.slice(1), [{ nome: 'Leo', sala: code, jogadores: 2, pais: '' }]);
+    outro.terminate();
+    await new Promise((r) => setTimeout(r, 450));
+    const saida = avisos[2];
+    assert.equal(avisos.length, 3); // Livia reconectou dentro do prazo: sem aviso de saida
+    assert.deepEqual({ ...saida, minutos: undefined }, { evento: 'saiu', nome: 'Leo', sala: code, jogadores: 1, minutos: undefined });
+    assert.ok(saida.minutos >= 0 && saida.minutos < 0.1);
+    const denovo = await abrir();
+    m = msg(denovo); denovo.send(JSON.stringify({ t: 'join', room: code, clientId: 'c2', name: 'Leo' })); await m;
+    await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(avisos[3], { nome: 'Leo', sala: code, jogadores: 2, pais: '' }); // voltou depois do prazo: entra de novo
   } finally {
     for (const w of socks) w.terminate();
     await app.close();

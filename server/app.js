@@ -103,10 +103,20 @@ export function resolveFile(urlPath) {
 
 // Espera o nome chegar (o controle manda o perfil logo depois de entrar) antes de avisar o Leo Central.
 const NOTIFY_DELAY_MS = 5000;
+// Celular que cai e volta nesse prazo (tela bloqueada, Wi-Fi) nao gera aviso de saida.
+const LEAVE_GRACE_MS = 90 * 1000;
 
 export function start(port = 3000, opts = {}) {
   const notify = opts.notify ?? createNotifier();
   const notifyDelay = opts.notifyDelay ?? NOTIFY_DELAY_MS;
+  const leaveGrace = opts.leaveGrace ?? LEAVE_GRACE_MS;
+  const conectados = (r) => { let n = 0; for (const x of r.devices.values()) if (x.ws) n++; return n; };
+  function avisarEntrada(r, d, country) {
+    d.desde = Date.now();
+    d.saiu = false;
+    const t = setTimeout(() => notify({ nome: d.name, sala: r.code, jogadores: Math.max(conectados(r), 1), pais: country }), notifyDelay);
+    t.unref?.();
+  }
   const rooms = new Map();
   const hostLimit = new Limiter();
   const missLimit = new Limiter();
@@ -281,19 +291,14 @@ export function start(port = 3000, opts = {}) {
             r.devices.delete(id);
             send(r.host, { t: 'disconnect', id, gone: true });
           }
-          d = { id, clientId, name, avatar: '', ws: null, joinedAt: Date.now(), leftAt: 0 };
+          d = { id, clientId, name, avatar: '', ws: null, joinedAt: Date.now(), leftAt: 0, saiu: true };
           r.devices.set(id, d);
-          // um aviso por jogador novo na sala; reconexao do mesmo celular nao avisa de novo
-          const novo = d;
-          const t = setTimeout(() => {
-            let n = 0;
-            for (const x of r.devices.values()) if (x.ws) n++;
-            notify({ nome: novo.name, sala: r.code, jogadores: Math.max(n, 1), pais: country });
-          }, notifyDelay);
-          t.unref?.();
         }
         if (name) d.name = name;
         if (m.avatar !== undefined) d.avatar = cleanAvatar(m.avatar);
+        clearTimeout(d.saida);
+        // aviso so para quem entra de novo; reconexao dentro do prazo nao avisa
+        if (d.saiu) avisarEntrada(r, d, country);
         d.ws = ws;
         room = r;
         dev = d;
@@ -338,6 +343,14 @@ export function start(port = 3000, opts = {}) {
         dev.leftAt = Date.now();
         send(room.host, { t: 'disconnect', id: dev.id });
         pickMaster(room);
+        const d = dev, r = room;
+        clearTimeout(d.saida);
+        d.saida = setTimeout(() => {
+          if (d.ws || d.saiu) return;
+          d.saiu = true;
+          notify({ evento: 'saiu', nome: d.name, sala: r.code, jogadores: conectados(r), minutos: (d.leftAt - d.desde) / 60000 });
+        }, leaveGrace);
+        d.saida.unref?.();
       }
     });
     ws.on('error', () => {});

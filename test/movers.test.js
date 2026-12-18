@@ -38,3 +38,16 @@ test('coisas que andam: manada da tranco sem matar; bola de neve enterra', () =>
     if (effect === 'bury') assert.ok(c.buried > 2);
   }
 });
+
+test('coisas que andam: trem em caminho aberto some no tunel (sem bater) e volta no inicio', () => {
+  const tr = buildTrack({ ...testCircuit, movers: [{ kind: 'train', world: [[0, 0], [100, 0], [200, 0]], open: true, gap: 100, count: 1, speed: 10 }] });
+  const g = new Game(players(1), { track: tr, cup: 'war', seed: 3 });
+  const m = g.hazards.movers[0];
+  assert.ok(Math.abs(m.len - 200) < 2, `comprimento ${m.len}`);
+  g.hazards.update(5, null);
+  assert.ok(!m.units[0].hidden && Math.abs(m.units[0].x - 50) < 2, `x ${m.units[0].x}`);
+  g.hazards.update(25, null); // 250 u: dentro do tunel
+  assert.ok(m.units[0].hidden);
+  g.hazards.update(31, null); // 310 u: de volta, 10 u depois do inicio
+  assert.ok(!m.units[0].hidden && Math.abs(m.units[0].x - 10) < 2, `x ${m.units[0].x}`);
+});

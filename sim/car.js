@@ -352,9 +352,10 @@ function verticalStep(car, track, dt, events, px, pz) {
       else if (impact < -4) {
         // quique da suspensao, relativo ao piso: em face de subida o piso ja sobe `groundVy`; sem somar isso o carro
         // re-pousava a cada passo (quicando ate sair da rampa)
-        car.vy = Math.max(0, groundVy) - impact * 0.18;
+        // (na descida tambem: o piso foge para baixo e, sem acompanha-lo, o carro quicava encosta abaixo sem parar)
+        car.vy = groundVy - impact * 0.18;
         if (events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: Math.min(1, -impact / 14) });
-      } else { car.air = false; car.vy = Math.min(0, car.gvy ?? 0) * 0.5; } // pouso suave: segue a inclinacao do chao
+      } else { car.air = false; car.vy = Math.min(0, groundVy); } // pouso suave: segue a inclinacao do chao (na descida, desce junto)
     }
   }
 }

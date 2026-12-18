@@ -1,263 +1,234 @@
-// Death Mountain: cidade de beira de estrada no estilo Rota 66 (largada), deserto aberto com areia fofa, cactos e
-// redemoinhos que levantam o carro, VIADUTO de pedra (a pista passa por cima da estrada da mina), serra vermelha com
-// abismo e desmoronamento, PONTE BAMBA de tabuas (2 carros) sobre a ravina, arco natural, CANION de paredoes altos,
-// TUNEL dentro da montanha, patio da mina com dinamite, a estrada da mina passando POR BAIXO do viaduto, manada de
-// cavalos selvagens atravessando a pista e a planicie dos cowboys, que cavalgam ao lado dos carros atirando.
+// Death Mountain (refeita na 0.6.0): tudo em areia e terra, sem asfalto e sem perigo com hora marcada.
+// Vila do garimpo na largada (tiroteio de faroeste entre bandidos e o xerife, so cenario), dunas com a manada de cavalos
+// selvagens sempre galopando e redemoinhos que levantam o carro, subida da mesa e RAMPA na borda que joga o pelotao no
+// fundo do CANION (leito seco), que passa POR BAIXO da ponte bamba; estrada que sobe a parede do canion ate a borda norte,
+// PONTE BAMBA de tabuas por cima do leito onde os carros cairam, descida para a MINA (tunel dentro da montanha) e a
+// ferrovia: o trem a vapor sai de um tunel, cruza a pista numa passagem de nivel (sino e fumaca) e entra em outro.
 import { SURF } from '../track.js';
 
 const points = [
-  [20, 560],    // 0  largada na rua principal da cidade (Rota 66)
-  [300, 560],   // 1  saida leste da cidade
-  [520, 500],   // 2  deserto aberto: areia fofa e cactos
-  [650, 360],   // 3  curva para o norte (redemoinho)
-  [665, 190],   // 4  rampa de subida do viaduto
-  [665, 20],    // 5  VIADUTO de pedra por cima da estrada da mina
-  [665, -150],  // 6  descida do viaduto
-  [580, -370],  // 7  subida rumo a crista
-  [410, -520],  // 8  plato alto da serra vermelha
-  [180, -560],  // 9  grampo aberto no cume
-  [20, -410],   // 10 S sobre o abismo (desmoronamento)
-  [-170, -550], // 11 curva alta oeste
-  [-410, -510], // 12 descida rapida para a ravina
-  [-590, -360], // 13 entrada da reta da ravina
-  [-640, -200], // 14 cabeceira da ponte bamba
-  [-640, -40],  // 15 ponte bamba de tabuas (2 carros) sobre a ravina
-  [-640, 120],  // 16 fim da ponte
-  [-560, 280],  // 17 arco natural / entrada do canion alto
-  [-420, 200],  // 18 serpente entre paredoes altos
-  [-300, 60],   // 19 saida do canion
-  [-160, 20],   // 20 boca do tunel na montanha
-  [60, 20],     // 21 tunel dentro da montanha
-  [260, 20],    // 22 patio da mina (dinamite, carrinhos)
-  [470, 20],    // 23 reta para baixo do viaduto
-  [860, 20],    // 24 passa SOB o viaduto (x = 665)
-  [960, 200],   // 25 curva para o sul
-  [900, 560],   // 26 reta da manada de cavalos selvagens
-  [760, 760],   // 27 entrada da planicie dos cowboys
-  [400, 800],   // 28 cowboys cavalgando dos dois lados
-  [0, 800],     // 29
-  [-360, 760],  // 30 acampamento
-  [-480, 640],  // 31 retorno para a cidade
-  [-260, 560],  // 32 alinhamento atras da grade de largada
+  [0, 600],      // 0  largada na rua de terra da vila do garimpo
+  [200, 600],    // 1  saida leste da vila
+  [380, 580],    // 2  primeiras dunas
+  [520, 520],    // 3  crista de duna
+  [630, 420],    // 4  vale entre dunas (a manada cruza)
+  [700, 290],    // 5  crista
+  [720, 150],    // 6  vale
+  [690, 20],     // 7  ultima duna, pe da mesa
+  [610, -110],   // 8  subida da mesa
+  [500, -200],   // 9  topo da mesa
+  [390, -255],   // 10 borda do canion: RAMPA de salto
+  [262, -291],   // 11 encosta de pouso (o carro voa da borda e pousa na descida)
+  [170, -300],   // 12 fundo do canion (leito seco)
+  [60, -300],    // 13 leito seco
+  [-120, -295],  // 14 passa POR BAIXO da ponte bamba
+  [-300, -300],  // 15 acampamento dos garimpeiros
+  [-440, -330],  // 16 curva do leito
+  [-520, -430],  // 17 estrada sobe a parede do canion
+  [-450, -540],  // 18 grampo no alto
+  [-300, -575],  // 19 borda norte
+  [-170, -520],  // 20 curva para o sul
+  [-125, -420],  // 21 cabeceira norte da ponte bamba
+  [-120, -300],  // 22 PONTE BAMBA por cima do leito
+  [-118, -190],  // 23 cabeceira sul
+  [-110, -60],   // 24 descida da mesa
+  [-130, 80],    // 25 boca do tunel da mina
+  [-140, 220],   // 26 saida do tunel
+  [-180, 360],   // 27 passagem de nivel da ferrovia
+  [-240, 490],   // 28 estacao de trem
+  [-150, 590],   // 29 alinhamento atras da grade de largada
 ];
 
-// alturas por ponto de controle (o viaduto soma uma colina de 11 u sobre isso)
+const RIM = 27; // altura da borda do canion (o leito fica em 0)
+
+// alturas por ponto de controle: dunas ondulando, mesa na altura da borda, leito do canion em 0
 const profile = [
-  [0, 0], [5, 0], [6, 3], [8, 18], [10, 22], [12, 14], [13, 6], [14, 2], [16, 2], [17, 0], [32, 0],
-];
-
-const zones = [
-  { from: 0.0, to: 0.15, mode: 'hill', slope: 0.55 },
-  { from: 0.16, to: 0.345, mode: 'ridge', slope: 0.7 },
-  { from: 0.455, to: 0.555, mode: 'cut', slope: 1.0 },
-  { from: 0.56, to: 1.0, mode: 'hill', slope: 0.5 },
+  [0, 0], [1, 0], [2, 2], [3, 6], [4, 1.5], [5, 7], [6, 2], [7, 5], [8, 16], [9, RIM], [10, RIM], [11, 4], [12, 0],
+  [16, 0], [17, 13], [18, RIM], [23, RIM], [24, 15], [25, 6], [26, 6], [27, 1], [28, 0], [29, 0],
 ];
 
 const peaks = [
-  { x: 160, z: -760, r1: 240, h: 68, power: 1.15, plateau: 75 }, // grande mesa norte
-  { x: -500, z: -720, r1: 200, h: 58, power: 1.2, plateau: 55 }, // pinaculo noroeste
-  { x: 660, z: -600, r1: 200, h: 54, power: 1.25, plateau: 50 }, // torrao nordeste
-  { x: 860, z: -300, r1: 140, h: 48, power: 1.3 },               // butte leste do viaduto
-  { x: 430, z: -220, r1: 110, h: 38, power: 1.3 },               // butte interno
-  { x: -120, z: -200, r1: 140, h: 44, power: 1.2, plateau: 40 }, // mesa central norte
-  { x: -40, z: 20, r1: 150, h: 48, power: 1.05, plateau: 60 },   // MONTANHA do tunel
-  { x: -470, z: 230, r1: 120, h: 58, power: 0.9, plateau: 70 },  // paredoes do canion alto
-  { x: -330, z: 110, r1: 110, h: 52, power: 0.9, plateau: 60 },
-  { x: -880, z: 120, r1: 220, h: 62, power: 1.2, plateau: 60 },  // serra oeste alem da ravina
-  { x: 250, z: 300, r1: 150, h: 45, power: 1.2, plateau: 50 },   // grande mesa no meio do circuito
-  { x: -170, z: 340, r1: 110, h: 40, power: 1.25, plateau: 35 },
-  { x: 1060, z: 520, r1: 160, h: 50, power: 1.2, plateau: 40 },  // serra leste da manada
-  { x: 300, z: 1000, r1: 220, h: 52, power: 1.2, plateau: 60 },  // mesas ao sul dos cowboys
-  { x: -300, z: 1000, r1: 200, h: 46, power: 1.25, plateau: 50 },
+  // MESA onde o canion e cortado (a borda da pista fica um pouco acima do topo)
+  { x: -60, z: -420, r1: 520, h: 24, power: 0.35, plateau: 420 },
+  { x: 500, z: -230, r1: 220, h: 24, power: 0.4, plateau: 110 },
+  // montanha da mina (tunel)
+  { x: -135, z: 150, r1: 170, h: 52, power: 1.0, plateau: 70 },
+  // morro com o tunel leste da ferrovia
+  { x: 230, z: 300, r1: 170, h: 40, power: 1.1, plateau: 60 },
+  // serra oeste com o tunel oeste da ferrovia
+  { x: -820, z: 380, r1: 240, h: 60, power: 1.1, plateau: 80 },
+  // horizonte: mesas e pinaculos
+  { x: 1000, z: 300, r1: 220, h: 55, power: 1.2, plateau: 60 },
+  { x: 950, z: -420, r1: 200, h: 62, power: 1.2, plateau: 55 },
+  { x: -900, z: -250, r1: 240, h: 64, power: 1.2, plateau: 70 },
+  { x: 300, z: 980, r1: 220, h: 50, power: 1.2, plateau: 60 },
+  { x: -380, z: 960, r1: 200, h: 46, power: 1.25, plateau: 50 },
 ];
 
-// cidade Rota 66 (largada), mina e destrocos (fora da faixa da pista; `ground` = assenta no relevo)
+const zones = [
+  { from: 0.95, to: 0.30, mode: 'hill', slope: 0.35 },  // vila e dunas: relevo suave em volta
+  { from: 0.30, to: 0.356, mode: 'ridge', slope: 0.6 }, // subida e topo da mesa
+  // 0.357..0.612: canion (corte com paredes dos dois lados)
+  { from: 0.615, to: 0.766, mode: 'ridge', slope: 0.55 }, // borda norte e ponte
+  // 0.768..0.862: descida cortada e tunel
+  { from: 0.865, to: 0.95, mode: 'hill', slope: 0.4 },
+];
+
+// vila do garimpo (largada), estacao de trem e garimpo: fora da faixa da pista; `ground` = assenta no relevo
+// d < 0 = lado esquerdo (norte na vila), d > 0 = direito
 const objs = [
-  // cidade: rua principal 0.955..0.035 (hw 14 -> borda ~17 u). d < 0 = lado norte, d > 0 = lado sul
-  { type: 'gasstation', at: [0.008, -26], ground: true },
-  { type: 'pump', at: [0.006, -19.2] },
-  { type: 'pump', at: [0.011, -19.2] },
-  { type: 'motel', at: [0.022, 24], ground: true },
-  { type: 'diner', at: [0.982, 24], ground: true },
-  { type: 'garage', at: [0.972, -24], ground: true },
-  { type: 'saloon', at: [0.029, -24], ground: true },
-  { type: 'watertower', at: [0.962, 26], ground: true },
-  { type: 'windpump', at: [0.044, -26], ground: true },
-  { type: 'oldcar', at: [0.003, 19.5], yaw: 0.3, ground: true },
-  { type: 'oldcar', at: [0.016, -19.5], yaw: -0.2, ground: true },
-  { type: 'oldcar', at: [0.978, -19.5], yaw: 2.8, ground: true },
-  { type: 'oldcar', at: [0.989, 19.5], yaw: 0.1, ground: true },
-  { type: 'neonsign', at: [0.014, 19], ground: true },
-  { type: 'neonsign', at: [0.966, -19], ground: true },
-  { type: 'skull', at: [0.06, -24] },
-  { type: 'skull', at: [0.89, 22] },
-  // mina abandonada e dinamites em cadeia (patio 0.555..0.60, hw 10.5)
-  { type: 'minecart', at: [0.562, 12], yaw: 0.04 },
-  { type: 'minecart', at: [0.574, -12], yaw: -0.04 },
-  { type: 'minecart', at: [0.592, 12.5], yaw: 0.08 },
-  { type: 'dynamite', at: [0.570, 10.2] },
-  { type: 'dynamite', at: [0.578, 10.4] },
-  { type: 'dynamite', at: [0.586, 10.2] },
-  { type: 'dynamite', at: [0.576, -10.1] },
-  { type: 'dynamite', at: [0.584, -10] },
-  { type: 'crate', at: [0.589, 11.6] },
-  { type: 'barrel', at: [0.566, -12.2] },
-  { type: 'watertower', at: [0.598, -26], ground: true },
+  { type: 'saloon', at: [0.012, -24], ground: true },
+  { type: 'store', at: [0.026, -24], ground: true },
+  { type: 'sheriff', at: [0.004, 24], ground: true },
+  { type: 'store', at: [0.020, 24], ground: true },
+  { type: 'saloon', at: [0.985, 24], ground: true },
+  { type: 'sheriff', at: [0.972, -24], ground: true },
+  { type: 'watertower', at: [0.962, -26], ground: true },
+  { type: 'windpump', at: [0.036, 26], ground: true },
+  { type: 'wagon', at: [0.995, -19.5], yaw: 0.1, ground: true },
+  { type: 'wagon', at: [0.031, 19.5], yaw: -0.15, ground: true },
+  { type: 'trough', at: [0.008, -18.5], ground: true },
+  { type: 'trough', at: [0.990, 18.5], ground: true },
+  { type: 'hitchrail', at: [0.017, -18.5], ground: true },
+  { type: 'hitchrail', at: [0.979, 18.5], ground: true },
+  // estacao de trem ao lado da passagem de nivel
+  { type: 'station', at: [0.915, 24], ground: true },
+  { type: 'watertower', at: [0.925, 24], ground: true },
+  // garimpo no leito do canion (clareira do acampamento)
+  { type: 'minecart', at: [0.514, 13], yaw: 0.04 },
+  { type: 'minecart', at: [0.531, -13], yaw: -0.04 },
+  { type: 'tent', at: [0.517, -14], ground: true },
+  { type: 'tent', at: [0.528, 14], ground: true },
+  // boca da mina (dinamite que explode)
+  { type: 'dynamite', at: [0.832, 9.6] },
+  { type: 'dynamite', at: [0.833, -9.6] },
+  { type: 'crate', at: [0.829, -10.5] },
 ];
 
 export default {
   id: 'desert',
   name: 'Death Mountain',
   scale: 1,
-  halfWidth: 10.5,
+  halfWidth: 11,
   verge: 3,
   openLand: true,
-  bridgeWater: false, // ravina seca sob a ponte bamba (sem agua; queda = precipicio)
-  bridgeWalls: false, // ponte bamba sem guarda-corpo (o viaduto tem mureta: ponte `overpass`)
-  bridgeDepth: -26,
-  bridgeCeiling: 9,
-  bridgeEndClear: 50, // a ravina comeca 50 u depois das cabeceiras: a ponte apoia em terra firme
-  riverHalf: 30,
+  bridgeWater: false,
+  bridgeWalls: false,  // ponte bamba sem guarda-corpo: cair dela e morte
+  bridgeCeiling: -6,   // nao escava ravina sob a ponte: o vao e o proprio canion (a pista de baixo passa ali)
+  bridgeEndClear: 0,
+  riverHalf: 20,
   deckHeight: 1.2,
-  rampLength: 20,
-  baseSurface: SURF.DIRT,
+  rampLength: 16,
+  baseSurface: SURF.SAND, // areia em todo o mapa, mesma aderencia
   points,
   profile,
-  boxGroups: [0.05, 0.2, 0.36, 0.5, 0.62, 0.78, 0.9],
+  boxGroups: [0.05, 0.17, 0.33, 0.47, 0.6, 0.74, 0.88],
   laps: 3,
   wallStyle: 'none',
-  scenery: { trees: 0, rocks: 140, houses: 0 },
+  scenery: { trees: 0, rocks: 120, houses: 0 },
   objects: objs,
   widths: [
-    { from: 0.955, to: 0.035, hw: 14, blend: 40 }, // rua principal asfaltada da cidade
-    { from: 0.045, to: 0.105, hw: 20, blend: 45 }, // deserto aberto
-    { from: 0.126, to: 0.144, hw: 9.5, blend: 30 }, // viaduto
-    { from: 0.396, to: 0.431, hw: 3.6, blend: 26 }, // ponte bamba: cabem 2 carros lado a lado
-    { from: 0.463, to: 0.518, hw: 7.2, blend: 30 }, // canion alto
-    { from: 0.523, to: 0.552, hw: 8.5, blend: 25 }, // tunel
-    { from: 0.69, to: 0.73, hw: 16, blend: 40 }, // reta da manada
-    { from: 0.765, to: 0.905, hw: 22, blend: 50 }, // planicie dos cowboys
+    { from: 0.955, to: 0.035, hw: 13, blend: 40 },  // rua da vila
+    { from: 0.06, to: 0.25, hw: 17, blend: 50 },    // dunas largas
+    { from: 0.345, to: 0.40, hw: 11, blend: 25 },   // rampa e queda para o canion
+    { from: 0.40, to: 0.505, hw: 10, blend: 30 },   // leito do canion
+    { from: 0.51, to: 0.535, hw: 15, blend: 25 },   // clareira do acampamento no leito
+    { from: 0.545, to: 0.555, hw: 10, blend: 25 },
+    { from: 0.565, to: 0.612, hw: 8.5, blend: 30 }, // estrada que sobe a parede
+    { from: 0.731, to: 0.753, hw: 3.6, blend: 20 }, // ponte bamba: cabem 2 carros lado a lado
+    { from: 0.836, to: 0.861, hw: 8.5, blend: 24 }, // tunel
   ],
-  surfaces: [
-    { from: 0.955, to: 0.035, type: SURF.ASPHALT }, // Rota 66: asfalto com faixa amarela na cidade
-    { from: 0.040, to: 0.110, type: SURF.SAND },   // areia no deserto aberto (com manchas de areia fofa)
-    { from: 0.160, to: 0.345, type: SURF.GRAVEL }, // cascalho na serra
-    { from: 0.455, to: 0.52, type: SURF.SAND },    // areia vermelha no canion
-    { from: 0.67, to: 0.74, type: SURF.SAND },     // trilha da manada
-    { from: 0.76, to: 0.91, type: SURF.GRAVEL },   // planicie dos cowboys
-  ],
-  // manchas de areia fofa (~25% mais lento): dunas cortando metade da pista, sempre com um lado livre
-  sandPatches: [
-    { at: 0.050, d: -9, r: 9 }, { at: 0.060, d: 8, r: 8 }, { at: 0.072, d: -6, r: 10 }, { at: 0.084, d: 9, r: 8.5 },
-    { at: 0.094, d: -10, r: 8 }, { at: 0.104, d: 4, r: 7 },
-    { at: 0.676, d: 6, r: 7 }, { at: 0.694, d: -7, r: 8 }, { at: 0.712, d: 7, r: 7.5 },
-    { at: 0.79, d: -10, r: 9 }, { at: 0.83, d: 9, r: 9 }, { at: 0.87, d: -8, r: 8.5 },
-  ],
-  unmarked: [
-    { from: 0.035, to: 0.115 }, // deserto aberto (sem estrada: areia)
-    { from: 0.160, to: 0.392 }, // serra
-    { from: 0.437, to: 0.52 },  // arco + canion
-    { from: 0.60, to: 0.62 },
-    { from: 0.66, to: 0.955 },  // manada + cowboys + acampamento
-  ],
+  surfaces: [],  // areia em tudo (a rua da vila e o leito so mudam de cor no desenho)
+  unmarked: [{ from: 0.0, to: 1.0 }], // sem faixa pintada: trilha na areia
   bridges: [
-    { from: 0.1294, to: 0.1410, overpass: true, surface: SURF.STONE }, // viaduto de pedra sobre a estrada da mina
-    { from: 0.399, to: 0.428, surface: SURF.WOOD },                     // ponte bamba de tabuas
+    { from: 0.731, to: 0.753, surface: SURF.WOOD }, // ponte bamba de tabuas por cima do leito do canion
   ],
-  wobblyBridge: { from: 0.399, to: 0.428, sway: 1.6, push: 7 }, // balanca com o peso e a velocidade dos carros
+  wobblyBridge: { from: 0.731, to: 0.753, sway: 1.6, push: 7, fall: true }, // balanca com o peso; cair dela e morte
   hills: [
-    // viaduto: rampa de terra sobe 11 u, tabuleiro de pedra por cima da estrada da mina e desce
-    { from: 0.1285, to: 0.1420, height: 11, rise: 120, fall: 120, rails: false },
-    // rampa de salto no deserto aberto (reta)
-    { from: 0.035, to: 0.040, height: 3.2, rise: 20, fall: 0, rails: false, add: true },
-    // rampa de salto na planicie dos cowboys
-    { from: 0.842, to: 0.848, height: 3.6, rise: 22, fall: 0, rails: false, add: true },
-  ],
-  chasms: [
-    { from: 0.19, to: 0.335, side: -1, width: 70, gap: 1.5 }, // abismo aberto na serra
-    { from: 0.405, to: 0.422, side: 0, width: 30, gap: 0.5 },  // ravina dos dois lados da ponte bamba
+    { from: 0.3555, to: 0.3556, height: 3.6, rise: 22, fall: 0, rails: false, add: true }, // RAMPA da borda: voo para o leito
+    { from: 0.143, to: 0.148, height: 2.6, rise: 20, fall: 0, rails: false, add: true }, // rampa de duna
+    { from: 0.905, to: 0.91, height: 2.2, rise: 18, fall: 0, rails: false, add: true },  // lombada depois dos trilhos
   ],
   solidWalls: [
-    { from: 0.185, to: 0.345, side: 1 },             // encosta rochosa na direita da serra
-    { from: 0.462, to: 0.52, side: 0, slope: 3.2 },  // CANION: paredoes quase verticais dos dois lados
-    { from: 0.522, to: 0.553, side: 0, slope: 3.5 }, // tunel: rocha dos dois lados (teto em render/desert.js)
+    { from: 0.357, to: 0.612, side: 0, slope: 1.35 }, // CANION: paredes de rocha em camadas dos dois lados
+    { from: 0.768, to: 0.83, side: 0, slope: 1.2 },   // descida cortada na mesa
+    { from: 0.835, to: 0.862, side: 0, slope: 3.5 },  // tunel: rocha dos dois lados (teto em render/desert.js)
   ],
-  tunnel: { from: 0.523, to: 0.552, roof: 14 }, // tunel dentro da montanha: teto some na camera de cima quando ha carro dentro
-  hazards: [
-    // desmoronamento na serra (sai da parede direita; esquerda livre)
-    { kind: 'rock', from: 0.262, to: 0.282, d: [10, -2], period: 13, warn: 1.6, active: 2.3, stones: 4, safe: -6.5 },
-    // desmoronamento na saida do canion
-    { kind: 'rock', from: 0.506, to: 0.517, d: [7, -3], period: 15, warn: 1.6, active: 2.3, stones: 3, safe: -5 },
-    // MANADA de cavalos selvagens atravessa a reta: tranco forte, sem matar (aviso de poeira e galope antes)
-    { kind: 'herd', from: 0.695, to: 0.712, d: [-24, 24], period: 16, warn: 2.2, active: 3.2, sweep: true, band: 10 },
-    { kind: 'herd', from: 0.80, to: 0.815, d: [28, -28], period: 19, warn: 2.2, active: 3.4, sweep: true, band: 10 },
-  ],
-  // cowboys a cavalo ao lado da pista: acompanham os carros e atiram; tiro que acerta da um tranco e tira velocidade
-  cowboys: [
-    { from: 0.765, to: 0.905, side: 1, count: 3, gap: 8 },
-    { from: 0.765, to: 0.905, side: -1, count: 2, gap: 8 },
-    { from: 0.045, to: 0.105, side: 1, count: 1, gap: 7 },
-  ],
+  tunnel: { from: 0.836, to: 0.861, roof: 14 }, // tunel da mina: o teto some na camera de cima quando ha carro dentro
   dustDevils: [
-    // redemoinhos (tornados): empurram, giram e LEVANTAM o carro, soltando-o sem matar
-    { from: 0.055, to: 0.100, d: -4, ampS: 40, ampD: 12, r: 9.5, force: 22, spin: 2.2, lift: 15 },
-    { from: 0.79, to: 0.83, d: 6, ampS: 34, ampD: 13, r: 9.0, force: 20, spin: -2.1, lift: 14 },
-    { from: 0.865, to: 0.9, d: -3, ampS: 30, ampD: 12, r: 9.0, force: 21, spin: 2.0, lift: 15 },
+    // redemoinhos vagando pelas dunas (sempre visiveis): empurram, giram e LEVANTAM o carro, soltando-o sem matar
+    { from: 0.07, to: 0.13, d: -4, ampS: 50, ampD: 13, r: 9.5, force: 22, spin: 2.2, lift: 15 },
+    { from: 0.18, to: 0.24, d: 5, ampS: 44, ampD: 13, r: 9.0, force: 20, spin: -2.1, lift: 14 },
   ],
-  arch: { at: 0.452 },
-  mineTunnel: { from: 0.553, to: 0.559 },
+  movers: [
+    // MANADA de cavalos selvagens: sempre galopando num laco que corre ao lado da pista e cruza as dunas na diagonal
+    { kind: 'horse', path: [[0.075, -64], [0.12, -32], [0.16, 6], [0.205, 38], [0.24, 66], [0.205, 104], [0.13, 92], [0.07, 30]],
+      count: 30, spacing: 2.6, spread: 7, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5 },
+    { kind: 'horse', path: [[0.075, -64], [0.12, -32], [0.16, 6], [0.205, 38], [0.24, 66], [0.205, 104], [0.13, 92], [0.07, 30]],
+      count: 12, spacing: 2.8, spread: 5, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5, phase: 0.5 },
+    // cowboys a cavalo correndo em volta da vila (so cenario: nao atiram nos carros)
+    { kind: 'rider', path: [[0.93, -46], [0.975, -40], [0.025, -42], [0.07, -52], [0.07, -95], [0.0, -100], [0.93, -92]],
+      count: 6, spacing: 6, spread: 3, speed: 17, effect: 'none' },
+    // TREM a vapor: sai do tunel oeste, cruza a pista na passagem de nivel e entra no tunel leste (tranco forte, sem matar)
+    { kind: 'train', world: [[-650, 396], [-420, 384], [-180, 362], [0, 344], [118, 324]], open: true, gap: 560, smoothY: 40,
+      count: 5, spacing: 10, speed: 26, r: 2.6, effect: 'jolt', kick: 24, slow: 0.2 },
+  ],
+  // tiroteio de faroeste (so cenario): bandidos contra o xerife, escondidos atras de barris, atirando um no outro
+  gunfight: [
+    { at: 0.975, side: -1, a: 30, b: 52 },
+    { at: 0.025, side: 1, a: 30, b: 52 },
+    { at: 0.30, side: -1, a: 34, b: 56 },
+  ],
   living: {
     cacti: [
-      { from: 0.040, to: 0.115, count: 70 },
-      { from: 0.66, to: 0.95, count: 110 },
-      { from: 0.0, to: 0.035, count: 10 },
+      { from: 0.05, to: 0.3, count: 150 },
+      { from: 0.865, to: 0.95, count: 60 },
+      { from: 0.29, to: 0.35, count: 30 },
+      { from: 0.62, to: 0.73, count: 30 },
     ],
     tumbleweeds: [
-      { from: 0.045, to: 0.105, count: 8 },
-      { from: 0.77, to: 0.9, count: 8 },
-      { from: 0.96, to: 0.03, count: 4 },
+      { from: 0.06, to: 0.26, count: 12 },
+      { from: 0.96, to: 0.04, count: 5 },
+      { from: 0.40, to: 0.55, count: 6 },
     ],
-    coyotes: [{ from: 0.91, to: 0.95, count: 6 }, { from: 0.6, to: 0.65, count: 4 }],
-    lizards: [{ from: 0.463, to: 0.52, count: 12 }, { from: 0.045, to: 0.1, count: 8 }],
-    vultures: [{ from: 0.19, to: 0.34, count: 7 }, { from: 0.77, to: 0.9, count: 6 }],
-    horses: [{ from: 0.67, to: 0.73, side: 1, count: 6 }, { from: 0.77, to: 0.9, side: -1, count: 5 }],
-    camp: { at: 0.918, lat: 34 },
-    // areia trazida pelo vento nas duas pontas do asfalto da cidade e nas bordas da rua (so visual)
-    sandDrifts: [
-      { at: 0.9555, d: 0, r: 17 }, { at: 0.952, d: 9, r: 10 }, { at: 0.958, d: -10, r: 9 }, { at: 0.949, d: -5, r: 8 },
-      { at: 0.0345, d: 0, r: 17 }, { at: 0.038, d: -9, r: 10 }, { at: 0.032, d: 10, r: 9 }, { at: 0.041, d: 5, r: 8 },
-      { at: 0.965, d: 14, r: 5 }, { at: 0.978, d: -14, r: 5 }, { at: 0.995, d: 14, r: 4.5 }, { at: 0.012, d: -14, r: 5 }, { at: 0.024, d: 14, r: 5 },
-    ],
+    coyotes: [{ from: 0.62, to: 0.72, count: 5 }, { from: 0.87, to: 0.95, count: 4 }],
+    lizards: [{ from: 0.40, to: 0.555, count: 16 }, { from: 0.06, to: 0.26, count: 10 }],
+    vultures: [{ from: 0.40, to: 0.56, count: 8 }, { from: 0.72, to: 0.77, count: 5 }],
+    horses: [{ from: 0.97, to: 0.03, side: -1, count: 6 }, { from: 0.92, to: 0.945, side: 1, count: 4 }],
+    camp: { at: 0.522, lat: 15 },
     people: [
-      { from: 0.958, to: 0.032, count: 26, outfit: 'townsfolk', d0: 1.0, d1: 6 },
-      { from: 0.97, to: 0.02, count: 8, outfit: 'cowboy', d0: 1.0, d1: 6 },
-      { from: 0.555, to: 0.6, count: 7, outfit: 'scientist', d0: 2, d1: 7 },
-      { from: 0.908, to: 0.928, count: 9, outfit: 'camper', d0: 3, d1: 12 },
+      { from: 0.958, to: 0.032, count: 34, outfit: 'townsfolk', d0: 1.0, d1: 6 },
+      { from: 0.965, to: 0.03, count: 12, outfit: 'cowboy', d0: 1.0, d1: 6 },
+      { from: 0.41, to: 0.55, count: 16, outfit: 'miner', d0: 0.5, d1: 3 },
+      { from: 0.92, to: 0.945, count: 12, outfit: 'tourist', d0: 1.5, d1: 7 },
+      { from: 0.826, to: 0.834, count: 6, outfit: 'miner', d0: 0.5, d1: 2 },
+      { from: 0.33, to: 0.348, count: 8, outfit: 'tourist', d0: 1, d1: 5 }, // mirante na borda, olhando o salto
     ],
   },
   breakables: [
-    { from: 0.957, to: 0.033, count: 40, types: ['trashcan', 'mailbox', 'tires', 'smallcrate', 'woodsign', 'pot'], d0: 0.3, d1: 5, road: 0.06 },
-    { from: 0.04, to: 0.115, count: 30, types: ['smallcactus', 'woodfence', 'woodsign', 'tires'], d0: 0.3, d1: 6, road: 0.12 },
-    { from: 0.555, to: 0.62, count: 22, types: ['smallcrate', 'tires', 'lantern', 'woodfence'], d0: 0.3, d1: 4, road: 0.1 },
-    { from: 0.66, to: 0.95, count: 60, types: ['smallcactus', 'woodfence', 'woodsign', 'smallcrate', 'tires'], d0: 0.3, d1: 7, road: 0.08 },
-    { from: 0.16, to: 0.34, count: 14, types: ['woodsign', 'smallcrate'], d0: 0.3, d1: 3 },
+    // no meio da rua e da trilha: barris, caixotes, fardos, cercas e cactos pequenos (quebram quase sem atrasar)
+    { from: 0.957, to: 0.033, count: 50, types: ['barrel', 'smallcrate', 'haybale', 'woodsign', 'pot', 'woodfence'], d0: 0.2, d1: 5, road: 0.4 },
+    { from: 0.05, to: 0.29, count: 70, types: ['smallcactus', 'woodfence', 'woodsign', 'haybale', 'skull'], d0: 0.2, d1: 8, road: 0.35 },
+    { from: 0.40, to: 0.61, count: 46, types: ['smallcrate', 'barrel', 'lantern', 'woodfence', 'smallcactus'], d0: 0.0, d1: 3, road: 0.4 },
+    { from: 0.62, to: 0.73, count: 22, types: ['woodsign', 'smallcactus', 'barrel', 'skull'], d0: 0.2, d1: 5, road: 0.3 },
+    { from: 0.865, to: 0.955, count: 40, types: ['barrel', 'smallcrate', 'haybale', 'woodfence', 'mailbox'], d0: 0.2, d1: 6, road: 0.35 },
   ],
   terrain: {
-    box: [-980, -880, 1120, 1040],
-    cell: 8,
+    box: [-1000, -900, 1120, 1040],
+    cell: 6,
     reach: 80,
-    noise: 5,
+    noise: 4,
     noWater: true,
-    rolling: { scale: 160, amp: 8 },
+    rolling: { scale: 120, amp: 10 }, // dunas suaves por todo lado
     peaks,
     zones,
   },
   theme: {
     kind: 'desert',
-    sky: ['#38649e', '#e59a62', '#f7cda0'],
-    fog: [0xe6a876, 260, 1350],
-    hemi: [0xffe4c2, 0x6b3a22, 1.05],
-    sun: [0xffdfa8, 2.75, 130, 105, 70],
-    exposure: 1.06,
+    sky: ['#2f6fc0', '#8fc2ea', '#f4dcb0'],
+    fog: [0xf0cfa0, 320, 1450],
+    hemi: [0xfff0d6, 0x8a5a36, 1.1],
+    sun: [0xfff1d0, 3.0, 90, 160, 60],
+    exposure: 1.08,
   },
 };

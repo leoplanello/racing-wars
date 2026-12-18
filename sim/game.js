@@ -413,6 +413,16 @@ export class Game {
     }
   }
 
+  /** Caiu pela lateral da ponte bamba (sem guarda-corpo) onde o chao la embaixo e o fundo do canion? */
+  fellOffBridge(c) {
+    const wb = this.track.def.wobblyBridge, T = this.track.terrain;
+    if (!wb?.fall || !T || !c.near) return false;
+    const tr = this.track, i = c.near.idx, f = i / tr.N;
+    if (f < wb.from || f > wb.to || Math.abs(c.near.d) < tr.HW[i] + tr.verge + 0.5) return false;
+    const deck = tr.ELEV[i];
+    return c.y < deck - 1.5 && T.heightAt(c.x, c.z) < deck - 6;
+  }
+
   stepRacing(dt) {
     this.time += dt;
     this.updateCatchup(dt);
@@ -432,6 +442,7 @@ export class Game {
           if (wCause === 'lava') this.explodeCar(c, 'lava');
           else startFall(c, this.events, wCause);
         } else if (c.state !== 'falling' && c.y <= 0.3 && this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
+        else if (c.state !== 'falling' && this.fellOffBridge(c)) startFall(c, this.events, 'chasm');
         else if (c.state !== 'falling' && c.y <= 0.3 && this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) {
           if (lavaLake) this.explodeCar(c, 'lava');
           else startFall(c, this.events, 'fall');

@@ -1,6 +1,7 @@
 // Visual das coisas que andam o tempo todo (sim/movers.js): manada, cowboys a cavalo, trem com trilhos e passagem de
 // nível, pinguins, bolas de neve rolando, cães de trenó, renas. Uma InstancedMesh por modelo (poucas draw calls).
 import * as THREE from 'three';
+import { buildMovers, groundY } from '/sim/movers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colored, penguinGeo, personGeo, OUTFITS, SKINS } from './critters.js';
 
@@ -147,7 +148,7 @@ export function buildMoversView(track, parent) {
         else if (v.K.gait === 'waddle') rx = Math.sin(ph * 0.8) * 0.18;
         else if (v.K.gait === 'roll') { y += v.K.y * u.size; rz = -(t * g.speed) / (2.2 * u.size); }
         E.set(rx, -u.h, rz, 'YXZ'); Q.setFromEuler(E);
-        const s = v.K.scale * (v.d.kind === 'train' ? 1 : u.size);
+        const s = u.hidden ? 0 : v.K.scale * (v.d.kind === 'train' ? 1 : u.size); // dentro do tunel: some
         im.setMatrixAt(si, M4.compose(P.set(u.x, y, u.z), Q, SC.set(s, s, s)));
       }
       for (const im of v.ims) im.instanceMatrix.needsUpdate = true;
@@ -155,7 +156,7 @@ export function buildMoversView(track, parent) {
       if (v.d.kind === 'train' && fx) {
         const head = g.units[0];
         v.smokeT -= 1 / 60;
-        if (v.smokeT <= 0) { v.smokeT = 0.12; fx.smoke(head.x + head.dx * 3.3, head.z + head.dz * 3.3, 0.6, head.y + 5.2); }
+        if (v.smokeT <= 0 && !head.hidden) { v.smokeT = 0.12; fx.smoke(head.x + head.dx * 3.3, head.z + head.dz * 3.3, 0.6, head.y + 5.2); }
         const near = v.crossings.some((c) => Math.hypot(c.x - head.x, c.z - head.z) < 150);
         const on = near && Math.floor(t * 3) % 2 === 0;
         for (const c of v.crossings) for (const [a, b] of c.lamps) { a.visible = near && on; b.visible = near && !on; }
@@ -167,27 +168,13 @@ export function buildMoversView(track, parent) {
 
 /** Trilhos do trem ao longo do caminho, dormentes e passagens de nivel onde os trilhos cruzam a pista. */
 function buildRails(track, group, d) {
-  // reconstroi o caminho como no sim (mesma interpolacao) a partir das unidades nao e possivel: amostra o laco de novo
-  const ctrl = d.world || d.path.map(([f, dd]) => { const p = track.pointAt((((f % 1) + 1) % 1) * track.length); return [p.x + p.nx * dd, p.z + p.nz * dd]; });
-  const pts = [];
-  const n = ctrl.length;
-  for (let i = 0; i < n; i++) {
-    const p0 = ctrl[(i - 1 + n) % n], p1 = ctrl[i], p2 = ctrl[(i + 1) % n], p3 = ctrl[(i + 2) % n];
-    const seg = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2.5));
-    for (let k = 0; k < seg; k++) {
-      const t = k / seg, t2 = t * t, t3 = t2 * t;
-      const f = (a, b, c, e) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - e) * t2 + (-a + 3 * b - 3 * c + e) * t3);
-      pts.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
-    }
-  }
-  const T = track.terrain, near = {};
-  const yAt = (x, z) => {
-    track.nearest(x, z, -1, near);
-    const on = Math.abs(near.d) <= track.HW[near.idx] + track.verge + 0.5;
-    const ty = T ? T.heightAt(x, z) : 0;
-    return on ? Math.max(track.elevAt(near.s), ty) : ty;
-  };
-  const m = pts.length;
+  // mesmo caminho do sim (aberto de tunel a tunel ou fechado), com a altura ja suavizada do leito
+  const g = buildMovers({ ...track, def: { ...track.def, movers: [d] } })[0];
+  const pts = [], ys = [];
+  for (let i = 0; i < g.n; i++) { pts.push([g.X[i], g.Z[i]]); ys.push(g.Y[i]); }
+  const near = {};
+  const m = d.open ? pts.length - 1 : pts.length;
+  const yAt = (x, z) => groundY(track, x, z, near);
   const ties = new THREE.InstancedMesh(colored(new THREE.BoxGeometry(0.5, 0.18, 3.6), 0x5a3f2a), flatMat, m);
   const rails = new THREE.InstancedMesh(colored(new THREE.BoxGeometry(1, 0.2, 0.16), 0x8c8f94), flatMat, m * 2);
   ties.receiveShadow = true; rails.receiveShadow = true;
@@ -196,7 +183,7 @@ function buildRails(track, group, d) {
   for (let i = 0; i < m; i++) {
     const [x, z] = pts[i], [x2, z2] = pts[(i + 1) % m];
     const h = Math.atan2(z2 - z, x2 - x), len = Math.hypot(x2 - x, z2 - z);
-    const y = yAt(x, z) + 0.1;
+    const y = ys[i] + 0.1;
     E.set(0, -h, 0); Q.setFromEuler(E);
     ties.setMatrixAt(i, M4.compose(P.set(x, y, z), Q, SC.set(1, 1, 1)));
     for (const sg of [1, -1]) {

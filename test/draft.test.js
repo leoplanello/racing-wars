@@ -14,7 +14,7 @@ function run(offsetLat, gap) {
   const g = new Game(players(2), { track });
   g.startRound(0);
   g.state = 'RACING';
-  const s0 = track.length * 0.158; // reta norte do planalto (longa e larga)
+  const s0 = track.length * 0.425; // reta do leito do canion (longa, sem nada andando)
   const [back, front] = g.cars;
   for (const [c, s, d] of [[back, s0, offsetLat], [front, s0 + gap, 0]]) {
     const p = track.pointAt(s);

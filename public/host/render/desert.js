@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
+import { personGeo, OUTFITS, SKINS } from './critters.js';
 
 const NL = String.fromCharCode(10);
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
@@ -45,6 +46,7 @@ function colored(geo, hex) {
 }
 
 const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const smoothMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), M4 = new THREE.Matrix4();
 const cyl = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
@@ -70,9 +72,9 @@ export const desertGravelTexture = memo(() => {
 export const desertDirtTexture = memo(() => {
   const S = 512;
   return toTex(seamless(S, 317, (g, rng) => {
-    g.fillStyle = '#924b2a'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#b98852'; g.fillRect(0, 0, S, S);
     for (const u of [0.22, 0.4, 0.6, 0.78]) {
-      g.strokeStyle = 'rgba(78,36,18,.32)'; g.lineWidth = 22;
+      g.strokeStyle = 'rgba(110,72,36,.28)'; g.lineWidth = 22;
       g.beginPath();
       for (let y = 0; y <= S; y += 8) {
         const x = u * S + Math.sin((y / S) * Math.PI * 2 + u * 6) * 2.5;
@@ -81,7 +83,7 @@ export const desertDirtTexture = memo(() => {
       g.stroke();
     }
     for (let i = 0; i < 2400; i++) {
-      g.fillStyle = rng() < 0.5 ? 'rgba(198,120,72,.22)' : 'rgba(66,30,14,.22)';
+      g.fillStyle = rng() < 0.5 ? 'rgba(226,186,128,.24)' : 'rgba(96,62,30,.22)';
       g.fillRect(rng() * S, rng() * S, 2 + rng() * 4, 2 + rng() * 3);
     }
   }));
@@ -90,9 +92,9 @@ export const desertDirtTexture = memo(() => {
 export const desertSandTexture = memo(() => {
   const S = 512;
   return toTex(seamless(S, 331, (g, rng) => {
-    g.fillStyle = '#c86f3e'; g.fillRect(0, 0, S, S);
+    g.fillStyle = '#d9a866'; g.fillRect(0, 0, S, S);
     for (let y = 0; y < S; y += 16) {
-      g.strokeStyle = 'rgba(232,148,96,.24)'; g.lineWidth = 5;
+      g.strokeStyle = 'rgba(246,214,156,.3)'; g.lineWidth = 5;
       g.beginPath();
       for (let x = 0; x <= S; x += 16) {
         const yy = y + Math.sin((x / S) * Math.PI * 4 + y * 0.05) * 4;
@@ -101,7 +103,7 @@ export const desertSandTexture = memo(() => {
       g.stroke();
     }
     for (let i = 0; i < 2200; i++) {
-      g.fillStyle = rng() < 0.5 ? 'rgba(244,174,120,.25)' : 'rgba(138,64,30,.2)';
+      g.fillStyle = rng() < 0.5 ? 'rgba(252,226,170,.3)' : 'rgba(150,98,48,.22)';
       g.fillRect(rng() * S, rng() * S, 1.5 + rng() * 2, 1.5 + rng() * 2);
     }
   }));
@@ -146,13 +148,13 @@ export function desertRoadMaterials() {
 
 // ---------------------------------------------------------------- terreno estratificado + rochas/arbustos secos
 const PAL = {
-  floor: new THREE.Color(0xb65e33),
-  gravel: new THREE.Color(0xc57441),
-  ochre: new THREE.Color(0xd68c4d),
+  floor: new THREE.Color(0xdcae6c), // areia dourada das dunas
+  gravel: new THREE.Color(0xcf9c5c),
+  ochre: new THREE.Color(0xe9c486),
   terracotta: new THREE.Color(0x9b4122),
   redRock: new THREE.Color(0x843118),
   darkBand: new THREE.Color(0x5c2010),
-  roadDust: new THREE.Color(0x9e5430),
+  roadDust: new THREE.Color(0xc79a5f),
   chasmFloor: new THREE.Color(0x160905),
 };
 
@@ -181,13 +183,13 @@ export function desertTerrain(view, track, { low = false, fast = false } = {}) {
       } else {
         const rel = Math.max(0, h) / pk;
         c.copy(PAL.floor).lerp(PAL.gravel, sm(0.3, 0.75, p1)).lerp(PAL.ochre, sm(0.55, 0.9, p2) * 0.55);
-        c.lerp(PAL.terracotta, sm(0.08, 0.36, rel));
-        c.lerp(PAL.redRock, sm(0.32, 0.65, rel) * 0.85);
+        c.lerp(PAL.terracotta, sm(0.3, 0.5, rel)); // dunas ficam em areia; a rocha vermelha so na mesa e nas paredes
+        c.lerp(PAL.redRock, sm(0.45, 0.75, rel) * 0.85);
         const steep = sm(0.08, 0.25, slope) * sm(0.2, 4.0, Math.abs(h));
         c.lerp(PAL.redRock, steep * 0.75);
         // estratos horizontais de arenito vermelho/ocre nas paredes e ravina
         const band = 0.5 + 0.5 * Math.sin(h * 1.45 + p2 * 4.5);
-        if (steep > 0.15 || h > 6 || h < -2) c.lerp(band > 0.52 ? PAL.ochre : PAL.darkBand, (0.28 + steep * 0.38));
+        if (steep > 0.15 || h > 16 || h < -2) c.lerp(band > 0.52 ? PAL.ochre : PAL.darkBand, (0.28 + steep * 0.38));
         if (RD[k] < 14 && h > -0.5) c.lerp(PAL.roadDust, (1 - sm(1, 12, RD[k])) * 0.6);
         rockA.setX(k, Math.max(0.35, Math.max(sm(0.1, 0.4, rel), steep)));
       }
@@ -612,25 +614,62 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
   if (track.def.tunnel) {
     const { from, to, roof = 14 } = track.def.tunnel;
     const a = Math.floor(from * N), b = Math.ceil(to * N);
-    const parts = [], lamps = [];
+    const lamps = [];
     const step = Math.max(2, Math.round(6 / ds));
-    for (let i = a; i <= b; i += step) {
-      const k = ((i % N) + N) % N;
-      const w = edgeAt(k) + 3.5;
-      for (let q = -3; q <= 3; q++) {
-        const lat = (q / 3) * w;
-        const h = roof + 2 + (1 - Math.abs(q) / 3) * 5 + ((k * 31 + q * 17) % 7) * 0.5;
+    // capa da montanha sobre o corte: segue o relevo original (`baseAt`, sem a estrada) e nunca fica abaixo do teto,
+    // entao por fora a montanha parece inteira e a pista entra nela
+    const T = track.terrain, LAT = 18, cols = 2 * LAT + 1;
+    const tc = track.terrainMesh && track.terrainMesh.geometry.getAttribute('color'), capRef = PAL.terracotta.clone();
+    const rows = [];
+    for (let i = a; i <= b; i += step) rows.push(((i % N) + N) % N);
+    const pos = new Float32Array(rows.length * cols * 3), colA = new Float32Array(rows.length * cols * 3), uv = new Float32Array(rows.length * cols * 2);
+    const cc = new THREE.Color();
+    rows.forEach((k, r) => {
+      const W = edgeAt(k) + 26; // cobre o corte inteiro; nas bordas a capa encosta no relevo intacto
+      for (let q = 0; q < cols; q++) {
+        const lat = ((q - LAT) / LAT) * W;
         const x = X[k] + NX[k] * lat, z = Z[k] + NZ[k] * lat;
-        E.set((k % 5) * 0.4, k * 0.37 + q, (q * 3) % 2); Q.setFromEuler(E);
-        parts.push(M4.compose(P.set(x, ELEV[k] + h - 4, z), Q, SC.set(7.5, 6 + (1 - Math.abs(q) / 3) * 4, 7.5)).clone());
+        const lid = ELEV[k] + roof - 4 + (1 - (lat / W) ** 2) * 3;
+        const base = T ? T.baseAt(x, z) : lid;
+        const y = Math.max(lid, base) - (Math.abs(lat) > W - 7 ? 2.5 : 0); // superficie original do morro (a borda afunda sob o relevo); nas bocas vira a face de pedra
+        const o = (r * cols + q) * 3;
+        pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+        uv[(r * cols + q) * 2] = x / 11; uv[(r * cols + q) * 2 + 1] = z / 11;
+        // copia a cor do vertice do relevo intacto mais proximo (do outro lado do corte, ja colorido por desertTerrain)
+        if (tc && T) {
+          const jx = Math.round((x - T.box[0]) / T.cell), jz = Math.round((z - T.box[1]) / T.cell);
+          const kk = Math.max(0, Math.min(T.nz - 1, jz)) * T.nx + Math.max(0, Math.min(T.nx - 1, jx));
+          cc.setRGB(tc.getX(kk), tc.getY(kk), tc.getZ(kk));
+          if (T.RD[kk] < 14) cc.copy(capRef); // vertice do corte (estrada): usa a cor media da borda
+          else capRef.lerp(cc, 0.2);
+        } else cc.copy(PAL.terracotta);
+        colA[o] = cc.r; colA[o + 1] = cc.g; colA[o + 2] = cc.b;
       }
-      if ((i - a) % (step * 2) === 0) for (const sg of [-1, 1]) lamps.push([X[k] + NX[k] * (edgeAt(k) - 0.4) * sg, ELEV[k] + 4.2, Z[k] + NZ[k] * (edgeAt(k) - 0.4) * sg]);
+    });
+    const idx = [];
+    for (let r = 0; r < rows.length - 1; r++) for (let q = 0; q < cols - 1; q++) {
+      const v = r * cols + q;
+      idx.push(v, v + cols, v + 1, v + 1, v + cols, v + cols + 1);
     }
-    const roofMat = new THREE.MeshStandardMaterial({ map: desertRockTexture(), color: 0xb5643a, roughness: 1, flatShading: true, transparent: true, opacity: 1 });
-    const roofIm = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.75, 0), roofMat, parts.length);
-    parts.forEach((m, i) => roofIm.setMatrixAt(i, m));
-    roofIm.castShadow = true; roofIm.receiveShadow = true; roofIm.frustumCulled = false;
+    const capGeo = new THREE.BufferGeometry();
+    capGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    capGeo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
+    capGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    capGeo.setIndex(idx);
+    capGeo.computeVertexNormals();
+    // mesmo material do relevo (cor por vertice + shader de rocha), so que transparente para sumir com carro dentro
+    const tm = track.terrainMat;
+    const roofMat = tm ? tm.clone() : new THREE.MeshStandardMaterial({ map: desertRockTexture(), vertexColors: true, roughness: 1 });
+    if (tm) { roofMat.onBeforeCompile = tm.onBeforeCompile; roofMat.customProgramCacheKey = () => 'desertCap'; }
+    Object.assign(roofMat, { transparent: true, opacity: 1, side: THREE.DoubleSide });
+    capGeo.setAttribute('aRock', new THREE.BufferAttribute(new Float32Array(rows.length * cols).fill(0.6), 1));
+    const roofIm = new THREE.Mesh(capGeo, roofMat);
+    roofIm.castShadow = true; roofIm.receiveShadow = true;
     group.add(roofIm);
+    for (let i = a; i <= b; i += step * 2) {
+      const k = ((i % N) + N) % N;
+      for (const sg of [-1, 1]) lamps.push([X[k] + NX[k] * (edgeAt(k) - 0.4) * sg, ELEV[k] + 4.2, Z[k] + NZ[k] * (edgeAt(k) - 0.4) * sg]);
+    }
     // forro interno (escuro) logo abaixo da abobada: na camera de kart o carro corre por dentro de um tunel de verdade
     const linGeo = [];
     for (let i = a; i < b; i += step) {
@@ -648,9 +687,14 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     for (const k of [((a % N) + N) % N, ((b % N) + N) % N]) {
       const yaw = Math.atan2(TZ[k], TX[k]), w = edgeAt(k) + 1.5;
       const fr = [];
-      for (const sg of [-1, 1]) fr.push(colored(box(2.4, roof - 5, 2.4).translate(0, (roof - 5) / 2, w * sg), 0x8a5a3c));
-      fr.push(colored(box(2.6, 2.4, w * 2 + 2.4).translate(0, roof - 5.4, 0), 0x7a4a2e));
-      fr.push(colored(box(2.7, 0.8, w * 1.2).translate(0, roof - 3.8, 0), 0xe8d3a0)); // placa "TUNEL"
+      // arco de pedras irregulares (nada de viga reta) com escoras de madeira da mina e uma placa pequena
+      for (let q = 0; q <= 10; q++) {
+        const ang = (q / 10) * Math.PI, sz = 2.2 + ((q * 7 + k) % 4) * 0.45;
+        fr.push(colored(new THREE.DodecahedronGeometry(sz, 0).rotateY(q * 1.3).translate(0, 0.6 + Math.sin(ang) * (roof - 6), Math.cos(ang) * (w + 0.6)), [0x8a4a2c, 0x9b5a34, 0x7a3f24][q % 3]));
+      }
+      for (const sg of [-1, 1]) fr.push(colored(box(0.5, roof - 6.5, 0.5).translate(0.8, (roof - 6.5) / 2, (w - 0.8) * sg), 0x5c3a1e));
+      fr.push(colored(box(0.5, 0.5, w * 2 - 1).translate(0.8, roof - 6.6, 0), 0x5c3a1e));
+      fr.push(colored(box(0.3, 0.9, 3.4).translate(1.1, roof - 5.6, 0), 0xe8d3a0)); // placa "MINA"
       const m = new THREE.Mesh(mergeGeometries(fr), flatMat);
       m.position.set(X[k], ELEV[k], Z[k]); m.rotation.y = -yaw; m.castShadow = !low;
       group.add(m);
@@ -718,40 +762,102 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     anims.push((t) => { fire.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 17 + 1) * 0.25, 1 + Math.cos(t * 11) * 0.12); fire.rotation.y = t * 2; });
   }
 
-  // ---- 10. Cowboys a cavalo (sim: hazards.riders): galopam ao lado dos carros; o tiro (evento 'shot') e desenhado em main.js
+  // ---- 11. Estacas de madeira com refletor vermelho/branco marcando as bordas da trilha (ninguem se perde na areia)
   {
-    const total = (track.def.cowboys || []).reduce((n, g) => n + (g.count ?? 2), 0);
-    if (total) {
-      const geo = mergeGeometries([
-        horseGeo(),
-        colored(box(0.5, 0.9, 0.62).translate(-0.05, 2.15, 0), 0xb33a2b),    // tronco do cowboy
-        colored(box(0.5, 0.75, 0.2).translate(0.0, 1.6, 0.42), 0x3c4f7a),    // pernas
-        colored(box(0.5, 0.75, 0.2).translate(0.0, 1.6, -0.42), 0x3c4f7a),
-        colored(new THREE.SphereGeometry(0.24, 8, 6).translate(0, 2.85, 0), 0xd9a476),
-        colored(cyl(0.55, 0.55, 0.06, 12).translate(0, 3.05, 0), 0x6b4226), // chapeu
-        colored(cyl(0.22, 0.26, 0.3, 10).translate(0, 3.2, 0), 0x6b4226),
-        colored(box(0.75, 0.12, 0.12).translate(0.55, 2.45, -0.38), 0x2b2b30), // revolver apontado
-        colored(box(0.14, 0.5, 0.14).rotateZ(-1.2).translate(0.2, 2.4, -0.38), 0xb33a2b),
-      ]);
-      const im = new THREE.InstancedMesh(geo, smoothMat, total);
-      const col = new THREE.Color();
-      for (let i = 0; i < total; i++) im.setColorAt(i, col.setHex([0xd09060, 0xa06a44, 0xf0d0a0, 0xc07a48, 0xf4eee4][i % 5])); // claro: a cor multiplica o cavaleiro tambem
-      im.castShadow = !low; im.frustumCulled = false;
-      group.add(im);
-      anims.push((t) => {
-        const rs = track.hzLive?.riders;
-        if (!rs) return;
-        for (let i = 0; i < total; i++) {
-          const r = rs[i];
-          if (!r) { im.setMatrixAt(i, M4.makeScale(0, 0, 0)); continue; }
-          const gal = Math.min(1, Math.abs(r.sp) / 20);
-          const yaw = Math.atan2(r.tz, r.tx) + (r.sp < -1 ? Math.PI : 0);
-          E.set(0, -yaw, Math.sin(t * 12 + i) * 0.1 * gal);
-          im.setMatrixAt(i, M4.compose(P.set(r.x, r.y + Math.abs(Math.sin(t * 12 + i)) * 0.4 * gal, r.z), Q.setFromEuler(E), SC.setScalar(1.25)));
-        }
-        im.instanceMatrix.needsUpdate = true;
-      });
+    const tun = track.def.tunnel, mats = [];
+    const every = Math.max(4, Math.round(16 / ds));
+    for (let i = 0; i < N; i += every) {
+      const f = i / N;
+      if (BRIDGE[i] || (tun && f > tun.from - 0.004 && f < tun.to + 0.004) || f > 0.955 || f < 0.04) continue;
+      for (const sg of [-1, 1]) {
+        const d = (edgeAt(i) + 0.8) * sg, x = X[i] + NX[i] * d, z = Z[i] + NZ[i] * d, y = gy(x, z);
+        if (Math.abs(y - ELEV[i]) > 2.5) continue;
+        E.set(0, -Math.atan2(TZ[i], TX[i]), 0); Q.setFromEuler(E);
+        mats.push([M4.compose(P.set(x, y, z), Q, SC.setScalar(1)).clone(), sg]);
+      }
     }
+    const post = mergeGeometries([colored(box(0.22, 1.5, 0.22).translate(0, 0.75, 0), 0x6b4a2e), colored(box(0.24, 0.3, 0.24).translate(0, 1.35, 0), 0xf2f2f2)]);
+    const refl = colored(box(0.25, 0.22, 0.25).translate(0, 1.12, 0), 0xe0352b);
+    const im = new THREE.InstancedMesh(mergeGeometries([post, refl]), flatMat, mats.length);
+    mats.forEach(([m], i) => im.setMatrixAt(i, m));
+    im.castShadow = !low;
+    group.add(im);
+  }
+
+  // ---- 10. Tiroteio de faroeste (so cenario): bandidos de preto contra o xerife e seus ajudantes, cada grupo atras de
+  // barris e caixotes do MESMO lado da pista, atirando um no outro (o tiro nunca cruza a pista nem acerta carro).
+  // Clarao no cano, risco do tiro e estampido (track.gunfire: main.js toca o som so com a cena na tela).
+  if (track.def.gunfight?.length) {
+    const BANDIT = [[0x1d1d22, 0x2a2a30, 0x111114, 'brim'], [0x3a2418, 0x1d1d22, 0x111114, 'brim']];
+    const LAW = OUTFITS.cowboy;
+    const shooters = [];
+    const byGeo = new Map();
+    const cover = [];
+    track.gunfire = [];
+    for (const gf of track.def.gunfight) {
+      for (const [lat, team] of [[gf.a, 0], [gf.b, 1]]) {
+        for (let k = 0; k < 3; k++) {
+          const f = gf.at + (k - 1) * 0.0035 + (team ? 0.002 : -0.002);
+          const p = atFrac(((f % 1) + 1) % 1, gf.side * (lat + (k % 2) * 2.5));
+          const y = gy(p.x, p.z);
+          const o = team ? LAW[k % LAW.length] : BANDIT[k % 2];
+          const key = team + ':' + (k % 3);
+          if (!byGeo.has(key)) byGeo.set(key, { geo: personGeo(o[0], o[1], o[2], o[3], SKINS[(k + team) % SKINS.length]), list: [] });
+          const sh = { x: p.x, y, z: p.z, team, gf, k, next: 0.5 + k * 0.7 + team * 0.4, pop: 0 };
+          byGeo.get(key).list.push(sh);
+          shooters.push(sh);
+          // barril/caixote de cobertura entre o atirador e o outro grupo
+          const q = atFrac(((f % 1) + 1) % 1, gf.side * (lat + (team ? -2.2 : 2.2) + (k % 2) * 2.5));
+          cover.push([q.x, gy(q.x, q.z), q.z, k % 2]);
+        }
+      }
+    }
+    for (const sh of shooters) { // mira: o atirador do outro grupo com o mesmo indice
+      sh.foe = shooters.find((o) => o.gf === sh.gf && o.team !== sh.team && o.k === sh.k);
+      sh.yaw = Math.atan2(sh.foe.z - sh.z, sh.foe.x - sh.x);
+    }
+    const ims = [];
+    for (const { geo, list } of byGeo.values()) {
+      const im = new THREE.InstancedMesh(geo, flatMat, list.length);
+      im.castShadow = !low; im.frustumCulled = false;
+      list.forEach((sh, i) => { sh.im = im; sh.i = i; });
+      group.add(im); ims.push(im);
+    }
+    const coverIm = new THREE.InstancedMesh(mergeGeometries([colored(cyl(0.55, 0.55, 1.3, 10).translate(0, 0.65, 0), 0x7a4a24), colored(cyl(0.57, 0.57, 0.1, 10).translate(0, 0.35, 0), 0x3b3f4a), colored(cyl(0.57, 0.57, 0.1, 10).translate(0, 0.95, 0), 0x3b3f4a)]), flatMat, cover.length);
+    cover.forEach(([x, y, z], i) => coverIm.setMatrixAt(i, M4.compose(P.set(x, y, z), Q.identity(), SC.setScalar(1))));
+    coverIm.castShadow = !low;
+    group.add(coverIm);
+    // clarao do cano + risco do tiro (um de cada por atirador, ligados por alguns centesimos)
+    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false });
+    const flashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 6, 4), flashMat, shooters.length);
+    const tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff1b8, toneMapped: false, transparent: true, opacity: 0.85 }), shooters.length);
+    flashes.frustumCulled = tracers.frustumCulled = false;
+    group.add(flashes, tracers);
+    anims.push((t, dt) => {
+      for (const sh of shooters) {
+        if (t > sh.next) { // levanta, atira e abaixa
+          sh.next = t + 0.9 + ((sh.k * 7 + sh.team * 3 + Math.floor(t)) % 5) * 0.45;
+          sh.shot = t;
+          track.gunfire.push({ x: sh.x, y: sh.y + 1.6, z: sh.z });
+          if (track.gunfire.length > 8) track.gunfire.shift();
+        }
+        const since = t - (sh.shot ?? -9);
+        const up = since < 0.5 ? 1 : Math.max(0, 1 - (since - 0.5) * 3); // agachado atras do barril entre os tiros
+        E.set(0, -sh.yaw, 0); Q.setFromEuler(E);
+        sh.im.setMatrixAt(sh.i, M4.compose(P.set(sh.x, sh.y - 0.55 * (1 - up), sh.z), Q, SC.set(1, 0.65 + 0.35 * up, 1)));
+        const on = since < 0.07;
+        const mx = sh.x + Math.cos(sh.yaw) * 0.6, mz = sh.z + Math.sin(sh.yaw) * 0.6, my = sh.y + 1.45;
+        flashes.setMatrixAt(shooters.indexOf(sh), on ? M4.compose(P.set(mx, my, mz), Q.identity(), SC.setScalar(1)) : ZERO);
+        if (on) {
+          const tx = sh.foe.x, tz = sh.foe.z, len = Math.hypot(tx - mx, tz - mz) * 0.9;
+          E.set(0, -sh.yaw, 0); Q.setFromEuler(E);
+          tracers.setMatrixAt(shooters.indexOf(sh), M4.compose(P.set(mx + Math.cos(sh.yaw) * len / 2, my, mz + Math.sin(sh.yaw) * len / 2), Q, SC.set(len, 1, 1)));
+        } else tracers.setMatrixAt(shooters.indexOf(sh), ZERO);
+      }
+      for (const im of ims) im.instanceMatrix.needsUpdate = true;
+      flashes.instanceMatrix.needsUpdate = true;
+      tracers.instanceMatrix.needsUpdate = true;
+    });
   }
 
 }

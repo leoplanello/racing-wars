@@ -55,6 +55,15 @@ export const PROPS = {
   garage: { r: 4.6, top: 8, solid: true, immune: true, circles: [-3.6, 3.6] }, // oficina com porta de enrolar
   oldcar: { r: 1.25, top: 2.2, solid: true, immune: true, circles: [-1.2, 1.2] }, // carro antigo parado
   neonsign: { r: 0.6, top: 10, solid: true, immune: true }, // placa alta de neon
+  // vila do garimpo (Death Mountain): modelos em public/host/render/props.js
+  store: { r: 4.4, top: 9, solid: true, immune: true, circles: [-2.8, 2.8] },
+  sheriff: { r: 4.2, top: 9, solid: true, immune: true, circles: [-2.6, 2.6] },
+  station: { r: 4.0, top: 7, solid: true, immune: true, circles: [-6, -2, 2, 6] },
+  wagon: { r: 1.2, top: 3, solid: true, blast: true, circles: [-1.2, 1.2] },
+  trough: { r: 0.6, top: 1, knock: true, soft: 0.04, circles: [-0.8, 0.8] },
+  hitchrail: { r: 0.4, top: 1.3, knock: true, soft: 0.02, circles: [-1.4, 0, 1.4] },
+  tent: { r: 2.2, top: 3, knock: true, soft: 0.05 },
+  haybale: { r: 0.8, top: 1, knock: true, soft: 0.03 },
   // destrutiveis espalhados perto da pista em todos os mapas (def.breakables): quebram e voam, quase sem atrasar
   woodfence: { r: 0.5, top: 1.4, knock: true, soft: 0.03, circles: [-1.4, 0, 1.4] }, // trecho de cerca de madeira
   mailbox: { r: 0.4, top: 1.5, knock: true, soft: 0.02 },

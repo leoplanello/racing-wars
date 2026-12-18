@@ -51,6 +51,12 @@ const peaks = [
   // MESA onde o canion e cortado (a borda da pista fica um pouco acima do topo)
   { x: -60, z: -420, r1: 520, h: 24, power: 0.35, plateau: 420 },
   { x: 500, z: -230, r1: 220, h: 24, power: 0.4, plateau: 110 },
+  // buttes de arenito colados no canion: as paredes do leito sobem ate eles (40-50 u)
+  { x: 120, z: -195, r1: 95, h: 50, power: 0.8, plateau: 40 },
+  { x: 100, z: -420, r1: 95, h: 52, power: 0.8, plateau: 40 },
+  { x: -300, z: -405, r1: 80, h: 46, power: 0.8, plateau: 30 },
+  { x: -300, z: -195, r1: 80, h: 44, power: 0.8, plateau: 30 },
+  { x: 290, z: -400, r1: 70, h: 48, power: 0.8, plateau: 25 },
   // montanha da mina (tunel)
   { x: -135, z: 150, r1: 170, h: 52, power: 1.0, plateau: 70 },
   // morro com o tunel leste da ferrovia
@@ -71,26 +77,28 @@ const zones = [
   // 0.357..0.612: canion (corte com paredes dos dois lados)
   { from: 0.615, to: 0.766, mode: 'ridge', slope: 0.55 }, // borda norte e ponte
   // 0.768..0.862: descida cortada e tunel
-  { from: 0.865, to: 0.95, mode: 'hill', slope: 0.4 },
+  { from: 0.876, to: 0.95, mode: 'hill', slope: 0.4 },
 ];
 
 // vila do garimpo (largada), estacao de trem e garimpo: fora da faixa da pista; `ground` = assenta no relevo
 // d < 0 = lado esquerdo (norte na vila), d > 0 = direito
-const objs = [
-  { type: 'saloon', at: [0.012, -24], ground: true },
-  { type: 'store', at: [0.026, -24], ground: true },
-  { type: 'sheriff', at: [0.004, 24], ground: true },
-  { type: 'store', at: [0.020, 24], ground: true },
-  { type: 'saloon', at: [0.985, 24], ground: true },
-  { type: 'sheriff', at: [0.972, -24], ground: true },
-  { type: 'watertower', at: [0.962, -26], ground: true },
-  { type: 'windpump', at: [0.036, 26], ground: true },
-  { type: 'wagon', at: [0.995, -19.5], yaw: 0.1, ground: true },
-  { type: 'wagon', at: [0.031, 19.5], yaw: -0.15, ground: true },
-  { type: 'trough', at: [0.008, -18.5], ground: true },
-  { type: 'trough', at: [0.990, 18.5], ground: true },
-  { type: 'hitchrail', at: [0.017, -18.5], ground: true },
-  { type: 'hitchrail', at: [0.979, 18.5], ground: true },
+const objs = [];
+// rua principal continua dos dois lados (fachadas de faroeste lado a lado), com carrocas, bebedouros e palanques na frente
+{
+  const row = ['saloon', 'store', 'sheriff', 'store', 'saloon', 'store'];
+  let n = 0;
+  for (let f = 0.958; f < 1.034; f += 0.0052, n++) {
+    const at = f % 1;
+    if (Math.abs(at) < 0.004 || Math.abs(at - 1) < 0.004) continue; // vao do portico de largada
+    for (const sg of [-1, 1]) {
+      objs.push({ type: row[(n + (sg > 0 ? 3 : 0)) % row.length], at: [at, 24 * sg], ground: true });
+      const ex = ['wagon', 'trough', 'hitchrail', null][(n * 3 + (sg > 0 ? 1 : 0)) % 4];
+      if (ex) objs.push({ type: ex, at: [(at + 0.0024) % 1, 18.6 * sg], yaw: ex === 'wagon' ? 0.1 * sg : 0, ground: true });
+    }
+  }
+  objs.push({ type: 'watertower', at: [0.952, -26], ground: true }, { type: 'windpump', at: [0.04, 27], ground: true });
+}
+objs.push(
   // estacao de trem ao lado da passagem de nivel
   { type: 'station', at: [0.915, 24], ground: true },
   { type: 'watertower', at: [0.925, 24], ground: true },
@@ -103,7 +111,7 @@ const objs = [
   { type: 'dynamite', at: [0.832, 9.6] },
   { type: 'dynamite', at: [0.833, -9.6] },
   { type: 'crate', at: [0.829, -10.5] },
-];
+);
 
 export default {
   id: 'desert',
@@ -119,7 +127,7 @@ export default {
   riverHalf: 20,
   deckHeight: 1.2,
   rampLength: 16,
-  baseSurface: SURF.SAND, // areia em todo o mapa, mesma aderencia
+  baseSurface: SURF.DIRT, // trilha de areia batida (mesma aderencia e velocidade da areia solta: SURF_MU/SURF_SPEED)
   points,
   profile,
   boxGroups: [0.05, 0.17, 0.33, 0.47, 0.6, 0.74, 0.88],
@@ -153,6 +161,7 @@ export default {
     { from: 0.357, to: 0.612, side: 0, slope: 1.35 }, // CANION: paredes de rocha em camadas dos dois lados
     { from: 0.768, to: 0.83, side: 0, slope: 1.2 },   // descida cortada na mesa
     { from: 0.835, to: 0.862, side: 0, slope: 3.5 },  // tunel: rocha dos dois lados (teto em render/desert.js)
+    { from: 0.862, to: 0.874, side: 0, slope: 1.6 },  // encosta da montanha na boca de saida
   ],
   tunnel: { from: 0.836, to: 0.861, roof: 14 }, // tunel da mina: o teto some na camera de cima quando ha carro dentro
   dustDevils: [

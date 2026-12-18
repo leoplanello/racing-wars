@@ -1003,6 +1003,9 @@ function moverSounds(g) {
   const gs = g.hazards?.movers;
   if (!gs || S.paused || S.phase !== 'game') return;
   const t = performance.now() / 1000;
+  // tiroteio de faroeste (render/desert.js): estampido so com os atiradores na tela
+  const gf = g.track.gunfire;
+  if (gf?.length) { for (const s of gf) if (onScreen(s.x, s.y, s.z, 2)) { audio.play('gunshot', 0.55); break; } gf.length = 0; }
   for (const m of gs) {
     if (m.kind === 'train') {
       const h = m.units[0];

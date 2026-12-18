@@ -177,15 +177,17 @@ function buildRails(track, group, d) {
   const yAt = (x, z) => groundY(track, x, z, near);
   const ties = new THREE.InstancedMesh(colored(new THREE.BoxGeometry(0.5, 0.18, 3.6), 0x5a3f2a), flatMat, m);
   const rails = new THREE.InstancedMesh(colored(new THREE.BoxGeometry(1, 0.2, 0.16), 0x8c8f94), flatMat, m * 2);
-  ties.receiveShadow = true; rails.receiveShadow = true;
+  const ballast = new THREE.InstancedMesh(colored(new THREE.BoxGeometry(1, 1, 4.6).translate(0, -0.5, 0), 0x9a8468), flatMat, m); // aterro: o leito suavizado nunca fica no ar
+  ties.receiveShadow = true; rails.receiveShadow = true; ballast.receiveShadow = true;
   const crossings = [];
   let inside = false;
   for (let i = 0; i < m; i++) {
-    const [x, z] = pts[i], [x2, z2] = pts[(i + 1) % m];
+    const [x, z] = pts[i], [x2, z2] = pts[d.open ? i + 1 : (i + 1) % m];
     const h = Math.atan2(z2 - z, x2 - x), len = Math.hypot(x2 - x, z2 - z);
     const y = ys[i] + 0.1;
     E.set(0, -h, 0); Q.setFromEuler(E);
     ties.setMatrixAt(i, M4.compose(P.set(x, y, z), Q, SC.set(1, 1, 1)));
+    ballast.setMatrixAt(i, M4.compose(P.set((x + x2) / 2, y - 0.02, (z + z2) / 2), Q, SC.set(len + 0.05, Math.max(0.3, y - yAt(x, z) + 0.6), 1)));
     for (const sg of [1, -1]) {
       const ox = -Math.sin(h) * 1.15 * sg, oz = Math.cos(h) * 1.15 * sg;
       rails.setMatrixAt(i * 2 + (sg > 0 ? 0 : 1), M4.compose(P.set((x + x2) / 2 + ox, y + 0.18, (z + z2) / 2 + oz), Q, SC.set(len, 1, 1)));
@@ -195,7 +197,19 @@ function buildRails(track, group, d) {
     if (on && !inside) crossings.push({ x, z, s: near.s, nx: near.nx, nz: near.nz, tx: near.tx, tz: near.tz, idx: near.idx });
     inside = on;
   }
-  group.add(ties, rails);
+  group.add(ties, rails, ballast);
+  // caminho aberto: boca de tunel de pedra nas duas pontas (o trem sai de uma montanha e entra em outra)
+  if (d.open) for (const [i, j] of [[0, 1], [pts.length - 1, pts.length - 2]]) {
+    const [x, z] = pts[i], h = Math.atan2(z - pts[j][1], x - pts[j][0]);
+    const parts = [colored(new THREE.BoxGeometry(0.4, 5.2, 4.6).translate(-0.6, 2.6, 0), 0x0d0806)]; // boca escura
+    for (let q = 0; q <= 8; q++) {
+      const ang = (q / 8) * Math.PI;
+      parts.push(colored(new THREE.DodecahedronGeometry(1.6 + (q % 3) * 0.4, 0).translate(0, 0.4 + Math.sin(ang) * 5.4, Math.cos(ang) * 3.4), [0x8a4a2c, 0x9b5a34, 0x6e3820][q % 3]));
+    }
+    const portal = new THREE.Mesh(mergeGeometries(parts), flatMat);
+    portal.position.set(x, ys[i], z); portal.rotation.y = -h; portal.castShadow = true;
+    group.add(portal);
+  }
   // passagem de nivel: cruz de santo andre com duas luzes vermelhas que piscam alternadas, nos dois lados da pista
   for (const c of crossings) {
     c.lamps = [];

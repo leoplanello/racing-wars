@@ -280,6 +280,52 @@ function models() {
     part(box(9.6, 0.25, 2.3).rotateX(0.15), 0x6b3e1f, 0, 3.4, 3.35), // toldo da varanda
     ...[-4.1, -1.5, 1.5, 4.1].map((x) => part(cyl(0.14, 0.16, 3.0), 0x5c3a1e, x, 1.85, 4.1)),
   ]);
+  // vila do garimpo (Death Mountain): armazem, xerife, estacao de trem, carroca, bebedouro, palanque, barraca, fardo
+  const westFront = (w, h, d, wall, trim, sign, extra = []) => merge([
+    part(box(w + 0.8, 0.45, d + 1.6), 0x7c522e, 0, 0.22),
+    part(box(w, h, d), wall, 0, h / 2 + 0.4, -0.6),
+    part(box(w + 0.4, 2.4, 0.5), trim, 0, h + 1.4, d / 2 - 0.35), // fachada falsa
+    part(box(w * 0.82, 0.9, 0.2), sign, 0, h + 1.2, d / 2 - 0.02), // letreiro
+    part(box(1.4, 2.3, 0.14), 0x4a2a14, 0, 1.6, d / 2 - 0.5),
+    part(box(1.5, 1.2, 0.12), 0xffe7a3, -w * 0.3, 2.4, d / 2 - 0.5),
+    part(box(1.5, 1.2, 0.12), 0xffe7a3, w * 0.3, 2.4, d / 2 - 0.5),
+    part(box(w + 0.6, 0.22, 2.2).rotateX(0.14), 0x6b3e1f, 0, 3.3, d / 2 + 0.6), // varanda coberta
+    ...[-w / 2, 0, w / 2].map((x) => part(cyl(0.13, 0.15, 3.0), 0x5c3a1e, x, 1.85, d / 2 + 1.5)),
+    ...extra,
+  ]);
+  m.store = westFront(8.4, 5.4, 6, 0x9fb7a8, 0x6e8c7c, 0xf6e7b8, [
+    part(box(1.0, 0.9, 1.0), 0x8a5a34, -3.2, 0.9, 4.2), part(box(0.9, 0.8, 0.9), 0x9b6b3d, -2.0, 0.85, 4.4), // caixotes na varanda
+    part(cyl(0.45, 0.45, 1.0), 0x6b4a2e, 3.3, 0.95, 4.3),
+  ]);
+  m.sheriff = westFront(7.6, 5.0, 6, 0xd8c49a, 0xa88654, 0xfafafa, [
+    part(new THREE.CylinderGeometry(0.75, 0.75, 0.16, 5).rotateX(Math.PI / 2), 0xffd23a, 0, 6.6, 3.0), // estrela
+    part(box(1.4, 1.1, 0.14), 0x222222, 2.4, 2.5, 2.52), // grade da cela
+  ]);
+  m.station = merge([
+    part(box(16, 0.6, 8), 0x7c522e, 0, 0.3),          // plataforma
+    part(box(10, 4.6, 5), 0xc9a26b, -1.5, 2.9, -0.8),
+    part(box(11.4, 0.4, 7.4).rotateX(0.08), 0x7a3b22, -1.5, 5.6, 0), // telhado
+    part(box(3.2, 0.8, 0.2), 0xf6e7b8, -1.5, 4.6, 1.75),
+    part(box(1.4, 2.4, 0.14), 0x4a2a14, -1.5, 1.8, 1.75),
+    ...[-6.5, -1.5, 3.5].map((x) => part(cyl(0.14, 0.16, 4.6), 0x5c3a1e, x, 2.6, 3.4)),
+    part(cyl(0.12, 0.12, 0.9), 0x2a2a2a, 5.5, 4.8, 2.5), part(cyl(0.6, 0.6, 0.18).rotateX(Math.PI / 2), 0xfafafa, 5.5, 5.4, 2.6), // relogio
+    part(box(2.4, 0.5, 0.6), 0x6b3e1f, 5.2, 1.0, 2.4), // banco
+  ]);
+  const wheel = (x, z) => part(new THREE.TorusGeometry(0.62, 0.09, 5, 12), 0x3b2414, x, 0.65, z);
+  m.wagon = merge([
+    part(box(3.6, 0.5, 1.8), 0x7a4a24, 0, 1.0),
+    part(box(3.6, 0.7, 0.12), 0x6b3e1f, 0, 1.55, 0.88), part(box(3.6, 0.7, 0.12), 0x6b3e1f, 0, 1.55, -0.88),
+    part(new THREE.CylinderGeometry(1.05, 1.05, 3.4, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), 0xefe6d2, 0, 1.9, 0), // lona
+    wheel(-1.3, 1.0), wheel(1.3, 1.0), wheel(-1.3, -1.0), wheel(1.3, -1.0),
+    part(box(2.2, 0.12, 0.12), 0x5c3a1e, 2.8, 0.9, 0),
+  ]);
+  m.trough = merge([part(box(2.6, 0.7, 0.9), 0x6b4a2e, 0, 0.45), part(box(2.4, 0.08, 0.7), 0x5fa6c9, 0, 0.78)]);
+  m.hitchrail = merge([part(cyl(0.1, 0.12, 1.3), 0x5c3a1e, -1.6, 0.65), part(cyl(0.1, 0.12, 1.3), 0x5c3a1e, 1.6, 0.65), part(box(3.6, 0.14, 0.14), 0x6b3e1f, 0, 1.2)]);
+  m.tent = merge([
+    part(new THREE.ConeGeometry(2.4, 2.8, 4).rotateY(Math.PI / 4).scale(1.3, 1, 1), 0xe8dcc0, 0, 1.4),
+    part(box(0.9, 1.5, 0.1), 0x5a3a22, 0, 0.75, 1.62),
+  ]);
+  m.haybale = merge([part(box(1.5, 0.85, 0.95), 0xd9b45a, 0, 0.43), part(box(1.52, 0.06, 0.97), 0x9a7a34, 0, 0.3), part(box(1.52, 0.06, 0.97), 0x9a7a34, 0, 0.62)]);
   m.watertower = merge([
     ...[[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].map(([x, z]) => part(cyl(0.18, 0.24, 7.4), 0x5d3d22, x, 3.7, z)),
     part(box(3.8, 0.35, 3.8), 0x704a2b, 0, 7.4),
@@ -379,6 +425,7 @@ export class PropsView {
     };
     for (const [type, key] of [['lamp', 'lamp'], ['light', 'light'], ['hydrant', 'hydrant'], ['cone', 'cone'], ['pump', 'pump'], ['pillar', 'pillar'], ['crate', 'crate'], ['fountain', 'fountain'], ['boat', 'boat'], ['lifeguard', 'lifeguard'], ['saloon', 'saloon'], ['watertower', 'watertower'], ['windpump', 'windpump'], ['minecart', 'minecart'], ['dynamite', 'dynamite'], ['skull', 'skull'], ['basalt', 'basalt'], ['volcStation', 'volcStation'], ['jeep', 'jeep'],
       ['gasstation', 'gasstation'], ['motel', 'motel'], ['diner', 'diner'], ['garage', 'garage'], ['neonsign', 'neonsign'],
+      ['store', 'store'], ['sheriff', 'sheriff'], ['station', 'station'], ['wagon', 'wagon'], ['trough', 'trough'], ['hitchrail', 'hitchrail'], ['tent', 'tent'], ['haybale', 'haybale'],
       ['woodfence', 'woodfence'], ['mailbox', 'mailbox'], ['woodsign', 'woodsign'], ['tires', 'tires'], ['smallcrate', 'smallcrate'], ['snowman', 'snowman'], ['smallcactus', 'smallcactus'], ['lantern', 'lantern']]) place(type, key, std);
     // neon da cidade (sem sombreamento, pisca de leve)
     {

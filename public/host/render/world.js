@@ -527,7 +527,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (useTerrain) {
     terrainView = buildTerrainView(track, { low, fast: fast || snow || desert || volcano });
     if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
-    if (desert) terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); // arenito vermelho e ocre
+    if (desert) { terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); track.terrainMat = terrainView.mesh.material; track.terrainMesh = terrainView.mesh; } // arenito; a capa do tunel usa o mesmo material
     if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
     tileGround(group, terrainView.mesh);
     if (terrainView.water) group.add(terrainView.water);
@@ -675,11 +675,15 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         const o = (EDGEf(k0) + 1.6) * sg, o1 = (EDGEf(k1) + 1.6) * sg;
         const x0 = X[k0] + NX[k0] * o, z0 = Z[k0] + NZ[k0] * o, x1 = X[k1] + NX[k1] * o1, z1 = Z[k1] + NZ[k1] * o1;
         const len = Math.hypot(x1 - x0, z1 - z0) + 0.4, yaw = Math.atan2(z1 - z0, x1 - x0);
-        const h = desert || volcano ? 9.5 + rng() * 5.0 : 5 + rng() * 3;
+        if (desert) { // canion: a parede e o proprio relevo; no pe dela so pedras soltas irregulares (nada de bloco quadrado)
+          if (rng() < 0.55) { const s = 1.6 + rng() * 2.6; blocks.push(matrix((x0 + x1) / 2 + NX[k0] * sg * 1.5, ELEV[k0] + s * 0.25, (z0 + z1) / 2 + NZ[k0] * sg * 1.5, rng() * 6.28, s * 1.3, s, s * 1.1)); }
+          continue;
+        }
+        const h = volcano ? 9.5 + rng() * 5.0 : 5 + rng() * 3;
         blocks.push(matrix((x0 + x1) / 2, ELEV[k0] + h / 2 - 0.5, (z0 + z1) / 2, yaw, len, h, 3 + rng() * 1.5));
       }
     }
-    group.add(instanced(new THREE.BoxGeometry(1, 1, 1), (desert || volcano) && M.wallRock ? M.wallRock : new THREE.MeshStandardMaterial({ map: rockT, color: 0xb9bcc6, roughness: 1 }), blocks));
+    group.add(instanced(desert ? new THREE.DodecahedronGeometry(0.62, 0) : new THREE.BoxGeometry(1, 1, 1), (desert || volcano) && M.wallRock ? M.wallRock : new THREE.MeshStandardMaterial({ map: rockT, color: 0xb9bcc6, roughness: 1 }), blocks));
   }
 
   // ------------------------------------------------------------ largada: linha, vagas e portico

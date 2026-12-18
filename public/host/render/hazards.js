@@ -26,13 +26,8 @@ export function buildHazardsView(track, parent) {
       pts.push(pt);
     }
     const [d0, d1] = h.d || [-track.halfWidth, track.halfWidth];
-    // faixa de aviso: tiras transversais que pulsam
-    const warnGeo = ribbon(pts, () => [d0, d1], (x, z) => Math.max(gy(x, z), track.elevAt(s0)), 0.25);
-    const warnMat = new THREE.MeshBasicMaterial({ color: h.kind === 'wave' ? 0x5fd0ff : h.kind === 'herd' ? 0xffb347 : h.kind === 'avalanche' ? 0xe8f6ff : 0xff5a1f, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    const warn = new THREE.Mesh(warnGeo, warnMat);
-    warn.renderOrder = 2;
-    group.add(warn);
-    const v = { h, pts, d0, d1, warn, warnMat, n };
+    // sem faixa pintada no chao: o aviso vem do proprio cenario (mar recuando, canal de lava brilhando, poeira, ronco)
+    const v = { h, pts, d0, d1, n };
     if (h.kind === 'wave') Object.assign(v, waveMeshes(group, n));
     if (h.kind === 'rock') Object.assign(v, rockMeshes(group, h.stones ?? 4));
     if (h.kind === 'lava') Object.assign(v, lavaMeshes(group, h, v, gy, n));
@@ -47,9 +42,6 @@ export function buildHazardsView(track, parent) {
     if (hz) for (let i = 0; i < views.length; i++) {
       const v = views[i], h = hz[i];
       if (!h) continue;
-      const pulse = 0.5 + 0.5 * Math.sin(t * 14);
-      v.warnMat.opacity = h.phase === 'warn' ? 0.18 + 0.3 * pulse : h.phase === 'active' ? 0.12 : 0;
-      v.warn.visible = v.warnMat.opacity > 0;
       if (v.wave) waveUpdate(v, h, (x, z) => Math.max(gy(x, z), -1.2), t);
       if (v.stones) rockUpdate(v, h, t);
       if (v.lava) lavaUpdate(v, h, gy, t);
@@ -367,20 +359,6 @@ function lavaUpdate(v, h, gy, t) {
   v.poolCores.instanceMatrix.needsUpdate = true;
 }
 
-/** Faixa plana sobre o chão entre os deslocamentos laterais dados por `span(k)`. */
-function ribbon(pts, span, gy, lift) {
-  const pos = [], idx = [];
-  pts.forEach((p, k) => {
-    const [a0, b0] = span(k);
-    const a = Math.min(a0, b0), b = Math.max(a0, b0);
-    for (const d of [a, b]) { const x = p.x + p.nx * d, z = p.z + p.nz * d; pos.push(x, gy(x, z) + lift, z); }
-    if (k) idx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  return g;
-}
 
 // parede de água: 5 vértices por amostra (pé de trás, costas, crista, lábio, pé da frente) + espuma na crista
 const PROFILE = [[-9, 0], [-5, 0.55], [-1.6, 1], [0.6, 0.86], [1.2, 0.05]];

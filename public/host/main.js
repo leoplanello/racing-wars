@@ -503,7 +503,7 @@ async function startGame(opts = {}) {
   fx.clearScorch();
   // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
   sc.frame(game.camera);
-  sc.renderer.compile(sc.scene, sc.camera);
+  warmShaders();
   ui.clear();
   ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';
@@ -787,8 +787,30 @@ function showRaceResults(g) {
   syncPhones();
 }
 
+/** Compila todos os shaders da cena (inclusive objetos escondidos, fora do quadro e de sombra) antes da largada:
+ *  sem isso cada objeto novo na tela (efeito, destroco, perigo) compila na hora e trava o quadro por ~100 ms. */
+function warmShaders() {
+  const hidden = [], culled = [];
+  fx.warm?.(); debris.warm?.();
+  sc.scene.traverse((o) => {
+    if (!o.visible) { hidden.push(o); o.visible = true; }
+    if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+  });
+  const auto = sc.sun.shadow.autoUpdate;
+  sc.sun.shadow.autoUpdate = true; sc.sun.shadow.needsUpdate = true;
+  try {
+    sc.renderer.render(sc.scene, sc.camera); // na propria tela (mesmo espaco de cor e tonemapping): o quadro seguinte sobrescreve
+  } finally {
+    sc.sun.shadow.autoUpdate = auto;
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    fx.unwarm?.(); debris.unwarm?.();
+  }
+}
+
 // ---------------------------------------------------------------- laco principal
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 0;
+const fpsWin = []; // intervalos da janela de meio segundo: o FPS usado no ajuste e a mediana (um engasgo isolado nao baixa a qualidade)
 const resolution = resolutionControl();
 const scr = { x: 0, y: 0 };
 
@@ -806,13 +828,16 @@ function tick(dt, now, runAi = true) {
   if (!capture && !document.hidden && elapsed > 0 && elapsed < 1) {
     fpsAcc += elapsed;
     fpsN++;
+    fpsWin.push(elapsed);
     if (fpsAcc >= 0.5) {
       fps = Math.round(fpsN / fpsAcc);
-      fpsAcc = fpsN = 0;
-      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? fps : 0));
+      fpsWin.sort((a, b) => a - b);
+      const med = Math.round(1 / fpsWin[fpsWin.length >> 1]);
+      fpsAcc = fpsN = 0; fpsWin.length = 0;
+      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0));
     }
   } else {
-    fpsAcc = fpsN = 0;
+    fpsAcc = fpsN = 0; fpsWin.length = 0;
     resolution(0);
   }
   const g = S.game;

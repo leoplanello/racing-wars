@@ -228,6 +228,13 @@ export class FX {
   }
 
   /** scale = altura do buffer em px / (2 * tan(fov/2)); o tamanho do ponto diminui com a distancia. */
+  /** Cria um de cada efeito (para compilar os shaders na carga da pista); `unwarm` apaga tudo em seguida. */
+  warm() {
+    this.flash(0, 0); this.explosion(0, 0); this.frost(0, 0); this.splash(0, 0);
+    this.beam(0, 1, 0, 5, 1, 5); this.beam(0, 1, 0, 5, 1, 5, 0.1, true); this.warp(0, 0); this.clang(0, 0);
+    this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0);
+  }
+  unwarm() { this.update(60, 1); this.clearScorch?.(); }
   update(dt, scale) {
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const fl = this.flashes[i];

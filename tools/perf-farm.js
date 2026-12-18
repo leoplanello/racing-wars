@@ -37,13 +37,23 @@ try {
     game.timer = 1;
     const frame = () => new Promise(requestAnimationFrame);
     while (game.state === 'COUNTDOWN') await frame();
-    const times = [], sizes = new Set(), tail = [];
+    const times = [], sizes = new Set(), tail = [], slow = [];
+    const info = window.__sc.renderer.info;
+    const seen = new Set((info.programs || []).map((q) => q.name + '|' + q.cacheKey)), newProgs = [];
+    let progs = info.programs?.length || 0, dprPrev = window.__sc.dpr, shPrev = window.__sc.shadowStep;
     const start = performance.now();
+    const added = [];
+    const O3 = window.__sc.THREE.Object3D.prototype, add0 = O3.add;
+    O3.add = function (...objs) { for (const o of objs) if (o && o.material && added.length < 80) added.push(Math.round(performance.now() - start) + ' ' + o.type + ' ' + (o.material.type || '') + ' ' + (o.name || '') + '<' + (this.name || this.type) + ' ' + (new Error().stack.split('\n')[2] || '').trim().slice(0, 90)); return add0.apply(this, objs); };
     let last = start;
     while (last - start < dur) {
       await frame();
       const now = performance.now();
       times.push(now - last);
+      const pn = info.programs?.length || 0, dp = window.__sc.dpr, sh = window.__sc.shadowStep;
+      if (now - last > 33.34 || pn !== progs || dp !== dprPrev || sh !== shPrev) slow.push([Math.round(now - start), Math.round(now - last), pn - progs, dp !== dprPrev ? 'dpr' + dp : '', sh !== shPrev ? 'sh' + sh : ''].filter((v) => v !== '').join(' '));
+      if (pn !== progs) for (const q of info.programs) { const k = q.name + '|' + q.cacheKey; if (!seen.has(k)) { seen.add(k); { const f = (q.cacheKey || '').split(','); let best = null, bd = 1e9; for (const k2 of seen) { const g = k2.split('|')[1]?.split(',') || []; if (g[0] !== f[0] || k2 === k) continue; let d = 0; const df = []; for (let j = 0; j < Math.max(f.length, g.length); j++) if (f[j] !== g[j]) { d++; df.push(j + ':' + g[j] + '>' + f[j]); } if (d < bd) { bd = d; best = df.slice(0, 6).join(' '); } } newProgs.push(Math.round(now - start) + ' ' + f[0] + ' ' + best); } } }
+      progs = pn; dprPrev = dp; shPrev = sh;
       if (now - start > dur - 3000) tail.push(now - last);
       sizes.add(canvas.width + 'x' + canvas.height);
       last = now;
@@ -72,6 +82,7 @@ try {
       resolutions: [...sizes],
       endProgress: Math.round(Math.max(...game.cars.map(c => c.progress)) / game.track.length * 100),
       shadowStep: window.__sc.shadowStep,
+      slow: slow.slice(0, 40), newProgs, added,
       top: process_top(),
       calls: window.__sc.renderer.info.render.calls, tris: window.__sc.renderer.info.render.triangles,
       gpu: (() => { const gl = window.__sc.renderer.getContext(); const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })(),

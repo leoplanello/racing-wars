@@ -341,7 +341,7 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
     });
   }
 
-  // ---- 2b. Aviao agricola: a cada ~18 s passa voando baixo por cima do pelotao (vem de tras, ultrapassa e some a frente),
+  // ---- 2b. Aviao agricola: quando o pelotao chega numa lavoura passa voando baixo por cima dele (vem de tras, ultrapassa e some a frente),
   // soltando um rastro de pulverizacao. Fica sempre perto da camera, que segue os carros.
   {
     const plane = new THREE.Group();
@@ -362,18 +362,20 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
       new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
     plane.add(spray);
     if (typeof window !== 'undefined') window.__plane = plane; // gancho de teste (tools/hazcheck.js plane)
-    const L = track.length, PERIOD = 13, FLY = 8, SPEED = 72;
-    let base = null, lastCycle = -1;
+    // so voa quando o lider entra numa lavoura (girassol, trigo, flores), no maximo uma vez por volta
+    const L = track.length, FLY = 8, SPEED = 72;
+    const crops = [...(liv.sunflowers || []), ...(liv.wheat || []), ...(liv.flowerFarm || [])].map((z) => [z.from * L, z.to * L]);
+    let base = null, t0 = 0, lastProg = -Infinity;
     anims.push((t, dt, cars) => {
-      const cyc = Math.floor(t / PERIOD), tc = t % PERIOD;
-      if (cyc !== lastCycle || base === null) { // novo voo: parte ~140 u atras do lider e passa por cima do pelotao
-        if (cyc !== lastCycle) base = null;
-        lastCycle = cyc;
-        let best = -1;
-        for (const c of cars || []) if (c.alive && c.near && (best < 0 || track.wrapS(c.near.s - best) < L / 2)) best = c.near.s;
-        if (best >= 0) base = best - 110 - tc * SPEED;
+      let lead = null;
+      for (const c of cars || []) if (c.alive && c.near && (!lead || (c.progress ?? 0) > (lead.progress ?? 0))) lead = c;
+      if (lead && (lead.progress ?? 0) < lastProg) lastProg = -Infinity; // rodada nova
+      if (base === null && lead && (lead.progress ?? 0) - lastProg > L * 0.8) {
+        const sL = lead.near.s;
+        if (crops.some(([a0, a1]) => sL >= a0 && sL <= a1)) { base = sL - 110; t0 = t; lastProg = lead.progress ?? 0; }
       }
-      if (base === null || tc > FLY) { plane.visible = false; return; }
+      const tc = t - t0;
+      if (base === null || tc > FLY || tc < 0) { plane.visible = false; if (tc > FLY || tc < 0) base = null; return; }
       const s = base + tc * SPEED;
       const sw = ((s % L) + L) % L;
       const p = track.pointAt(sw, {});

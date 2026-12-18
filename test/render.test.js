@@ -4,16 +4,16 @@ import * as THREE from 'three';
 import { tileInstances } from '../public/host/render/tiles.js';
 import { resolutionControl } from '../public/host/render/resolution.js';
 
-test('resolucao ignora queda isolada, reage a quedas seguidas e recupera aos poucos', () => {
+test('resolucao ignora quedas curtas, reage a quedas de 1,5 s e recupera aos poucos', () => {
   const sample = resolutionControl();
-  assert.deepEqual([48, 60, 54, 55, 39, 31].map(sample), [0, 0, 0, -0.125, 0, -0.25]);
+  assert.deepEqual([48, 50, 60, 54, 54, 54, 39, 31, 30].map(sample), [0, 0, 0, 0, 0, -0.125, 0, 0, -0.25]);
   for (let i = 0; i < 9; i++) assert.equal(sample(60), 0);
   assert.equal(sample(60), 0.125);
-  sample(52);
+  sample(52); sample(52);
   assert.equal(sample(54), -0.125);
   for (let i = 0; i < 19; i++) assert.equal(sample(60), 0);
   assert.equal(sample(60), 0.125);
-  assert.deepEqual([50, 0, 50].map(sample), [0, 0, 0]);
+  assert.deepEqual([50, 50, 0, 50].map(sample), [0, 0, 0, 0]);
 });
 
 test('setores preservam cor, posicao e indice de cada objeto, inclusive em coordenadas negativas', () => {

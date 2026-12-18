@@ -4,6 +4,7 @@
 //   (onda que varre a praia, pedregulhos rolando, língua de lava). Sem sweep a área inteira fica ativa (jato de lava).
 // Durante `warn` nunca mata: o render desenha o aviso e toca o som. Carro no ar bem acima do chão passa por cima.
 import { makeRng } from './rng.js';
+import { buildMovers, updateMovers } from './movers.js';
 
 export const HAZARD = {
   grace: 4, // s depois do GO sem nenhum perigo ativo
@@ -90,6 +91,7 @@ export class Hazards {
         x: p.x, z: p.z, y: track.elevAt((s0 + s1) / 2),
       };
     });
+    this.movers = buildMovers(track, seed); // manada, trem, pinguins... sempre andando (sim/movers.js)
     this.resetExtras(seed);
     this.lastT = 0;
   }
@@ -240,6 +242,7 @@ export class Hazards {
     const dtx = Math.max(0, Math.min(0.05, time - (this.lastT ?? 0)));
     this.lastT = time;
     this.updateRiders(time, game, dtx);
+    updateMovers(this.movers, time, game);
     this.updateBridge(time, game, dtx);
     for (const h of this.list) {
       const [phase, k] = this.phaseAt(h, time);

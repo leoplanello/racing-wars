@@ -12,7 +12,7 @@ import { buildCoastSetPieces } from './coast.js';
 import { buildDesertSetPieces } from './desert.js';
 import { buildVolcanoSetPieces } from './volcano.js';
 
-function colored(geo, hex) {
+export function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   const c = new THREE.Color(hex), n = g.getAttribute('position').count, arr = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
@@ -27,7 +27,7 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(
 const CELL = 16;
 const cellKey = (cx, cz) => (cx * 73856093) ^ (cz * 19349663);
 
-function penguinGeo() {
+export function penguinGeo() {
   return mergeGeometries([
     colored(new THREE.SphereGeometry(0.38, 9, 6).scale(0.9, 1.45, 0.88).translate(0, 0.56, 0), 0x1b2230),
     colored(new THREE.SphereGeometry(0.32, 8, 6).scale(0.68, 1.25, 0.74).translate(0.14, 0.52, 0), 0xf6f9fc),
@@ -60,7 +60,7 @@ function chickenGeo(brown = false) {
 }
 
 // ---- pessoas (todas as pistas): corpo low-poly ~2,1 u de altura, eixo +X = frente; roupa por tipo e variante de cor
-const OUTFITS = {
+export const OUTFITS = {
   // [camisa, calca, chapeu/capuz, tipo de chapeu]
   cowboy: [[0xb33a2b, 0x3c4f7a, 0x7a4a24, 'brim'], [0x3f6fb0, 0x2f3a52, 0x5c3a1e, 'brim'], [0xc9a46a, 0x384a6e, 0x3b2a1c, 'brim']],
   eskimo: [[0xf0ece4, 0x3a3230, 0xf0ece4, 'hood'], [0x8a5a36, 0x2b2522, 0x8a5a36, 'hood'], [0x3f78c0, 0x2b2b33, 0x3f78c0, 'hood']],
@@ -71,8 +71,8 @@ const OUTFITS = {
   skier: [[0xff3b6b, 0x1d1f24, 0x2f80ed, 'helmet'], [0x2fd27a, 0x2b2e36, 0xffffff, 'helmet'], [0xffa31a, 0x2f3a52, 0x111111, 'helmet']],
   farmer: [[0xc0392b, 0x3e5f9a, 0xe7c66a, 'brim'], [0xf1f1f1, 0x3e5f9a, 0xe7c66a, 'brim'], [0x6b8e3a, 0x6b4a2e, 0x7a4a24, 'cap']],
 };
-const SKINS = [0xf1c7a0, 0xd9a476, 0xa86f48, 0x7a4b2e];
-function personGeo(shirt, pants, hatC, hat, skin) {
+export const SKINS = [0xf1c7a0, 0xd9a476, 0xa86f48, 0x7a4b2e];
+export function personGeo(shirt, pants, hatC, hat, skin) {
   const parts = [
     colored(new THREE.BoxGeometry(0.22, 0.85, 0.22).translate(0, 0.43, 0.15), pants), // pernas
     colored(new THREE.BoxGeometry(0.22, 0.85, 0.22).translate(0, 0.43, -0.15), pants),

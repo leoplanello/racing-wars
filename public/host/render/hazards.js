@@ -2,6 +2,7 @@
 // Onda: no aviso o mar recua e a parede de água cresce ao largo; no ativo ela varre a praia até a frente da faixa e volta.
 // Lava/pedras usam o mesmo aviso; os efeitos de cada um vêm de `kinds` (preenchido pelos módulos dos mapas).
 import * as THREE from 'three';
+import { buildMoversView } from './movers.js';
 
 const STEP = 2.5; // u entre amostras ao longo da pista
 
@@ -9,7 +10,7 @@ export function buildHazardsView(track, parent) {
   const list = track.def.hazards || [];
   const winds = track.def.dustDevils || [];
   const geysers = track.def.geysers || [];
-  if (!list.length && !winds.length && !geysers.length) return null;
+  if (!list.length && !winds.length && !geysers.length && !(track.def.movers || []).length) return null;
   const T = track.terrain;
   const gy = (x, z) => (T ? Math.max(T.heightAt(x, z), -26) : 0);
   const group = new THREE.Group();
@@ -37,7 +38,10 @@ export function buildHazardsView(track, parent) {
   const windViews = winds.map(() => windMeshes(group));
   const geyserViews = geysers.map(() => geyserMeshes(group));
 
-  function update(game, t) {
+  const moversView = buildMoversView(track, group); // manada, trem, pinguins... sempre andando (render/movers.js)
+
+  function update(game, t, fx) {
+    moversView?.update(game, t, fx);
     const hz = game?.hazards?.list;
     if (hz) for (let i = 0; i < views.length; i++) {
       const v = views[i], h = hz[i];
@@ -58,7 +62,8 @@ export function buildHazardsView(track, parent) {
     const gs = game?.hazards?.geysers;
     if (gs) for (let i = 0; i < geyserViews.length; i++) if (gs[i]) geyserUpdate(geyserViews[i], gs[i], t);
   }
-  return { group, update };
+  const trainCrossings = (id) => moversView?.views[id]?.crossings || [];
+  return { group, update, trainCrossings };
 }
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();

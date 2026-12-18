@@ -679,6 +679,13 @@ function handleEvents(events) {
         cam.shake = Math.max(cam.shake, 0.3 + e.strength * 0.7);
         break;
       }
+      case 'moverHit': // atropelou a manada, o pinguim, a bola de neve, o trem...
+        vib(e.car, [60, 30, 60]);
+        if (!onScreen(e.x, yOf(e.car), e.z)) break;
+        fx.dust(e.x, e.z, e.kind === 'snowball' || e.kind === 'penguin' ? [0.95, 0.97, 1] : [0.8, 0.66, 0.48], yOf(e.car));
+        audio.play(e.kind === 'horse' || e.kind === 'rider' ? 'herd' : e.kind === 'snowball' ? 'avalanche' : 'bump', 0.7);
+        g.camera.shake = Math.max(g.camera.shake, e.kind === 'train' ? 1.2 : 0.5);
+        break;
       case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
       case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
@@ -899,7 +906,7 @@ function tick(dt, now, runAi = true) {
         audio.play('wall', 0.4);
       }
     }
-    world?.hazards?.update(g, now / 1000); // aviso e evento dos perigos (onda, lava, pedras)
+    world?.hazards?.update(g, now / 1000, S.paused ? null : fx); // aviso e evento dos perigos (onda, lava, pedras) e coisas andando
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     ui.updateHud(g);
     let fovV = CAMERA.fov, hFrac = 1;
@@ -974,6 +981,7 @@ function onScreen(x, y, z, r = 4, cams = lastCams) {
 }
 function hazardSounds(g, split) {
   lastCams = split ? split.views.map((v) => v.cam).filter(Boolean) : [sc.camera];
+  moverSounds(g);
   if (!hzSound.size) return;
   if (S.paused || S.phase !== 'game' || !g.hazards) { if (S.phase !== 'game') hzSound.clear(); return; }
   for (const [id, e] of hzSound) {
@@ -986,6 +994,30 @@ function hazardSounds(g, split) {
     const big = e.kind === 'wave' ? 0.8 : e.kind === 'geyser' ? 0.5 : e.kind === 'herd' ? 0.6 : e.kind === 'avalanche' ? 1.0 : 1.6;
     if (e.phase === 'active') g.camera.shake = Math.max(g.camera.shake, big);
     else if (e.kind !== 'wave') g.camera.shake = Math.max(g.camera.shake, 0.5);
+  }
+}
+
+/** Sons das coisas que andam: sino e apito do trem chegando na passagem de nivel, tropel da manada, pinguins. */
+const mvSound = { bell: 0, gallop: 0, whistle: new Set(), penguin: 0 };
+function moverSounds(g) {
+  const gs = g.hazards?.movers;
+  if (!gs || S.paused || S.phase !== 'game') return;
+  const t = performance.now() / 1000;
+  for (const m of gs) {
+    if (m.kind === 'train') {
+      const h = m.units[0];
+      for (const c of world?.hazards?.trainCrossings?.(m.id) || []) {
+        const d = Math.hypot(c.x - h.x, c.z - h.z), key = m.id + ':' + c.s;
+        if (d > 240) mvSound.whistle.delete(key);
+        if (!onScreen(c.x, h.y + 2, c.z, 10)) continue;
+        if (d < 150 && t > mvSound.bell) { mvSound.bell = t + 0.5; audio.play('bell'); }
+        if (d < 220 && !mvSound.whistle.has(key)) { mvSound.whistle.add(key); audio.play('whistle'); }
+      }
+    } else if ((m.kind === 'horse' || m.kind === 'rider') && t > mvSound.gallop) {
+      if (m.units.some((u) => onScreen(u.x, u.y + 1, u.z, 3))) { mvSound.gallop = t + 0.45; audio.play('gallop', m.kind === 'horse' ? 1 : 0.6); }
+    } else if (m.kind === 'penguin' && t > mvSound.penguin) {
+      if (m.units.some((u) => onScreen(u.x, u.y + 1, u.z, 2))) { mvSound.penguin = t + 2.5 + Math.random() * 2; audio.play('penguin'); }
+    }
   }
 }
 

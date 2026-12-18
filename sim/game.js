@@ -595,6 +595,7 @@ export class Game {
       }
     }
     for (const o of this.hazards?.obstacles || []) if (o.active !== false && hit(o.x, o.z, o.r)) return true;
+    for (const g of this.hazards?.movers || []) if (g.effect !== 'none') for (const u of g.units) if (hit(u.x, u.z, g.r * u.size + 2)) return true;
     return false;
   }
 

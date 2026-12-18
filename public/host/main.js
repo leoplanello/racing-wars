@@ -53,7 +53,7 @@ const TRACKS = [
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
-  { id: 'volcano', icon: '🌋', name: 'Vulcão', desc: 'Caldeira ativa (~2 min por volta): planície de cinzas com relâmpagos, erupções com bombas e poças de lava, língua de lava, ponte de basalto sem guarda-corpo sobre lava, colunas hexagonais, tubo de lava, rampa da cratera e estação vulcanológica.', def: volcano },
+  { id: 'volcano', icon: '🌋', name: 'Vulcão', desc: 'Ilha tropical ao meio-dia (~2 min por volta): largada na praia, selva com atalho pela cachoeira, plantação de abacaxi e vila, viaduto sobre o vale de lava, borda da cratera, canais de lava sempre acesos, bombas de lava e tubo de lava. Na última volta a lava derruba metade da ponte.', def: volcano },
   { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras no fim de tarde (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
 ];
 

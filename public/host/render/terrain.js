@@ -138,7 +138,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   mesh.castShadow = !low;
 
   // agua: malha na altura do mar sobre o terreno baixo (pistas secas como Death Mountain pulam a agua)
-  let water = null, waterMat = null;
+  let water = null, waterMat = null, lava = null;
   if (!T.noWater) {
     const WL = -1.1;
     const wpos = new Float32Array(nx * nz * 3), wuv = new Float32Array(nx * nz * 2), wdep = new Float32Array(nx * nz);
@@ -150,12 +150,13 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
         wdep[k] = Math.max(-3, WL - H[k]);
       }
     }
-    const widx = [];
+    const widx = [], lidx = [], LV = T.LAVA;
     for (let jz = 0; jz < nz - 1; jz++) for (let jx = 0; jx < nx - 1; jx++) {
       const a = jz * nx + jx, b = a + 1, d = a + nx, e = d + 1;
       if (H[a] > WL + 1 && H[b] > WL + 1 && H[d] > WL + 1 && H[e] > WL + 1) continue; // terra firme: sem agua
-      if (Math.abs(H[a] - H[e]) <= Math.abs(H[b] - H[d])) widx.push(a, d, e, a, e, b);
-      else widx.push(a, d, b, b, d, e);
+      const out = LV && (LV[a] || LV[b] || LV[d] || LV[e]) ? lidx : widx; // canal de lava: malha propria (mesma mascara do sim)
+      if (Math.abs(H[a] - H[e]) <= Math.abs(H[b] - H[d])) out.push(a, d, e, a, e, b);
+      else out.push(a, d, b, b, d, e);
     }
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.BufferAttribute(wpos, 3));
@@ -167,6 +168,14 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     water = new THREE.Mesh(wg, waterMat);
     water.renderOrder = 2;
     water.receiveShadow = true;
+    if (lidx.length) { // mesma grade, so os triangulos de lava (o material de lava vem do tema)
+      const lg = new THREE.BufferGeometry();
+      for (const n of ['position', 'uv', 'aDepth']) lg.setAttribute(n, wg.getAttribute(n));
+      lg.setIndex(new THREE.BufferAttribute(new Uint32Array(lidx), 1));
+      lg.computeVertexNormals();
+      lava = new THREE.Mesh(lg, waterMat);
+      lava.renderOrder = 2;
+    }
   }
 
   // vegetacao decorativa (sem colisao)
@@ -269,5 +278,5 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     tufts.castShadow = false;
     tileInstances(decor, tufts, 220, null, 0, 200);
   }
-  return { mesh, water, waterMat, decor };
+  return { mesh, water, waterMat, lava, decor };
 }

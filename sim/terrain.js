@@ -255,6 +255,7 @@ export function buildTerrain(track) {
     }
   }
   // rios e lagos: polilinha suavizada (Catmull-Rom) e margens organicas (passa sob pontes, respeita aterros da estrada)
+  const LAVA = new Uint8Array(nx * nz); // canais de lava (`rivers` com lava: true): mesma mascara no sim (morte 'lava') e no render
   for (const rv of def.rivers || []) {
     const pts = smoothPoly(rv.points, 5);
     const half = rv.width / 2, bank = rv.bank ?? 14, depth = rv.depth ?? 2.6;
@@ -269,6 +270,7 @@ export function buildTerrain(track) {
       const x = x0 + jx * cell, z = z0 + jz * cell;
       const d = polyDist(x, z, pts) + (vnoise(x / 26, z / 26) - 0.5) * wobAmp;
       if (d >= half + bank) continue;
+      if (rv.lava && d < half + bank * 0.6) LAVA[k] = 1;
       const t = smooth(half * 0.35, half + bank, d);
       const carve = -depth + (Math.max(H[k], 0.3) + depth) * t;
       // perto de estrada em terra firme (nao ponte), faz transicao suave do aterro ate o lago
@@ -316,6 +318,14 @@ export function buildTerrain(track) {
     },
     noWater: !!def.noWater,
     lavaLake: !!def.lavaLake,
+    LAVA,
+    /** (x,z) e agua de lava (lago de lava inteiro ou canal de lava)? Mar e rios comuns nao. */
+    lavaAt(x, z) {
+      if (!this.waterAt(x, z)) return false;
+      if (this.lavaLake) return true;
+      const jx = Math.round((x - x0) / cell), jz = Math.round((z - z0) / cell);
+      return LAVA[Math.max(0, Math.min(nz - 1, jz)) * nx + Math.max(0, Math.min(nx - 1, jx))] === 1;
+    },
     /** (x,z) esta sobre agua (mar, rio, desfiladeiro)? */
     waterAt(x, z) { return !this.noWater && this.contains(x, z) && this.heightAt(x, z) < WATER_LEVEL; },
     /** Ponto bom para cenario (arvore/pedra): terra firme, pouco inclinada, fora da faixa da pista. */

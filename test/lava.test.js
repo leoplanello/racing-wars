@@ -9,12 +9,12 @@ import volcano from '../sim/tracks/volcano.js';
 test('lava: todo ponto de lava visivel perto da pista mata', () => {
   const tr = buildTrack(volcano);
   const T = tr.terrain;
-  assert.ok(T.lavaLake);
   const players = [{ id: 0, name: 'a', color: 0, isBot: true }];
   let tried = 0;
-  for (let i = 0; i < tr.N; i += 37) for (const d of [-50, -32, -22, 22, 32, 50]) {
+  for (let i = 0; i < tr.N; i += 11) for (const d of [-50, -40, -32, -26, -22, 22, 26, 32, 40, 50]) {
     const x = tr.X[i] + tr.NX[i] * d, z = tr.Z[i] + tr.NZ[i] * d;
-    if (!(T.heightAt(x, z) < -1.15)) continue; // a lamina de lava e desenhada em -1.1
+    if (!T.lavaAt(x, z)) continue; // mesma mascara que o render usa para desenhar a lava
+    if (tr.BRIDGE[i] && Math.abs(d) < tr.HW[i] + tr.verge + 1.5) continue; // em cima do tabuleiro da ponte
     tried++;
     const g = new Game(players, { track: tr, cup: 'war', seed: 1 });
     g.state = 'RACING'; g.debug.noCut = true;

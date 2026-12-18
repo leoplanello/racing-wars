@@ -429,7 +429,6 @@ export class Game {
     this.updateDraft(dt);
     this.stepWheels(dt);
     const wCause = this.track.bridgeDeathCause || 'fall';
-    const lavaLake = !!this.track.terrain?.lavaLake;
     for (const c of this.cars) {
       if (c.wantFire) {
         c.wantFire = false;
@@ -444,7 +443,7 @@ export class Game {
         } else if (c.state !== 'falling' && c.y <= 0.3 && this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
         else if (c.state !== 'falling' && this.fellOffBridge(c)) startFall(c, this.events, 'chasm');
         else if (c.state !== 'falling' && c.y <= 0.3 && this.track.terrain && this.track.terrain.waterAt(c.x, c.z)) {
-          if (lavaLake) this.explodeCar(c, 'lava');
+          if (this.track.terrain.lavaAt(c.x, c.z)) this.explodeCar(c, 'lava');
           else startFall(c, this.events, 'fall');
         }
         if (c.state !== 'falling' && !this.debug.noCut && this.offroadRatio(c) > 1) this.explodeCar(c, 'offroad');

@@ -55,6 +55,7 @@ export class Hazards {
         };
       }) : [];
       return {
+        finalLap: !!h.finalLap, bombs: !!h.bombs,
         id, kind: h.kind, sweep: !!h.sweep, oneSided: h.kind === 'wave' || !!h.sweep || h.safe !== undefined,
         nonLethal: !!HAZARD.nonLethal[h.kind], band: h.band ?? 0,
         period, warn, active, idle,
@@ -207,6 +208,12 @@ export class Hazards {
 
   /** Fase de cada perigo para o tempo `time` (s desde o GO da rodada). */
   phaseAt(h, time) {
+    if (h.finalLap) { // transborda so na ultima volta do lider; na volta anterior o canal ferve (aviso)
+      const laps = this.track.def.laps ?? 3, lap = this.lapNow || 1;
+      if (lap >= laps) return ['active', 1];
+      if (lap === laps - 1) return ['warn', this.lapFrac || 0];
+      return ['idle', 0];
+    }
     if (time < HAZARD.grace) return ['idle', 0];
     const t = (time - HAZARD.grace + h.offset) % h.period;
     if (t < h.idle) return ['idle', t / h.idle];
@@ -239,8 +246,15 @@ export class Hazards {
       this.obstacles.length = 0;
       this.resetExtras(1);
     }
+    if (time < (this.lastT ?? 0) || time === 0) this.lapBest = 0; // rodada nova: recomeca a contagem
     const dtx = Math.max(0, Math.min(0.05, time - (this.lastT ?? 0)));
     this.lastT = time;
+    if (game) { // maior avanco ja visto (o transbordo da ultima volta nao volta atras quando o lider explode)
+      for (const c of game.cars) if (c.progress > (this.lapBest || 0)) this.lapBest = c.progress;
+      const L = this.track.length, best = this.lapBest || 0;
+      this.lapNow = Math.max(1, Math.floor(best / L) + 1);
+      this.lapFrac = (best % L) / L;
+    } else this.lapNow = 1;
     this.updateRiders(time, game, dtx);
     updateMovers(this.movers, time, game);
     this.updateBridge(time, game, dtx);
@@ -255,12 +269,12 @@ export class Hazards {
       if (h.pools.length) {
         const tTot = time - HAZARD.grace + h.offset;
         const poolDur = Math.min(3.2, h.idle * 0.55);
-        if (phase === 'active' && k >= 0.45) { h.poolsActive = true; h.poolFade = 1; }
+        if (phase === 'active' && (h.bombs || k >= 0.45)) { h.poolsActive = true; h.poolFade = 1; }
         else if (phase === 'idle' && tTot >= h.period && (tTot % h.period) < poolDur) {
           h.poolsActive = true; h.poolFade = 1 - (tTot % h.period) / poolDur;
         } else { h.poolsActive = false; h.poolFade = 0; }
       }
-      if (phase !== 'active') {
+      if (phase !== 'active' || h.bombs) { // bombas: so as crateras de impacto queimam (a sombra crescendo foi o aviso)
         h.lo = h.hi = 0;
         if (game && h.poolsActive) for (const c of game.cars) if (this.hitsPool(h, c)) this.strike(h, c, game);
         continue;
@@ -391,7 +405,7 @@ export class Hazards {
   /** Perigos que o bot deve evitar perto de `s` (aviso ou ativo, até `range` à frente). */
   *ahead(s, range) {
     for (const h of this.list) {
-      if (h.phase === 'idle' || h.nonLethal) continue;
+      if (h.phase === 'idle' || h.nonLethal || h.bombs) continue; // bombas: o bot desvia so das sombras/crateras (ai.js)
       const u = this.track.wrapS(h.s0 - s);
       const behind = this.track.wrapS(s - h.s0);
       if (u <= range || behind <= h.len) yield h;

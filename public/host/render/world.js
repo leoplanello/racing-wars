@@ -531,6 +531,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
     tileGround(group, terrainView.mesh);
     if (terrainView.water) group.add(terrainView.water);
+    if (terrainView.lava) group.add(terrainView.lava);
     if (terrainView.decor) decor.add(terrainView.decor);
   }
   // pilares do viaduto (colinas com skin 'viaduct')
@@ -929,6 +930,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     /** Anima a agua e quebra cercas atravessadas por carros. Retorna os trechos quebrados ({x,z,y,kind,dx,dz,speed}). */
     update(t, cars = []) {
       if (terrainView?.waterMat) terrainView.waterMat.userData.uTime.value = t;
+      if (terrainView?.lavaMat?.userData.uTime) terrainView.lavaMat.userData.uTime.value = t;
       riverMat.userData.uTime.value = t;
       details?.update(t, cars);
       for (const f of foams) { // ondas rolando para a areia: a espuma anda em direcao a estrada e pulsa

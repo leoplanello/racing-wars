@@ -416,7 +416,7 @@ export class Items {
     const ok = (x, z) => {
       tr.nearest(x, z, o.near ? o.near.idx : -1, n);
       if (tr.edgeAt && Math.abs(n.d) > tr.edgeAt(n.idx) - 1.5) return false;
-      if ((tr.hasChasm && tr.chasmAt(n)) || (tr.inWater && tr.inWater(n))) return false;
+      if ((tr.hasChasm && tr.chasmAt(n)) || (tr.inWater && tr.inWater(n)) || tr.terrain?.waterAt(x, z)) return false;
       if (tr.scenery && tr.scenery.query(x, z, 4, this._sq || (this._sq = [])).some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 2.2)) return false;
       if (game.cars.some((c) => c !== o && c !== tgt && c.alive && Math.hypot(c.x - x, c.z - z) < 4.5)) return false;
       return game.groundOk(x, z, o.y);

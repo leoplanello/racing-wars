@@ -243,10 +243,11 @@ export function volcanoTerrain(view, track, { low = false, fast = false } = {}) 
   };
   view.mesh.material.needsUpdate = true;
 
-  if (view.water) {
+  if (view.water && T.lavaLake) { // lago de lava: toda a agua vira lava
     view.waterMat = makeLavaMaterial();
     view.water.material = view.waterMat;
   }
+  if (view.lava) { view.lavaMat = makeLavaMaterial(); view.lava.material = view.lavaMat; } // canais de lava (mar continua mar)
 
   const decor = new THREE.Group();
   if (fast) return decor;

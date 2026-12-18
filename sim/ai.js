@@ -247,7 +247,7 @@ export function think(brain, car, game, dt) {
       const tgt = game.hazards.avoidTarget(h, near.d);
       if (tgt !== null) steer += clamp((tgt - near.d) * 0.09, -0.7, 0.7) * d.avoid;
     }
-    for (const h of game.hazards.list) if (h.poolsActive) for (const p of h.pools) if (car.y <= p.y + 2) avoid(p.x, p.z, p.r + 1.2, 1.35);
+    for (const h of game.hazards.list) if (h.poolsActive || (h.bombs && h.phase === 'warn')) for (const p of h.pools) if (car.y <= p.y + 2) avoid(p.x, p.z, p.r + 1.2, 1.35);
     for (const o of game.hazards.obstacles) if (o.active && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
   }
   if (track.scenery) {

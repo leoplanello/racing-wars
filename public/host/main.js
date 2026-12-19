@@ -53,8 +53,8 @@ const TRACKS = [
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
-  { id: 'volcano', icon: '🌋', name: 'Vulcão', desc: 'Ilha tropical ao meio-dia (~2 min por volta): largada na praia, selva com atalho pela cachoeira, plantação de abacaxi e vila, viaduto sobre o vale de lava, borda da cratera, canais de lava sempre acesos, bombas de lava e tubo de lava. Na última volta a lava derruba metade da ponte.', def: volcano },
   { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras no fim de tarde (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
+  { id: 'volcano', icon: '🌋', name: 'Vulcão', desc: 'Ilha tropical ao meio-dia (~2 min por volta): largada na praia, selva com atalho pela cachoeira, plantação de abacaxi e vila, viaduto sobre o vale de lava, borda da cratera, canais de lava sempre acesos, bombas de lava e tubo de lava. Na última volta a lava derruba metade da ponte.', def: volcano, locked: true },
 ];
 
 for (const t of TRACKS) if (t.def) { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
@@ -101,6 +101,32 @@ function selectTrack(id) {
 function stepTrack(d) {
   const vis = visibleTracks(), n = vis.length;
   S.trackIdx = TRACKS.indexOf(vis[(Math.max(0, vis.indexOf(TRACKS[S.trackIdx])) + d + n) % n]);
+}
+/** Move a selecao para a linha de cima (-1) ou de baixo (+1) na grade de mapas. */
+function stepTrackRow(dir) {
+  const vis = visibleTracks(), n = vis.length;
+  if (n <= 1) return;
+  const curI = Math.max(0, vis.indexOf(TRACKS[S.trackIdx]));
+  const cards = [...ui.screen.querySelectorAll('.tcard')];
+  if (cards.length !== n) { stepTrack(dir); return; }
+  const rects = cards.map((el) => el.getBoundingClientRect());
+  const curR = rects[curI];
+  const curCx = curR.left + curR.width / 2, curCy = curR.top + curR.height / 2;
+  // agrupa os cards por linha visual (centros Y proximos)
+  const rows = [];
+  rects.forEach((r, i) => {
+    const cy = r.top + r.height / 2;
+    let row = rows.find((rw) => Math.abs(rw.cy - cy) < Math.max(20, r.height * 0.45));
+    if (!row) { row = { cy, items: [] }; rows.push(row); }
+    row.items.push({ i, cx: r.left + r.width / 2 });
+  });
+  rows.sort((a, b) => a.cy - b.cy);
+  if (rows.length <= 1) { stepTrack(dir); return; }
+  const rIdx = rows.findIndex((rw) => rw.items.some((it) => it.i === curI));
+  const targetRow = rows[(rIdx + dir + rows.length) % rows.length];
+  let best = targetRow.items[0];
+  for (const it of targetRow.items) if (Math.abs(it.cx - curCx) < Math.abs(best.cx - curCx)) best = it;
+  S.trackIdx = TRACKS.indexOf(vis[best.i]);
 }
 
 const ui = new UI();
@@ -334,7 +360,8 @@ function padUrl() {
 }
 
 function refresh() {
-  if (S.phase === 'lobby') {
+  if (S.phase === 'splash') ui.splash();
+  else if (S.phase === 'lobby') {
     const p = padUrl();
     const m = S.devices.get(S.masterId);
     ui.lobby({
@@ -373,10 +400,11 @@ function nav(k, idx, fromPhone = false) {
       else if (k === 'up' || k === 'down') cycleDifficulty(k === 'up' ? 1 : -1);
       else if (k === 'cam') toggleCam();
       else if (k === 'ok') goto('cups');
+      else if (k === 'back') goto('splash');
       break;
     case 'cups':
-      if (k === 'left') { S.cupIdx = (S.cupIdx + CUPS.length - 1) % CUPS.length; refresh(); }
-      else if (k === 'right') { S.cupIdx = (S.cupIdx + 1) % CUPS.length; refresh(); }
+      if (k === 'left' || k === 'up') { S.cupIdx = (S.cupIdx + CUPS.length - 1) % CUPS.length; refresh(); }
+      else if (k === 'right' || k === 'down') { S.cupIdx = (S.cupIdx + 1) % CUPS.length; refresh(); }
       else if (k === 'pick') { S.cupIdx = idx; refresh(); }
       else if (k === 'ok') goto('tracks');
       else if (k === 'back') goto('lobby');
@@ -384,9 +412,21 @@ function nav(k, idx, fromPhone = false) {
     case 'tracks':
       if (k === 'left') { stepTrack(-1); refresh(); }
       else if (k === 'right') { stepTrack(1); refresh(); }
-      else if (k === 'pick') { S.trackIdx = TRACKS.indexOf(visibleTracks()[idx]); refresh(); }
-      else if (k === 'up' || k === 'down') {
-        if (TRACKS[S.trackIdx].race) { S.champLen = CHAMP_LENS[(CHAMP_LENS.indexOf(S.champLen) + (k === 'up' ? 1 : CHAMP_LENS.length - 1)) % CHAMP_LENS.length]; refresh(); }
+      else if (k === 'up') { stepTrackRow(-1); refresh(); }
+      else if (k === 'down') { stepTrackRow(1); refresh(); }
+      else if (k === 'champ') {
+        if (TRACKS[S.trackIdx].race) { S.champLen = CHAMP_LENS[(CHAMP_LENS.indexOf(S.champLen) + 1) % CHAMP_LENS.length]; refresh(); }
+      }
+      else if (k === 'pick') {
+        const picked = visibleTracks()[idx];
+        const nextIdx = TRACKS.indexOf(picked);
+        if (nextIdx === S.trackIdx && !picked.locked) {
+          if (picked.folder) { S.folder = picked.folder; S.trackIdx = TRACKS.findIndex((x) => x.group === picked.folder); refresh(); }
+          else startGame();
+        } else {
+          S.trackIdx = nextIdx;
+          refresh();
+        }
       }
       else if (k === 'ok') {
         const t = TRACKS[S.trackIdx];
@@ -394,6 +434,7 @@ function nav(k, idx, fromPhone = false) {
         else if (!t.locked) startGame();
       }
       else if (k === 'back') {
+        if (S.starting) { S.cancelStart = true; ui.setLoading(false); return; }
         if (S.folder) { S.trackIdx = TRACKS.findIndex((x) => x.folder === S.folder); S.folder = null; refresh(); }
         else goto('cups');
       }
@@ -411,7 +452,11 @@ function nav(k, idx, fromPhone = false) {
   syncPhones();
 }
 ui.nav = nav;
-kbd.onNav = (k, repeat) => { if (S.phase === 'game' && !S.paused && k !== 'back') return; if (!repeat || S.phase !== 'game') nav(k); };
+kbd.onNav = (k, repeat) => {
+  if (S.phase === 'game' && !S.paused && k !== 'back') return;
+  if (k === 'back' && repeat) return;
+  if (!repeat || S.phase !== 'game') nav(k);
+};
 kbd.onKey = (ch) => {
   if (S.phase === 'lobby') {
     if (ch === 'b') { if (participants().length < MAX_PLAYERS) addBot(); refresh(); }
@@ -450,11 +495,15 @@ function nextRace() {
 }
 
 async function startGame(opts = {}) {
+  S.starting = true;
+  S.cancelStart = false;
   if (!sc) {
     ui.setLoading(true, 'Carregando motor 3D…');
     await ensureEngine();
     ui.setLoading(false);
+    if (S.cancelStart) { S.starting = false; return; }
   }
+  S.starting = false;
   if (participants().length < 2) while (participants().length < 4 && freeColor() >= 0) addBot();
   const list = participants();
   const entry = TRACKS[S.trackIdx];

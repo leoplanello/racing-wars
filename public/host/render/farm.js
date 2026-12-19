@@ -682,7 +682,9 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     else if (p.type === 'farmhouse') m = farmhouseModel();
     else if (p.type === 'tractor') m = tractorModel();
     if (!m) continue;
-    m.position.set(p.x, gy(p.x, p.z) - 0.05, p.z);
+    const foot = p.type === 'barn' || p.type === 'farmhouse' ? 7 : p.type === 'silo' ? 3 : 1.5;
+    const baseY = Math.min(gy(p.x, p.z), gy(p.x + foot, p.z + foot), gy(p.x - foot, p.z - foot), gy(p.x + foot, p.z - foot), gy(p.x - foot, p.z + foot)) - 0.15;
+    m.position.set(p.x, baseY, p.z);
     m.rotation.y = -p.yaw;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = !low; o.receiveShadow = true; } });
     group.add(m);

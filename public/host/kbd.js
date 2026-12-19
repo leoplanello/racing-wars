@@ -4,6 +4,7 @@
 const CODE = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 13: 'Enter', 27: 'Escape', 32: ' ', 461: 'Escape', 10009: 'Escape', 4: 'Escape' };
 const BACK = new Set(['GoBack', 'BrowserBack', 'XF86Back', 'Back', 'Backspace', 'Esc']);
 const keyOf = (e) => {
+  if (e.code === 'Escape' || e.keyCode === 27) return 'Escape';
   const k = !e.key || e.key === 'Unidentified' ? CODE[e.keyCode] || '' : e.key;
   return BACK.has(k) ? 'Escape' : k === 'Left' || k === 'Right' || k === 'Up' || k === 'Down' ? 'Arrow' + k : k;
 };
@@ -16,22 +17,30 @@ export class Keyboard {
     this.onNav = null; // (k) => void
     this.onKey = null; // (letra) => void
     addEventListener('keydown', (e) => {
-      if (e.target?.matches?.('input, textarea, select')) return; // digitando no painel de debug
       const k = keyOf(e);
-      if (k === 'Escape' || k.startsWith('Arrow')) e.preventDefault(); // TV: Voltar nao sai do app, setas nao rolam a pagina
+      // ESC funciona a qualquer momento (mesmo com foco em campo de texto ou botao)
+      if (k === 'Escape') {
+        e.preventDefault();
+        if (e.target?.matches?.('input, textarea, select')) e.target.blur?.();
+        if (!e.repeat) this.onNav?.('back');
+        return;
+      }
+      if (e.target?.matches?.('input, textarea, select')) return; // digitando no painel de debug
+      if (k.startsWith('Arrow')) e.preventDefault(); // setas nao rolam a pagina
       if (e.repeat) {
-        if (k === 'ArrowLeft' || k === 'ArrowRight') this.onNav?.(k === 'ArrowLeft' ? 'left' : 'right', true);
+        if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
+          this.onNav?.(k.slice(5).toLowerCase(), true);
+        }
         return;
       }
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') { this.left = true; this.onNav?.('left'); }
       else if (k === 'ArrowRight' || k === 'd' || k === 'D') { this.right = true; this.onNav?.('right'); }
-      else if (k === 'ArrowUp') this.onNav?.('up');
-      else if (k === 'ArrowDown') this.onNav?.('down');
+      else if (k === 'ArrowUp' || k === 'w' || k === 'W') this.onNav?.('up');
+      else if (k === 'ArrowDown' || k === 's' || k === 'S') this.onNav?.('down');
       else if (k === 'Enter') this.onNav?.('ok');
-      else if (k === 'Escape') this.onNav?.('back');
       else if (k === ' ') { this.fireQueued = true; this.onNav?.('ok'); e.preventDefault(); }
       else if (k.length === 1) this.onKey?.(k.toLowerCase());
-    });
+    }, { capture: true });
     addEventListener('keyup', (e) => {
       const k = keyOf(e);
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') this.left = false;

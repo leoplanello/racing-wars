@@ -1186,19 +1186,18 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     let bi = 0, wi = 0, wn = 0;
     houses.forEach((h) => {
       const { x, z, yaw } = h;
-      const m = matrix(x, 0, z, yaw, 1, 1, 1);
+      const hy = track.terrain ? Math.min(track.terrain.heightAt(x, z), track.terrain.heightAt(x + 4, z + 4), track.terrain.heightAt(x - 4, z - 4)) - 0.2 : 0;
+      const m = matrix(x, hy, z, yaw, 1, 1, 1);
       if (h.brick) brick.setMatrixAt(bi++, m); else white.setMatrixAt(wi++, m);
       roofs.setMatrixAt(wn, m);
       for (const off of [-2.6, 2.6]) {
         const c = Math.cos(yaw), s = Math.sin(yaw);
         const lx = 5.52, lz = off; // parede "da frente" em local +x
-        const wm = matrix(x + c * lx - s * lz, 3.7, z + s * lx + c * lz, yaw, 1, 1, 1);
         // plano olha para +z local: gira para +x local
         eu.set(0, -yaw + Math.PI / 2, 0, 'YXZ');
         qt.setFromEuler(eu);
-        m4.compose(ps.set(x + c * lx - s * lz, 3.7, z + s * lx + c * lz), qt, sc.set(1, 1, 1));
+        m4.compose(ps.set(x + c * lx - s * lz, hy + 3.7, z + s * lx + c * lz), qt, sc.set(1, 1, 1));
         wins.setMatrixAt(wn * 2 + (off > 0 ? 1 : 0), m4);
-        void wm;
       }
       wn++;
     });

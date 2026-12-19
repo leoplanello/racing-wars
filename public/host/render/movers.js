@@ -19,7 +19,7 @@ function horseGeo(coat = 0x7c4322, mane = 0x2a1a10) {
     ...[[-0.7, 0.24], [-0.7, -0.24], [0.7, 0.24], [0.7, -0.24]].map(([x, z]) => colored(new THREE.BoxGeometry(0.16, 0.9, 0.16).translate(x, 0.45, z), coat)),
   ]);
 }
-const COATS = [[0x7c4322, 0x2a1a10], [0x3b2316, 0x111111], [0xc49556, 0xf2e6cc], [0x5c3018, 0x1a0f08], [0x9b572d, 0x3a2414], [0xe8e2d8, 0xbdb4a6], [0x2a2a2a, 0x111111], [0xa8763e, 0x5a3a1c]];
+const COATS = [[0xf4efe6, 0xd8cdb8], [0x261710, 0x111111], [0xe6b86a, 0xfff4dc], [0x6e3218, 0x1a0f08], [0x1c1c20, 0x0a0a0c], [0xf7f4ee, 0xc8beb0], [0xb85c28, 0x2e180c], [0x4a2414, 0x111111]];
 
 function riderGeo(v) {
   const [shirt, pants, hatC, hat] = OUTFITS.cowboy[v % 3];
@@ -92,8 +92,8 @@ function deerGeo(color = 0x8a5a36, big = false) {
 
 // modelos por `kind`: geometria (ou lista de variantes), escala e animacao
 const KINDS = {
-  horse: { geos: () => COATS.map((c) => horseGeo(...c)), scale: 1.55, gait: 'gallop' },
-  rider: { geos: () => [0, 1, 2].map(riderGeo), scale: 1.45, gait: 'gallop' },
+  horse: { geos: () => COATS.map((c) => horseGeo(...c)), scale: 1.85, gait: 'gallop' },
+  rider: { geos: () => [0, 1, 2].map(riderGeo), scale: 1.75, gait: 'gallop' },
   penguin: { geos: () => [penguinGeo()], scale: 1.4, gait: 'waddle' },
   snowball: { geos: () => [snowballGeo()], scale: 1, gait: 'roll', y: 2.0 },
   sled: { geos: () => [dogGeo(), sledGeo()], scale: 1.25, gait: 'trot', last: 1 }, // o ultimo da fila e o treno
@@ -152,6 +152,15 @@ export function buildMoversView(track, parent) {
         im.setMatrixAt(si, M4.compose(P.set(u.x, y, u.z), Q, SC.set(s, s, s)));
       }
       for (const im of v.ims) im.instanceMatrix.needsUpdate = true;
+      // cavalos e cowboys: nuvem de poeira atras dos cascos para destacar a manada de cima
+      if ((v.d.kind === 'horse' || v.d.kind === 'rider') && fx) {
+        v.smokeT -= 1 / 60;
+        if (v.smokeT <= 0) {
+          v.smokeT = v.d.kind === 'horse' ? 0.06 : 0.14;
+          const pick = g.units[Math.floor(t * 23) % g.units.length];
+          if (pick && !pick.hidden) fx.dust(pick.x - pick.dx * 1.8, pick.z - pick.dz * 1.8, [0.88, 0.68, 0.46], pick.y + 0.3);
+        }
+      }
       // trem: fumaca da chamine e luzes da passagem de nivel quando ele chega perto
       if (v.d.kind === 'train' && fx) {
         const head = g.units[0];

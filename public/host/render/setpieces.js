@@ -48,35 +48,29 @@ export function buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low })
     }
   }
 
-  // ---- 2. Canion de gelo azul com arcos sobre a pista (gargalo estreito)
-  for (const z of liv.iceCanyon || []) {
+  // ---- 2. Canion de gelo azul com arcos sobre a pista (gargalo estreito; posicoes sincronizadas com track.scenery.iceSeracs)
+  if ((liv.iceCanyon || []).length) {
     const seracGeo = new THREE.ConeGeometry(1, 1, 6, 1).translate(0, 0.45, 0);
     const iceMat = new THREE.MeshStandardMaterial({ color: 0x86d8fa, emissive: 0x165a84, emissiveIntensity: 0.3, roughness: 0.18, metalness: 0.15, flatShading: true });
-    const mats = [];
-    const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-    for (let i = a; i <= b; i += Math.round(8 / track.ds)) {
-      const k = i % N;
-      for (const sg of [-1, 1]) {
-        const x = X[k] + NX[k] * sg * (HW[k] + 4.8 + rng() * 2.5);
-        const z0 = Z[k] + NZ[k] * sg * (HW[k] + 4.8 + rng() * 2.5);
-        const y = gy(x, z0);
-        E.set((rng() - 0.5) * 0.22, rng() * 6.28, (rng() - 0.5) * 0.22); Q.setFromEuler(E);
-        mats.push(M4.compose(P.set(x, y - 1, z0), Q, SC.set(3.5 + rng() * 2.5, 9 + rng() * 11, 3.5 + rng() * 2.5)).clone());
-      }
-    }
-    if (mats.length) {
-      const im = new THREE.InstancedMesh(seracGeo, iceMat, mats.length);
-      mats.forEach((m, idx) => im.setMatrixAt(idx, m));
+    const seracs = track.scenery?.iceSeracs || [];
+    if (seracs.length) {
+      const im = new THREE.InstancedMesh(seracGeo, iceMat, seracs.length);
+      seracs.forEach((s, idx) => {
+        E.set(s.rx, s.ry, s.rz); Q.setFromEuler(E);
+        im.setMatrixAt(idx, M4.compose(P.set(s.x, s.y - 1, s.z), Q, SC.set(s.sx, s.sy, s.sz)));
+      });
       im.frustumCulled = false;
       group.add(im);
     }
-    // 3 arcos de gelo azul passando por cima do gargalo
-    for (const frac of [0.25, 0.55, 0.82]) {
-      const p = atFrac(z.from + (z.to - z.from) * frac, 0);
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(HW[p.i] + 5.5, 2.2, 6, 14, Math.PI), iceMat);
-      arch.position.set(p.x, p.y - 1.5, p.z);
-      arch.rotation.y = -p.yaw + Math.PI / 2;
-      group.add(arch);
+    for (const z of liv.iceCanyon) {
+      // 3 arcos de gelo azul passando por cima do gargalo
+      for (const frac of [0.25, 0.55, 0.82]) {
+        const p = atFrac(z.from + (z.to - z.from) * frac, 0);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(HW[p.i] + 5.5, 2.2, 6, 14, Math.PI), iceMat);
+        arch.position.set(p.x, p.y - 1.5, p.z);
+        arch.rotation.y = -p.yaw + Math.PI / 2;
+        group.add(arch);
+      }
     }
   }
 
@@ -215,14 +209,8 @@ export function buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low })
     ]);
     const lists = { igloo: [], rack: [], kayak: [], hole: [], sled: [] };
     const N = track.N;
-    for (let n = 0; n < (ev.count ?? 12); n++) {
-      const f = ev.from + rng() * (ev.to - ev.from);
-      const i = ((Math.floor(f * N) % N) + N) % N;
-      const sg = rng() < 0.5 ? -1 : 1;
-      const lat = sg * (track.HW[i] + track.verge + 4 + rng() * 9);
-      const p = atFrac(f, lat);
-      if (Math.abs(gy(p.x, p.z) - p.y) > 2.5) continue;
-      lists.igloo.push([p.x, gy(p.x, p.z) - 0.2, p.z, p.yaw + (sg > 0 ? Math.PI / 2 : -Math.PI / 2), 0.85 + rng() * 0.4]);
+    for (const ig of track.scenery?.igloos || []) {
+      lists.igloo.push([ig.x, ig.y, ig.z, ig.yaw, ig.sc]);
     }
     for (const [key, n, d0, d1] of [['rack', 6, 2, 6], ['kayak', 6, 1.5, 7], ['hole', 8, 2, 9], ['sled', 3, 3, 8]]) {
       for (let q = 0; q < n; q++) {

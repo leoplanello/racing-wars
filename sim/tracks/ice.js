@@ -160,11 +160,11 @@ export default {
     { kind: 'avalanche', from: 0.838, to: 0.852, d: [24, -24], period: 21, warn: 2.4, active: 3.0, sweep: true, band: 12 },
   ],
   breakables: [
-    { from: 0.045, to: 0.135, count: 34, types: ['snowman', 'iceblock', 'smallcrate', 'lantern'], d0: 0.3, d1: 6, road: 0.1 },
-    { from: 0.555, to: 0.63, count: 30, types: ['snowman', 'lantern', 'woodfence', 'woodsign', 'smallcrate'], d0: 0.3, d1: 5, road: 0.08 },
-    { from: 0.22, to: 0.29, count: 18, types: ['iceblock', 'snowman', 'beachchair'], d0: 0.3, d1: 6, road: 0.1 },
-    { from: 0.71, to: 0.79, count: 20, types: ['iceblock', 'woodsign', 'snowman'], d0: 0.3, d1: 4 },
-    { from: 0.915, to: 0.96, count: 18, types: ['snowman', 'iceblock', 'smallcrate'], d0: 0.3, d1: 6, road: 0.1 },
+    { from: 0.045, to: 0.135, count: 34, types: ['snowman', 'iceblock', 'smallcrate', 'lantern'], d0: 0.8, d1: 6 },
+    { from: 0.555, to: 0.63, count: 30, types: ['snowman', 'lantern', 'woodfence', 'woodsign', 'smallcrate'], d0: 0.8, d1: 5 },
+    { from: 0.22, to: 0.29, count: 18, types: ['iceblock', 'snowman'], d0: 0.8, d1: 6 },
+    { from: 0.71, to: 0.79, count: 20, types: ['iceblock', 'woodsign', 'snowman'], d0: 0.8, d1: 4 },
+    { from: 0.915, to: 0.96, count: 18, types: ['snowman', 'iceblock', 'smallcrate'], d0: 0.8, d1: 6 },
   ],
   scenery: { trees: 480, rocks: 190, houses: 0 },
   theme: {

@@ -827,36 +827,47 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     cover.forEach(([x, y, z], i) => coverIm.setMatrixAt(i, M4.compose(P.set(x, y, z), Q.identity(), SC.setScalar(1))));
     coverIm.castShadow = !low;
     group.add(coverIm);
-    // clarao do cano + risco do tiro (um de cada por atirador, ligados por alguns centesimos)
-    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false });
-    const flashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 6, 4), flashMat, shooters.length);
-    const tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff1b8, toneMapped: false, transparent: true, opacity: 0.85 }), shooters.length);
-    flashes.frustumCulled = tracers.frustumCulled = false;
-    group.add(flashes, tracers);
+    // clarao do cano + risco do tiro + fumaca (bem visiveis de cima na camera principal)
+    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffe066, toneMapped: false });
+    const flashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.95, 7, 5), flashMat, shooters.length);
+    const tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.26, 0.26), new THREE.MeshBasicMaterial({ color: 0xfff4b0, toneMapped: false, transparent: true, opacity: 0.95 }), shooters.length);
+    const smokes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 6, 5), new THREE.MeshBasicMaterial({ color: 0xefe7d8, transparent: true, opacity: 0.55, depthWrite: false }), shooters.length);
+    flashes.frustumCulled = tracers.frustumCulled = smokes.frustumCulled = false;
+    group.add(flashes, tracers, smokes);
     anims.push((t, dt) => {
-      for (const sh of shooters) {
-        if (t > sh.next) { // levanta, atira e abaixa
-          sh.next = t + 0.9 + ((sh.k * 7 + sh.team * 3 + Math.floor(t)) % 5) * 0.45;
+      for (let idx = 0; idx < shooters.length; idx++) {
+        const sh = shooters[idx];
+        if (t > sh.next) { // levanta, atira e abaixa em ritmo vivo
+          sh.next = t + 0.45 + ((sh.k * 7 + sh.team * 3 + Math.floor(t * 2)) % 4) * 0.22;
           sh.shot = t;
-          track.gunfire.push({ x: sh.x, y: sh.y + 1.6, z: sh.z });
+          track.gunfire.push({ x: sh.x, y: sh.y + 1.8, z: sh.z });
           if (track.gunfire.length > 8) track.gunfire.shift();
         }
         const since = t - (sh.shot ?? -9);
-        const up = since < 0.5 ? 1 : Math.max(0, 1 - (since - 0.5) * 3); // agachado atras do barril entre os tiros
+        const up = since < 0.4 ? 1 : Math.max(0.25, 1 - (since - 0.4) * 2.5);
         E.set(0, -sh.yaw, 0); Q.setFromEuler(E);
-        sh.im.setMatrixAt(sh.i, M4.compose(P.set(sh.x, sh.y - 0.55 * (1 - up), sh.z), Q, SC.set(1, 0.65 + 0.35 * up, 1)));
-        const on = since < 0.07;
-        const mx = sh.x + Math.cos(sh.yaw) * 0.6, mz = sh.z + Math.sin(sh.yaw) * 0.6, my = sh.y + 1.45;
-        flashes.setMatrixAt(shooters.indexOf(sh), on ? M4.compose(P.set(mx, my, mz), Q.identity(), SC.setScalar(1)) : ZERO);
+        sh.im.setMatrixAt(sh.i, M4.compose(P.set(sh.x, sh.y - 0.35 * (1 - up), sh.z), Q, SC.set(1.38, 1.38 * (0.72 + 0.28 * up), 1.38)));
+        const on = since >= 0 && since < 0.18;
+        const mx = sh.x + Math.cos(sh.yaw) * 0.95, mz = sh.z + Math.sin(sh.yaw) * 0.95, my = sh.y + 1.95;
         if (on) {
-          const tx = sh.foe.x, tz = sh.foe.z, len = Math.hypot(tx - mx, tz - mz) * 0.9;
+          const fk = 1.25 - (since / 0.18) * 0.7;
+          flashes.setMatrixAt(idx, M4.compose(P.set(mx, my, mz), Q.identity(), SC.setScalar(fk)));
+          const tx = sh.foe.x, tz = sh.foe.z, len = Math.hypot(tx - mx, tz - mz) * 0.92;
           E.set(0, -sh.yaw, 0); Q.setFromEuler(E);
-          tracers.setMatrixAt(shooters.indexOf(sh), M4.compose(P.set(mx + Math.cos(sh.yaw) * len / 2, my, mz + Math.sin(sh.yaw) * len / 2), Q, SC.set(len, 1, 1)));
-        } else tracers.setMatrixAt(shooters.indexOf(sh), ZERO);
+          tracers.setMatrixAt(idx, M4.compose(P.set(mx + Math.cos(sh.yaw) * len / 2, my, mz + Math.sin(sh.yaw) * len / 2), Q, SC.set(len, 1, 1)));
+        } else {
+          flashes.setMatrixAt(idx, ZERO);
+          tracers.setMatrixAt(idx, ZERO);
+        }
+        if (since >= 0 && since < 0.48) {
+          const sk = 0.6 + since * 3.2;
+          smokes.setMatrixAt(idx, M4.compose(P.set(mx + Math.cos(sh.yaw) * (0.4 + since * 2.2), my + since * 2.4, mz + Math.sin(sh.yaw) * (0.4 + since * 2.2)), Q.identity(), SC.setScalar(sk * (1 - since / 0.55))));
+        } else smokes.setMatrixAt(idx, ZERO);
       }
       for (const im of ims) im.instanceMatrix.needsUpdate = true;
       flashes.instanceMatrix.needsUpdate = true;
       tracers.instanceMatrix.needsUpdate = true;
+      smokes.instanceMatrix.needsUpdate = true;
     });
   }
 

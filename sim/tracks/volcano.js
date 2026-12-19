@@ -129,9 +129,9 @@ export default {
     extra: [{ sp: 'toucan', from: 0.15, to: 0.3, count: 14, d0: 1, d1: 8, walkR: 0 }],
   },
   breakables: [
-    { from: 0.955, to: 0.06, count: 40, types: ['beachchair', 'umbrella', 'smallcrate', 'lantern'], d0: 0.3, d1: 6, road: 0.12 },
-    { from: 0.3, to: 0.4, count: 36, types: ['smallcrate', 'pot', 'woodfence', 'mailbox', 'tires'], d0: 0.3, d1: 6, road: 0.12 },
-    { from: 0.79, to: 0.84, count: 14, types: ['smallcrate', 'lantern', 'woodsign'], d0: 0.3, d1: 6, road: 0.08 },
+    { from: 0.955, to: 0.06, count: 40, types: ['beachchair', 'umbrella', 'smallcrate', 'lantern'], d0: 1.0, d1: 6 },
+    { from: 0.3, to: 0.4, count: 36, types: ['smallcrate', 'pot', 'woodfence', 'mailbox', 'tires'], d0: 1.0, d1: 6 },
+    { from: 0.79, to: 0.84, count: 14, types: ['smallcrate', 'lantern', 'woodsign'], d0: 1.0, d1: 6 },
   ],
   terrain: {
     box: [-1150, -1250, 1150, 950],

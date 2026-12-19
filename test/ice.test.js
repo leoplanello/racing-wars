@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildTrack, SURF } from '../sim/track.js';
 import ice from '../sim/tracks/ice.js';
 import { Game } from '../sim/game.js';
-import { placeCar, stepCar, DT } from '../sim/car.js';
+import { makeCar, placeCar, stepCar, DT } from '../sim/car.js';
 import { makeBrain, think } from '../sim/ai.js';
 import { makeRng } from '../sim/rng.js';
 
@@ -105,4 +105,38 @@ test('geleira: arvores e pedras de gelo tombam ao toque (nao seguram o carro com
   assert.ok(trees.length > 50);
   assert.ok(trees.every((c) => c.beh?.knock), 'arvore sem fisica');
   assert.ok(sc.colliders.filter((c) => c.kind === 'rock').every((c) => c.beh?.knock), 'gelo sem fisica');
+});
+
+test('geleira: tunel de gelo tem fisica (seracs e blocos) e nenhuma cadeira de praia na pista', async () => {
+  const iceDef = (await import('../sim/tracks/ice.js')).default;
+  const { buildTrack } = await import('../sim/track.js');
+  const { buildScenery } = await import('../sim/scenery.js');
+  const tr = buildTrack(iceDef);
+  const sc = buildScenery(tr);
+  assert.ok(sc.iceSeracs.length >= 16, 'seracs do tunel de gelo');
+  assert.ok(sc.colliders.filter((c) => c.kind === 'serac').length >= sc.iceSeracs.length, 'colisores dos seracs');
+  assert.equal(sc.props.filter((p) => p.type === 'beachchair').length, 0, 'sem cadeira de praia na geleira');
+});
+
+test('fora de pista: carro que sai da pista consegue voltar sem parede invisivel', () => {
+  const car = makeCar(0);
+  const s0 = 0.08 * track.length;
+  placeCar(car, track, s0, 0);
+  car.locked = false;
+  car.state = 'run';
+  // posiciona o carro fora da pista (lado direito) apontando de volta para o centro
+  const p = track.pointAt(s0);
+  const offD = track.edgeAt(p.idx) + 8;
+  car.x = p.x + p.nx * offD;
+  car.z = p.z + p.nz * offD;
+  car.y = track.groundAt(car.x, car.z).y;
+  car.h = Math.atan2(-p.nz, -p.nx);
+  car.vx = -p.nx * 20;
+  car.vz = -p.nz * 20;
+  let returned = false;
+  for (let i = 0; i < 240; i++) {
+    stepCar(car, track, DT, []);
+    if (Math.abs(car.near.d) < track.hwAt(car.near.idx)) { returned = true; break; }
+  }
+  assert.ok(returned, 'carro nao conseguiu voltar para a pista');
 });

@@ -170,29 +170,31 @@ export default {
     { from: 0.18, to: 0.24, d: 5, ampS: 44, ampD: 13, r: 9.0, force: 20, spin: -2.1, lift: 14 },
   ],
   movers: [
-    // MANADA de cavalos selvagens: sempre galopando num laco que corre ao lado da pista e cruza as dunas na diagonal
-    { kind: 'horse', path: [[0.075, -64], [0.12, -32], [0.16, 6], [0.205, 38], [0.24, 66], [0.205, 104], [0.13, 92], [0.07, 30]],
-      count: 30, spacing: 2.6, spread: 7, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5 },
-    { kind: 'horse', path: [[0.075, -64], [0.12, -32], [0.16, 6], [0.205, 38], [0.24, 66], [0.205, 104], [0.13, 92], [0.07, 30]],
-      count: 12, spacing: 2.8, spread: 5, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5, phase: 0.5 },
-    // cowboys a cavalo correndo em volta da vila (so cenario: nao atiram nos carros)
-    { kind: 'rider', path: [[0.93, -46], [0.975, -40], [0.025, -42], [0.07, -52], [0.07, -95], [0.0, -100], [0.93, -92]],
-      count: 9, spacing: 6, spread: 3, speed: 17, effect: 'none' },
+    // MANADA de cavalos selvagens: galopando bem visivel ao lado da pista e cruzando as dunas na diagonal
+    { kind: 'horse', path: [[0.065, -34], [0.115, -20], [0.16, 4], [0.205, 24], [0.245, 36], [0.21, 48], [0.135, 38], [0.065, 18]],
+      count: 30, spacing: 2.6, spread: 6.5, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5 },
+    { kind: 'horse', path: [[0.065, -34], [0.115, -20], [0.16, 4], [0.205, 24], [0.245, 36], [0.21, 48], [0.135, 38], [0.065, 18]],
+      count: 14, spacing: 2.8, spread: 5, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5, phase: 0.5 },
+    // cowboys a cavalo correndo bem perto da vila (visiveis na camera principal)
+    { kind: 'rider', path: [[0.94, -30], [0.975, -28], [0.025, -28], [0.065, -32], [0.065, -46], [0.0, -48], [0.94, -44]],
+      count: 10, spacing: 5.5, spread: 2.5, speed: 17, effect: 'none' },
     // segundo bando do outro lado da vila, no sentido contrario
-    { kind: 'rider', path: [[0.935, 70], [0.0, 120], [0.06, 115], [0.065, 75], [0.025, 62], [0.975, 60], [0.935, 64]],
-      count: 8, spacing: 6, spread: 3, speed: 19, effect: 'none', phase: 0.3 },
-    // bando no planalto do mirante, galopando ao lado da trilha
-    { kind: 'rider', path: [[0.28, 40], [0.31, 44], [0.34, 58], [0.31, 80], [0.28, 70]],
-      count: 6, spacing: 7, spread: 3, speed: 18, effect: 'none' },
+    { kind: 'rider', path: [[0.94, 34], [0.0, 48], [0.06, 46], [0.06, 32], [0.025, 28], [0.975, 28], [0.94, 30]],
+      count: 9, spacing: 5.5, spread: 2.5, speed: 19, effect: 'none', phase: 0.3 },
+    // bando no planalto do mirante, galopando colado na trilha
+    { kind: 'rider', path: [[0.27, 22], [0.31, 24], [0.34, 30], [0.31, 42], [0.27, 36]],
+      count: 7, spacing: 6, spread: 2.5, speed: 18, effect: 'none' },
     // TREM a vapor: sai do tunel oeste, cruza a pista na passagem de nivel e entra no tunel leste (tranco forte, sem matar)
     { kind: 'train', world: [[-650, 396], [-420, 384], [-180, 362], [0, 344], [118, 324]], open: true, gap: 560, smoothY: 40,
       count: 5, spacing: 10, speed: 26, r: 2.6, effect: 'jolt', kick: 24, slow: 0.2 },
   ],
-  // tiroteio de faroeste (so cenario): bandidos contra o xerife, escondidos atras de barris, atirando um no outro
+  // tiroteio de faroeste (so cenario): bandidos contra o xerife, perto da pista para ficar bem visivel
   gunfight: [
-    { at: 0.975, side: -1, a: 30, b: 52 },
-    { at: 0.025, side: 1, a: 30, b: 52 },
-    { at: 0.30, side: -1, a: 34, b: 56 },
+    { at: 0.978, side: -1, a: 18, b: 33 },
+    { at: 0.018, side: 1, a: 18, b: 33 },
+    { at: 0.048, side: -1, a: 19, b: 34 },
+    { at: 0.30, side: -1, a: 20, b: 35 },
+    { at: 0.925, side: -1, a: 18, b: 32 },
   ],
   living: {
     cacti: [
@@ -227,12 +229,12 @@ export default {
     ],
   },
   breakables: [
-    // no meio da rua e da trilha: barris, caixotes, fardos, cercas e cactos pequenos (quebram quase sem atrasar)
-    { from: 0.957, to: 0.033, count: 50, types: ['barrel', 'smallcrate', 'haybale', 'woodsign', 'pot', 'woodfence'], d0: 0.2, d1: 5, road: 0.4 },
-    { from: 0.05, to: 0.29, count: 70, types: ['smallcactus', 'woodfence', 'woodsign', 'haybale', 'skull'], d0: 0.2, d1: 8, road: 0.35 },
-    { from: 0.40, to: 0.61, count: 46, types: ['smallcrate', 'barrel', 'lantern', 'woodfence', 'smallcactus'], d0: 0.0, d1: 3, road: 0.4 },
-    { from: 0.62, to: 0.73, count: 22, types: ['woodsign', 'smallcactus', 'barrel', 'skull'], d0: 0.2, d1: 5, road: 0.3 },
-    { from: 0.865, to: 0.955, count: 40, types: ['barrel', 'smallcrate', 'haybale', 'woodfence', 'mailbox'], d0: 0.2, d1: 6, road: 0.35 },
+    // nas bordas da rua e da trilha: barris, caixotes, fardos, cercas e cactos pequenos (fora da faixa de corrida)
+    { from: 0.957, to: 0.033, count: 50, types: ['barrel', 'smallcrate', 'haybale', 'woodsign', 'pot', 'woodfence'], d0: 0.8, d1: 6 },
+    { from: 0.05, to: 0.29, count: 70, types: ['smallcactus', 'woodfence', 'woodsign', 'haybale', 'skull'], d0: 0.8, d1: 8 },
+    { from: 0.40, to: 0.61, count: 46, types: ['smallcrate', 'barrel', 'lantern', 'woodfence', 'smallcactus'], d0: 0.8, d1: 4 },
+    { from: 0.62, to: 0.73, count: 22, types: ['woodsign', 'smallcactus', 'barrel', 'skull'], d0: 0.8, d1: 5 },
+    { from: 0.865, to: 0.955, count: 40, types: ['barrel', 'smallcrate', 'haybale', 'woodfence', 'mailbox'], d0: 0.8, d1: 6 },
   ],
   terrain: {
     box: [-1000, -900, 1120, 1040],

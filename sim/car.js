@@ -61,7 +61,7 @@ export const CAR = {
   sideSlide: 3, // contato lateral: velocidade (u/s) com que os carros sao afastados um do outro, para nao grudarem
   gravity: 26,
   stunTime: 1.6,
-  offroadMax: 28, // distancia alem da borda da estrada em que o carro explode
+  offroadMax: 36, // distancia alem da borda da estrada em que o carro explode
   crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro capota
   rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes de capotar
   wreckMass: 2.5, // a carcaca e bem mais pesada que o carro
@@ -311,7 +311,7 @@ function airStep(car, dt) {
 
 /** Altura: segue o chao (rampa/plateau) e decola quando o chao some mais rapido que a gravidade permite. */
 function verticalStep(car, track, dt, events, px, pz) {
-  const near = car.near, G = CAR.gravity, step = track.stepUp ?? 0.8;
+  const near = car.near, G = CAR.gravity, step = track.stepUp ?? (track.map ? 0.8 : 2.4);
   if (track.map) track.map.groundAt(car.x, car.z, car.y, GP); else track.groundFromNear(near, GP, car.x, car.z);
   if (car.locked) { car.y = GP.y; car.vy = 0; car.air = false; return; }
   // degrau alto demais a frente (face da falesia): bate e volta
@@ -535,6 +535,7 @@ function wallContact(car, track, i, hw, events) {
   const ad = Math.abs(nc.d);
   if (ad <= maxD) return;
   const pen = ad - maxD;
+  if (pen > 6 && track.def.openLand) return; // ja esta fora da pista em area aberta: nao bloqueia nem puxa por parede invisivel
   car.contact = true;
   const sg = nc.d > 0 ? 1 : -1;
   const nx = nc.nx * sg, nz = nc.nz * sg; // normal para fora da pista

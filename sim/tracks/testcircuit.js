@@ -36,7 +36,7 @@ export default {
     people: [{ from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],
   },
   breakables: [
-    { from: 0.13, to: 0.72, count: 38, types: ['woodsign', 'smallcrate', 'tires', 'pot'], road: 0.42 },
+    { from: 0.13, to: 0.72, count: 38, types: ['woodsign', 'smallcrate', 'tires', 'pot'], d0: 0.8, d1: 5 },
   ],
   theme: {},
 };

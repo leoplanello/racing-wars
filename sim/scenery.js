@@ -78,6 +78,12 @@ export const PROPS = {
   beachchair: { r: 0.5, top: 1.0, knock: true, soft: 0.02 },
   pot: { r: 0.45, top: 1.0, knock: true, soft: 0.02 }, // vaso de barro
   lantern: { r: 0.3, top: 2.2, knock: true, soft: 0.02 }, // poste de lampiao de madeira
+  // estruturas de set-pieces (tunel de gelo, vila esquimo, chales, quiosques, torres): fisica sincronizada com o visual
+  serac: { r: 2.4, top: 15, solid: true, immune: true }, // paredao/cristal de gelo do tunel de gelo
+  igloo: { r: 3.1, top: 4.5, solid: true, immune: true },
+  chalet: { r: 4.2, top: 9, solid: true, immune: true, circles: [-2.4, 2.4] },
+  kiosk: { r: 3.6, top: 8, solid: true, immune: true, circles: [-2.5, 2.5] },
+  skitower: { r: 1.4, top: 14, solid: true, immune: true },
 };
 /** Bomba de combustivel: raio da explosao que mata carros, alcance da reacao em cadeia, atraso e velocidade minima do toque. */
 export const PUMP = { radius: 9, chain: 7, fuse: 0.16, first: 0.04, minSpeed: 4 };
@@ -145,7 +151,7 @@ export function buildScenery(track, seed = 99) {
     return { x, z, y: track.terrain ? track.terrain.heightAt(x, z) : 0, s, yaw: rng() * 6, tone: rng(), r: 1.5 * s };
   });
   const houses = spots(cnt.houses ?? 22, 14, edge + 110).map(([x, z]) => ({
-    x, z, yaw: Math.floor(rng() * 4) * (Math.PI / 2), brick: rng() < 0.5, hue: rng(),
+    x, z, y: track.terrain ? track.terrain.heightAt(x, z) : 0, yaw: Math.floor(rng() * 4) * (Math.PI / 2), brick: rng() < 0.5, hue: rng(),
   }));
 
   // props urbanos: lista a partir de regras (`def.props`) e de objetos com posicao na pista ({type, at:[fracao, deslocamento]})
@@ -206,7 +212,7 @@ export function buildScenery(track, seed = 99) {
       // deslocamento 'R'/'L' = sobre a calcada da direita/esquerda (borda menos `inset`), seguindo a largura do trecho
       if (o.at[1] === 'R' || o.at[1] === 'L') o = { ...o, at: [o.at[0], (o.at[1] === 'R' ? 1 : -1) * (edgeAt(pt.idx) - (o.inset ?? 0.8))] };
       const px = pt.x + pt.nx * o.at[1], pz = pt.z + pt.nz * o.at[1];
-      const baseY = Math.abs(o.at[1]) <= edgeAt(pt.idx) ? track.elevAt(o.at[0] * L) : (o.ground && track.terrain ? track.terrain.heightAt(px, pz) : 0);
+      const baseY = Math.abs(o.at[1]) <= edgeAt(pt.idx) ? track.elevAt(o.at[0] * L) : (track.terrain ? track.terrain.heightAt(px, pz) : 0);
       addProp(o.type, px, pz, Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? baseY, text: o.text, h: o.h, render: o.render });
     } else {
       addProp(o.type, o.x * (track.def.scale || 1), o.z * (track.def.scale || 1), o.yaw ?? 0, { y: o.y ?? 0, text: o.text, h: o.h, render: o.render });
@@ -221,6 +227,94 @@ export function buildScenery(track, seed = 99) {
     else if (o.type === 'house') houses.push({ x, z, yaw, brick: o.brick ?? rng() < 0.5, hue: rng() });
   }
 
+  // fisica dos set-pieces (tunel de gelo, iglus, chales, quiosques, teleferico, acampamento):
+  // posicoes deterministicas compartilhadas com o render para nada ficar sem colisao
+  const liv = track.def.living || {};
+  const gySim = (x, z, fallback = 0) => (track.terrain ? track.terrain.heightAt(x, z) : fallback);
+  const atFracSim = (f, lat = 0) => {
+    const s = ((((f % 1) + 1) % 1) * L);
+    const pt = track.pointAt(s);
+    const x = pt.x + pt.nx * lat, z = pt.z + pt.nz * lat;
+    return { x, z, y: gySim(x, z, track.elevAt(s)), yaw: Math.atan2(pt.tz, pt.tx), i: pt.idx };
+  };
+  const iceSeracs = [];
+  if (liv.iceCanyon?.length) {
+    const srng = makeRng(7331);
+    for (const z of liv.iceCanyon) {
+      const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
+      const step = Math.max(1, Math.round(6.5 / track.ds));
+      for (let i = a; i <= b; i += step) {
+        const k = i % N;
+        for (const sg of [-1, 1]) {
+          const lat = sg * (track.HW[k] + 3.4 + srng() * 2.2);
+          const x = X[k] + track.NX[k] * lat, z0 = Z[k] + track.NZ[k] * lat;
+          const y = gySim(x, z0, track.ELEV[k]);
+          const sx = 3.2 + srng() * 2.2, sy = 9 + srng() * 11, sz = 3.2 + srng() * 2.2;
+          const rx = (srng() - 0.5) * 0.22, ry = srng() * 6.28, rz = (srng() - 0.5) * 0.22;
+          iceSeracs.push({ x, y, z: z0, sx, sy, sz, rx, ry, rz });
+          addProp('serac', x, z0, ry, { y, render: false });
+        }
+      }
+      // blocos de gelo quebraveis nas bordas internas do tunel de gelo (estouram em cacos ao toque)
+      for (let i = a + 2; i < b; i += Math.max(2, Math.round(14 / track.ds))) {
+        const k = i % N;
+        const sg = srng() < 0.5 ? -1 : 1;
+        const lat = sg * (track.HW[k] + 1.0 + srng() * 1.4);
+        const x = X[k] + track.NX[k] * lat, z0 = Z[k] + track.NZ[k] * lat;
+        addProp('iceblock', x, z0, srng() * 6.28, { y: track.ELEV[k], breakable: true });
+      }
+      // pilares dos 3 arcos de gelo
+      for (const frac of [0.25, 0.55, 0.82]) {
+        const p = atFracSim(z.from + (z.to - z.from) * frac, 0);
+        const rad = track.HW[p.i] + 5.5;
+        for (const sg of [-1, 1]) {
+          const px = p.x + track.NX[p.i] * sg * rad, pz = p.z + track.NZ[p.i] * sg * rad;
+          addProp('serac', px, pz, p.yaw, { y: gySim(px, pz, p.y), render: false });
+        }
+      }
+    }
+  }
+  const igloos = [];
+  if (liv.eskimoVillage) {
+    const ev = liv.eskimoVillage, irng = makeRng(8421);
+    for (let n = 0; n < (ev.count ?? 12); n++) {
+      const f = ev.from + irng() * (ev.to - ev.from);
+      const i = ((Math.floor(f * N) % N) + N) % N;
+      const sg = irng() < 0.5 ? -1 : 1;
+      const lat = sg * (track.HW[i] + track.verge + 4 + irng() * 9);
+      const p = atFracSim(f, lat);
+      const roadY = track.elevAt(f * L);
+      if (Math.abs(p.y - roadY) > 2.5) continue;
+      const yaw = p.yaw + (sg > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const sc = 0.85 + irng() * 0.4;
+      igloos.push({ x: p.x, y: p.y - 0.2, z: p.z, yaw, sc });
+      addProp('igloo', p.x, p.z, yaw, { y: p.y, render: false });
+    }
+  }
+  for (const ch of liv.chalets || []) {
+    const p = atFracSim(ch.at, ch.lat);
+    addProp('chalet', p.x, p.z, p.yaw, { y: p.y, render: false });
+  }
+  for (const f of liv.kiosks || []) {
+    const p = atFracSim(f, 24);
+    addProp('kiosk', p.x, p.z, p.yaw, { y: p.y, render: false });
+  }
+  if (liv.skiLift) {
+    const sl = liv.skiLift, sp = sl.span ?? 40;
+    for (const lat of [-sp, sp]) {
+      const p = atFracSim(sl.at, lat);
+      addProp('skitower', p.x, p.z, p.yaw, { y: p.y, render: false });
+    }
+  }
+  if (liv.camp) {
+    const p = atFracSim(liv.camp.at, liv.camp.lat);
+    const cy = Math.cos(-p.yaw), sy = Math.sin(-p.yaw);
+    for (const [lx, lz] of [[0, 0], [8, -5], [-7, -6], [4, 8]]) {
+      const wx = p.x + lx * cy + lz * sy, wz = p.z - lx * sy + lz * cy;
+      addProp('tent', wx, wz, p.yaw, { y: gySim(wx, wz, p.y), render: false });
+    }
+  }
+
   // colisores (circulos) + grade para consulta rapida
   const colliders = [];
   // dead: arvore/pedra destruida por um poder (some do cenario); idx = indice no array do render
@@ -232,7 +326,7 @@ export function buildScenery(track, seed = 99) {
   houses.forEach((h, idx) => {
     h.frozen = false;
     const c = Math.cos(h.yaw), s = Math.sin(h.yaw);
-    for (const off of [-3.2, 0, 3.2]) colliders.push({ x: h.x + c * off, z: h.z + s * off, r: 4.6, kind: 'house', top: 9, idx, ref: h, dead: false });
+    for (const off of [-3.2, 0, 3.2]) colliders.push({ x: h.x + c * off, z: h.z + s * off, r: 4.6, kind: 'house', top: (h.y || 0) + 9, idx, ref: h, dead: false });
   });
   for (const p of props) {
     const spec = PROPS[p.type];
@@ -259,7 +353,7 @@ export function buildScenery(track, seed = 99) {
   });
 
   return {
-    trees, rocks, houses, props, pumps, ignite, colliders, dist, inField,
+    trees, rocks, houses, props, pumps, ignite, colliders, dist, inField, iceSeracs, igloos,
     /** Colisores num raio em torno de (x,z). */
     query(x, z, r, out = []) {
       out.length = 0;

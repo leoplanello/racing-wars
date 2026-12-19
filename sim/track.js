@@ -307,7 +307,7 @@ export function buildTrack(def, spacing = 1) {
       const nr = this._cn || (this._cn = this.newNear());
       this.nearest(x, z, hint ?? -1, nr);
       const lim = HW[nr.idx] + this.verge + R, ad = Math.abs(nr.d);
-      if (ad >= lim || ELEV[nr.idx] - y <= 0.7) return false;
+      if (ad >= lim || ELEV[nr.idx] - y <= 2.4) return false;
       const sg = nr.d >= 0 ? 1 : -1;
       out.pen = lim - ad; out.nx = -sg * nr.nx; out.nz = -sg * nr.nz;
       return true;

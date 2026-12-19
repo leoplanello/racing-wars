@@ -30,7 +30,7 @@ objs.push(
 );
 for (const [a, b, n] of [[0.285, 0.4, 12], [0.652, 0.712, 8]]) for (let k = 0; k < n; k++) {
   const f = a + ((k + 0.5) / n) * (b - a);
-  objs.push({ type: 'umbrella', at: [f, (k % 4) * 6 - 8] });
+  objs.push({ type: 'umbrella', at: [f, 19 + (k % 3) * 4] });
 }
 
 // margem do mar: acompanha o lado esquerdo da pista (praia leste, cabo, praia oeste e cais) e sai do mapa nas pontas
@@ -143,12 +143,12 @@ export default {
   },
   // destrutiveis espalhados na beira da pista (quebram e voam, quase sem atrasar)
   breakables: [
-    { from: 0.007, to: 0.1, count: 36, types: ['umbrella', 'beachchair', 'smallcrate'], d0: 0.3, d1: 6, road: 0.35 },
-    { from: 0.29, to: 0.4, count: 34, types: ['beachchair', 'trashcan', 'smallcrate'], d0: 0.4, d1: 6, road: 0.08 },
-    { from: 0.652, to: 0.712, count: 18, types: ['beachchair', 'trashcan'], d0: 0.4, d1: 5 },
-    { from: 0.73, to: 0.81, count: 30, types: ['smallcrate', 'trashcan', 'tires', 'woodfence', 'pot'], d0: 0.3, d1: 5, road: 0.1 },
-    { from: 0.02, to: 0.16, count: 26, types: ['mailbox', 'trashcan', 'pot', 'woodsign'], d0: 0.3, d1: 4 },
-    { from: 0.42, to: 0.6, count: 20, types: ['woodfence', 'woodsign', 'lantern'], d0: 0.3, d1: 4 },
+    { from: 0.007, to: 0.1, count: 36, types: ['umbrella', 'beachchair', 'smallcrate'], d0: 1.2, d1: 7 },
+    { from: 0.29, to: 0.4, count: 34, types: ['beachchair', 'trashcan', 'smallcrate'], d0: 1.2, d1: 7 },
+    { from: 0.652, to: 0.712, count: 18, types: ['beachchair', 'trashcan'], d0: 1.2, d1: 6 },
+    { from: 0.73, to: 0.81, count: 30, types: ['smallcrate', 'trashcan', 'tires', 'woodfence', 'pot'], d0: 1.0, d1: 6 },
+    { from: 0.02, to: 0.16, count: 26, types: ['mailbox', 'trashcan', 'pot', 'woodsign'], d0: 0.8, d1: 5 },
+    { from: 0.42, to: 0.6, count: 20, types: ['woodfence', 'woodsign', 'lantern'], d0: 0.8, d1: 5 },
   ],
   terrain: {
     box: [-1250, -800, 1100, 1350],

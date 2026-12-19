@@ -177,7 +177,13 @@ export default {
       count: 12, spacing: 2.8, spread: 5, speed: 21, r: 1.5, effect: 'jolt', kick: 13, slow: 0.5, phase: 0.5 },
     // cowboys a cavalo correndo em volta da vila (so cenario: nao atiram nos carros)
     { kind: 'rider', path: [[0.93, -46], [0.975, -40], [0.025, -42], [0.07, -52], [0.07, -95], [0.0, -100], [0.93, -92]],
-      count: 6, spacing: 6, spread: 3, speed: 17, effect: 'none' },
+      count: 9, spacing: 6, spread: 3, speed: 17, effect: 'none' },
+    // segundo bando do outro lado da vila, no sentido contrario
+    { kind: 'rider', path: [[0.935, 70], [0.0, 120], [0.06, 115], [0.065, 75], [0.025, 62], [0.975, 60], [0.935, 64]],
+      count: 8, spacing: 6, spread: 3, speed: 19, effect: 'none', phase: 0.3 },
+    // bando no planalto do mirante, galopando ao lado da trilha
+    { kind: 'rider', path: [[0.28, 40], [0.31, 44], [0.34, 58], [0.31, 80], [0.28, 70]],
+      count: 6, spacing: 7, spread: 3, speed: 18, effect: 'none' },
     // TREM a vapor: sai do tunel oeste, cruza a pista na passagem de nivel e entra no tunel leste (tranco forte, sem matar)
     { kind: 'train', world: [[-650, 396], [-420, 384], [-180, 362], [0, 344], [118, 324]], open: true, gap: 560, smoothY: 40,
       count: 5, spacing: 10, speed: 26, r: 2.6, effect: 'jolt', kick: 24, slow: 0.2 },

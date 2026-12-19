@@ -481,10 +481,8 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
         rocks.push(M4.compose(P.set(X[k] + NX[k] * (hw + 4.8) * sg, y + 4.8, Z[k] + NZ[k] * (hw + 4.8) * sg), Q.setFromEuler(E.set(0, -yaw + k * 0.3, 0)), SC.set(11.5, 11.5, 8.8)).clone());
         // sem abobada de pedra por cima: o teto do tunel some na camera de cima e nada pode tapar os carros
       }
-      beams.push(M4.compose(P.set(X[k], y + 6.9, Z[k]), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(1.05, 0.95, hw * 2 + 2.4)).clone());
-      // ripas transversais de madeira escorando o teto do tunel
-      beams.push(M4.compose(P.set(X[k], y + 7.45, Z[k]), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(4.5, 0.45, 0.6)).clone());
-      lanternHeads.push([X[k], y + 6.1, Z[k], k]);
+      // sem vigas cruzando a pista: tapariam os carros na camera de cima; os lampioes ficam presos nas escoras
+      for (const sg of [-1, 1]) lanternHeads.push([X[k] + NX[k] * (hw - 0.7) * sg, y + 5.4, Z[k] + NZ[k] * (hw - 0.7) * sg, k]);
     }
     // trilhos enferrujados acompanhando o patio da mina
     const rA = Math.floor((from - 0.015) * N), rB = Math.ceil((to + 0.032) * N);

@@ -87,11 +87,20 @@ export default {
     skiLift: { at: 0.036, height: 12, span: 38, cabins: 8 }, // teleferico baixo cruzando por cima da pista
     // vila esquimo colada na pista (clareira dos pinguins): iglus, varais de peixe, caiaques, buracos de pesca, trenos com caes
     eskimoVillage: { from: 0.555, to: 0.63, count: 14 },
+    // focas na beira do lago, raposas e alces na floresta de pinheiros
+    extra: [
+      { sp: 'seal', from: 0.155, to: 0.205, count: 12, d0: 1, d1: 7, walkR: 0.6 },
+      { sp: 'fox', from: 0.39, to: 0.46, count: 7, d0: 2, d1: 12, walkR: 3 },
+      { sp: 'moose', from: 0.39, to: 0.46, count: 5, d0: 7, d1: 18, walkR: 1.2 },
+    ],
     people: [
       { from: 0.045, to: 0.135, count: 18, outfit: 'skier', d0: 1.5, d1: 10 },
       { from: 0.555, to: 0.63, count: 16, outfit: 'eskimo', d0: 1.5, d1: 9 },
       { from: 0.225, to: 0.29, count: 10, outfit: 'tourist', d0: 3, d1: 12 },
       { from: 0.915, to: 0.96, count: 8, outfit: 'eskimo', d0: 2, d1: 9 },
+      { from: 0.155, to: 0.205, count: 12, outfit: 'skater', d0: 1, d1: 7, walkR: 3 }, // patinadores no lago congelado
+      { from: 0.16, to: 0.2, count: 6, outfit: 'fisher', d0: 4, d1: 10 }, // pescadores nos buracos do gelo
+      { from: 0.045, to: 0.135, count: 10, outfit: 'snowboarder', d0: 2, d1: 10 },
     ],
     chalets: [
       { at: 0.012, lat: -27 },

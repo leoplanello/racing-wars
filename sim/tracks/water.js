@@ -123,6 +123,10 @@ export default {
     boats: [{ at: 0.31, lat: -190 }, { at: 0.53, lat: -200 }, { at: 0.7, lat: -170 }, { at: 0.77, lat: -80 }],
     crane: { at: 0.765, lat: -18 },
     mangrove: [{ from: 0.885, to: 0.915 }],
+    extra: [
+      { sp: 'dog', from: 0.29, to: 0.4, count: 8, d0: 1, d1: 9, walkR: 4 },
+      { sp: 'dog', from: 0.98, to: 0.05, count: 5, d0: 1, d1: 6, walkR: 3 },
+    ],
     // gente perto da pista: banhistas nas praias, pescadores e moradores na vila, campistas no cabo
     people: [
       { from: 0.98, to: 0.05, count: 26, outfit: 'tourist', d0: 2, d1: 8 },
@@ -131,6 +135,10 @@ export default {
       { from: 0.74, to: 0.8, count: 18, outfit: 'townsfolk', d0: 1.2, d1: 6 },
       { from: 0.05, to: 0.14, count: 10, outfit: 'townsfolk', d0: 2, d1: 7 },
       { from: 0.45, to: 0.55, count: 8, outfit: 'camper', d0: 2, d1: 8 },
+      { from: 0.29, to: 0.4, count: 10, outfit: 'surfer', d0: 2, d1: 9 },
+      { from: 0.98, to: 0.05, count: 8, outfit: 'cyclist', d0: 1.5, d1: 5, walkR: 3 }, // calcadao
+      { from: 0.745, to: 0.795, count: 12, outfit: 'vendor', d0: 1, d1: 4 }, // feira de peixe no porto
+      { from: 0.745, to: 0.795, count: 6, outfit: 'fisher', d0: 2, d1: 7 },
     ],
   },
   // destrutiveis espalhados na beira da pista (quebram e voam, quase sem atrasar)

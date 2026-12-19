@@ -23,7 +23,9 @@ try {
   browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   const page = await browser.newPage();
   const origin = 'http://127.0.0.1:' + app.port;
-  await page.setViewport({ width: Number(width), height: Number(height) });
+  // aparelho emulado: DPR (densidade), MOBILE=1 (toque) e CPU=n (processador n vezes mais lento, como celular/TV)
+  await page.setViewport({ width: Number(width), height: Number(height), deviceScaleFactor: Number(process.env.DPR || 1), isMobile: !!process.env.MOBILE, hasTouch: !!process.env.MOBILE });
+  if (process.env.CPU) await (await page.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
   await page.setRequestInterception(true);
   page.on('request', r => {
     const url = new URL(r.url());
@@ -104,7 +106,7 @@ try {
       over33ms: times.filter(t => t > 33.34).length,
       resolutions: [...sizes],
       endProgress: Math.round(Math.max(...game.cars.map(c => c.progress)) / game.track.length * 100),
-      shadowStep: window.__sc.shadowStep,
+      shadowStep: window.__sc.shadowStep, detailStep: window.__sc.detailStep, dpr: window.__sc.dpr,
       slow: slow.slice(0, 40), newProgs, added,
       top: process_top(),
       calls: window.__sc.renderer.info.render.calls, tris: window.__sc.renderer.info.render.triangles,

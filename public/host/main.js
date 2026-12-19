@@ -494,10 +494,12 @@ async function startGame(opts = {}) {
       if (o.isMesh) geometries.add(o.geometry);
     });
     for (const geometry of geometries) geometry.dispose();
+    for (const m of world.matClones || []) m.dispose();
   }
   sc.applyTheme(track.theme);
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
+  world.matClones = sc.splitSharedMaterials(world.group);
   sc.scene.add(world.group);
   actors.setup(game);
   debris.clear();
@@ -837,23 +839,33 @@ function frame(now) {
   last = now;
 }
 
+const cpuWin = []; // tempo de JavaScript de cada quadro na janela: decide se o gargalo e a CPU ou a placa de video
+let cpuPrev = 0;
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
+  const cpu0 = performance.now();
+  try { tickInner(dt, now, runAi); } finally { cpuPrev = performance.now() - cpu0; }
+}
+function tickInner(dt, now, runAi) {
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
   if (!capture && !document.hidden && elapsed > 0 && elapsed < 1) {
     fpsAcc += elapsed;
     fpsN++;
     fpsWin.push(elapsed);
+    cpuWin.push(cpuPrev);
     if (fpsAcc >= 0.5) {
       fps = Math.round(fpsN / fpsAcc);
       fpsWin.sort((a, b) => a - b);
+      cpuWin.sort((a, b) => a - b);
       const med = Math.round(1 / fpsWin[fpsWin.length >> 1]);
-      fpsAcc = fpsN = 0; fpsWin.length = 0;
-      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0));
+      // CPU no limite quando o JavaScript ocupa a maior parte do quadro; se sobra tempo ocioso, quem atrasa e a placa de video
+      const cpuBound = cpuWin[cpuWin.length >> 1] > 0.7 * 1000 * fpsWin[fpsWin.length >> 1];
+      fpsAcc = fpsN = 0; fpsWin.length = 0; cpuWin.length = 0;
+      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0), cpuBound);
     }
   } else {
-    fpsAcc = fpsN = 0; fpsWin.length = 0;
+    fpsAcc = fpsN = 0; fpsWin.length = 0; cpuWin.length = 0;
     resolution(0);
   }
   const g = S.game;

@@ -205,6 +205,12 @@ export default {
     vultures: [{ from: 0.40, to: 0.56, count: 8 }, { from: 0.72, to: 0.77, count: 5 }],
     horses: [{ from: 0.97, to: 0.03, side: -1, count: 6 }, { from: 0.92, to: 0.945, side: 1, count: 4 }],
     camp: { at: 0.522, lat: 15 },
+    // cascaveis enroladas nas dunas, papa-leguas correndo no planalto e gado de chifre longo perto da vila
+    extra: [
+      { sp: 'snake', from: 0.06, to: 0.26, count: 12, d0: 1, d1: 7, walkR: 0.4 },
+      { sp: 'roadrunner', from: 0.40, to: 0.55, count: 10, d0: 1, d1: 8, walkR: 4.5 },
+      { sp: 'longhorn', from: 0.87, to: 0.95, count: 10, d0: 6, d1: 18, walkR: 1.5 },
+    ],
     people: [
       { from: 0.958, to: 0.032, count: 34, outfit: 'townsfolk', d0: 1.0, d1: 6 },
       { from: 0.965, to: 0.03, count: 12, outfit: 'cowboy', d0: 1.0, d1: 6 },

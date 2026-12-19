@@ -34,6 +34,9 @@ const points = [
 // rocha que divide a cachoeira em duas faixas (dentro: mais curta e colada no lago; fora: larga)
 const objs = [];
 for (let f = 0.222; f <= 0.245; f += 0.0045) objs.push({ type: 'mossRock', at: [f, -6.5] });
+// ruinas de pedra na selva, dos dois lados da estrada: colunas e blocos com musgo
+for (const [f, d] of [[0.165, 17], [0.171, 19], [0.177, 17], [0.168, -18], [0.176, -20], [0.183, -18], [0.19, 18]]) objs.push({ type: 'pillar', at: [f, d] });
+for (const [f, d] of [[0.168, 22], [0.174, -23], [0.181, 21], [0.186, -22]]) objs.push({ type: 'mossRock', at: [f, d] });
 
 // costa da ilha (volta fechada): praia ao sul, o vulcao quase encostando no mar ao norte
 const COAST = [[-880, 650], [-450, 640], [0, 606], [240, 610], [450, 572], [880, 650], [940, 350], [930, 0], [950, -350], [900, -700],
@@ -112,6 +115,8 @@ export default {
       { from: 0.33, to: 0.375, count: 14, outfit: 'farmer', d0: 1.5, d1: 7 },
       { from: 0.35, to: 0.4, count: 12, outfit: 'townsfolk', d0: 1.5, d1: 8 },
       { from: 0.79, to: 0.83, count: 6, outfit: 'scientist', d0: 3, d1: 9 },
+      { from: 0.955, to: 0.06, count: 10, outfit: 'surfer', d0: 3, d1: 10 },
+      { from: 0.35, to: 0.4, count: 8, outfit: 'vendor', d0: 1, d1: 4 }, // mercado da vila
     ],
     crabs: [{ from: 0.96, to: 0.1, count: 18 }],
     turtles: [{ from: 0.97, to: 0.08, count: 6 }],
@@ -121,6 +126,7 @@ export default {
     birds: [{ from: 0.15, to: 0.3, count: 16 }, { from: 0.0, to: 0.08, count: 6 }], // papagaios na selva
     monkeys: [{ from: 0.16, to: 0.29, count: 14 }],
     salamanders: [{ from: 0.8, to: 0.9, count: 8 }],
+    extra: [{ sp: 'toucan', from: 0.15, to: 0.3, count: 14, d0: 1, d1: 8, walkR: 0 }],
   },
   breakables: [
     { from: 0.955, to: 0.06, count: 40, types: ['beachchair', 'umbrella', 'smallcrate', 'lantern'], d0: 0.3, d1: 6, road: 0.12 },

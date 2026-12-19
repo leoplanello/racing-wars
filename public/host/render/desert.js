@@ -465,8 +465,9 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
   }
 
   // ---- 3. Tunel da mina abandonada + trilhos de ferro + lanternas penduradas
-  if (track.def.mineTunnel) {
-    const { from, to } = track.def.mineTunnel;
+  const mine = track.def.mineTunnel || track.def.tunnel; // a pista chama o tunel da mina de tunnel
+  if (mine) {
+    const { from, to } = mine;
     const a = Math.floor(from * N), b = Math.ceil(to * N);
     const step = Math.max(2, Math.round(9 / ds));
     const posts = [], beams = [], rocks = [], lanternHeads = [], rails = [];
@@ -478,7 +479,7 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
         posts.push(M4.compose(P.set(px, y + 3.4, pz), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(1.0, 7.4, 1.0)).clone());
         // paredao de rocha e abobada lateral do portal da mina
         rocks.push(M4.compose(P.set(X[k] + NX[k] * (hw + 4.8) * sg, y + 4.8, Z[k] + NZ[k] * (hw + 4.8) * sg), Q.setFromEuler(E.set(0, -yaw + k * 0.3, 0)), SC.set(11.5, 11.5, 8.8)).clone());
-        rocks.push(M4.compose(P.set(X[k] + NX[k] * hw * 0.85 * sg, y + 8.6, Z[k] + NZ[k] * hw * 0.85 * sg), Q.setFromEuler(E.set(0, -yaw + 0.4, 0)), SC.set(9.5, 3.4, hw * 0.65)).clone());
+        // sem abobada de pedra por cima: o teto do tunel some na camera de cima e nada pode tapar os carros
       }
       beams.push(M4.compose(P.set(X[k], y + 6.9, Z[k]), Q.setFromEuler(E.set(0, -yaw, 0)), SC.set(1.05, 0.95, hw * 2 + 2.4)).clone());
       // ripas transversais de madeira escorando o teto do tunel

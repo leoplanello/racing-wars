@@ -5,6 +5,38 @@ import { DETAIL } from './tiles.js';
 
 const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
 
+/**
+ * Um material usado ao mesmo tempo por malhas com e sem instancias (ou instancias com e sem cor propria) faz o Three
+ * trocar de programa a cada desenho e refazer a chave do shader: caro em CPU fraca (celular, TV). Cada variante
+ * minoritaria ganha uma copia propria. Materiais com shader customizado ou uniforms em userData ficam como estao
+ * (a copia perderia o onBeforeCompile e as referencias). Devolve as copias, para descartar com o mundo.
+ */
+export function splitSharedMaterials(root) {
+  const uses = new Map();
+  const variant = (o) => (o.isInstancedMesh ? (o.instanceColor ? 'Ic' : 'I') : 'M') + (o.isSkinnedMesh ? 's' : '') + (o.geometry.morphAttributes.position ? 'm' : '');
+  root.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const mt = o.material;
+    if (mt.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || Object.keys(mt.userData).length) return;
+    let byV = uses.get(mt);
+    if (!byV) uses.set(mt, (byV = new Map()));
+    const v = variant(o);
+    if (!byV.has(v)) byV.set(v, []);
+    byV.get(v).push(o);
+  });
+  const clones = [];
+  for (const [mt, byV] of uses) {
+    if (byV.size < 2) continue;
+    const order = [...byV.values()].sort((a, b) => b.length - a.length);
+    for (const list of order.slice(1)) { // a variante mais usada fica com o original
+      const c = mt.clone();
+      clones.push(c);
+      for (const o of list) o.material = c;
+    }
+  }
+  return clones;
+}
+
 export function createScene(canvas, quality = 'high') {
   const qs = new URLSearchParams(location.search);
   const debug = qs.has('debug');
@@ -79,18 +111,34 @@ export function createScene(canvas, quality = 'high') {
     sun.shadow.map = null;
     return true;
   }
-  function adjustResolution(delta) {
-    if (capture || !delta) return false;
+  // alcance do detalhe miudo (setores com userData.detail): 0 = tudo visivel; depois fatores cada vez menores
+  const detailSteps = [0, 1, 0.6, 0.35];
+  let detailStep = 0;
+  const setDetailStep = (k) => (k >= 0 && k < detailSteps.length && k !== detailStep ? ((detailStep = k), true) : false);
+  function setDpr(delta, floor) {
     const limit = Math.min(window.devicePixelRatio || 1, ceiling);
     const current = Math.min(limit, maxDpr);
-    if (delta > 0 && shadowStep > 0) return setShadowStep(shadowStep - 1); // primeiro devolve a sombra
-    // tela dividida: o custo vem de desenhar a cena N vezes (vertices), nao de pixels; cortar a sombra antes preserva a nitidez
-    if (delta < 0 && splitOn && shadowStep < shadowSteps.length - 1) return setShadowStep(shadowStep + 1);
-    const next = Math.min(limit, Math.max(0.5, current + delta));
-    if (next === current) return delta < 0 ? setShadowStep(shadowStep + 1) : false;
+    const next = Math.min(limit, Math.max(floor, current + delta * Math.max(1, current))); // degrau proporcional (4K desce rapido)
+    if (next === current) return false;
     maxDpr = next === limit ? ceiling : next;
     resize();
     return true;
+  }
+  /**
+   * Qualidade maxima por padrao; so corta o que o aparelho nao aguenta, um degrau por vez, e devolve quando sobra folga.
+   * cpuBound (o JavaScript do quadro ja come quase todo o tempo, comum em celular e TV): baixar a resolucao nao ajuda,
+   * entao cai primeiro o alcance do detalhe miudo e a sombra (passe extra de desenho), e a nitidez fica por ultimo.
+   * Placa de video no limite: a resolucao cai primeiro, ate 0,75; depois sombra, detalhe e resolucao ate 0,5.
+   */
+  function adjustResolution(delta, cpuBound = false) {
+    if (capture || !delta) return false;
+    if (delta > 0) return setDetailStep(detailStep - 1) || setShadowStep(shadowStep - 1) || setDpr(delta, 0.5);
+    const lastShadow = shadowSteps.length - 1;
+    if (cpuBound || splitOn) {
+      // tela dividida: o custo vem de desenhar a cena N vezes, nao de pixels
+      return setDetailStep(Math.min(detailStep + 1, 2)) || setShadowStep(lastShadow) || setDetailStep(detailStep + 1) || setDpr(delta, 0.5);
+    }
+    return setDpr(delta, 0.75) || setShadowStep(shadowStep + 1) || setDetailStep(detailStep + 1) || setDpr(delta, 0.5);
   }
 
   /** Posiciona a camera Three a partir da ChaseCamera da simulacao. */
@@ -186,12 +234,13 @@ export function createScene(canvas, quality = 'high') {
   }
   function render(crowded = false) {
     splitOn = false;
-    const reduced = shadows && !capture && (crowded || renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1));
+    const reduced = shadows && !capture && (crowded || detailStep > 0 || renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1));
     sun.shadow.autoUpdate = !shadowOff && (!reduced || !reuseShadow);
     reuseShadow = reduced && sun.shadow.autoUpdate;
-    if (crowded && !capture && !debug) limitDetails(camera.position.x, camera.position.z, 1);
+    const kd = detailStep ? detailSteps[detailStep] : crowded ? 1 : 0;
+    if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
     renderer.render(scene, camera);
-    if (crowded && !capture && !debug) for (const m of DETAIL) m.visible = true;
+    if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
   const viewCams = [];
   const sunTarget = new THREE.Vector3();
@@ -228,7 +277,7 @@ export function createScene(canvas, quality = 'high') {
     }
     const W = size.w, H = size.h;
     // setores de detalhe miudo que pertencem a cena atual (os de pistas anteriores saem da lista)
-    const kd = views.length >= 10 ? 0.35 : views.length >= 3 ? 0.55 : 1; // com 3+ celulas o detalhe miudo alcanca menos
+    const kd = Math.min(views.length >= 10 ? 0.35 : views.length >= 3 ? 0.55 : 1, detailStep ? detailSteps[detailStep] : 1); // com 3+ celulas (ou CPU no limite) o detalhe miudo alcanca menos
     // forgetWorld remove os setores da pista antiga quando a cena é desmontada.
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
@@ -275,5 +324,5 @@ export function createScene(canvas, quality = 'high') {
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
   function forgetWorld(root) { root.traverse((o) => DETAIL.delete(o)); }
-  return { THREE, renderer, scene, camera, sun, size, forgetWorld, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; } };
+  return { THREE, renderer, scene, camera, sun, size, forgetWorld, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

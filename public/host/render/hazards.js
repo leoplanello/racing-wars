@@ -307,8 +307,19 @@ function lavaMeshes(group, hDef, v, gy, n) {
     const steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.6, 1), steamMat, 14);
     steam.frustumCulled = false;
     for (let i = 0; i < 14; i++) steam.setMatrixAt(i, ZERO);
-    group.add(sheet, steam);
-    return { lava: true, overflow: sheet, steam, steamMat };
+    // lajes da metade da ponte que desaba: racham, inclinam e afundam na lava quando o transbordo comeca
+    const slabs = [];
+    for (let k = 0; k < n; k += 3) {
+      const p = v.pts[k];
+      for (let c = 0; c < 3; c++) {
+        const d = v.d0 + ((v.d1 - v.d0) * (c + 0.5)) / 3;
+        slabs.push({ x: p.x + p.nx * d, y: p.y || 0, z: p.z + p.nz * d, yaw: -Math.atan2(p.nz, p.nx), rx: (((k * 7 + c * 13) % 9) / 9 - 0.5) * 0.9, rz: (((k * 5 + c * 11) % 7) / 7 - 0.5) * 0.9, w: (v.d1 - v.d0) / 3 * 0.92 });
+      }
+    }
+    const slabIm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.9, 1), new THREE.MeshStandardMaterial({ color: 0x4a4048, roughness: 0.95, flatShading: true }), slabs.length);
+    slabIm.frustumCulled = false; slabIm.visible = false;
+    group.add(sheet, steam, slabIm);
+    return { lava: true, overflow: sheet, steam, steamMat, slabs, slabIm, t0: -1 };
   }
   if (hDef.bombs) {
     // bombas: pedra incandescente caindo do alto e sombra crescendo no chao (o aviso); o impacto deixa a cratera acesa
@@ -368,6 +379,15 @@ function lavaUpdate(v, h, gy, t) {
   if (v.overflow) {
     v.overflow.visible = h.phase === 'active';
     if (v.overflow.visible) v.overflow.material.userData.uTime.value = t;
+    v.slabIm.visible = v.overflow.visible;
+    if (v.overflow.visible) {
+      if (v.t0 < 0) v.t0 = t;
+      const u = Math.min(1, (t - v.t0) / 2.5); // em 2,5 s as lajes tombam e afundam
+      v.slabs.forEach((sl, i) => {
+        v.slabIm.setMatrixAt(i, M4.compose(P.set(sl.x, sl.y - 0.3 - u * (1.2 + (i % 3) * 0.5), sl.z), Q.setFromEuler(E.set(sl.rx * u, sl.yaw, sl.rz * u)), SC.set(sl.w, 1, 3.2)));
+      });
+      v.slabIm.instanceMatrix.needsUpdate = true;
+    } else v.t0 = -1;
     // volta anterior: o canal ferve, vapor subindo dos dois lados da ponte
     const on = h.phase === 'warn' || h.phase === 'active';
     v.steamMat.opacity = on ? 0.45 : 0;

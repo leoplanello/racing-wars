@@ -68,6 +68,22 @@ export function buildSections(track, { group, anims, atFrac, gy }) {
         }
         fish.instanceMatrix.needsUpdate = true;
       });
+      // tubarao cruzando por cima do tubo de vidro, de um lado para o outro (visto de cima e de dentro)
+      const shark = new THREE.Mesh(mergeGeometries([
+        new THREE.SphereGeometry(1, 10, 7).scale(3.2, 0.9, 0.95),
+        new THREE.ConeGeometry(0.55, 1.5, 4).translate(0.2, 1.3, 0).rotateZ(-0.35),
+        new THREE.ConeGeometry(0.45, 1.6, 4).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1.6, 0.3).translate(-3.6, 0.2, 0),
+        new THREE.ConeGeometry(0.35, 1.4, 4).rotateX(Math.PI / 2).translate(0.6, -0.4, 1.1),
+        new THREE.ConeGeometry(0.35, 1.4, 4).rotateX(-Math.PI / 2).translate(0.6, -0.4, -1.1),
+      ]), solid(0x5d7486));
+      group.add(shark);
+      const mid = (from + to) / 2;
+      anims.push(t => {
+        const u = Math.sin(t * 0.18); // vai e volta atravessando o tubo
+        const p = atFrac(mid + 0.004 * Math.cos(t * 0.18), u * 24);
+        shark.position.set(p.x, -2.0 + 0.2 * Math.sin(t * 1.3), p.z); // corpo logo acima do vidro (topo -3,4), barbatana fora da agua (-1)
+        shark.rotation.set(0, -p.yaw + (Math.cos(t * 0.18) > 0 ? -Math.PI / 2 : Math.PI / 2), 0.08 * Math.sin(t * 3));
+      });
     }
   }
   const flow = track.def.current;

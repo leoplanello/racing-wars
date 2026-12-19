@@ -72,6 +72,12 @@ export const OUTFITS = {
   skier: [[0xff3b6b, 0x1d1f24, 0x2f80ed, 'helmet'], [0x2fd27a, 0x2b2e36, 0xffffff, 'helmet'], [0xffa31a, 0x2f3a52, 0x111111, 'helmet']],
   miner: [[0x8a6a3a, 0x3d4a66, 0xffd23a, 'helmet'], [0xb04a2a, 0x4a3b30, 0xe8e8e8, 'helmet'], [0x5a6b7a, 0x2f2a26, 0xffd23a, 'helmet']],
   farmer: [[0xc0392b, 0x3e5f9a, 0xe7c66a, 'brim'], [0xf1f1f1, 0x3e5f9a, 0xe7c66a, 'brim'], [0x6b8e3a, 0x6b4a2e, 0x7a4a24, 'cap']],
+  surfer: [[0x2fb8d8, 0xff8a3a, 0xe8c64a, 'hair'], [0xffd23a, 0x2f6fd0, 0x3a2414, 'hair'], [0xf1c7a0, 0x1fa36a, 0x1d1712, 'hair']],
+  fisher: [[0xffc21a, 0x3a3f4a, 0xffc21a, 'hood'], [0x2f6f4a, 0x4a3b30, 0x2f6f4a, 'cap'], [0xd9483a, 0x2b2522, 0x3a3f4a, 'hood']],
+  snowboarder: [[0x7a3fd0, 0x1d1f24, 0x1fc04a, 'helmet'], [0xff6a1a, 0x2b2e36, 0x111111, 'helmet'], [0x1fb0c8, 0x3a2f52, 0xffffff, 'cap']],
+  skater: [[0xd9568b, 0x2b2e36, 0xf0ece4, 'hood'], [0x3f78c0, 0x1d1f24, 0xd9483a, 'cap'], [0xf0ece4, 0x5a3a8a, 0xf0ece4, 'hood']],
+  vendor: [[0xffffff, 0x3a5f8f, 0xffffff, 'cap'], [0xff8a3a, 0x4a3b30, 0x3a2414, 'hair'], [0x1fa36a, 0x2f3a52, 0xe8c64a, 'brim']],
+  cyclist: [[0xffd23a, 0x111111, 0xd9483a, 'helmet'], [0x2f80ed, 0x111111, 0xffffff, 'helmet'], [0xd9483a, 0x2b2e36, 0x2fd27a, 'helmet']],
 };
 export const SKINS = [0xf1c7a0, 0xd9a476, 0xa86f48, 0x7a4b2e];
 export function personGeo(shirt, pants, hatC, hat, skin) {
@@ -270,6 +276,78 @@ function cactusGeo() {
     colored(new THREE.SphereGeometry(0.14, 5, 4).translate(0, 3.74, 0), flower),
   ]);
 }
+// ---- bichos extras (liv.extra, qualquer pista): eixo +X = frente, base no chao
+const legs4 = (dx, dz, h, w, c) => [[dx, dz], [dx, -dz], [-dx, dz], [-dx, -dz]].map(([x, z]) => colored(new THREE.BoxGeometry(w, h, w).translate(x, h / 2, z), c));
+const EXTRA_GEO = {
+  snake: () => mergeGeometries([ // cascavel enrolada com a cabeca erguida e o chocalho
+    colored(new THREE.TorusGeometry(0.34, 0.1, 5, 12).rotateX(Math.PI / 2).translate(0, 0.1, 0), 0xa0763a),
+    colored(new THREE.TorusGeometry(0.2, 0.09, 5, 10).rotateX(Math.PI / 2).translate(0, 0.26, 0), 0x7a5428),
+    colored(new THREE.CylinderGeometry(0.07, 0.09, 0.45, 6).rotateZ(-0.5).translate(0.2, 0.5, 0), 0xa0763a),
+    colored(new THREE.BoxGeometry(0.2, 0.1, 0.14).translate(0.34, 0.7, 0), 0x7a5428),
+    colored(new THREE.ConeGeometry(0.06, 0.2, 5).rotateZ(Math.PI / 2).translate(-0.4, 0.18, 0.12), 0xe0c890),
+  ]),
+  roadrunner: () => mergeGeometries([ // papa-leguas: corpo fino, crista e rabo comprido
+    colored(new THREE.SphereGeometry(0.22, 7, 5).scale(1.4, 0.8, 0.7).translate(0, 0.62, 0), 0x6a5a48),
+    colored(new THREE.SphereGeometry(0.12, 6, 4).translate(0.3, 0.86, 0), 0x6a5a48),
+    colored(new THREE.ConeGeometry(0.04, 0.28, 4).rotateZ(-Math.PI / 2).translate(0.5, 0.86, 0), 0x2a2520),
+    colored(new THREE.ConeGeometry(0.06, 0.22, 4).rotateZ(-0.4).translate(0.24, 1.02, 0), 0x2f4a7a),
+    colored(new THREE.BoxGeometry(0.6, 0.06, 0.12).rotateZ(0.35).translate(-0.48, 0.74, 0), 0x3a3028),
+    colored(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 4).translate(0.03, 0.24, 0.07), 0x8a6a3a),
+    colored(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 4).translate(0.03, 0.24, -0.07), 0x8a6a3a),
+  ]),
+  longhorn: () => mergeGeometries([ // boi de chifre longo
+    colored(new THREE.BoxGeometry(1.9, 0.9, 0.8).translate(0, 1.15, 0), 0xb0642e),
+    colored(new THREE.BoxGeometry(0.9, 0.6, 0.82).translate(-0.4, 1.2, 0), 0xf0e6d6),
+    colored(new THREE.BoxGeometry(0.5, 0.5, 0.45).translate(1.15, 1.25, 0), 0xb0642e),
+    colored(new THREE.BoxGeometry(0.2, 0.22, 0.4).translate(1.42, 1.15, 0), 0xe8b49a),
+    colored(new THREE.CylinderGeometry(0.05, 0.1, 1.5, 5).rotateX(Math.PI / 2).rotateY(0.15).translate(1.15, 1.55, 0), 0xf0e6d6),
+    ...legs4(0.7, 0.28, 0.75, 0.16, 0x6a3a1a),
+  ]),
+  seal: () => mergeGeometries([ // foca deitada
+    colored(new THREE.SphereGeometry(0.4, 9, 6).scale(1.8, 0.7, 0.85).translate(0, 0.28, 0), 0x6f7780),
+    colored(new THREE.SphereGeometry(0.24, 8, 6).translate(0.72, 0.5, 0), 0x7c858e),
+    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.9, 0.56, 0.12), 0x111111),
+    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.9, 0.56, -0.12), 0x111111),
+    colored(new THREE.BoxGeometry(0.4, 0.05, 0.5).translate(-0.8, 0.1, 0), 0x5a626a),
+  ]),
+  fox: () => mergeGeometries([ // raposa (vermelha ou do artico pela cor da instancia nao: duas variantes no def)
+    colored(new THREE.BoxGeometry(0.85, 0.32, 0.3).translate(0, 0.48, 0), 0xd8682a),
+    colored(new THREE.BoxGeometry(0.3, 0.26, 0.26).translate(0.52, 0.66, 0), 0xd8682a),
+    colored(new THREE.ConeGeometry(0.08, 0.22, 4).rotateZ(-Math.PI / 2).translate(0.76, 0.62, 0), 0xf4efe6),
+    colored(new THREE.ConeGeometry(0.07, 0.18, 4).translate(0.48, 0.88, 0.08), 0xd8682a),
+    colored(new THREE.ConeGeometry(0.07, 0.18, 4).translate(0.48, 0.88, -0.08), 0xd8682a),
+    colored(new THREE.CylinderGeometry(0.06, 0.16, 0.62, 6).rotateZ(1.0).translate(-0.6, 0.5, 0), 0xd8682a),
+    colored(new THREE.SphereGeometry(0.07, 5, 4).translate(-0.86, 0.36, 0), 0xf4efe6),
+    ...legs4(0.28, 0.1, 0.34, 0.08, 0x3a2418),
+  ]),
+  moose: () => mergeGeometries([ // alce com galhada larga
+    colored(new THREE.BoxGeometry(2.0, 1.0, 0.85).translate(0, 1.75, 0), 0x4a3424),
+    colored(new THREE.BoxGeometry(0.55, 0.5, 0.42).rotateZ(-0.4).translate(1.25, 2.0, 0), 0x4a3424),
+    colored(new THREE.BoxGeometry(0.4, 0.3, 0.34).translate(1.55, 1.75, 0), 0x5e4230),
+    colored(new THREE.BoxGeometry(0.5, 0.08, 0.6).rotateX(0.3).translate(1.15, 2.4, 0.42), 0xc8b48a),
+    colored(new THREE.BoxGeometry(0.5, 0.08, 0.6).rotateX(-0.3).translate(1.15, 2.4, -0.42), 0xc8b48a),
+    ...legs4(0.75, 0.3, 1.3, 0.16, 0x3a281c),
+  ]),
+  dog: () => mergeGeometries([ // cachorro de praia
+    colored(new THREE.BoxGeometry(0.7, 0.3, 0.28).translate(0, 0.45, 0), 0xc9944a),
+    colored(new THREE.BoxGeometry(0.3, 0.28, 0.26).translate(0.42, 0.66, 0), 0xc9944a),
+    colored(new THREE.BoxGeometry(0.18, 0.14, 0.18).translate(0.62, 0.6, 0), 0xe8c79a),
+    colored(new THREE.BoxGeometry(0.08, 0.18, 0.06).translate(0.38, 0.84, 0.12), 0x7a5428),
+    colored(new THREE.BoxGeometry(0.08, 0.18, 0.06).translate(0.38, 0.84, -0.12), 0x7a5428),
+    colored(new THREE.CylinderGeometry(0.03, 0.05, 0.35, 4).rotateZ(0.9).translate(-0.48, 0.62, 0), 0xc9944a),
+    ...legs4(0.24, 0.09, 0.32, 0.08, 0xb07a3a),
+  ]),
+  toucan: () => mergeGeometries([ // tucano pousado
+    colored(new THREE.SphereGeometry(0.22, 8, 6).scale(1, 1.3, 0.9).translate(0, 0.42, 0), 0x16161a),
+    colored(new THREE.SphereGeometry(0.15, 7, 5).translate(0.08, 0.72, 0), 0x16161a),
+    colored(new THREE.SphereGeometry(0.11, 6, 4).scale(0.6, 1, 1).translate(0.14, 0.55, 0), 0xfff2a0),
+    colored(new THREE.ConeGeometry(0.09, 0.46, 6).rotateZ(-Math.PI / 2).translate(0.42, 0.72, 0), 0xff8a1a),
+    colored(new THREE.ConeGeometry(0.05, 0.08, 5).rotateZ(-Math.PI / 2).translate(0.66, 0.72, 0), 0x16161a),
+    colored(new THREE.BoxGeometry(0.1, 0.36, 0.14).rotateZ(-0.5).translate(-0.24, 0.24, 0), 0x16161a),
+    colored(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 5).translate(0, -0.1, 0), 0x6b4a2c), // poleiro
+  ]),
+};
+
 function coyoteGeo() {
   const fur = 0xb67d47, belly = 0xdcb482, tail = 0x7a4e28;
   return mergeGeometries([
@@ -762,6 +840,28 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     buildVolcanoSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
+  // ==================================================================== BICHOS EXTRAS (todas as pistas)
+  // liv.extra: [{ sp: 'seal'|'fox'|..., from, to, count, d0?, d1?, side?, walkR?, scale? }] na beira da pista, fora da agua
+  {
+    const bySp = new Map();
+    for (const z of liv.extra || []) {
+      if (!EXTRA_GEO[z.sp]) continue;
+      const n = Math.round((low ? 0.6 : 1) * (z.count || 6));
+      for (let k = 0; k < n; k++) {
+        const f = (z.from + rng() * (((z.to < z.from ? z.to + 1 : z.to)) - z.from)) % 1;
+        const i = ((Math.floor(f * N) % N) + N) % N;
+        const sg = z.side ?? (rng() < 0.5 ? -1 : 1);
+        const p = atFrac(f, sg * (HW[i] + track.verge + (z.d0 ?? 2) + rng() * ((z.d1 ?? 10) - (z.d0 ?? 2))));
+        if (track.chasmContains(p.x, p.z) || (T && T.waterAt(p.x, p.z))) continue;
+        if (Math.abs(gy(p.x, p.z) - ELEV[i]) > 3) continue;
+        let list = bySp.get(z.sp);
+        if (!list) bySp.set(z.sp, (list = []));
+        list.push(mkRag({ x: p.x, z: p.z, scale: (z.scale || 1) * (0.9 + rng() * 0.25), walkR: z.walkR ?? 2, heavy: z.sp === 'longhorn' || z.sp === 'moose' }));
+      }
+    }
+    for (const [sp, list] of bySp) registerSpecies(EXTRA_GEO[sp](), flatMat, list);
+  }
+
   // ==================================================================== PESSOAS (todas as pistas)
   // liv.people: [{ from, to, count, outfit, d0?, d1?, side?, walkR? }]: na beira da pista, de frente para ela; pulam e
   // comemoram quando um carro passa perto e voam como ragdoll se forem atropeladas
@@ -865,9 +965,16 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         r.sp.dirty = true;
       }
     }
+    // so anda quem esta perto do pelotao (a camera segue os carros): longe dali o bicho fica parado e nao custa CPU
+    let bx0 = -Infinity, bx1 = Infinity, bz0 = -Infinity, bz1 = Infinity;
+    if (cars && cars.some((c) => c.alive)) {
+      bx0 = bz0 = Infinity; bx1 = bz1 = -Infinity;
+      for (const c of cars) if (c.alive) { bx0 = Math.min(bx0, c.x); bx1 = Math.max(bx1, c.x); bz0 = Math.min(bz0, c.z); bz1 = Math.max(bz1, c.z); }
+      bx0 -= 170; bx1 += 170; bz0 -= 170; bz1 += 170;
+    }
     for (const r of allRagdolls) {
       if (r.state === 'idle') {
-        if (r.walkR > 0) {
+        if (r.walkR > 0 && r.homeX > bx0 && r.homeX < bx1 && r.homeZ > bz0 && r.homeZ < bz1) {
           const a = time * r.walkSp + r.ph;
           const nx = r.homeX + Math.cos(a) * r.walkR, nz = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7;
           const dx = nx - r.x, dz = nz - r.z;

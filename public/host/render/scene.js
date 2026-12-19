@@ -275,5 +275,5 @@ export function createScene(canvas, quality = 'high') {
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
   function forgetWorld(root) { root.traverse((o) => DETAIL.delete(o)); }
-  return { THREE, renderer, scene, camera, sun, size, forgetWorld, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get dpr() { return renderer.getPixelRatio(); } };
+  return { THREE, renderer, scene, camera, sun, size, forgetWorld, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; } };
 }

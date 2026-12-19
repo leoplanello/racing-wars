@@ -1,6 +1,10 @@
 // node tools/perf-farm.js [ultra|high|low] [largura] [altura] [pista=farm] [fracao=0.74] [png] [split]
 // Mede FPS com BOTS bots (padrão 8) num trecho da pista (Chrome headless com WebGL); png grava um quadro do trecho; split liga a camera de kart.
 // Usa o mesmo Chrome e puppeteer-core opcionais das ferramentas de captura.
+// Atencao: com split, o Chrome headless perde o vsync e marca ~42-48 FPS mesmo com o quadro leve (nem resolucao,
+// nem triangulos, nem sombra mudam o numero). Num Chrome visivel na mesma Iris Xe as 4 telas ficam em 58-60. Use o
+// split daqui so para comparar versoes; para o numero real meça no navegador visivel. O top com split conta so o que
+// entra na primeira celula.
 import fs from 'node:fs';
 import { MAX_PLAYERS } from '../shared/protocol.js';
 import { pathToFileURL } from 'node:url';
@@ -76,15 +80,20 @@ try {
     // maiores malhas da cena (triangulos x instancias), para achar o que pesa
     function process_top() {
       const out = [];
+      // com split, conta so o que entra no frustum da primeira celula (o que a placa realmente desenha)
+      const vc = Number(split) > 0 && window.__sc.viewCams?.[0], T3 = window.__sc.THREE;
+      const fr = vc && new T3.Frustum().setFromProjectionMatrix(new T3.Matrix4().multiplyMatrices(vc.projectionMatrix, vc.matrixWorldInverse));
       window.__sc.scene.traverse((o) => {
         if (!o.isMesh || !o.visible) return;
+        for (let p = o.parent; p; p = p.parent) if (!p.visible) return;
+        if (fr && o.frustumCulled) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.isInstancedMesh && !o.boundingSphere) o.computeBoundingSphere?.(); const bs = (o.boundingSphere || o.geometry.boundingSphere).clone().applyMatrix4(o.matrixWorld); if (!fr.intersectsSphere(bs)) return; }
         const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
         let p = o, path = []; while (p && path.length < 3) { path.push(p.name || p.type); p = p.parent; }
         out.push([Math.round(t), path.join('<') + ' ' + (o.userData.detail || '') + ' ' + (o.material?.map ? 'tex ' : '') + (o.material?.type || '') + ' ' + (g.type || '') + ' n=' + (o.count || 1)]);
       });
       const agg = new Map();
       for (const [t, k] of out) { const kk = k.replace(/n=\d+/, ''); agg.set(kk, (agg.get(kk) || 0) + t); }
-      return [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+      return [...agg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 16);
     }
     return {
       fps: +(1000 * times.length / (last - start)).toFixed(2),

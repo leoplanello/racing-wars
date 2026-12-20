@@ -19,6 +19,7 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import city from '/sim/tracks/city.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -54,6 +55,7 @@ const TRACKS = [
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
+  { id: 'city', icon: '🌃', name: 'Cidade Neon', desc: 'Centro da cidade à noite, com chuva e neon (~2 min por volta): trânsito na pista, carros estacionados e calçadas cheias. No meio da volta a pista atravessa uma balada escura com milhares de pessoas dançando e o DJ tocando ao vivo.', def: city },
   { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
 ];
 
@@ -1067,6 +1069,7 @@ function tick(dt, now, runAi = true) {
       }
     }
     world?.hazards?.update(g, now / 1000, S.paused ? null : fx); // aviso e evento dos perigos (onda, lava, pedras) e coisas andando
+    if (!S.paused) audio.setClub(!!world?.club?.occupied); // Cidade Neon: o DJ toca enquanto algum carro estiver na balada
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     if (!split || (split.spare && split.spare.h > g.cars.length * 31 + 16)) ui.updateHud(g);
     let fovV = CAMERA.fov, hFrac = 1;

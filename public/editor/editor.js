@@ -11,10 +11,11 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import city from '/sim/tracks/city.js';
 
 const LS_TRACK = 'rw-debug-track';
 const qs = new URLSearchParams(location.search);
-const BASES = { [testCircuit.id]: testCircuit, [mountain.id]: mountain, [ice.id]: ice, [farm.id]: farm, [water.id]: water, [desert.id]: desert }; // ?track=<id> escolhe a pista
+const BASES = { [testCircuit.id]: testCircuit, [mountain.id]: mountain, [ice.id]: ice, [farm.id]: farm, [water.id]: water, [desert.id]: desert, [city.id]: city }; // ?track=<id> escolhe a pista
 const TRACK_ID = BASES[qs.get('track')] ? qs.get('track') : testCircuit.id;
 const BASE = BASES[TRACK_ID];
 const quality = qs.get('q') === 'high' ? 'high' : 'low';

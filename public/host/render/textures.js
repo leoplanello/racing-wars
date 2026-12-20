@@ -584,6 +584,20 @@ export function facadeTexture(tone = '#6b7280', seed = 31) {
   return toTex(c);
 }
 
+/** So as janelas acesas de facadeTexture(tone, seed) (mesma sequencia aleatoria): mapa emissivo da cidade a noite. */
+export function facadeGlowTexture(seed = 31) {
+  const rng = makeRng(seed);
+  const [c, g] = canvas(128, 256);
+  g.fillStyle = '#000'; g.fillRect(0, 0, 128, 256);
+  for (let r = 0; r < 16; r++) {
+    for (let col = 0; col < 6; col++) {
+      const lit = rng() < 0.42;
+      if (lit) { g.fillStyle = rng() < 0.5 ? '#ffd27a' : '#bfe4ff'; g.fillRect(col * 21 + 4, r * 16 + 3, 13, 10); }
+    }
+  }
+  return toTex(c);
+}
+
 /** Placa de neon: texto brilhante sobre fundo escuro (para material emissivo). */
 export function neonTexture(text, color = '#ff3df2') {
   const [c, g] = canvas(256, 96);

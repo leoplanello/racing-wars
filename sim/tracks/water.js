@@ -129,6 +129,8 @@ export default {
     ],
     // gente perto da pista: banhistas nas praias, pescadores e moradores na vila, campistas no cabo
     people: [
+      { from: 0.4, to: 0.6, count: 18, outfit: 'camper', d0: 2, d1: 8 }, // 0.6.7: mais gente na estrada do farol e na saida da orla
+      { from: 0.13, to: 0.25, count: 20, outfit: 'tourist', d0: 2, d1: 8 },
       { from: 0.98, to: 0.05, count: 26, outfit: 'tourist', d0: 2, d1: 8 },
       { from: 0.29, to: 0.4, count: 26, outfit: 'tourist', d0: 1.5, d1: 9 },
       { from: 0.652, to: 0.712, count: 16, outfit: 'tourist', d0: 1.5, d1: 8 },
@@ -143,6 +145,7 @@ export default {
   },
   // destrutiveis espalhados na beira da pista (quebram e voam, quase sem atrasar)
   breakables: [
+    { from: 0.13, to: 0.28, count: 30, types: ['trashcan', 'smallcrate', 'mailbox', 'pot'], d0: 0.8, d1: 5 }, // 0.6.7
     { from: 0.007, to: 0.1, count: 36, types: ['umbrella', 'beachchair', 'smallcrate'], d0: 1.2, d1: 7 },
     { from: 0.29, to: 0.4, count: 34, types: ['beachchair', 'trashcan', 'smallcrate'], d0: 1.2, d1: 7 },
     { from: 0.652, to: 0.712, count: 18, types: ['beachchair', 'trashcan'], d0: 1.2, d1: 6 },

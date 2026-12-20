@@ -90,7 +90,7 @@ Caixotes de madeira com símbolo azul brilhante (grupos de 5 na War Cup e de 3 n
 ## Pistas
 Itens: nitro, mina, míssil, magnético, gelo, garra e laser (sorteio uniforme entre os sete).
 
-Pistas disponíveis: **Ponte do Rio**, **Passo da Montanha**, **Geleira**, **Water Hill**, **Death Mountain** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart).
+Pistas disponíveis: **Ponte do Rio**, **Passo da Montanha**, **Geleira**, **Water Hill**, **Death Mountain**, **Cidade Neon** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart).
 
 Ao confirmar uma das seis pistas, a tela mostra o desenho do circuito e a etapa do carregamento. Antes da contagem, a câmera sobrevoa três pontos e termina na largada. O voo dura cerca de 13 segundos e acontece uma vez por partida, inclusive na tela dividida. Para pular, pressione Enter ou espaço, clique em **Pular** ou use o botão do Master no celular. Esc volta à escolha de pista.
 
@@ -133,6 +133,12 @@ Depois do farol, siga o centro da correnteza para ganhar até 35% na velocidade 
 A rua de terra da vila leva às dunas. Os cowboys trocam tiros entre si. Os cavalos e o trem dão um tranco ao bater, e os redemoinhos levantam os carros.
 
 A rampa joga o pelotão no leito seco do cânion. A trilha sobe e cruza o mesmo trecho por uma ponte de tábuas com espaço para dois carros. Cair da ponte elimina o jogador. Na mina, o teto desaparece para a câmera de cima quando um carro entra.
+
+### Cidade Neon
+
+Centro da cidade à noite, com chuva. As ruas têm calçada, faixa de pedestre, semáforo, carros estacionados e gente nas calçadas. Carros e táxis andam pela pista e dão um tranco em quem bate, sem eliminar ninguém. Cones, lixeiras e hidrantes caem quando um carro passa.
+
+No meio da volta, a pista entra na balada NOX. Milhares de pessoas dançam dos dois lados, atrás de grades, e o DJ toca ao vivo no palco da curva. Na câmera de cima, o teto some quando há carro dentro. Enquanto um carro estiver lá, a música do jogo dá lugar ao som do DJ.
 
 ## Modo corrida (pistas do SRB2Kart)
 - As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha, Farm Jump) seguem na sobrevivência.

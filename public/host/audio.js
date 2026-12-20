@@ -59,6 +59,9 @@ export class GameAudio {
     this.cornTrackBus.connect(this.music);
     this.cornBuf = null; this.cornSrc = null; this.cornStopTimer = null;
     this.loadCornTrack();
+    // balada da Cidade Neon: techno de 124 bpm composto aqui (nenhum arquivo), entra quando um carro passa pela porta
+    this.clubBus = ctx.createGain(); this.clubBus.gain.value = 0; this.clubBus.connect(this.music);
+    this.clubOn = false; this.clubUntil = 0; this.clubNext = 0; this.clubStep = 0;
     this.applyMute();
     this.timer = setInterval(() => this.tick(), 25);
   }
@@ -138,11 +141,58 @@ export class GameAudio {
     }
   }
 
+  /** Algum carro na balada: o riff abaixa e o DJ assume; ao sair, o som da balada some em fade atras da porta. */
+  setClub(on) {
+    if (!this.ctx || !!on === this.clubOn) return;
+    this.clubOn = !!on;
+    const t = this.ctx.currentTime;
+    this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.25 : 0.9);
+    this.clubBus.gain.setTargetAtTime(on ? 1.6 : 0, t, on ? 0.3 : 0.6);
+    if (on && !(this.clubUntil > t)) { this.clubNext = t + 0.05; this.clubStep = 0; }
+    if (!on) this.clubUntil = t + 3;
+  }
+  /** Um passo de semicolcheia do techno: bumbo reto, palma no 2 e 4, chimbal no contratempo, baixo e acorde a cada 2 compassos. */
+  clubPlay(step, t, s16) {
+    const ctx = this.ctx, i = step % 16, bar = Math.floor(step / 16);
+    const out = this.clubBus;
+    if (i % 4 === 0) { // bumbo
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+      g.gain.setValueAtTime(1.0, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.3);
+    }
+    if (i === 4 || i === 12) this.noise(t, 0.12, 1400, 900, 0.5, 'bandpass', out); // palma
+    if (i % 4 === 2) this.noise(t, 0.09, 8000, 8000, 0.35, 'highpass', out); // chimbal aberto no contratempo
+    else if (i % 2 === 1) this.noise(t, 0.03, 9000, 9000, 0.12, 'highpass', out);
+    // baixo rolando nas semicolcheias fora do bumbo (la menor, muda a cada 4 compassos)
+    const roots = [55, 55, 49, 61.74], root = roots[Math.floor(bar / 4) % 4];
+    if (i % 4 !== 0) {
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = root * (i % 4 === 3 ? 2 : 1);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(380 + 500 * ((bar % 8) / 8), t); f.Q.value = 6;
+      g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + s16 * 0.9);
+      o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + s16);
+    }
+    if (i === 0 && bar % 2 === 0) { // acorde curto (stab) com filtro abrindo
+      for (const m of [2, 2.378, 2.997, 4]) {
+        const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.value = root * m * 2;
+        f.type = 'lowpass'; f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.08);
+        g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4);
+      }
+    }
+  }
+
   // ---------- musica ----------
   tick() {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); return; }
+    if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); return; }
+    if (this.clubOn || this.clubUntil > ctx.currentTime) {
+      const s16 = 60 / 124 / 4;
+      while (this.clubNext < ctx.currentTime + 0.15) { this.clubPlay(this.clubStep, this.clubNext, s16); this.clubStep++; this.clubNext += s16; }
+    }
     if (!this.cornBuf && (this.cornOn || this.cornUntil > ctx.currentTime)) {
       const s16 = 60 / 66 / 4; // semicolcheia a 66 bpm
       while (this.cornNext < ctx.currentTime + 0.15) {

@@ -109,6 +109,9 @@ export default {
     ],
     // fazendeiros e visitantes na beira da pista (pulam quando os carros passam)
     people: [
+      { from: 0.3, to: 0.48, count: 16, outfit: 'farmer', d0: 2, d1: 9 }, // 0.6.7: mais gente na roca
+      { from: 0.7, to: 0.8, count: 16, outfit: 'tourist', d0: 2, d1: 8 },
+      { from: 0.02, to: 0.1, count: 16, outfit: 'townsfolk', d0: 2, d1: 8 },
       { from: 0.49, to: 0.54, count: 18, outfit: 'farmer' },
       { from: 0.96, to: 0.06, count: 14, outfit: 'farmer', d0: 2, d1: 9 },
       { from: 0.11, to: 0.19, count: 8, outfit: 'farmer', d0: 2, d1: 8 },
@@ -118,6 +121,7 @@ export default {
     ],
   },
   breakables: [
+    { from: 0.7, to: 0.82, count: 30, types: ['haybale', 'smallcrate', 'tires', 'woodfence'], d0: 0.8, d1: 6 }, // 0.6.7
     { from: 0.18, to: 0.63, count: 45, types: ['smallcrate', 'pot', 'tires'], d0: 0.8, d1: 5 },
     { from: 0.96, to: 0.06, count: 30, types: ['woodfence', 'mailbox', 'smallcrate', 'tires', 'pot'], d0: 0.8, d1: 5 },
     { from: 0.10, to: 0.19, count: 18, types: ['woodfence', 'woodsign', 'smallcrate'], d0: 0.8, d1: 4 },

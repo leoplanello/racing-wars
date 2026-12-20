@@ -26,6 +26,11 @@ const routes = {
     ['Cavalos selvagens', .15, 0, 2, 28, 9, 1.48, .72, 'horse'],
     ['Rua principal', .985, 0, 3, 45, 15, -.62, .23],
   ],
+  city: [
+    ['Avenida da largada', .09, 0, 2, 46, 9, -.05, .12],
+    ['Dentro da balada', .30, 0, 1.6, 34, 7, -.1, .15],
+    ['Trânsito', .62, 0, 1.5, 22, 5, -.12, .12, 'traffic'],
+  ],
   farm: [
     ['Voo sobre os girassóis', .137, 0, 14, 22, 8, .92, .15, 'plane'],
     ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],

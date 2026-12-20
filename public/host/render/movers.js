@@ -90,6 +90,22 @@ function deerGeo(color = 0x8a5a36, big = false) {
   ]).scale(s, s, s);
 }
 
+/** Carro do transito da cidade (eixo +X = frente): sedan, taxi ou van, farois acesos e lanternas vermelhas. */
+function trafficGeo(body, van = false, taxi = false) {
+  const len = van ? 5.2 : 4.5, h = van ? 1.7 : 0.75;
+  const parts = [
+    colored(new THREE.BoxGeometry(len, h, 1.9).translate(0, 0.45 + h / 2, 0), body),
+    colored(new THREE.BoxGeometry(van ? 3.6 : 2.3, 0.7, 1.7).translate(van ? -0.5 : -0.25, 0.45 + h + 0.35, 0), van ? body : 0x1a2230), // cabine/vidros
+    colored(new THREE.BoxGeometry(0.06, 0.22, 0.5).translate(len / 2, 0.85, 0.6), 0xfff6c8), // farois
+    colored(new THREE.BoxGeometry(0.06, 0.22, 0.5).translate(len / 2, 0.85, -0.6), 0xfff6c8),
+    colored(new THREE.BoxGeometry(0.06, 0.2, 0.45).translate(-len / 2, 0.9, 0.65), 0xff2a2a), // lanternas
+    colored(new THREE.BoxGeometry(0.06, 0.2, 0.45).translate(-len / 2, 0.9, -0.65), 0xff2a2a),
+    ...[[1.4, 0.95], [1.4, -0.95], [-1.4, 0.95], [-1.4, -0.95]].map(([x, z]) => colored(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateX(Math.PI / 2).translate(x * (van ? 1.15 : 1), 0.42, z), 0x111114)),
+  ];
+  if (taxi) parts.push(colored(new THREE.BoxGeometry(0.5, 0.25, 0.9).translate(-0.3, 0.45 + h + 0.82, 0), 0xfff2a0));
+  return mergeGeometries(parts);
+}
+
 // modelos por `kind`: geometria (ou lista de variantes), escala e animacao
 const KINDS = {
   horse: { geos: () => COATS.map((c) => horseGeo(...c)), scale: 1.85, gait: 'gallop' },
@@ -98,6 +114,7 @@ const KINDS = {
   snowball: { geos: () => [snowballGeo()], scale: 1, gait: 'roll', y: 2.0 },
   sled: { geos: () => [dogGeo(), sledGeo()], scale: 1.25, gait: 'trot', last: 1 }, // o ultimo da fila e o treno
   reindeer: { geos: () => [deerGeo(0x8a5a36), deerGeo(0x5a3a22, true)], scale: 1.3, gait: 'trot' },
+  traffic: { geos: () => [trafficGeo(0xf2c21a, false, true), trafficGeo(0x15161a), trafficGeo(0xe8e8ec), trafficGeo(0x8a1c1c), trafficGeo(0x2a3f66, true), trafficGeo(0xf2c21a, false, true)], scale: 1, gait: 'rail' },
   train: { geos: () => [locoGeo(), wagonGeo(0x7a3a24), wagonGeo(0x3f5a3a), wagonGeo(0x8a6a3a)], scale: 1, gait: 'rail', first: 0 },
 };
 

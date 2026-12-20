@@ -94,6 +94,9 @@ export default {
       { sp: 'moose', from: 0.39, to: 0.46, count: 5, d0: 7, d1: 18, walkR: 1.2 },
     ],
     people: [
+      { from: 0.3, to: 0.5, count: 20, outfit: 'skier', d0: 2, d1: 10 }, // 0.6.7: mais esquiadores e turistas
+      { from: 0.7, to: 0.8, count: 16, outfit: 'snowboarder', d0: 2, d1: 9 },
+      { from: 0.0, to: 0.05, count: 14, outfit: 'tourist', d0: 2, d1: 9 },
       { from: 0.045, to: 0.135, count: 18, outfit: 'skier', d0: 1.5, d1: 10 },
       { from: 0.555, to: 0.63, count: 16, outfit: 'eskimo', d0: 1.5, d1: 9 },
       { from: 0.225, to: 0.29, count: 10, outfit: 'tourist', d0: 3, d1: 12 },
@@ -160,6 +163,7 @@ export default {
     { kind: 'avalanche', from: 0.838, to: 0.852, d: [24, -24], period: 21, warn: 2.4, active: 3.0, sweep: true, band: 12 },
   ],
   breakables: [
+    { from: 0.3, to: 0.5, count: 30, types: ['snowman', 'iceblock', 'lantern', 'smallcrate'], d0: 0.8, d1: 6 }, // 0.6.7
     { from: 0.045, to: 0.135, count: 34, types: ['snowman', 'iceblock', 'smallcrate', 'lantern'], d0: 0.8, d1: 6 },
     { from: 0.555, to: 0.63, count: 30, types: ['snowman', 'lantern', 'woodfence', 'woodsign', 'smallcrate'], d0: 0.8, d1: 5 },
     { from: 0.22, to: 0.29, count: 18, types: ['iceblock', 'snowman'], d0: 0.8, d1: 6 },

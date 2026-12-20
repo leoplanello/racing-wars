@@ -8,6 +8,7 @@ import { gridSlot } from '/sim/game.js';
 import * as TX from './textures.js';
 import { buildStartGantry } from './models.js';
 import { buildCity } from './city.js';
+import { buildClub } from './club.js';
 import { PropsView } from './props.js';
 import { buildStructures } from './structures.js';
 import { buildTerrainView, GROUND_COLOR } from './terrain.js';
@@ -159,6 +160,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (snow) Object.assign(M, SNOW.snowRoadMaterials()); // neve compactada e gelo liso
   if (desert) Object.assign(M, DESERT.desertRoadMaterials()); // cascalho, areia vermelha e arenito do deserto
   if (volcano) Object.assign(M, VOLCANO.volcanoRoadMaterials()); // cinza vulcanica, lajes de basalto e rocha escura
+  if (theme.night) M.asphalt.roughness = 0.5; // asfalto molhado da chuva: brilho do neon e dos postes
   if (theme.kind === 'farm' || coast) M.steel = M.logs; // fazenda e pier da orla: ponte toda de madeira
 
   // ------------------------------------------------------------ faixas (pista)
@@ -731,7 +733,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // ------------------------------------------------------------ cenario
   addScenery(group, track, { rng, low, bridgeRuns, W, edge: maxHW + vg, breakables, meshes, fast, decor, city });
 
-  if (!fast && city) buildCity(track, { group, decor, rng, low, EDGEf });
+  const cityView = !fast && city ? buildCity(track, { group, decor, rng, low, EDGEf }) : null; // chuva da cidade a noite
+  const clubView = !fast && track.def.club ? buildClub(track, group, { low }) : null; // balada da Cidade Neon (render/club.js)
   if (!fast) buildStructures(track, decor, { low });
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
   const farmView = !fast && theme.kind === 'farm' ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
@@ -901,6 +904,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     /** Arvore/pedra destruida por um poder: some do cenario. */
     props: propsView,
     hazards: hazardsView,
+    club: clubView, // Cidade Neon: `club.occupied` = algum carro dentro da balada (musica do DJ)
     farm: farmView, // Farm Jump: `farm.occupied` = algum carro no milharal (musica)
     /** Bomba de combustivel explodiu: troca pelo modelo queimado. */
     burnPump(idx) { propsView?.burn(idx); },
@@ -941,6 +945,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       }
       propsView?.update(t);
       farmView?.update(t, cars);
+      clubView?.update(t, cars);
+      cityView?.update(t, cars, !!clubView?.occupied);
       living?.update(t, cars);
       const broke = [];
       for (const c of cars) {

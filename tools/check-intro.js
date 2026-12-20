@@ -27,7 +27,7 @@ try {
   await page.goto(origin + '/?q=ultra');
   await page.waitForFunction(() => window.__rw && window.__start);
   const ids = await page.evaluate(() => window.__tracks.filter(t => t.def).map(t => t.id));
-  assert.deepEqual(ids, ['test','mountain','ice','water','desert','farm']);
+  assert.deepEqual(ids, ['test','mountain','ice','water','desert','city','farm']);
   const key = k => page.keyboard.press(k);
   for (let i = 0; i < 3; i++) await key('Enter');
   await page.waitForFunction(() => window.__rw.phase === 'tracks');

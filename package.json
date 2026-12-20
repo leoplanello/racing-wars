@@ -1,6 +1,6 @@
 {
   "name": "racing-wars",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "description": "Racing Wars - corrida top-down para ate 30 jogadores com celulares como controle.",
   "type": "module",
   "private": true,

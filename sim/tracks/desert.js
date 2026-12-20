@@ -220,6 +220,8 @@ export default {
       { sp: 'longhorn', from: 0.87, to: 0.95, count: 10, d0: 6, d1: 18, walkR: 1.5 },
     ],
     people: [
+      { from: 0.87, to: 0.95, count: 20, outfit: 'townsfolk', d0: 1.2, d1: 7 }, // 0.6.7: estacao e acampamento mais cheios
+      { from: 0.62, to: 0.73, count: 10, outfit: 'miner', d0: 1, d1: 5 },
       { from: 0.958, to: 0.032, count: 34, outfit: 'townsfolk', d0: 1.0, d1: 6 },
       { from: 0.965, to: 0.03, count: 12, outfit: 'cowboy', d0: 1.0, d1: 6 },
       { from: 0.41, to: 0.55, count: 16, outfit: 'miner', d0: 0.5, d1: 3 },
@@ -229,6 +231,7 @@ export default {
     ],
   },
   breakables: [
+    { from: 0.25, to: 0.35, count: 24, types: ['woodsign', 'skull', 'barrel', 'smallcactus'], d0: 0.8, d1: 6 }, // 0.6.7
     // nas bordas da rua e da trilha: barris, caixotes, fardos, cercas e cactos pequenos (fora da faixa de corrida)
     { from: 0.957, to: 0.033, count: 50, types: ['barrel', 'smallcrate', 'haybale', 'woodsign', 'pot', 'woodfence'], d0: 0.8, d1: 6 },
     { from: 0.05, to: 0.29, count: 70, types: ['smallcactus', 'woodfence', 'woodsign', 'haybale', 'skull'], d0: 0.8, d1: 8 },

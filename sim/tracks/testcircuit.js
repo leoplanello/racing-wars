@@ -33,9 +33,13 @@ export default {
   boxGroups: [0.08, 0.2, 0.3, 0.45, 0.58, 0.7, 0.88],
   living: {
     goats: [{ from: 0.32, to: 0.55, count: 14 }],
-    people: [{ from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],
+    people: [
+      { from: 0.94, to: 0.12, count: 30, outfit: 'tourist', d0: 2, d1: 8 }, // 0.6.7: mais gente na ponte e no zigue-zague
+      { from: 0.3, to: 0.45, count: 20, outfit: 'camper', d0: 2, d1: 9 },
+      { from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],
   },
   breakables: [
+    { from: 0.72, to: 0.95, count: 40, types: ['woodsign', 'smallcrate', 'tires', 'pot', 'haybale'], d0: 0.8, d1: 6 }, // 0.6.7
     { from: 0.13, to: 0.72, count: 38, types: ['woodsign', 'smallcrate', 'tires', 'pot'], d0: 0.8, d1: 5 },
   ],
   theme: {},

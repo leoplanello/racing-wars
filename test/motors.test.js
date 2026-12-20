@@ -27,3 +27,33 @@ test('acelera, troca marcha e cala em velocidade estável', () => {
   for (const extra of [{ alive: false }, { hidden: true }, { state: 'grid' }])
     assert.equal(frame(38, extra).power, 0);
 });
+
+test('cinco marchas com corte, retomada, redução e proteção contra trocas repetidas', () => {
+  const s = {}, step = speed => drive(s, { ...car, speed }, .04);
+  step(0);
+  const shifts = [];
+  for (let speed = 1; speed <= 60; speed++) {
+    const f = step(speed);
+    if (f.change) {
+      shifts.push(f.gear);
+      assert.ok(f.power < .45);
+    }
+  }
+  assert.deepEqual(shifts, [2, 3, 4, 5]);
+  assert.ok(step(61).power > .8);
+  for (let n = 0; n < 25; n++) assert.equal(step(45 + Math.sin(n)).gear, 5);
+  const down = step(38);
+  assert.equal(down.change, -1);
+  assert.equal(down.gear, 4);
+  assert.ok(down.power > .35);
+});
+test('ré, salto e renascimento não produzem trocas falsas', () => {
+  const s = {}, step = (speed, extra) => drive(s, { ...car, speed, ...extra }, .04);
+  step(0);
+  assert.equal(step(16, { revIn: true }).gear, -1);
+  step(0);
+  step(12);
+  assert.equal(step(21, { air: true }).gear, 1);
+  step(0, { alive: false });
+  assert.equal(step(42).change, 0);
+});

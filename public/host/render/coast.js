@@ -56,6 +56,7 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
       colored(new THREE.ConeGeometry(3.7, 2.2, 4).rotateY(Math.PI / 4).translate(5.5, 5.7, 0), 0xb0452c),
     );
     const tower = new THREE.Mesh(mergeGeometries(parts), flatMat);
+    track.tourTargets.tower = [{ x: p.x, y: base, z: p.z }];
     tower.position.set(p.x, base - 0.3, p.z);
     tower.castShadow = !low;
     group.add(tower);

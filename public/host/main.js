@@ -1,3 +1,5 @@
+import { flight, frameTour, DURATION, hasTour } from './intro.js';
+import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 // Host: orquestra menus, rede, simulacao e render.
@@ -17,7 +19,6 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
-import volcano from '/sim/tracks/volcano.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -48,13 +49,12 @@ const CUPS = [
   { id: 'war', icon: '💥', name: 'War Cup', desc: 'Caos total: caixas de item por toda parte. Sobreviva.' },
 ];
 const TRACKS = [
-  { id: 'test', icon: '🧪', name: 'Ponte do Rio (teste)', desc: 'Circuito de teste (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
+  { id: 'test', icon: '🧪', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
   { id: 'mountain', icon: '⛰️', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
   { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
-  { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras no fim de tarde (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
-  { id: 'volcano', icon: '🌋', name: 'Vulcão', desc: 'Ilha tropical ao meio-dia (~2 min por volta): largada na praia, selva com atalho pela cachoeira, plantação de abacaxi e vila, viaduto sobre o vale de lava, borda da cratera, canais de lava sempre acesos, bombas de lava e tubo de lava. Na última volta a lava derruba metade da ponte.', def: volcano, locked: true },
+  { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
 ];
 
 for (const t of TRACKS) if (t.def) { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
@@ -155,7 +155,7 @@ function ensureEngine() {
         getGame: () => S.game,
         getTrackId: () => TRACKS[S.trackIdx].id,
         baseDef: (id) => TRACKS.find((t) => t.id === id).def,
-        applyTrack: () => { if (S.game) startGame(); },
+        applyTrack: () => { if (S.game) startGame({ skipIntro: true }); },
       });
       ({ sc, fx, actors, debris, dbg, editor, buildWorld, buildMapWorld, preloadMapAssets } = e);
       debris.probe = debrisProbe;
@@ -309,6 +309,11 @@ function phoneView(id) {
     if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
+  if (S.phase === 'loading' || S.phase === 'intro') {
+    const intro = S.phase === 'intro';
+    return { ...base, mode: intro && isMaster ? 'menu' : 'wait',
+      title: (intro ? 'Sobrevoo · ' : 'Carregando · ') + TRACKS[S.trackIdx].name, ok: 'PULAR ▶' };
+  }
   const titles = { splash: 'Clique na tela principal', lobby: 'Lobby: ◀ ▶ bots · ▲▼ dificuldade · OK escolher copa', cups: 'Escolha a copa', tracks: 'Escolha o circuito', results: 'Fim de jogo: OK volta ao lobby' };
   const v = { ...base, mode: isMaster ? 'menu' : 'wait', title: titles[S.phase] || '' };
   if (S.phase === 'cups') v.info = { name: `${CUPS[S.cupIdx].icon} ${CUPS[S.cupIdx].name}`, sub: CUPS[S.cupIdx].desc };
@@ -394,6 +399,13 @@ function nav(k, idx, fromPhone = false) {
   audio.init();
   audio.play('menu');
   switch (S.phase) {
+    case 'loading':
+      if (k === 'back') cancelStart();
+      return;
+    case 'intro':
+      if (k === 'back') cancelStart();
+      else if (k === 'ok') beginCountdown();
+      return;
     case 'lobby':
       if (k === 'right') { if (participants().length < MAX_PLAYERS) addBot(); refresh(); }
       else if (k === 'left') { removeBot(); refresh(); }
@@ -434,7 +446,6 @@ function nav(k, idx, fromPhone = false) {
         else if (!t.locked) startGame();
       }
       else if (k === 'back') {
-        if (S.starting) { S.cancelStart = true; ui.setLoading(false); return; }
         if (S.folder) { S.trackIdx = TRACKS.findIndex((x) => x.folder === S.folder); S.folder = null; refresh(); }
         else goto('cups');
       }
@@ -494,24 +505,63 @@ function nextRace() {
   startGame({ next: true });
 }
 
+// Duas animações dão ao navegador um quadro completo para pintar a etapa
+// antes de executar a próxima tarefa síncrona de construção do cenário.
+function paint() {
+  // Uma aba em segundo plano pode passar minutos sem requestAnimationFrame.
+  if (document.hidden) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => {
+      document.removeEventListener('visibilitychange', done);
+      resolve();
+    };
+    document.addEventListener('visibilitychange', done);
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  });
+}
+let generation = 0, tourTime = 0, tourCut = -1;
+
+function cancelStart() {
+  generation++;
+  ui.clear();
+  quitToLobby('tracks');
+}
+
 async function startGame(opts = {}) {
-  S.starting = true;
-  S.cancelStart = false;
-  if (!sc) {
-    ui.setLoading(true, 'Carregando motor 3D…');
+  if (S.phase === 'loading' || S.phase === 'intro') return;
+  const token = ++generation;
+  const entry = TRACKS[S.trackIdx];
+  const stage = async text => {
+    if (token !== generation) return false;
+    ui.trackLoading(entry, text);
+    if (!capture) await paint();
+    return token === generation;
+  };
+  S.phase = 'loading';
+  ui.clearHud();
+  ui.bannerClear();
+  syncPhones();
+  try {
+    if (!await stage('Preparando a pista…')) return;
     await ensureEngine();
-    ui.setLoading(false);
-    if (S.cancelStart) { S.starting = false; return; }
+    if (token !== generation) return;
+    await prepareGame(entry, opts, stage);
+  } catch (error) {
+    if (token !== generation) return;
+    console.error(error);
+    cancelStart();
+    ui.toast('Falha ao carregar a pista. Tente novamente.');
   }
-  S.starting = false;
+}
+
+async function prepareGame(entry, opts, stage) {
   if (participants().length < 2) while (participants().length < 4 && freeColor() >= 0) addBot();
   const list = participants();
-  const entry = TRACKS[S.trackIdx];
   let track;
   if (entry.remote) {
-    ui.banner('<div class="mid">Carregando pista…</div>');
-    try { track = buildMapTrack(await fetchTrackData(entry)); } catch (e) { ui.banner(`<div class="mid">Erro ao carregar a pista</div><div class="sub">${e.message}</div>`, 4000); return; }
-    ui.bannerClear();
+    const data = await fetchTrackData(entry);
+    if (!await stage('Montando o circuito…')) return;
+    track = buildMapTrack(data);
   } else {
     const def = (dbg.on && editor.trackOverride(entry.id)) || entry.def; // debug: pista editada
     track = buildTrack(def);
@@ -524,6 +574,7 @@ async function startGame(opts = {}) {
     S.champ = entry.race ? new Championship(ids, list.map((p) => p.id)) : null;
     S.preload = null;
   }
+  if (!await stage('Montando o cenário…')) return;
   const game = new Game(list, { track, cup, seed: (Math.random() * 1e9) | 0, aspect: sc.size.aspect, mode });
   S.game = game;
   S.geysers = [];
@@ -554,19 +605,60 @@ async function startGame(opts = {}) {
   debris.clear();
   fx.clearScorch();
   // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
+  if (!await stage('Preparando luzes e sombras…')) return;
   sc.frame(game.camera);
   warmShaders();
+  if (!await stage('Tudo pronto!')) return;
+  ui.clear();
+  audio.setMusic(true);
+  if (!capture && !opts.skipIntro && hasTour(entry.id)) {
+    S.phase = 'intro';
+    tourTime = 0;
+    tourCut = -1;
+    ui.showTour(entry.name);
+    showFlight(0, performance.now());
+    syncPhones();
+    return;
+  }
+  beginCountdown();
+}
+
+function showFlight(dt, now) {
+  const g = S.game;
+  const shot = flight(g.track, tourTime);
+  g.track.tourShot = shot;
+  g.track.hzLive = g.hazards;
+  updateMovers(g.hazards?.movers || [], tourTime - DURATION, null);
+  actors.update(g, now / 1000, 0);
+  world.update(now / 1000, []);
+  world.hazards?.update(g, now / 1000, null);
+  frameTour(sc, g, shot);
+  if (tourCut !== shot.index) {
+    tourCut = shot.index;
+    ui.tourCut(shot);
+  }
+  sc.render();
+  if (!document.hidden) tourTime += dt;
+  if (tourTime >= DURATION) beginCountdown();
+}
+
+function beginCountdown() {
+  const game = S.game;
+  game.track.tourShot = null;
+  game.track.tourPlane = null;
+  updateMovers(game.hazards?.movers || [], 0, null);
+  kbd.takeFire();
+  for (const d of S.devices.values()) d.fireQueued = false;
   ui.clear();
   ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';
   syncMutes();
-  audio.setMusic(true);
   handleEvents(game.drainEvents());
   syncPhones();
   preloadNext();
 }
 
-function quitToLobby() {
+function quitToLobby(destination = 'lobby') {
   clearTimeout(S.resultsTimer);
   audio.setMusic(false);
   audio.setEngine(0, false);
@@ -582,7 +674,7 @@ function quitToLobby() {
   S.paused = false;
   for (const d of [...S.devices.values()]) if (!d.connected) S.devices.delete(d.id);
   for (const d of S.devices.values()) d.sent = '';
-  goto('lobby');
+  goto(destination);
 }
 
 function trafficLight(n) {
@@ -896,6 +988,8 @@ function tick(dt, now, runAi = true) {
   try { tickInner(dt, now, runAi); } finally { cpuPrev = performance.now() - cpu0; }
 }
 function tickInner(dt, now, runAi) {
+  if (S.phase === 'loading') return;
+  if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
   if (!capture && !document.hidden && elapsed > 0 && elapsed < 1) {
@@ -1158,7 +1252,8 @@ syncMutes();
 ui.splash();
 window.__rw = S; // depuracao
 window.__tracks = TRACKS;
-window.__start = startGame;
+// As ferramentas de simulação acessam a largada diretamente.
+window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
 const boot3d = capture || qs.has('debug') || qs.has('autostart')
   ? ensureEngine()

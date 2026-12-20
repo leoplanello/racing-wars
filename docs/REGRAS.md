@@ -87,9 +87,11 @@ Caixotes de madeira com símbolo azul brilhante (grupos de 5 na War Cup e de 3 n
 ## Pistas
 Itens: nitro, mina, míssil, magnético, gelo, garra e laser (sorteio uniforme entre os sete).
 
-Pistas disponíveis: **Ponte do Rio** (teste), **Passo da Montanha**, **Geleira**, **Water Hill**, **Death Mountain**, **Vulcão** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart).
+Pistas disponíveis: **Ponte do Rio**, **Passo da Montanha**, **Geleira**, **Water Hill**, **Death Mountain** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart).
 
-### Ponte do Rio (teste)
+Ao confirmar uma das seis pistas, a tela mostra o desenho do circuito e a etapa do carregamento. Antes da contagem, a câmera sobrevoa três pontos e termina na largada. O voo dura cerca de 13 segundos e acontece uma vez por partida, inclusive na tela dividida. Para pular, pressione Enter ou espaço, clique em **Pular** ou use o botão do Master no celular. Esc volta à escolha de pista.
+
+### Ponte do Rio
 ~1,5 min por volta: ponte de madeira com vigas de aço sobre o rio, estrada de terra com sulcos entre cercas de ferro, um zigue-zague de **curvas fechadas** na praça de paralelepípedo, **2 rampas de salto** uma **área alta (plateau) sem guardrails** de onde é possível cair e um **precipício** ao lado da pista (fosso fundo, sem cerca, na parte externa da curva grande do leste): sem cercas na beira. Quem cai **não morre na hora**: despenca (visível) e é eliminado ao **sair do enquadramento** da câmera (ou após `RULES.chasmFallMax` = 3 s).
 
 ### Passo da Montanha (~3,4 min por volta, ~7,9 mil u)
@@ -128,12 +130,6 @@ Depois do farol, siga o centro da correnteza para ganhar até 35% na velocidade 
 A rua de terra da vila leva às dunas. Os cowboys trocam tiros entre si. Os cavalos e o trem dão um tranco ao bater, e os redemoinhos levantam os carros.
 
 A rampa joga o pelotão no leito seco do cânion. A trilha sobe e cruza o mesmo trecho por uma ponte de tábuas com espaço para dois carros. Cair da ponte elimina o jogador. Na mina, o teto desaparece para a câmera de cima quando um carro entra.
-
-### Vulcão
-
-A largada fica na praia. Na selva, as pedras com musgo dividem a pista. O caminho de dentro é mais curto e passa junto ao lago. Depois da plantação e da vila, o viaduto leva à subida da cratera.
-
-O mar afunda o carro. A lava que aparece nos canais queima ao contato. As sombras crescentes avisam onde as bombas vão cair. A partir do impacto, evite as poças acesas. Na penúltima volta, o canal solta vapor. Na última, a lava cobre a metade direita da ponte larga. Passe pela esquerda e siga pelo tubo até a praia.
 
 ## Modo corrida (pistas do SRB2Kart)
 - As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha, Farm Jump) seguem na sobrevivência.

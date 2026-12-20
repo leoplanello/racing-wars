@@ -358,13 +358,14 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
       let lead = null;
       for (const c of cars || []) if (c.alive && c.near && (!lead || (c.progress ?? 0) > (lead.progress ?? 0))) lead = c;
       const lap = lead ? Math.floor(lead.progress / L) : -1;
-      if (base === null && lap > lastLap) {
+      const preview = track.tourShot?.subject === 'plane';
+      if (!preview && base === null && lap > lastLap) {
         const sL = lead.near.s;
         if (crops.some(([a0, a1]) => sL >= a0 && sL <= a1)) { base = sL - 110; t0 = t; lastLap = lap; }
       }
       const tc = t - t0;
-      if (base === null || tc > FLY || tc < 0) { plane.visible = false; if (tc > FLY || tc < 0) base = null; return; }
-      const s = base + tc * SPEED;
+      if (!preview && (base === null || tc > FLY || tc < 0)) { plane.visible = false; if (tc > FLY || tc < 0) base = null; return; }
+      const s = preview ? track.tourShot.s : base + tc * SPEED;
       const sw = ((s % L) + L) % L;
       const p = track.pointAt(sw, {});
       const p2 = track.pointAt((sw + 8) % L, {});
@@ -372,6 +373,7 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
       const x = p.x + p.nx * lat, z = p.z + p.nz * lat;
       plane.visible = true;
       plane.position.set(x, Math.max(gy(x, z), track.elevAt(sw)) + 14 + Math.sin(t * 1.3) * 1.5, z);
+      if (preview) track.tourPlane = plane.position;
       plane.rotation.set(Math.sin(t * 0.8) * 0.18, -Math.atan2(p2.z - p.z, p2.x - p.x), 0);
       spray.material.opacity = 0.12 + 0.08 * Math.sin(t * 9);
     });

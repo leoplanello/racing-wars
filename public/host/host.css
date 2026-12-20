@@ -293,3 +293,26 @@ body.split #hud .kill { top: auto; bottom: 8px; }
   .lobby .slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .lobby .slot { padding: 1px 3px; min-height: 4vh; }
 }
+
+/* A rota e a barra continuam na tela enquanto o WebGL prepara a pista. */
+#loader.track-loading { background: radial-gradient(ellipse at center, #214077 0%, #0c1834 60%, #050b1d); }
+#loader.track-loading img { width: min(45vw, 46vh); height: 28vh; object-fit: contain; animation: none; }
+#loader.track-loading .ld-bar { width: min(52vw, 380px); height: 8px; }
+#loader.track-loading .ld-bar i { will-change: transform; }
+#loader.track-loading .ld-txt { font-size: clamp(15px, 2.4vh, 24px); }
+#screen .tour { position: absolute; inset: 0; pointer-events: none; color: white;
+  background: linear-gradient(transparent 63%, #040b1aa6 100%); }
+.tour-caption { position: absolute; bottom: calc(6vh + var(--safe-b)); left: calc(5vw + var(--safe-l));
+  text-shadow: 0 2px 6px #0009; border-left: .42em solid var(--accent); padding-left: 1.2em; animation: tour-in .48s ease-out; }
+.tour-caption.alt { animation-name: tour-next; }
+.tour-caption strong { display: block; font: italic 900 min(5.4vw, 8vh) var(--font); line-height: 1; letter-spacing: -.035em; }
+.tour-caption div { display: flex; align-items: center; margin-top: 1.1vh; gap: 1.2em; font: 800 min(2.15vw, 3vh) var(--font); }
+.tour-count { font-size: .8em; letter-spacing: .09em; color: var(--accent); }
+.tour-skip { position: absolute; right: calc(4vw + var(--safe-r)); bottom: calc(6vh + var(--safe-b)); pointer-events: auto;
+  color: white; background: #081529cf; border: 1px solid #ffffff70; border-radius: 99px; cursor: pointer;
+  padding: .7em 1.25em; font: 800 clamp(13px, 2.5vh, 25px) var(--font); }
+.tour-skip span { color: var(--accent); margin-left: .35em; font-size: .8em; }
+.tour-skip:hover, .tour-skip:focus-visible { background: #203e75; border-color: var(--accent); }
+@keyframes tour-in { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes tour-next { from { opacity: 0; transform: translateX(-18px); } }
+@media (prefers-reduced-motion: reduce) { .tour-caption { animation: none; } }

@@ -8,7 +8,7 @@ import water from '../sim/tracks/water.js';
 import farm from '../sim/tracks/farm.js';
 import desert from '../sim/tracks/desert.js';
 import ice from '../sim/tracks/ice.js';
-import volcano from '../sim/tracks/volcano.js';
+import volcano from './fixtures/volcano.js';
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 

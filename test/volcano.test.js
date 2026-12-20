@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import volcano from '../sim/tracks/volcano.js';
+import volcano from './fixtures/volcano.js';
 import { buildTrack } from '../sim/track.js';
 import { Game } from '../sim/game.js';
 import { makeBrain, think } from '../sim/ai.js';

@@ -47,9 +47,39 @@ export class UI {
     }
   }
 
+  trackLoading(entry, stage) {
+    this.setTeaser(false);
+    const el = this.loaderEl;
+    el.classList.add('track-loading');
+    el.querySelector('.ld-title').textContent = entry.name;
+    const img = el.querySelector('img');
+    if (entry.thumb && img.getAttribute('src') !== entry.thumb) img.src = entry.thumb;
+    this.setLoading(true, stage);
+  }
+
+  showTour(name) {
+    this.screen.innerHTML = `<div class="tour">
+      <div class="tour-caption"><strong>${esc(name)}</strong>
+      <div><span class="tour-count"></span><span class="tour-place"></span></div></div>
+      <button class="tour-skip" data-nav="ok">Pular <span aria-hidden="true">▶▶</span></button>
+    </div>`;
+  }
+
+  tourCut(shot) {
+    const caption = this.screen.querySelector('.tour-caption');
+    caption.querySelector('.tour-count').textContent = '0' + (shot.index + 1) + ' / 04';
+    caption.querySelector('.tour-place').textContent = shot.label;
+    caption.classList.toggle('alt', shot.index % 2 === 1);
+  }
+
   /** Esconde o loader inicial (index.html) ou exibe com mensagem customizada. */
   setLoading(on, text = 'Carregando…') {
     if (!this.loaderEl) return;
+    if (!on && this.loaderEl.classList.contains('track-loading')) {
+      this.loaderEl.classList.remove('track-loading');
+      this.loaderEl.querySelector('img').src = LOGO;
+      this.loaderEl.querySelector('.ld-title').textContent = 'RACING WARS';
+    }
     const t = this.loaderEl.querySelector('.ld-txt');
     if (t) t.textContent = text;
     this.loaderEl.hidden = !on;

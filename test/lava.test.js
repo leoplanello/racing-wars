@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import { Game } from '../sim/game.js';
 import { placeCar } from '../sim/car.js';
-import volcano from '../sim/tracks/volcano.js';
+import volcano from './fixtures/volcano.js';
 
 // Lava que aparece na tela sempre mata: o carro largado em qualquer ponto de lava visivel ao lado da pista explode.
 test('lava: todo ponto de lava visivel perto da pista mata', () => {

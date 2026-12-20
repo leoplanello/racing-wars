@@ -2,7 +2,7 @@
 // abacaxi e vila, viaduto sobre o vale de lava, subida pela encosta preta até a borda da cratera, descida para o vale
 // com canais de lava sempre acesos (pontes de pedra), bombas de lava com sombra crescendo, tubo de lava e volta à praia.
 // Na última volta a lava transborda e derruba metade da ponte larga do vale (o pelotão desvia pela outra metade).
-import { SURF } from '../track.js';
+import { SURF } from '../../sim/track.js';
 
 const points = [
   [0, 545],     // 0  largada na praia (para leste)

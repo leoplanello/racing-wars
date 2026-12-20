@@ -145,8 +145,12 @@ try {
     await pad.evaluateOnNewDocument(() => { try { localStorage.setItem('rw-name', 'Teste'); } catch {} });
     await pad.goto(origin + '/pad/?room=' + code);
     await new Promise((r) => setTimeout(r, 3000)); // o celular entra na sala
-    await host.evaluate(async () => { await window.__start(); });
-    await pad.waitForFunction(() => !document.getElementById('pausebtn').hidden, { timeout: 15000 });
+    await host.evaluate(async () => { await window.__start({ skipIntro: false }); });
+    await host.bringToFront();
+    await pad.waitForFunction(() => document.getElementById('mok').textContent.includes('PULAR'), { polling: 100 });
+    ok(await host.evaluate(() => window.__rw.phase === 'intro' && window.__rw.game.time === 0), 'Master recebe PULAR antes da largada');
+    await pad.evaluate(() => document.getElementById('mok').click());
+    await pad.waitForFunction(() => !document.getElementById('pausebtn').hidden, { polling: 100, timeout: 15000 });
     await host.waitForFunction(() => window.__rw.game?.state === 'RACING' || window.__rw.game?.state === 'COUNTDOWN');
     ok(!(await host.evaluate(() => window.__rw.paused)), 'jogo rodando antes do toque');
     await pad.evaluate(() => {

@@ -423,6 +423,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   };
 
   // ---- 1. POOL INSTANCIADO DE CRIATURAS / RAGDOLLS (1 InstancedMesh por tipo!)
+  const targets = track.tourTargets = {};
   const species = []; // { im, list, dirty }
   const ragGrid = new Map(); // cellKey -> array of ragdoll items
   const allRagdolls = [];
@@ -487,6 +488,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       if (T?.waterAt(p.x, p.z) || track.chasmContains(p.x, p.z) || Math.abs(gy(p.x, p.z) - ELEV[p.i]) > 3) continue;
       goats.push(mkRag({ x: p.x, z: p.z, scale: 1.2, walkR: 2.5 }));
     }
+    targets.goat = goats;
     registerSpecies(goatGeo(), flatMat, goats);
   }
 
@@ -566,6 +568,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       herd(z, z.pigs ?? 16, 6, (p) => pigs.push(mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 3.2 })));
       herd(z, z.sheep ?? 0, 7, (p) => sheep.push(mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 2.6 })));
     }
+    targets.cow = cows;
     registerSpecies(cowGeometry(true), flatMat, cows);
     registerSpecies(cowGeometry(false), flatMat, cowsB);
     registerSpecies(pigGeo(), smoothMat, pigs);
@@ -889,6 +892,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         r.yaw = -r.ry;
         list.items.push(r);
         people.push(r);
+        (targets[z.outfit] ||= []).push(r);
       }
     }
     for (const { geo: [[shirt, pants, hatC, hat], skin], items } of byKey.values()) registerSpecies(personGeo(shirt, pants, hatC, hat, skin), flatMat, items);

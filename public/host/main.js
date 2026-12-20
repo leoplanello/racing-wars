@@ -986,14 +986,8 @@ function frame(now) {
   last = now;
 }
 
-const cpuWin = []; // tempo de JavaScript de cada quadro na janela: decide se o gargalo e a CPU ou a placa de video
-let cpuPrev = 0;
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
-  const cpu0 = performance.now();
-  try { tickInner(dt, now, runAi); } finally { cpuPrev = performance.now() - cpu0; }
-}
-function tickInner(dt, now, runAi) {
   if (S.phase === 'loading') return;
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
@@ -1002,19 +996,15 @@ function tickInner(dt, now, runAi) {
     fpsAcc += elapsed;
     fpsN++;
     fpsWin.push(elapsed);
-    cpuWin.push(cpuPrev);
     if (fpsAcc >= 0.5) {
       fps = Math.round(fpsN / fpsAcc);
       fpsWin.sort((a, b) => a - b);
-      cpuWin.sort((a, b) => a - b);
       const med = Math.round(1 / fpsWin[fpsWin.length >> 1]);
-      // CPU no limite quando o JavaScript ocupa a maior parte do quadro; se sobra tempo ocioso, quem atrasa e a placa de video
-      const cpuBound = cpuWin[cpuWin.length >> 1] > 0.7 * 1000 * fpsWin[fpsWin.length >> 1];
-      fpsAcc = fpsN = 0; fpsWin.length = 0; cpuWin.length = 0;
-      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0), cpuBound);
+      fpsAcc = fpsN = 0; fpsWin.length = 0;
+      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0));
     }
   } else {
-    fpsAcc = fpsN = 0; fpsWin.length = 0; cpuWin.length = 0;
+    fpsAcc = fpsN = 0; fpsWin.length = 0;
     resolution(0);
   }
   const g = S.game;

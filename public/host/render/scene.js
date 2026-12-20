@@ -112,33 +112,21 @@ export function createScene(canvas, quality = 'high') {
     return true;
   }
   // alcance do detalhe miudo (setores com userData.detail): 0 = tudo visivel; depois fatores cada vez menores
-  const detailSteps = [0, 1, 0.6, 0.35];
+  const detailSteps = [0, 1, 0.6, 0.35, 0.2];
   let detailStep = 0;
-  const setDetailStep = (k) => (k >= 0 && k < detailSteps.length && k !== detailStep ? ((detailStep = k), true) : false);
-  function setDpr(delta, floor) {
-    const limit = Math.min(window.devicePixelRatio || 1, ceiling);
-    const current = Math.min(limit, maxDpr);
-    const next = Math.min(limit, Math.max(floor, current + delta * Math.max(1, current))); // degrau proporcional (4K desce rapido)
-    if (next === current) return false;
-    maxDpr = next === limit ? ceiling : next;
-    resize();
-    return true;
-  }
-  /**
-   * Qualidade maxima por padrao; so corta o que o aparelho nao aguenta, um degrau por vez, e devolve quando sobra folga.
-   * cpuBound (o JavaScript do quadro ja come quase todo o tempo, comum em celular e TV): baixar a resolucao nao ajuda,
-   * entao cai primeiro o alcance do detalhe miudo e a sombra (passe extra de desenho), e a nitidez fica por ultimo.
-   * Placa de video no limite: a resolucao cai primeiro, ate 0,75; depois sombra, detalhe e resolucao ate 0,5.
-   */
-  function adjustResolution(delta, cpuBound = false) {
+  // Degraus de corte, do mais barato de perder ao mais caro. A resolucao nunca entra: fica sempre na maxima do aparelho.
+  const ladder = [[1, 0], [1, 1], [2, 1], [2, 2], [3, 3], [4, 3]].map(([d, sh]) => [d, Math.min(sh, shadowSteps.length - 1)]);
+  let rung = 0;
+  /** Qualidade maxima por padrao; so corta o que o aparelho nao aguenta (detalhe miudo e sombra), um degrau por vez, e devolve com folga. */
+  function adjustResolution(delta) {
     if (capture || !delta) return false;
-    if (delta > 0) return setDetailStep(detailStep - 1) || setShadowStep(shadowStep - 1) || setDpr(delta, 0.5);
-    const lastShadow = shadowSteps.length - 1;
-    if (cpuBound || splitOn) {
-      // tela dividida: o custo vem de desenhar a cena N vezes, nao de pixels
-      return setDetailStep(Math.min(detailStep + 1, 2)) || setShadowStep(lastShadow) || setDetailStep(detailStep + 1) || setDpr(delta, 0.5);
-    }
-    return setDpr(delta, 0.75) || setShadowStep(shadowStep + 1) || setDetailStep(detailStep + 1) || setDpr(delta, 0.5);
+    const next = delta > 0 ? rung - 1 : rung + 1;
+    if (next < 0 || next > ladder.length) return false;
+    rung = next;
+    const [d, sh] = rung ? ladder[rung - 1] : [0, 0];
+    detailStep = d;
+    setShadowStep(sh);
+    return true;
   }
 
   /** Posiciona a camera Three a partir da ChaseCamera da simulacao. */

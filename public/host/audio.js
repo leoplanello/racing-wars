@@ -1,3 +1,4 @@
+import { Motors } from './motors.js';
 // Audio procedural (WebAudio): motor, pneus, efeitos, riff de rock em loop e faixa do milharal (Farm Jump: cornfield.mp3 com fallback de orgao).
 const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
 const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16)
@@ -40,19 +41,7 @@ export class GameAudio {
     this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    // motor
-    this.eng = ctx.createOscillator(); this.eng.type = 'sawtooth';
-    this.eng2 = ctx.createOscillator(); this.eng2.type = 'square';
-    this.engF = ctx.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.frequency.value = 500;
-    this.engG = ctx.createGain(); this.engG.gain.value = 0;
-    this.eng.connect(this.engF); this.eng2.connect(this.engF); this.engF.connect(this.engG); this.engG.connect(this.sfx);
-    this.eng.start(); this.eng2.start();
-    // guincho de pneu
-    this.sq = ctx.createBufferSource(); this.sq.buffer = this.noiseBuf; this.sq.loop = true;
-    this.sqF = ctx.createBiquadFilter(); this.sqF.type = 'bandpass'; this.sqF.frequency.value = 2400; this.sqF.Q.value = 6;
-    this.sqG = ctx.createGain(); this.sqG.gain.value = 0;
-    this.sq.connect(this.sqF); this.sqF.connect(this.sqG); this.sqG.connect(this.sfx);
-    this.sq.start();
+    this.motors = new Motors(ctx, this.sfx, this.noiseBuf);
     // distorcao para a guitarra
     this.dist = ctx.createWaveShaper();
     const curve = new Float32Array(1024);
@@ -115,19 +104,6 @@ export class GameAudio {
     this.cornTrackBus.gain.setTargetAtTime(CORN_GAIN, t, 0.4);
   }
 
-  setEngine(speed, active) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const f = 55 + speed * 3.2;
-    this.eng.frequency.setTargetAtTime(f, t, 0.08);
-    this.eng2.frequency.setTargetAtTime(f * 0.5, t, 0.08);
-    this.engF.frequency.setTargetAtTime(300 + speed * 22, t, 0.1);
-    this.engG.gain.setTargetAtTime(active ? 0.1 : 0, t, 0.15);
-  }
-  setSqueal(v) {
-    if (!this.ctx) return;
-    this.sqG.gain.setTargetAtTime(Math.min(0.09, v * 0.09), this.ctx.currentTime, 0.05);
-  }
   setMusic(on) { this.musicOn = on; }
   /** Algum carro no milharal: silencia totalmente a musica normal e toca a faixa do milharal; volta em fade ao sair. */
   setCornfield(on) {

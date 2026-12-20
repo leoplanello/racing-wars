@@ -73,8 +73,8 @@ test('perfil: avatar validado, repassado ao host e mantido na reconexao do host'
     await joined;
     const photo = 'data:image/jpeg;base64,' + 'A'.repeat(100);
     let got = wait(host, (m) => m.t === 'from' && m.data.t === 'profile');
-    pad.send(JSON.stringify({ t: 'profile', name: 'Bia', avatar: photo }));
-    assert.deepEqual((await got).data, { t: 'profile', name: 'Bia', avatar: photo });
+    pad.send(JSON.stringify({ t: 'profile', name: 'Bia', avatar: photo, paint: 12 }));
+    assert.deepEqual((await got).data, { t: 'profile', name: 'Bia', avatar: photo, paint: 12 });
     for (const bad of ['data:image/svg+xml;base64,AAAA', 'data:image/png;base64,' + 'A'.repeat(13000), '<b>', 'javascript:x']) {
       got = wait(host, (m) => m.t === 'from' && m.data.t === 'profile');
       pad.send(JSON.stringify({ t: 'profile', name: 'Bia', avatar: bad }));
@@ -90,6 +90,7 @@ test('perfil: avatar validado, repassado ao host e mantido na reconexao do host'
     const c = await conn;
     assert.equal(c.name, 'Bia');
     assert.equal(c.avatar, '🦊');
+    assert.equal(c.paint, 12);
   } finally {
     for (const w of socks) w.terminate();
     await app.close();

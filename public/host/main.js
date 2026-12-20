@@ -3,7 +3,7 @@ import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 // Host: orquestra menus, rede, simulacao e render.
-import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanAvatar } from '/shared/protocol.js';
+import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
@@ -131,6 +131,8 @@ function stepTrackRow(dir) {
 
 const ui = new UI();
 const audio = new GameAudio();
+let soundPoint;
+document.addEventListener('visibilitychange', () => { if (document.hidden) audio.motors?.stop(); });
 const kbd = new Keyboard();
 
 const mutesEl = document.getElementById('mutes');
@@ -186,7 +188,7 @@ const S = {
   code: '',
   devices: new Map(), // id -> { id, name, connected, steer, fireHeld, fireQueued, away, rtt, sent }
   bots: new Map(), // color -> { color }
-  kbd: null, // color
+  kbd: null, kbdPaint: null,
   masterId: -1,
   cupIdx: 1,
   geysers: [],
@@ -242,9 +244,9 @@ function removeBot() {
 }
 function slots() {
   const out = Array(MAX_PLAYERS).fill(null);
-  for (const d of S.devices.values()) out[d.id] = { kind: 'phone', name: phoneName(d), avatar: d.avatar, master: d.id === S.masterId, connected: d.connected };
+  for (const d of S.devices.values()) out[d.id] = { kind: 'phone', paint: d.paint, name: phoneName(d), avatar: d.avatar, master: d.id === S.masterId, connected: d.connected };
   for (const c of S.bots.keys()) out[c] = { kind: 'bot', name: 'Bot ' + COLORS[c].name };
-  if (S.kbd !== null) out[S.kbd] = { kind: 'kbd', name: 'Teclado' };
+  if (S.kbd !== null) out[S.kbd] = { kind: 'kbd', paint: S.kbdPaint, name: 'Teclado' };
   return out;
 }
 function participants() {
@@ -252,7 +254,7 @@ function participants() {
   slots().forEach((s, i) => {
     if (!s) return;
     if (s.kind === 'phone' && !s.connected) return;
-    list.push({ id: i, color: i, name: s.name, isBot: s.kind === 'bot', kind: s.kind });
+    list.push({ id: i, color: i, paint: s.paint ?? i, name: s.name, isBot: s.kind === 'bot', kind: s.kind });
   });
   return list;
 }
@@ -264,7 +266,7 @@ const net = new HostNet({
   onConnect: (m) => {
     let d = S.devices.get(m.id);
     if (!d) { d = { id: m.id, name: '', connected: true, steer: 0, fireHeld: false, fireQueued: false, away: false, rev: false, rtt: 0, sent: '' }; S.devices.set(m.id, d); }
-    d.connected = true; d.name = m.name || d.name; d.avatar = cleanAvatar(m.avatar ?? d.avatar); d.sent = '';
+    d.connected = true; d.name = m.name || d.name; d.paint = cleanPaint(m.paint); d.avatar = cleanAvatar(m.avatar ?? d.avatar); d.sent = '';
     if (S.bots.has(m.id)) { S.bots.delete(m.id); addBot(); }
     if (S.kbd === m.id) { S.kbd = null; const c = freeColor(); if (c >= 0) S.kbd = c; }
     audio.play('join');
@@ -293,7 +295,7 @@ const net = new HostNet({
     if (!d) return;
     if (m.t === 'menu' && id === S.masterId) nav(m.k, m.i, true);
     else if (m.t === 'rtt') d.rtt = m.ms;
-    else if (m.t === 'profile') { d.name = String(m.name || '').slice(0, 14); d.avatar = cleanAvatar(m.avatar); refresh(); }
+    else if (m.t === 'profile') { d.name = String(m.name || '').slice(0, 14); d.paint = cleanPaint(m.paint); d.avatar = cleanAvatar(m.avatar); refresh(); }
   },
 });
 net.connect();
@@ -451,7 +453,7 @@ function nav(k, idx, fromPhone = false) {
       }
       break;
     case 'game':
-      if (k === 'back' && !S.paused) { S.paused = true; ui.pause(); audio.setEngine(0, false); }
+      if (k === 'back' && !S.paused) { S.paused = true; ui.pause(); audio.motors?.stop(); }
       else if (S.paused && k === 'ok') { S.paused = false; ui.clear(); }
       else if (S.paused && k === 'back') quitToLobby();
       break;
@@ -472,6 +474,10 @@ kbd.onKey = (ch) => {
   if (S.phase === 'lobby') {
     if (ch === 'b') { if (participants().length < MAX_PLAYERS) addBot(); refresh(); }
     else if (ch === 'k') { if (S.kbd !== null) S.kbd = null; else { const c = freeColor(); if (c >= 0) S.kbd = c; } refresh(); }
+    else if (ch === 'v' && S.kbd !== null) {
+      S.kbdPaint = ((S.kbdPaint ?? S.kbd) + 1) % COLORS.length;
+      refresh();
+    }
     else if (ch === 'g') cycleDifficulty(1);
     else if (ch === 'i') { S.ipIdx = (S.ipIdx + 1) % Math.max(1, S.ips.length); refresh(); }
   }
@@ -576,6 +582,7 @@ async function prepareGame(entry, opts, stage) {
   }
   if (!await stage('Montando o cenário…')) return;
   const game = new Game(list, { track, cup, seed: (Math.random() * 1e9) | 0, aspect: sc.size.aspect, mode });
+  for (const c of game.cars) c.paint = list.find(p => p.id === c.id)?.paint ?? c.color;
   S.game = game;
   S.geysers = [];
   S.paused = false;
@@ -661,8 +668,7 @@ function beginCountdown() {
 function quitToLobby(destination = 'lobby') {
   clearTimeout(S.resultsTimer);
   audio.setMusic(false);
-  audio.setEngine(0, false);
-  audio.setSqueal(0);
+  audio.motors?.stop();
   ui.bannerClear();
   ui.clearHud();
   actors?.clear();
@@ -744,7 +750,7 @@ function handleEvents(events) {
         fx.explosion(e.x, e.z, big, y0);
         if (c) {
           const sp = Math.hypot(c.vx, c.vz) || 1;
-          debris.carBlast(e.x, e.z, parseInt(COLORS[c.color % COLORS.length].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
+          debris.carBlast(e.x, e.z, parseInt(COLORS[c.paint ?? c.color].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
         }
         audio.play('explode', e.kind === 'missile' ? 2 : 1);
         cam.shake = Math.max(cam.shake, e.kind === 'cut' ? 1.6 : 3.4);
@@ -1147,6 +1153,11 @@ function onScreen(x, y, z, r = 4, cams = lastCams) {
 }
 function hazardSounds(g, split) {
   lastCams = split ? split.views.map((v) => v.cam).filter(Boolean) : [sc.camera];
+  if (audio.motors) {
+    if (S.phase === 'game' && g.state === 'RACING' && !S.paused && !document.hidden && !audio.mute.sfx)
+      audio.motors.update(g.cars, lastCams, soundPoint ??= new sc.THREE.Vector3());
+    else audio.motors.stop();
+  }
   moverSounds(g);
   if (!hzSound.size) return;
   if (S.paused || S.phase !== 'game' || !g.hazards) { if (S.phase !== 'game') hzSound.clear(); return; }
@@ -1202,7 +1213,6 @@ function debugActions(g) {
 
 /** Efeitos continuos: fumaca, fogo do nitro, motor e guincho. */
 function ambient(g, dt) {
-  let vmax = 0, slip = 0;
   for (const m of g.items.mortars) fx.iceTrail(m.x, m.z, m.y);
   for (const c of g.cars) {
     if (c.state === 'wreck') {
@@ -1213,8 +1223,6 @@ function ambient(g, dt) {
       continue;
     }
     if (!c.alive || c.hidden) continue;
-    vmax = Math.max(vmax, c.speed);
-    slip = Math.max(slip, c.slip);
     const fx0 = Math.cos(c.h), fz0 = Math.sin(c.h);
     if (c.boost > 0) fx.fire(c.x - fx0 * 2.6, c.z - fz0 * 2.6, fx0, fz0, c.y);
     const onGround = c.state === 'run' && !c.air;
@@ -1243,8 +1251,6 @@ function ambient(g, dt) {
     if (gz.t <= 0) { S.geysers.splice(i, 1); continue; }
     if (Math.random() < dt * 50) fx.splash(gz.x + (Math.random() - 0.5) * 0.6, gz.z + (Math.random() - 0.5) * 0.6);
   }
-  audio.setEngine(vmax, g.state === 'RACING');
-  audio.setSqueal(g.state === 'RACING' ? Math.min(1, Math.max(0, slip - 3) / 8) : 0);
 }
 
 requestAnimationFrame(frame);

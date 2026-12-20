@@ -77,3 +77,8 @@ export function cleanAvatar(a) {
   if (a.startsWith('data:')) return a.length <= AVATAR_MAX && AVATAR_RE.test(a) ? a : '';
   return [...a].length <= 8 && !/[<>&"'\s]/.test(a) ? a : '';
 }
+
+// A pintura não muda o identificador nem a cor do controle.
+export function cleanPaint(value) {
+  return Number.isInteger(value) && value >= 0 && value < COLORS.length ? value : null;
+}

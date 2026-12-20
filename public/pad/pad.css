@@ -120,3 +120,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .scanmsg { position: absolute; left: 16px; right: 16px; top: calc(46% + min(32vw, 28vh) + 22px); text-align: center; font-weight: 800; font-size: 15px; color: #fff; text-shadow: 0 2px 6px #000; min-height: 1.2em; }
 #scanclose { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); border: 2px solid #ffffff55; border-radius: 999px; background: #000a; color: #fff; font: 900 17px var(--font); padding: 12px 28px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .jbg::before, .jbg i, #join .logo, .scanbtn::after, #scanner .beam { animation: none; } }
+
+#prof { overflow-y: auto; justify-content: safe center; padding-top: max(12px, env(safe-area-inset-top)); }
+#prof > * { flex-shrink: 0; }
+.carpaint { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+#sample { width: 34px; height: 21px; border: 2px solid #fff9; border-radius: 7px; }
+#carpaint { font: 700 16px var(--font); color: white; background: #25314b; padding: 9px; border: 1px solid #ffffff52; border-radius: 10px; }
+@media (max-height: 450px) and (min-width: 660px) {
+  #prof { display: grid; grid-template-columns: auto auto; align-content: safe center; gap: 12px 24px; justify-items: center; }
+  #emojis { grid-column: 2; grid-row: 1 / 4; }
+  #prof #pname { width: 190px; }
+}

@@ -83,7 +83,12 @@ try {
   // ---- 1) som da onda
   for (const [frac, expectSound] of [[0.3, true], [0.86, false]]) {
     const page = await open('water');
+    await page.keyboard.press('Enter');
     const r = await page.evaluate(async (frac) => {
+      const { Motors } = await import('/host/motors.js');
+      let heard = false;
+      const start = Motors.prototype.start;
+      Motors.prototype.start = function (...args) { heard = true; return start.apply(this, args); };
       const { GameAudio } = await import('/host/audio.js?v=2');
       const plays = [];
       const orig = GameAudio.prototype.play;
@@ -97,17 +102,20 @@ try {
       const frame = () => new Promise(requestAnimationFrame);
       while (game.state === 'COUNTDOWN') await frame();
       const waves = game.hazards.list.filter((h) => h.kind === 'wave');
+      // Fase previsível. A simulação pode andar mais devagar que o relógio no Chrome headless.
+      for (const wave of waves) wave.offset = wave.period - wave.warn - wave.active - .25;
       const last = waves.map((h) => h.phase);
       let transitions = 0, minDist = 1e9;
       const t0 = performance.now();
-      while (performance.now() - t0 < 14000) {
+      while (game.time < 8 && performance.now() - t0 < 60000) {
         await frame();
         waves.forEach((h, i) => { if (h.phase !== last[i]) { if (h.phase !== 'idle') transitions++; last[i] = h.phase; } });
         for (const h of waves) minDist = Math.min(minDist, Math.hypot(window.__sc.camera.position.x - h.x, window.__sc.camera.position.z - h.z));
       }
-      return { plays, transitions, minDist: Math.round(minDist) };
+      return { plays, transitions, heard, minDist: Math.round(minDist) };
     }, frac);
     console.log('  onda, largada em', frac, r);
+    ok(r.heard, 'motores ativos durante a corrida');
     ok(r.transitions > 0, 'onda mudou de fase durante o teste (' + frac + ')');
     ok(expectSound ? r.plays.length > 0 : r.plays.length === 0, expectSound ? 'com a onda na tela o som tocou' : 'com a onda fora da tela, nenhum som de onda');
     await page.close();
@@ -140,12 +148,18 @@ try {
     await host.waitForFunction(() => window.__rw.code, { timeout: 20000 });
     const code = await host.evaluate(() => window.__rw.code);
     const pad = await browser.newPage();
-    await pad.setViewport({ width: 412, height: 860, isMobile: true, hasTouch: true });
+    await pad.setViewport({ width: 860, height: 412, isMobile: true, hasTouch: true });
     pad.on('pageerror', (e) => { console.error(e); fail++; });
     await pad.evaluateOnNewDocument(() => { try { localStorage.setItem('rw-name', 'Teste'); } catch {} });
     await pad.goto(origin + '/pad/?room=' + code);
     await new Promise((r) => setTimeout(r, 3000)); // o celular entra na sala
+    await pad.tap('#editp');
+    await pad.waitForSelector('#carpaint', { visible: true });
+    await pad.select('#carpaint', '12');
+    await pad.tap('#pdone');
+    await host.waitForFunction(() => window.__rw.devices.get(0)?.paint === 12, { timeout: 5000 });
     await host.evaluate(async () => { await window.__start({ skipIntro: false }); });
+    ok(await host.evaluate(() => window.__rw.game.cars.some(c => c.id === 0 && c.paint === 12 && c.color === 0)), 'pintura do celular preserva a cor do piloto');
     await host.bringToFront();
     await pad.waitForFunction(() => document.getElementById('mok').textContent.includes('PULAR'), { polling: 100 });
     ok(await host.evaluate(() => window.__rw.phase === 'intro' && window.__rw.game.time === 0), 'Master recebe PULAR antes da largada');

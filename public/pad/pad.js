@@ -1,10 +1,24 @@
 // Controle do celular: direcao cega (metade esquerda) + item (metade direita).
-import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
+import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, COLORS, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
 import { wsUrl } from '/shared/wsurl.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+
+let paint = cleanPaint(Number(store('rw-paint') || -1));
+for (const [i, color] of COLORS.entries()) $('carpaint').add(new Option(color.name, i));
+$('carpaint').value = paint ?? '';
+function previewPaint() {
+  $('sample').style.backgroundColor = COLORS[paint]?.hex || document.body.style.backgroundColor || '#888';
+}
+$('carpaint').addEventListener('change', () => {
+  paint = cleanPaint(Number($('carpaint').value || -1));
+  store('rw-paint', paint ?? '');
+  previewPaint();
+  clearTimeout(profTimer);
+  sendProfile();
+});
 
 let clientId = store('rw-cid');
 if (!clientId) { clientId = Math.random().toString(36).slice(2) + Date.now().toString(36); store('rw-cid', clientId); }
@@ -24,7 +38,7 @@ function connect() {
   S.ws = ws;
   ws.onopen = () => {
     S.retry = 0;
-    ws.send(JSON.stringify({ t: 'join', room: S.room, clientId, name: store('rw-name') || '', avatar: store('rw-avatar') || '' }));
+    ws.send(JSON.stringify({ t: 'join', room: S.room, clientId, name: store('rw-name') || '', avatar: store('rw-avatar') || '', paint }));
   };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
@@ -263,9 +277,12 @@ function showAvatar() {
   for (const b of $('emojis').children) b.classList.toggle('sel', b.textContent === a);
 }
 let profTimer = 0;
+function sendProfile() {
+  send({ t: 'profile', name: store('rw-name') || '', avatar: store('rw-avatar') || '', paint });
+}
 function pushProfile() {
   clearTimeout(profTimer);
-  profTimer = setTimeout(() => send({ t: 'profile', name: store('rw-name') || '', avatar: store('rw-avatar') || '' }), 150);
+  profTimer = setTimeout(sendProfile, 150);
 }
 function setAvatar(a) {
   store('rw-avatar', cleanAvatar(a));
@@ -275,7 +292,7 @@ function setAvatar(a) {
 function closeProfile() { $('prof').hidden = true; }
 $('emojis').innerHTML = EMOJIS.map((e) => `<button type="button">${e}</button>`).join('');
 $('emojis').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setAvatar(b.textContent); });
-$('editp').addEventListener('click', () => { $('pname').value = store('rw-name') || ''; showAvatar(); $('prof').hidden = false; });
+$('editp').addEventListener('click', () => { $('pname').value = store('rw-name') || ''; showAvatar(); previewPaint(); $('prof').hidden = false; });
 $('pdone').addEventListener('click', closeProfile);
 $('pclear').addEventListener('click', () => setAvatar(''));
 $('pname').addEventListener('input', () => { store('rw-name', $('pname').value.trim()); $('name').value = $('pname').value; pushProfile(); });

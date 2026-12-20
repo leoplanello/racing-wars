@@ -163,7 +163,7 @@ export class UI {
     const slots = o.slots.map((s, i) => {
       if (!s) return `<div class="slot" style="--c:${COLORS[i].hex}"><span class="dot" style="opacity:.25"></span><span style="opacity:.4">livre</span></div>`;
       const tag = s.kind === 'phone' ? (s.master ? '👑' : '📱') : s.kind === 'bot' ? '🤖' : '⌨';
-      return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}<span class="sname">${esc(s.name)}</span><span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
+      return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}<span class="sname">${esc(s.name)}</span>${s.paint != null ? `<span title="Carro · ${COLORS[s.paint].name}" style="flex:none;width:1.15em;height:.72em;border-radius:.25em;border:1px solid #fff9;background:${COLORS[s.paint].hex}"></span>` : ''}<span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
     }).join('');
     const cells = [...String(o.code)].map((ch) => `<span>${esc(ch)}</span>`).join('');
     this.screen.innerHTML = `<div class="scr lobbyscr">
@@ -181,7 +181,7 @@ export class UI {
           <div class="slots">${slots}</div>
           <div class="lobby-ctrls">
             <span class="hint">Bots: <b>${o.bots}</b> <button class="btn sm" data-nav="left">−</button> <button class="btn sm" data-nav="right">+</button></span>
-            <span class="hint">Teclado (<b>K</b>): <b>${o.kbd ? 'ligado' : 'off'}</b></span>
+            <span class="hint">Teclado (<b>K</b>): <b>${o.kbd ? 'ligado · V cor' : 'off'}</b></span>
             <span class="hint">IA (<b>G</b>): <button class="btn sm" data-nav="up">${o.difficulty} ▸</button></span>
             <span class="hint">Câmera (<b>C</b>): <button class="btn sm" data-nav="cam">${o.cam === 'split' ? '🎮 Dividida ▸' : '🎥 Atual ▸'}</button></span>
           </div>

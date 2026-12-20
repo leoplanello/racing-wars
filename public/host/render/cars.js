@@ -96,7 +96,7 @@ export class Actors {
     this.clear();
     this.track = game.track;
     for (const c of game.cars) {
-      const truck = buildTruck(COLORS[c.color].hex);
+      const truck = buildTruck(COLORS[c.paint ?? c.color].hex);
       truck.group.scale.setScalar(CAR_SCALE);
       this.root.add(truck.group);
       let blob = null;

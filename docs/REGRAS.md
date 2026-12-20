@@ -2,6 +2,9 @@
 
 ## Sala e largada
 
+- **Cor do carro**. No celular, abra **Perfil**, escolha **Cor do carro** e toque em **Pronto**. A escolha fica salva no aparelho. Selecione **Do piloto** para voltar à pintura original. No lobby, use **K** para entrar pelo teclado e **V** para trocar a pintura. A cor do controle e a do placar continuam as mesmas.
+- **Motores**. Cada piloto tem um timbre próprio, independente da pintura. O motor responde à aceleração, às trocas de marcha e ao nitro. Quando a velocidade estabiliza, o ronco desaparece. A derrapagem acompanha os pneus no chão. O jogo prioriza até seis carros visíveis e ajusta o volume e a posição estéreo conforme a câmera.
+
 A sala aceita até **30 pilotos** entre celulares, teclado e bots. Até 16 carros largam em duas colunas. A partir de 17, o jogo procura um trecho largo para alinhar quatro carros por fila e manter o grupo na câmera. A classificação mostra as 30 posições. Na corrida, os oito primeiros pontuam.
 
 ## Objetivo

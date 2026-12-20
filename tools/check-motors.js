@@ -17,7 +17,13 @@ try {
     const mixer = new Motors(ctx, ctx.destination, noise);
     const point = { set(x) { this.x = x; this.y = this.z = 0; }, distanceTo() { return 24; }, project() {} };
     const cars = Array.from({ length: 30 }, (_, id) => ({ id, alive: true, state: 'run', slip: 0, x: 0 }));
-    let max = 0;
+    let max = 0, reductions = 0, shifts = 0;
+    const engage = mixer.shift.bind(mixer);
+    mixer.shift = (...args) => {
+      if (ctx.currentTime < 2) shifts++;
+      if (ctx.currentTime >= 6 && ctx.currentTime < 8) reductions++;
+      engage(...args);
+    };
     const waits = [];
     for (let i = 0; i < 300; i++) {
       const t = i / 25;
@@ -25,7 +31,8 @@ try {
         const k = t % 4, run = Math.floor(t / 4);
         const inputs = run === 2 ? cars : [cars[run]];
         for (const car of inputs) {
-          car.speed = Math.min(42, k * 25);
+          car.speed = Math.min(52, k * 27);
+          if (run === 1 && k >= 2) car.speed = Math.max(0, 52 - (k - 2) * 29);
           car.slip = k > 2.4 && k < 2.85 ? 10 : 0;
           car.x = run === 2 ? 0 : (run ? .7 : -.7);
         }
@@ -40,7 +47,7 @@ try {
     const left = audio.getChannelData(0), right = audio.getChannelData(1);
     const rms = (a, t) => Math.sqrt(a.slice(t * rate, (t + .25) * rate).reduce((v, x) => v + x*x, 0) / (rate / 4));
     const peak = a => a.reduce((v, x) => Math.max(v, Math.abs(x)), 0);
-    const stats = { max, peak: Math.max(peak(left), peak(right)), left: rms(left, 1), right: rms(right, 1), second: rms(right, 5), skid: rms(left, 2.5), cruise: rms(left, 3.5), pause: rms(left, 11) };
+    const stats = { max, shifts, reductions, peak: Math.max(peak(left), peak(right)), left: rms(left, 1), right: rms(right, 1), second: rms(right, 5), skid: rms(left, 2.5), cruise: rms(left, 3.5), pause: rms(left, 11) };
     let wav = '';
     if (demo) {
       const bytes = new Uint8Array(44 + left.length * 4), view = new DataView(bytes.buffer);
@@ -59,6 +66,6 @@ try {
   }, !!process.argv[2]);
   const s = result.stats;
   console.log(s);
-  if (!(s.max === 6 && s.peak < 1 && s.left > 2*s.right && s.second > .01 && s.skid > .001 && s.cruise < .0001 && s.pause < .0001)) throw Error('Mistura fora do esperado');
+  if (!(s.shifts === 4 && s.reductions === 4 && s.max === 6 && s.peak < 1 && s.left > 2*s.right && s.second > .01 && s.skid > .001 && s.cruise < .0001 && s.pause < .0001)) throw Error('Mistura fora do esperado');
   if (result.wav) fs.writeFileSync(process.argv[2], Buffer.from(result.wav, 'base64'));
 } finally { await browser.close(); }

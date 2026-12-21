@@ -86,7 +86,7 @@ try {
       const vc = Number(split) > 0 && window.__sc.viewCams?.[0], T3 = window.__sc.THREE;
       const fr = vc && new T3.Frustum().setFromProjectionMatrix(new T3.Matrix4().multiplyMatrices(vc.projectionMatrix, vc.matrixWorldInverse));
       window.__sc.scene.traverse((o) => {
-        if (!o.isMesh || !o.visible) return;
+        if (!o.isMesh || !o.visible || !o.layers.isEnabled(0)) return; // camada 31 = original escondida pelo Culler
         for (let p = o.parent; p; p = p.parent) if (!p.visible) return;
         if (fr && o.frustumCulled) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.isInstancedMesh && !o.boundingSphere) o.computeBoundingSphere?.(); const bs = (o.boundingSphere || o.geometry.boundingSphere).clone().applyMatrix4(o.matrixWorld); if (!fr.intersectsSphere(bs)) return; }
         const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);

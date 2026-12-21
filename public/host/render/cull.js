@@ -1,6 +1,7 @@
 // Desenha so o que a camera ou a sombra enxergam, sem mudar a imagem. O mundo guarda malhas da pista inteira (publico,
 // cercas, bichos, relevo); cada uma ganha uma malha-espelho filha, que e a unica desenhada:
 //  - instancias: o espelho recebe a cada quadro apenas as visiveis (a original segue sendo escrita por quem a anima);
+//  - sombra: so projeta quem tem a sombra (o objeto arrastado na direcao do sol ate o ponto mais baixo do chao) no quadro;
 //  - malha unica grande (relevo): vira pedacos que dividem os mesmos vertices, e o Three descarta os de fora do quadro.
 // A original fica na camada HIDDEN: ninguem a desenha, mas `visible` e a matriz dela continuam valendo para o espelho.
 import * as THREE from 'three';
@@ -20,6 +21,19 @@ export class Culler {
     root.updateMatrixWorld(true);
     root.traverse((o) => { if (o.isMesh && !Array.isArray(o.material) && !o.isSkinnedMesh && !o.morphTexture && !DETAIL.has(o) && !o.userData.noCull) found.push(o); });
     for (const o of found) if (o.isInstancedMesh) this.addInstanced(o); else this.addLarge(o);
+    // demais malhas que fazem sombra (setores e pecas avulsas) e o ponto mais baixo onde uma sombra pode cair
+    this.casters = [];
+    this.floor = -2;
+    const mirrored = new Set(this.inst.map((e) => e.o)), bb = new THREE.Box3();
+    root.traverse((o) => {
+      if (!o.isMesh || o.layers.mask !== 1) return;
+      if (o.receiveShadow && !o.isInstancedMesh) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const y = bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y;
+        if (Number.isFinite(y)) this.floor = Math.min(this.floor, y);
+      }
+      if (o.castShadow && o.frustumCulled && !mirrored.has(o.parent) && !o.isSkinnedMesh) this.casters.push({ o, s: new THREE.Sphere() });
+    });
   }
 
   addInstanced(o) {
@@ -84,6 +98,22 @@ export class Culler {
     }
   }
 
+  /** Ate onde (u, na direcao do sol) a sombra de algo com topo na altura `y` pode chegar. */
+  reach(y, dir) { return Math.max(0, y - this.floor) / Math.max(0.05, -dir.y); }
+
+  /** Liga o castShadow so das malhas avulsas cuja sombra cai em alguma camera. */
+  shadowOnScreen(cams, sun, dir) {
+    const fr = this.camFr || (this.camFr = []);
+    while (fr.length < cams.length) fr.push(new THREE.Frustum());
+    cams.forEach((c, i) => fr[i].setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)));
+    for (const { o, s } of this.casters) {
+      const bs = o.boundingSphere || o.geometry.boundingSphere;
+      if (!bs) { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); continue; }
+      s.copy(bs).applyMatrix4(o.matrixWorld);
+      o.castShadow = sweeps(fr, cams.length, s.center.x, s.center.y, s.center.z, s.radius + PAD, dir, this.reach(s.center.y + s.radius, dir));
+    }
+  }
+
   /** Esferas de cada instancia (e de cada bloco) no espaco da malha. */
   measure(e) {
     const { sph, chunks, o } = e, a = o.instanceMatrix.array, bs = o.geometry.boundingSphere, c = bs.center;
@@ -108,9 +138,14 @@ export class Culler {
   /** `cams`: cameras deste quadro (matrizes prontas); `sun`: camera da sombra, ou null quando ela nao e redesenhada. */
   update(cams, sun) {
     for (const { o, p } of this.parts) if (p.material !== o.material) p.material = o.material;
+    const dir = this.dir || (this.dir = new THREE.Vector3()), shade = !!sun;
+    if (sun) {
+      sun.getWorldDirection(dir);
+      this.shadowOnScreen(cams, sun, dir);
+    }
     const views = cams.map((c) => new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     if (sun) views.push(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
-    const frusta = this.frusta || (this.frusta = []);
+    const frusta = this.frusta || (this.frusta = []), d = this.ld || (this.ld = new THREE.Vector3());
     while (frusta.length < views.length) frusta.push(new THREE.Frustum());
     for (const e of this.inst) {
       const { o, p } = e;
@@ -125,18 +160,24 @@ export class Culler {
         e.ver = o.instanceMatrix.version; e.count = o.count;
       } else if (++e.still === 20) this.measure(e); // parou de mexer: passa a testar por blocos
       e.cver = cver;
-      const nv = o.castShadow || !sun ? views.length : views.length - 1;
-      for (let i = 0; i < nv; i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));
+      const nv = cams.length, cast = shade && o.castShadow;
+
+      for (let i = 0; i < nv + (cast ? 1 : 0); i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));
+      // direcao do sol e altura do chao no espaco da malha
+      const w = o.matrixWorld.elements, k0 = w[0] * w[0] + w[1] * w[1] + w[2] * w[2] || 1;
+      d.set((dir.x * w[0] + dir.y * w[1] + dir.z * w[2]) / k0, (dir.x * w[4] + dir.y * w[5] + dir.z * w[6]) / k0, (dir.x * w[8] + dir.y * w[9] + dir.z * w[10]) / k0);
+      const seen = (s, q) => inside(s, q, frusta, nv) || (cast && s[q + 3] >= 0 && hits(frusta[nv].planes, s[q], s[q + 1], s[q + 2], s[q + 3], d, 0)
+        && sweeps(frusta, nv, s[q], s[q + 1], s[q + 2], s[q + 3], d, this.reach(w[1] * s[q] + w[5] * s[q + 1] + w[9] * s[q + 2] + w[13] + s[q + 3] * Math.sqrt(k0), dir)));
       const blocks = e.still >= 20, src = blocks ? e.chunks : e.sph, total = blocks ? Math.ceil(o.count / CHUNK) : o.count;
       if (blocks) {
         let same = !dirty && e.still > 20;
-        for (let b = 0; b < total; b++) { const s = inside(src, b * 4, frusta, nv) ? 1 : 0; if (s !== e.shown[b]) { e.shown[b] = s; same = false; } }
+        for (let b = 0; b < total; b++) { const s = seen(src, b * 4) ? 1 : 0; if (s !== e.shown[b]) { e.shown[b] = s; same = false; } }
         if (same) continue; // nada mudou: nem copia nem envia
       }
       const A = o.instanceMatrix.array, B = p.instanceMatrix.array, C = o.instanceColor?.array, D = p.instanceColor?.array;
       let n = 0;
       for (let b = 0; b < total; b++) {
-        if (blocks ? !e.shown[b] : !inside(src, b * 4, frusta, nv)) continue;
+        if (blocks ? !e.shown[b] : !seen(src, b * 4)) continue;
         for (let i = blocks ? b * CHUNK : b, end = blocks ? Math.min(o.count, i + CHUNK) : b + 1; i < end; i++) {
           for (let k = 0, x = i * 16, y = n * 16; k < 16; k++) B[y + k] = A[x + k];
           if (C) { D[n * 3] = C[i * 3]; D[n * 3 + 1] = C[i * 3 + 1]; D[n * 3 + 2] = C[i * 3 + 2]; }
@@ -156,6 +197,20 @@ function send(attr, n) {
   if (!n) return;
   attr.addUpdateRange(0, n);
   attr.needsUpdate = true;
+}
+
+/** Esfera (arrastada `len` na direcao `d`) contra os 6 planos: fora se as duas pontas estao atras do mesmo plano. */
+function hits(planes, x, y, z, r, d, len) {
+  for (let i = 0; i < 6; i++) {
+    const { normal: v, constant } = planes[i];
+    if (v.x * x + v.y * y + v.z * z + constant + Math.max(0, (v.x * d.x + v.y * d.y + v.z * d.z) * len) < -r) return false;
+  }
+  return true;
+}
+
+function sweeps(frusta, n, x, y, z, r, d, len) {
+  for (let f = 0; f < n; f++) if (hits(frusta[f].planes, x, y, z, r, d, len)) return true;
+  return false;
 }
 
 function inside(s, q, frusta, n) {

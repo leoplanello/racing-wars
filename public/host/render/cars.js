@@ -59,6 +59,10 @@ export class Actors {
     this.paint = trucks[0].body.clone();
     this.paint.color.set(0xffffff);
     this.paint.emissive.set(0);
+    // o brilho proprio da pintura (emissive = 10% da cor) tambem por instancia, para o lote sair igual ao carro avulso
+    const glow = trucks[0].body.emissiveIntensity.toFixed(3);
+    this.paint.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${glow};`); };
+    this.paint.customProgramCacheKey = () => 'fleetPaint';
     const batch = (truck, part, max) => {
       const painted = part.material === truck.body;
       const mesh = new THREE.InstancedMesh(part.geometry, painted ? this.paint : part.material, max);
@@ -134,7 +138,7 @@ export class Actors {
     const warm = new THREE.Mesh(this.oilGeo, this.oilMat); // escondida: so para o shader do oleo compilar na carga (warmShaders)
     warm.visible = false;
     this.root.add(warm);
-    if (game.cars.length >= 10) this.batchFleet(game.cars.length);
+    if (game.cars.length >= 3) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();
       const m = new THREE.Mesh(this.boxGeo, this.boxMat);

@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { tileInstances } from '../public/host/render/tiles.js';
+import { Culler } from '../public/host/render/cull.js';
 import { resolutionControl } from '../public/host/render/resolution.js';
 
 test('resolucao ignora quedas curtas, reage a quedas de 1,5 s e recupera aos poucos', () => {
   const sample = resolutionControl();
-  assert.deepEqual([48, 50, 60, 54, 54, 54, 39, 31, 30].map(sample), [0, 0, 0, 0, 0, -0.125, 0, 0, -0.25]);
+  assert.deepEqual([48, 49, 60, 49, 49, 49, 39, 31, 30].map(sample), [0, 0, 0, 0, 0, -0.125, 0, 0, -0.25]);
   for (let i = 0; i < 9; i++) assert.equal(sample(60), 0);
   assert.equal(sample(60), 0.125);
-  sample(52); sample(52);
-  assert.equal(sample(54), -0.125);
+  sample(47); sample(47);
+  assert.equal(sample(49), -0.125);
   for (let i = 0; i < 19; i++) assert.equal(sample(60), 0);
   assert.equal(sample(60), 0.125);
-  assert.deepEqual([50, 50, 0, 50].map(sample), [0, 0, 0, 0]);
+  assert.deepEqual([49, 49, 0, 49].map(sample), [0, 0, 0, 0]);
 });
 
 test('setores preservam cor, posicao e indice de cada objeto, inclusive em coordenadas negativas', () => {
@@ -38,4 +39,32 @@ test('setores preservam cor, posicao e indice de cada objeto, inclusive em coord
     assert.ok(mesh.castShadow && mesh.frustumCulled);
     assert.ok(mesh.boundingSphere.containsPoint(new THREE.Vector3(positions[id], 1, 6)));
   }
+});
+
+test('Culler: envia so as instancias visiveis (e as que fazem sombra na tela), sem mexer na malha original', () => {
+  const src = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial(), 200);
+  src.castShadow = true;
+  for (let i = 0; i < 200; i++) src.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - 100) * 4, 1, 0)); // fila de x = -400 a 396
+  const root = new THREE.Group();
+  root.add(src);
+  const cul = new Culler(root), mirror = src.children[0];
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 500);
+  cam.position.set(0, 10, 60); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  const xs = () => Array.from({ length: mirror.count }, (_, i) => mirror.instanceMatrix.array[i * 16 + 12]);
+  for (let k = 0; k < 25; k++) { // 25 quadros: passa do teste por instancia para o teste por bloco
+    cul.update([cam], null);
+    assert.ok(xs().includes(0) && xs().includes(20), 'o que esta na tela aparece');
+    assert.ok(mirror.count < 60 && !xs().includes(-400), 'o que esta longe fica de fora');
+  }
+  src.setMatrixAt(0, new THREE.Matrix4().makeTranslation(1, 1, 5)); // a animacao traz um objeto de longe para a tela
+  src.instanceMatrix.needsUpdate = true;
+  cul.update([cam], null);
+  assert.ok(xs().includes(1), 'objeto que entrou na tela aparece no mesmo quadro');
+  // sol rasante vindo da direita: quem esta fora da tela, mas joga sombra nela, tambem vai
+  cam.updateMatrixWorld();
+  const before = mirror.count, sun = new THREE.OrthographicCamera(-200, 200, 200, -200, 1, 900);
+  sun.position.set(300, 30, 0); sun.lookAt(0, 0, 0); sun.updateMatrixWorld();
+  cul.update([cam], sun);
+  assert.ok(mirror.count > before && Math.max(...xs()) > 40, 'sombra que entra na tela');
+  assert.equal(src.count, 200);
 });

@@ -7,8 +7,7 @@ const firing = [
   [1, .52, .87, .62], [1, .94, .88, .92], [1, .72, .55, .85],
   [1, .89, .97, .79], [1, .58, .96, .76], [1, .75, .7, .45],
 ];
-// Famílias de motor (0.6.8): cada piloto tem um motor de verdade no sintetizador físico (engine-worklet.js).
-// cross = V8 de virabrequim cruzado (borbulha de Jeep/muscle), uneven = boxer, pipe = nota do escapamento.
+// Famílias de motor: marcha lenta e giro máximo de cada piloto (o timbre vem da gravação do Jeep, ver SampleVoices).
 export const FAMILIES = [
   { name: 'V8 Jeep', cyl: 8, cross: true, pipe: 92, boom: 62, idle: 900, red: 5600, lumpy: .32, squeal: 820 },
   { name: '6 em linha', cyl: 6, pipe: 128, boom: 78, idle: 950, red: 6400, lumpy: .12, squeal: 960 },
@@ -93,7 +92,7 @@ export function drive(s, c, dt) {
   const hz = rpm * p.pitch / 30;
   // o motor nunca some: aliviado, ainda ronca baixo (freio-motor)
   const power = Math.max(.35 + .65 * s.load * (1 - .78 * clutch), .64 * blip);
-  const skid = c.air ? 0 : clamp((c.slip - 3) / 9) * clamp((v - 5) / 12);
+  const skid = c.air ? 0 : clamp((c.slip - 1.2) / 5) * clamp((v - 6) / 12); // slip e a velocidade lateral: em curva forte passa de 1,2
   return { power, skid, hz, gear, change, rpm, load: s.load * (1 - clutch) + blip * .6, cut: clutch > .3 ? 1 : 0 };
 }
 
@@ -198,31 +197,51 @@ export class Motors {
 }
 
 /**
- * Vozes do motor físico (engine-worklet.js): um AudioWorkletNode por carro audível, mesmo mixador e limite de vozes do
- * Motors acima. `ready` só é verdadeiro depois que o navegador carregou o módulo; até lá (e em TV sem AudioWorklet)
- * o jogo usa o Motors antigo.
+ * Vozes com gravação real (0.7.0): Jeep Cherokee 4.0 de seis cilindros gravado em marcha lenta e em quatro giros
+ * (sounds/jeep-*.wav, afinação endireitada em cada loop). Cada carro audível toca os cinco loops ao mesmo tempo e o
+ * volume passa de um para o vizinho conforme o giro, com a velocidade de reprodução acompanhando o rpm.
+ * O pneu é a gravação de um pneu cantando (sounds/tires.wav). Mesmo mixador e limite de vozes do Motors acima.
  */
-export class EngineVoices {
-  constructor(ctx, bus) {
-    this.ctx = ctx; this.bus = bus;
+export const LOOPS = [['idle', 1000], ['low', 2240], ['mid', 2900], ['high', 3800], ['top', 4640]];
+export class SampleVoices {
+  constructor(ctx, bus, buffers, noise) {
+    this.ctx = ctx; this.bus = bus; this.buf = buffers; this.noise = noise;
     this.states = new Map();
     this.last = -1;
   }
   start(s) {
-    const ctx = this.ctx, f = s.profile.family;
+    const ctx = this.ctx, t = ctx.currentTime;
     const pan = ctx.createStereoPanner?.() ?? ctx.createGain();
     pan.connect(this.bus);
-    const node = new AudioWorkletNode(ctx, 'rw-engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { ...f, seed: s.profile.type * 31 + 7 + Math.floor(s.profile.pitch * 1000) } });
-    node.connect(pan);
-    const P = (k) => node.parameters.get(k);
-    s.voice = { node, pan, P: { rpm: P('rpm'), load: P('load'), cut: P('cut'), skid: P('skid'), speed: P('speed'), dirt: P('dirt'), gain: P('gain') } };
+    const out = ctx.createGain(); out.gain.value = 0; out.connect(pan);
+    // sem acelerador o escapamento fica abafado: filtro fecha e o volume cai
+    const tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 6000; tone.Q.value = .5; tone.connect(out);
+    const offset = Math.random();
+    const loops = LOOPS.map(([name]) => {
+      const src = ctx.createBufferSource(); src.buffer = this.buf[name]; src.loop = true;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(g); g.connect(tone); src.start(t, offset * src.buffer.duration);
+      return { src, g };
+    });
+    const tire = ctx.createBufferSource(); tire.buffer = this.buf.tires; tire.loop = true;
+    const tireGain = ctx.createGain(); tireGain.gain.value = 0;
+    tire.connect(tireGain); tireGain.connect(pan); tire.start(t, Math.random() * tire.buffer.duration);
+    // rodagem: chiado grave do pneu no chao, cresce com a velocidade (mais forte na terra)
+    const road = ctx.createBufferSource(); road.buffer = this.noise; road.loop = true;
+    const roadF = ctx.createBiquadFilter(); roadF.type = 'lowpass'; roadF.frequency.value = 500;
+    const roadGain = ctx.createGain(); roadGain.gain.value = 0;
+    road.connect(roadF); roadF.connect(roadGain); roadGain.connect(pan); road.start(t, Math.random());
+    s.voice = { pan, out, tone, loops, tire, tireGain, road, roadF, roadGain };
   }
   release(s) {
     const v = s.voice;
     if (!v) return;
     const t = this.ctx.currentTime;
-    v.P.gain.setTargetAtTime(0, t, .03);
-    setTimeout(() => { try { v.node.disconnect(); v.pan.disconnect(); } catch {} }, 250);
+    for (const g of [v.out.gain, v.tireGain.gain, v.roadGain.gain]) g.setTargetAtTime(0, t, .03);
+    setTimeout(() => {
+      for (const n of [...v.loops.map(l => l.src), v.tire, v.road]) try { n.stop(); } catch {}
+      try { v.pan.disconnect(); } catch {}
+    }, 250);
     s.voice = null;
   }
   stop() {
@@ -236,7 +255,7 @@ export class EngineVoices {
     const mix = [];
     for (const c of cars) {
       let s = this.states.get(c.id);
-      if (!s) this.states.set(c.id, s = {});
+      if (!s) this.states.set(c.id, s = { profile: profile(c.id) });
       const d = drive(s, c, dt);
       if (!(d.power || d.skid)) continue;
       const { volume, pan } = listen(c, cams, point);
@@ -245,20 +264,30 @@ export class EngineVoices {
     }
     mix.sort((a, b) => b.rank - a.rank);
     if (mix.length > 7) mix.length = 7;
-    const gain = .34 / Math.max(1, mix.reduce((sum, v) => sum + v.level, 0) ** .7);
+    const gain = .5 / Math.max(1, mix.reduce((sum, v) => sum + v.level, 0) ** .7);
     for (const s of this.states.values()) if (s.voice && !mix.some(v => v.s === s)) this.release(s);
     for (const { s, c, d, volume, pan } of mix) {
       if (!s.voice) this.start(s);
-      const P = s.voice.P;
-      P.rpm.setTargetAtTime(d.rpm, t, d.change ? .03 : .05);
-      P.load.setTargetAtTime(d.load, t, .04);
-      P.cut.setValueAtTime(d.cut || 0, t);
-      P.skid.setTargetAtTime(d.skid, t, .05);
-      P.speed.setTargetAtTime(c.speed || 0, t, .1);
-      // terra, areia, cascalho e neve raspam; asfalto, pedra, madeira e gelo cantam
-      P.dirt.setTargetAtTime([2, 4, 5, 6, 8, 9, 10, 11].includes(c.surf) ? 1 : 0, t, .15);
-      P.gain.setTargetAtTime(gain * volume * Math.max(d.power, d.skid * 1.1), t, .04);
-      s.voice.pan.pan?.setTargetAtTime(pan, t, .05);
+      const v = s.voice, rpm = d.rpm * s.profile.pitch, k = d.change ? .025 : .05;
+      // dois loops vizinhos tocam juntos, com volume em potencia constante entre eles
+      let i = 0;
+      while (i < LOOPS.length - 2 && rpm > LOOPS[i + 1][1]) i++;
+      const f = Math.max(0, Math.min(1, (rpm - LOOPS[i][1]) / (LOOPS[i + 1][1] - LOOPS[i][1])));
+      v.loops.forEach((l, j) => {
+        const w = j === i ? Math.cos(f * Math.PI / 2) : j === i + 1 ? Math.sin(f * Math.PI / 2) : 0;
+        l.g.gain.setTargetAtTime(w, t, k);
+        l.src.playbackRate.setTargetAtTime(Math.max(.5, Math.min(2.2, rpm / LOOPS[j][1])), t, k);
+      });
+      const load = Math.min(1, d.load ?? 0);
+      v.tone.frequency.setTargetAtTime(d.cut ? 700 : 1100 + 6000 * load, t, .04);
+      v.out.gain.setTargetAtTime(gain * volume * (.35 + .65 * load) * (d.cut ? .5 : 1) * (d.power ? 1 : 0), t, .04);
+      const dirt = [2, 4, 5, 6, 8, 9, 10, 11].includes(c.surf);
+      v.tireGain.gain.setTargetAtTime(gain * volume * 1.3 * d.skid * (dirt ? .25 : 1), t, .05);
+      v.tire.playbackRate.setTargetAtTime(.92 + .16 * d.skid + .002 * (c.speed || 0), t, .1);
+      const sp = Math.min(1, (c.speed || 0) / 45);
+      v.roadGain.gain.setTargetAtTime(gain * volume * sp * (dirt ? .9 : .35), t, .1);
+      v.roadF.frequency.setTargetAtTime((dirt ? 900 : 400) + 600 * sp, t, .1);
+      v.pan.pan?.setTargetAtTime(pan, t, .05);
     }
   }
 }

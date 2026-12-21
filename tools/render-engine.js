@@ -1,4 +1,4 @@
-// node tools/render-engine.js [saida.wav] — grava, sem alto-falante, o motor fisico (engine-worklet.js) numa volta roteirizada:
+// node tools/render-engine.js [saida.wav] — grava, sem alto-falante, o motor com as gravacoes reais (SampleVoices) numa volta roteirizada:
 // marcha lenta com aceleradas, largada passando as cinco marchas, derrapagem no asfalto, alivio com estalos, reducoes,
 // derrapagem na terra e, no fim, o motor de outra familia. Confere picos e silencios e grava o WAV para ouvir.
 import fs from 'node:fs';
@@ -12,14 +12,16 @@ try {
   const page = await browser.newPage();
   await page.goto(pathToFileURL(process.cwd() + '/package.json').href); // AudioWorklet so existe em contexto seguro (file:// conta)
   await page.addScriptTag({ content: fs.readFileSync('public/host/motors.js', 'utf8').replaceAll('export ', '') });
-  const worklet = fs.readFileSync('public/host/engine-worklet.js', 'utf8');
-  const res = await page.evaluate(async (src, wav) => {
+  const names = ['idle', 'low', 'mid', 'high', 'top', 'tires'];
+  const wavs = names.map((n) => fs.readFileSync(`public/host/sounds/${n === 'tires' ? 'tires' : 'jeep-' + n}.wav`).toString('base64'));
+  const res = await page.evaluate(async (names, wavs, wav) => {
     const rate = 44100, secs = 22, ctx = new OfflineAudioContext(2, secs * rate, rate);
-    await ctx.audioWorklet.addModule('data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(src))));
+    const bufs = await Promise.all(wavs.map((b) => ctx.decodeAudioData(Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0)).buffer)));
+    const noise = ctx.createBuffer(1, rate, rate); noise.getChannelData(0).forEach((_, i, a) => { a[i] = Math.random() * 2 - 1; });
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = .004; comp.release.value = .18;
     comp.connect(ctx.destination);
-    const voices = new EngineVoices(ctx, comp);
+    const voices = new SampleVoices(ctx, comp, Object.fromEntries(names.map((n, i) => [n, bufs[i]])), noise);
     const point = { set() {}, distanceTo() { return 22; }, project() { this.x = 0; this.y = 0; this.z = 0; } };
     const jeep = { id: 0, alive: true, state: 'run', speed: 0, slip: 0, surf: 0, x: 0, y: 0, z: 0 };
     const four = { id: 2, alive: true, state: 'run', speed: 0, slip: 0, surf: 0, x: 0, y: 0, z: 0 };
@@ -64,7 +66,7 @@ try {
       b64 = btoa(b64);
     }
     return { stats, b64 };
-  }, worklet, !!out);
+  }, names, wavs, !!out);
   console.log(res.stats);
   const s = res.stats;
   if (!(s.peak < 1 && s.idle > .01 && s.cruise > .02 && s.skid > s.cruise * 0.9 && s.four > .01 && s.shifts >= 5)) throw Error('Motor fora do esperado');

@@ -1,5 +1,5 @@
-import { Motors, EngineVoices } from './motors.js';
-const WORKLET_URL = new URL('./engine-worklet.js', import.meta.url).href;
+import { Motors, SampleVoices, LOOPS } from './motors.js';
+const SOUND_URL = (name) => new URL(`./sounds/${name}.wav`, import.meta.url).href;
 // Audio procedural (WebAudio): motor, pneus, efeitos, riff de rock em loop e faixa do milharal (Farm Jump: cornfield.mp3 com fallback de orgao).
 const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
 const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16)
@@ -47,13 +47,13 @@ export class GameAudio {
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.motors = new Motors(ctx, this.sfx, this.noiseBuf);
-    // motor fisico (0.6.8): troca as vozes assim que o modulo do AudioWorklet carregar; TV sem suporte fica no antigo
-    if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
-      ctx.audioWorklet.addModule(WORKLET_URL).then(() => {
+    // gravacoes reais (0.7.0): troca as vozes quando os loops do Jeep e do pneu terminam de carregar; sem eles fica o antigo
+    const names = [...LOOPS.map(([n]) => n), 'tires'];
+    Promise.all(names.map((n) => fetch(SOUND_URL(n === 'tires' ? 'tires' : 'jeep-' + n)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))))
+      .then((bufs) => {
         this.motors?.stop();
-        this.motors = new EngineVoices(ctx, this.sfx);
+        this.motors = new SampleVoices(ctx, this.sfx, Object.fromEntries(names.map((n, i) => [n, bufs[i]])), this.noiseBuf);
       }).catch(() => {});
-    }
     // distorcao para a guitarra
     this.dist = ctx.createWaveShaper();
     const curve = new Float32Array(1024);

@@ -1,0 +1,11 @@
+Sons gravados usados no Racing Wars (recortados, convertidos para mono e transformados em loops)
+
+jeep-idle.wav, jeep-low.wav, jeep-mid.wav, jeep-high.wav, jeep-top.wav
+  Origem: "Jeep Cherokee - engine and exhaust sound", de Luciano's Classics (YouTube wTBJUpfoVWs)
+  https://commons.wikimedia.org/wiki/File:Jeep_Cherokee_-_engine_and_exhaust_sound_(YouTube_wTBJUpfoVWs).opus
+  Licenca: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+
+tires.wav
+  Origem: "Car tire squeal skid loop", de audible-edge (Tom Haigh), enviado por qubodup
+  https://opengameart.org/content/car-tire-squeal-skid-loop
+  Licenca: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)

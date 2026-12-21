@@ -85,9 +85,9 @@ try {
     const page = await open('water');
     await page.keyboard.press('Enter');
     const r = await page.evaluate(async (frac) => {
-      const { Motors, EngineVoices } = await import('/host/motors.js');
+      const { Motors, SampleVoices } = await import('/host/motors.js');
       let heard = false;
-      for (const K of [Motors, EngineVoices]) { // motor antigo (sem AudioWorklet) ou o fisico da 0.6.8
+      for (const K of [Motors, SampleVoices]) { // motor antigo ou as gravacoes da 0.7.0
         const start = K.prototype.start;
         K.prototype.start = function (...args) { heard = true; return start.apply(this, args); };
       }

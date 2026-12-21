@@ -1,4 +1,5 @@
 // node tools/check-motors.js [exemplo.wav] — renderiza os próprios motores sem alto-falantes.
+// 0.6.8: em velocidade constante o motor continua roncando (antes sumia); por isso cruise precisa ter som.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -66,6 +67,6 @@ try {
   }, !!process.argv[2]);
   const s = result.stats;
   console.log(s);
-  if (!(s.shifts === 4 && s.reductions === 4 && s.max === 6 && s.peak < 1 && s.left > 2*s.right && s.second > .01 && s.skid > .001 && s.cruise < .0001 && s.pause < .0001)) throw Error('Mistura fora do esperado');
+  if (!(s.shifts === 4 && s.reductions === 4 && s.max === 6 && s.peak < 1 && s.left > 2*s.right && s.second > .01 && s.skid > .001 && s.cruise > .005 && s.pause < .0001)) throw Error('Mistura fora do esperado');
   if (result.wav) fs.writeFileSync(process.argv[2], Buffer.from(result.wav, 'base64'));
 } finally { await browser.close(); }

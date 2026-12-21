@@ -13,19 +13,23 @@ test('30 timbres independentes da pintura', () => {
   assert.equal(new Set(Array.from({ length: 30 }, (_, i) => JSON.stringify(profile(i)))).size, 30);
   assert.deepEqual(drive({}, car, .04), drive({}, { ...car, paint: 9 }, .04));
 });
-test('acelera, troca marcha e cala em velocidade estável', () => {
+// 0.6.8: o motor nunca some enquanto o carro esta vivo: marcha lenta parado, ronco mais baixo em velocidade constante
+test('acelera, troca marcha e alivia em velocidade estável', () => {
   const state = {};
   const frame = (speed, extra) => drive(state, { ...car, speed, ...extra }, .04);
-  assert.equal(frame(0).power, 0);
+  const idle = frame(0);
+  assert.ok(idle.power > 0 && idle.rpm < 1500);
   const first = frame(14);
   assert.ok(first.power > 0 && frame(17).hz < first.hz);
   for (let i = 0; i < 60; i++) frame(42 + .06 * Math.sin(i));
-  assert.equal(frame(42).power, 0);
+  const cruise = frame(42).power;
+  assert.ok(cruise > 0 && cruise < first.power);
   assert.ok(frame(42, { slip: 10 }).skid > 0);
   assert.equal(frame(42, { air: true, slip: 10 }).skid, 0);
   assert.ok(frame(42, { boost: 1 }).power > 0);
-  for (const extra of [{ alive: false }, { hidden: true }, { state: 'grid' }])
+  for (const extra of [{ alive: false }, { hidden: true }, { state: 'dead' }])
     assert.equal(frame(38, extra).power, 0);
+  assert.ok(frame(0, { state: 'grid' }).power > 0); // no grid o motor fica em marcha lenta
 });
 
 test('cinco marchas com corte, retomada, redução e proteção contra trocas repetidas', () => {
@@ -36,7 +40,7 @@ test('cinco marchas com corte, retomada, redução e proteção contra trocas re
     const f = step(speed);
     if (f.change) {
       shifts.push(f.gear);
-      assert.ok(f.power < .45);
+      assert.equal(f.cut, 1); // ignicao cortada enquanto a embreagem esta aberta
     }
   }
   assert.deepEqual(shifts, [2, 3, 4, 5]);

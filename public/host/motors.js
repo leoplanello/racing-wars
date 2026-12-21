@@ -7,9 +7,19 @@ const firing = [
   [1, .52, .87, .62], [1, .94, .88, .92], [1, .72, .55, .85],
   [1, .89, .97, .79], [1, .58, .96, .76], [1, .75, .7, .45],
 ];
+// Famílias de motor (0.6.8): cada piloto tem um motor de verdade no sintetizador físico (engine-worklet.js).
+// cross = V8 de virabrequim cruzado (borbulha de Jeep/muscle), uneven = boxer, pipe = nota do escapamento.
+export const FAMILIES = [
+  { name: 'V8 Jeep', cyl: 8, cross: true, pipe: 92, boom: 62, idle: 720, red: 5600, lumpy: .32, squeal: 820 },
+  { name: '6 em linha', cyl: 6, pipe: 128, boom: 78, idle: 760, red: 6400, lumpy: .12, squeal: 960 },
+  { name: '4 cilindros', cyl: 4, pipe: 168, boom: 96, idle: 850, red: 7600, lumpy: .1, squeal: 1080 },
+  { name: 'V8 muscle', cyl: 8, cross: true, pipe: 80, boom: 55, idle: 680, red: 6200, lumpy: .4, squeal: 760 },
+  { name: 'boxer', cyl: 4, uneven: true, pipe: 140, boom: 84, idle: 820, red: 7000, lumpy: .2, squeal: 1010 },
+  { name: '6 off-road', cyl: 6, pipe: 104, boom: 66, idle: 700, red: 5200, lumpy: .18, squeal: 880 },
+];
 export function profile(id) {
   const type = id % firing.length;
-  return { type, pitch: [.88, 1.04, .96, 1.09, 1, .91][type] + .012 * Math.floor(id / firing.length) };
+  return { type, family: FAMILIES[type], pitch: [.88, 1.04, .96, 1.09, 1, .91][type] + .012 * Math.floor(id / firing.length) };
 }
 
 // Um ciclo longo por família de motor, compartilhado entre pilotos. Cada disparo
@@ -44,9 +54,18 @@ function exhaust(ctx, type) {
 export function drive(s, c, dt) {
   const p = s.profile ??= profile(c.id);
   const v = c.speed;
-  if (!c.alive || c.hidden || c.state !== 'run' || v < 2) {
+  if (!c.alive || c.hidden || (c.state !== 'run' && c.state !== 'grid')) {
     s.v = 0; s.load = 0; s.gear = 0; s.shift = 0;
-    return { power: 0, skid: 0, hz: 0, gear: 0, change: 0 };
+    return { power: 0, skid: 0, hz: 0, gear: 0, change: 0, rpm: 0, load: 0 };
+  }
+  if (v < 2 || c.state === 'grid') { // parado no grid: marcha lenta com aceleradas de quem esta ansioso pela largada
+    s.gear = 0; s.shift = 0; s.v = v;
+    s.blip = Math.max(0, (s.blip || 0) - dt);
+    if (!s.blip && Math.random() < dt * .25) s.blip = .35 + Math.random() * .25;
+    const f = p.family, b = s.blip > .15 ? 1 : 0;
+    s.load = Math.max(b * .9, (s.load || 0) - dt * 2.5);
+    const rpm = f.idle + s.load * (f.red * .55 - f.idle);
+    return { power: .55 + .45 * s.load, skid: 0, hz: rpm * p.pitch / 30, gear: 0, change: 0, rpm, load: .12 + .88 * s.load, cut: 0 };
   }
   const reverse = (c.rev > 0 || c.revIn) && (c.vx == null || c.vx * Math.cos(c.h) + c.vz * Math.sin(c.h) < 0);
   const old = s.gear || 0;
@@ -63,15 +82,19 @@ export function drive(s, c, dt) {
   s.gear = gear;
   const accel = (v - (s.v ?? 0)) / dt;
   s.v = v;
-  const throttle = c.air ? 0 : c.boost > 0 ? 1 : clamp((accel - 2) / 11) + .22 * clamp((-accel - 6) / 18);
+  // em velocidade constante o pe continua no acelerador (o motor segura a velocidade contra o vento); so solta freando
+  const cruise = accel > -4 ? .55 * clamp((v - 5) / 12) : 0;
+  const throttle = c.air ? .05 : c.boost > 0 ? 1 : Math.max(cruise, clamp((accel - 2) / 11));
   s.load = Math.max(throttle, (s.load || 0) - dt * 1.8);
   const clutch = s.direction > 0 ? clamp((s.shift - .035) / .105) : 0;
   const blip = s.direction < 0 ? s.shift / .2 : 0;
-  const rpm = Math.min(6800, Math.max(1250 + 800 * s.load, v * (reverse ? 295 : ratios[gear - 1])) + blip * 670);
+  const f = p.family, scale = f.red / 6800;
+  const rpm = Math.min(f.red, Math.max(f.idle + 600 * s.load, v * scale * (reverse ? 295 : ratios[gear - 1])) + blip * 670 * scale + (c.air ? 900 * scale : 0));
   const hz = rpm * p.pitch / 30;
-  const power = Math.max(s.load * (1 - .78 * clutch), .64 * blip) * clamp((v - 2) / 5) * (c.air ? .16 : 1);
-  const skid = c.air ? 0 : clamp((c.slip - 4) / 10) * clamp((v - 6) / 14);
-  return { power, skid, hz, gear, change };
+  // o motor nunca some: aliviado, ainda ronca baixo (freio-motor)
+  const power = Math.max(.35 + .65 * s.load * (1 - .78 * clutch), .64 * blip);
+  const skid = c.air ? 0 : clamp((c.slip - 3) / 9) * clamp((v - 5) / 12);
+  return { power, skid, hz, gear, change, rpm, load: s.load * (1 - clutch) + blip * .6, cut: clutch > .3 ? 1 : 0 };
 }
 
 // Uma única posição estéreo por carro mesmo quando aparece em várias câmeras.
@@ -170,6 +193,72 @@ export class Motors {
       v.fire.gain.setTargetAtTime(gain * volume * power * 1.48, t, change ? .012 : .028);
       v.filter.frequency.setTargetAtTime(950 + hz * 4 + skid * 650, t, .055);
       v.rubber.gain.setTargetAtTime(gain * volume * skid * 1.45, t, .04);
+    }
+  }
+}
+
+/**
+ * Vozes do motor físico (engine-worklet.js): um AudioWorkletNode por carro audível, mesmo mixador e limite de vozes do
+ * Motors acima. `ready` só é verdadeiro depois que o navegador carregou o módulo; até lá (e em TV sem AudioWorklet)
+ * o jogo usa o Motors antigo.
+ */
+export class EngineVoices {
+  constructor(ctx, bus) {
+    this.ctx = ctx; this.bus = bus;
+    this.states = new Map();
+    this.last = -1;
+  }
+  start(s) {
+    const ctx = this.ctx, f = s.profile.family;
+    const pan = ctx.createStereoPanner?.() ?? ctx.createGain();
+    pan.connect(this.bus);
+    const node = new AudioWorkletNode(ctx, 'rw-engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { ...f, seed: s.profile.type * 31 + 7 + Math.floor(s.profile.pitch * 1000) } });
+    node.connect(pan);
+    const P = (k) => node.parameters.get(k);
+    s.voice = { node, pan, P: { rpm: P('rpm'), load: P('load'), cut: P('cut'), skid: P('skid'), speed: P('speed'), dirt: P('dirt'), gain: P('gain') } };
+  }
+  release(s) {
+    const v = s.voice;
+    if (!v) return;
+    const t = this.ctx.currentTime;
+    v.P.gain.setTargetAtTime(0, t, .03);
+    setTimeout(() => { try { v.node.disconnect(); v.pan.disconnect(); } catch {} }, 250);
+    s.voice = null;
+  }
+  stop() {
+    for (const s of this.states.values()) this.release(s);
+    this.states.clear(); this.last = -1;
+  }
+  update(cars, cams, point) {
+    const t = this.ctx.currentTime, dt = Math.min(.1, t - this.last);
+    if (dt < .02) return;
+    this.last = t;
+    const mix = [];
+    for (const c of cars) {
+      let s = this.states.get(c.id);
+      if (!s) this.states.set(c.id, s = {});
+      const d = drive(s, c, dt);
+      if (!(d.power || d.skid)) continue;
+      const { volume, pan } = listen(c, cams, point);
+      const level = volume * Math.max(d.power, d.skid);
+      if (level > .02) mix.push({ s, c, d, volume, pan, level, rank: level * (s.voice ? 1.35 : 1) });
+    }
+    mix.sort((a, b) => b.rank - a.rank);
+    if (mix.length > 7) mix.length = 7;
+    const gain = .34 / Math.max(1, mix.reduce((sum, v) => sum + v.level, 0) ** .7);
+    for (const s of this.states.values()) if (s.voice && !mix.some(v => v.s === s)) this.release(s);
+    for (const { s, c, d, volume, pan } of mix) {
+      if (!s.voice) this.start(s);
+      const P = s.voice.P;
+      P.rpm.setTargetAtTime(d.rpm, t, d.change ? .03 : .05);
+      P.load.setTargetAtTime(d.load, t, .04);
+      P.cut.setValueAtTime(d.cut || 0, t);
+      P.skid.setTargetAtTime(d.skid, t, .05);
+      P.speed.setTargetAtTime(c.speed || 0, t, .1);
+      // terra, areia, cascalho e neve raspam; asfalto, pedra, madeira e gelo cantam
+      P.dirt.setTargetAtTime([2, 4, 5, 6, 8, 9, 10, 11].includes(c.surf) ? 1 : 0, t, .15);
+      P.gain.setTargetAtTime(gain * volume * Math.max(d.power, d.skid * 1.1), t, .04);
+      s.voice.pan.pan?.setTargetAtTime(pan, t, .05);
     }
   }
 }

@@ -135,6 +135,13 @@ const ui = new UI();
 const audio = new GameAudio();
 let soundPoint;
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.motors?.stop(); });
+// O navegador so libera o som depois de um clique, toque ou tecla NESTA tela. Quem comeca pelo celular nunca clicou aqui:
+// qualquer gesto destrava, e enquanto o som estiver preso um aviso pede o clique.
+for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (S.phase !== 'splash' || audio.ctx) audio.init(); }, { capture: true, passive: true });
+const soundHint = Object.assign(document.createElement('div'), { id: 'soundhint', textContent: '🔇 Clique ou toque nesta tela para ligar o som' });
+soundHint.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:12px;background:rgba(10,14,30,.88);color:#ffd23a;font:700 18px system-ui,sans-serif;display:none;pointer-events:none';
+document.body.appendChild(soundHint);
+setInterval(() => { soundHint.style.display = S.phase !== 'splash' && (!audio.ctx || audio.ctx.state !== 'running') ? 'block' : 'none'; }, 500);
 const kbd = new Keyboard();
 
 const mutesEl = document.getElementById('mutes');
@@ -1147,7 +1154,7 @@ function onScreen(x, y, z, r = 4, cams = lastCams) {
 function hazardSounds(g, split) {
   lastCams = split ? split.views.map((v) => v.cam).filter(Boolean) : [sc.camera];
   if (audio.motors) {
-    if (S.phase === 'game' && g.state === 'RACING' && !S.paused && !document.hidden && !audio.mute.sfx)
+    if (S.phase === 'game' && (g.state === 'RACING' || g.state === 'COUNTDOWN') && !S.paused && !document.hidden && !audio.mute.sfx)
       audio.motors.update(g.cars, lastCams, soundPoint ??= new sc.THREE.Vector3());
     else audio.motors.stop();
   }
@@ -1251,6 +1258,7 @@ syncMutes();
 ui.splash();
 window.__rw = S; // depuracao
 window.__tracks = TRACKS;
+if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
 window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)

@@ -192,7 +192,7 @@ test('oleo: quem passa roda, o dono nao escorrega na propria poca ao largar, e a
   assert.equal(game.items.oils.length, 0);
 });
 
-test('gigante: arremessa quem encosta, nao e preso pela garra, aguenta uma mina e volta ao normal', () => {
+test('gigante: esmaga quem encosta, nao e preso pela garra, aguenta uma mina e volta ao normal', () => {
   const s = straightAt();
   const game = rolling([s, s + 4.6, s - 30]);
   const [a, b, c] = game.cars;
@@ -200,8 +200,8 @@ test('gigante: arremessa quem encosta, nao e preso pela garra, aguenta uma mina 
   game.step(DT);
   assert.ok(a.giant > 0);
   for (let i = 0; i < 40; i++) game.step(DT);
-  assert.ok(game.events.some((e) => e.type === 'stomp' && e.target === b.id), 'arremessou o vizinho');
-  assert.ok(b.alive);
+  assert.ok(game.events.some((e) => e.type === 'stomp' && e.target === b.id), 'esmagou o vizinho');
+  assert.ok(!b.alive && a.alive && game.events.some((e) => e.type === 'dead' && e.car === b.id && e.cause === 'giant'));
   c.item = 'claw';
   game.items.use(c, game);
   for (let i = 0; i < 120; i++) { game.step(DT); assert.ok(!a.hooked, 'garra nao prende gigante'); }
@@ -225,6 +225,8 @@ test('barris explosivos: as pistas tem, ficam fora da largada, matam de perto e 
     for (const p of barrels) {
       const n = t.nearest(p.x, p.z, -1, t.newNear());
       assert.ok(n.s > 0.05 * t.length && n.s < 0.95 * t.length, `${id}: barril na largada`);
+      const hw = t.HW[n.idx];
+      assert.ok(Math.abs(n.d) > hw - 1.5, `${id}: barril no meio da estrada (d ${n.d.toFixed(1)} de ${hw.toFixed(1)} em ${(n.s / t.length).toFixed(3)})`);
     }
     if (id !== 'testcircuit') continue;
     const p = barrels[0], c = game.cars[0];

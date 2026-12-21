@@ -24,8 +24,8 @@ export const LASER = { range: 140, speed: 190, width: 3, dy: 4, beam: 0.4 };
 
 // oleo: poca larga atras do carro; quem passa roda por `slip` s. `grace` = tempo em que o proprio dono nao escorrega
 export const OIL = { radius: 3.4, back: 4.5, life: 14, slip: 0.75, again: 0.9, grace: 1.5 };
-// gigante: por `time` s o carro cresce (so o desenho; o casco e o mesmo) e arremessa quem estiver a menos de `reach` u do casco
-export const GIANT = { time: 6, scale: 1.75, reach: 1.1, push: 24, lift: 11, again: 0.8, dy: 3 };
+// gigante: por `time` s o carro cresce (so o desenho; o casco e o mesmo) e esmaga (explode) quem estiver a menos de `reach` u do casco
+export const GIANT = { time: 6, scale: 1.75, reach: 1.1, dy: 3 };
 
 export const CUP_BOX_DENSITY = { fast: 0, super: 1, war: 2 };
 
@@ -476,7 +476,7 @@ export class Items {
     }
   }
 
-  /** Gigantes: arremessam para o lado e para cima quem estiver colado neles. */
+  /** Gigantes: esmagam quem estiver colado neles. */
   updateGiants(dt, game) {
     for (const g of game.cars) {
       if (!(g.giant > 0)) continue;
@@ -485,13 +485,9 @@ export class Items {
       if (g.state !== 'run') continue;
       for (const c of game.cars) {
         if (c === g || !c.alive || c.state !== 'run' || c.hooked || c.giant > 0 || c.shield > 0 || Math.abs(c.y - g.y) > GIANT.dy) continue;
-        if (c.stompT > game.time || Math.hypot(c.x - g.x, c.z - g.z) > 8 || hullGap(g, c) > GIANT.reach) continue;
-        c.stompT = game.time + GIANT.again;
-        const dx = c.x - g.x, dz = c.z - g.z, d = Math.hypot(dx, dz) || 1;
-        c.vx = g.vx * 0.8 + (dx / d) * GIANT.push; c.vz = g.vz * 0.8 + (dz / d) * GIANT.push;
-        c.vy = GIANT.lift; c.y += 0.05; c.air = true;
-        c.destab = Math.max(c.destab, 0.8);
+        if (Math.hypot(c.x - g.x, c.z - g.z) > 8 || hullGap(g, c) > GIANT.reach) continue;
         game.events.push({ type: 'stomp', car: g.id, target: c.id, x: c.x, y: c.y, z: c.z });
+        game.explodeCar(c, 'giant', g.id, g.x, g.z);
       }
     }
   }

@@ -763,7 +763,7 @@ function handleEvents(events) {
         for (let i = 0; i < 8; i++) fx.dust(e.x + (Math.random() - 0.5) * 2, e.z + (Math.random() - 0.5) * 2, [0.08, 0.07, 0.1], e.y);
         audio.play('slip');
         break;
-      case 'stomp': // gigante arremessou alguem
+      case 'stomp': // gigante esmagou alguem
         vib(e.target, [200]); vib(e.car, [40]);
         if (!onScreen(e.x, e.y, e.z)) break;
         fx.flash(e.x, e.z, 0.7, e.y + 1.4, 0x7dff8c);
@@ -924,7 +924,7 @@ function handleEvents(events) {
       }
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
-        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
+        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', giant: 'foi esmagado por um gigante', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');

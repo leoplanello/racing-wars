@@ -422,7 +422,7 @@ export function think(brain, car, game, dt) {
         ok = rank.some((c) => c.id !== car.id && c.freeze <= 0 && Math.hypot(c.x - tx2, c.z - tz2) < 8);
       }
       // segurou demais sem alvo: gasta para poder pegar outra caixa (senao dois bots emparelhados correm para sempre)
-      if (car.item !== 'nitro' && brain.holdT > brain.hold + 5) ok = true;
+      if (car.item !== 'nitro' && brain.holdT > brain.hold + 9) ok = true;
       if (ok) { fire = true; brain.holdT = 0; brain.hold = pick(brain.rng, d.itemHold); }
     }
   }

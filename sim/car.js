@@ -91,7 +91,7 @@ export function makeCar(id, opts = {}) {
     locked: true, fall: 0, item: null,
     near: null, nearC: null, progress: 0, prevS: 0, slip: 0, speed: 0, draft: 0, buried: 0, surf: 0, onVerge: false, drive: 0,
     lastBig: 0, catchup: 0, destab: 0,
-    oil: -1, oilDir: 1, giant: 0, stompT: 0, proofT: 0, // oleo: segundos patinando; gigante: segundos restantes (sim/items.js)
+    oil: -1, oilDir: 1, giant: 0, proofT: 0, // oleo: segundos patinando; gigante: segundos restantes (sim/items.js)
     pitch: 0, roll: 0, q: [0, 0, 0, 1], ox: 0, oz: 0, air: false, upY: 1, grounded: true, asleep: false, thrust: 0, restT: 0,
   };
 }
@@ -115,7 +115,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.catchup = car.destab = 0;
   car.throttle = 1;
   car.steer = car.steerSm = 0;
-  car.boost = car.stun = car.freeze = car.giant = car.stompT = car.proofT = 0;
+  car.boost = car.stun = car.freeze = car.giant = car.proofT = 0;
   car.oil = -1; // negativo = pode escorregar (items.js OIL.again)
   car.fall = 0;
   car.hooked = false;

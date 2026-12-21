@@ -460,11 +460,12 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   const pending = [];
   const finishPlants = (base, head) => {
     tileInstances(group, base, 100, (id, mesh, slot) => {
+      mesh.userData.tilt = true; // so inclina no lugar (ver render/cull.js)
       pending[id].im = mesh;
       pending[id].idx = slot;
     }, 16, 140);
     // Cabecas e caules usam exatamente as mesmas matrizes.
-    if (head) tileInstances(group, head, 100, (id, mesh) => { pending[id].im2 = mesh; }, 16, 140);
+    if (head) tileInstances(group, head, 100, (id, mesh) => { mesh.userData.tilt = true; pending[id].im2 = mesh; }, 16, 140);
     pending.length = 0;
   };
   const activeFalling = []; // so anima o que esta caindo agora!

@@ -10,10 +10,10 @@ import * as THREE from 'three';
 const HIDDEN = 31;
 const CHUNK = 16; // instancias paradas sao testadas em blocos de vizinhas
 const RESORT = 6; // u que a camera anda antes de reordenar as plantas
-const HOLD = { move: 2, turn: 0.006, pad: 5 }; // objetos parados: a lista vale ate a camera andar/girar isto; `pad` cobre a diferenca (ate 400 u)
+const HOLD = { move: 5, turn: 0.012, pad: 12 }; // a lista de objetos parados vale ate a camera andar/girar isto; `pad` cobre a diferenca (ate 580 u)
 const PAD = 1.5; // folga (u) para shaders que balancam os vertices
 
-const m4 = new THREE.Matrix4();
+const m4 = new THREE.Matrix4(), ZERO = new THREE.Vector3();
 
 export class Culler {
   constructor(root) {
@@ -27,6 +27,7 @@ export class Culler {
     this.casters = [];
     this.sectors = this.inst.filter((e) => e.sort && e.o.boundingSphere).map(({ o, p }) => ({ p, c: o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) }));
     this.floor = -2;
+    this.age = 0;
     const mirrored = new Set(this.inst.map((e) => e.o)), bb = new THREE.Box3();
     root.traverse((o) => {
       if (!o.isMesh || o.layers.mask !== 1) return;
@@ -45,7 +46,7 @@ export class Culler {
     for (const k in g.attributes) if (g.attributes[k].isInstancedBufferAttribute) return; // dado por instancia fora da matriz: nao da para reordenar
     if (o.frustumCulled) {
       o.computeBoundingSphere();
-      if (o.boundingSphere.radius < 70 && tris * max < (o.material.alphaTest > 0 ? 2000 : 20000)) return; // ja e um setor pequeno e leve
+      if (o.boundingSphere.radius < 130 && tris * max < (o.material.alphaTest > 0 ? 3000 : 20000)) return; // ja e um setor leve: o Three o descarta inteiro
     }
     if (!g.boundingSphere) g.computeBoundingSphere();
     const p = new THREE.InstancedMesh(g, o.material, max);
@@ -113,7 +114,7 @@ export class Culler {
       const bs = o.boundingSphere || o.geometry.boundingSphere;
       if (!bs) { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); continue; }
       s.copy(bs).applyMatrix4(o.matrixWorld);
-      o.castShadow = sweeps(fr, cams.length, s.center.x, s.center.y, s.center.z, s.radius + PAD, dir, this.reach(s.center.y + s.radius, dir));
+      o.castShadow = sweeps(fr, cams.length, s.center.x, s.center.y, s.center.z, s.radius + HOLD.pad, dir, this.reach(s.center.y + s.radius, dir));
     }
   }
 
@@ -140,13 +141,15 @@ export class Culler {
 
   /** Esferas de cada instancia (e de cada bloco) no espaco da malha. */
   measure(e) {
-    const { sph, chunks, o } = e, a = o.instanceMatrix.array, bs = o.geometry.boundingSphere, c = bs.center;
+    const { sph, chunks, o } = e, a = o.instanceMatrix.array, bs = o.geometry.boundingSphere, tilt = o.userData.tilt;
+    // planta tomba em volta do pe: a esfera centrada no pe cobre qualquer inclinacao e nao precisa ser refeita
+    const c = tilt ? ZERO : bs.center, R = tilt ? bs.center.length() + bs.radius : bs.radius;
     for (let i = 0, k = 0, q = 0; i < o.count; i++, k += 16, q += 4) {
       const s = Math.max(a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2], a[k + 4] * a[k + 4] + a[k + 5] * a[k + 5] + a[k + 6] * a[k + 6], a[k + 8] * a[k + 8] + a[k + 9] * a[k + 9] + a[k + 10] * a[k + 10]);
       sph[q] = a[k] * c.x + a[k + 4] * c.y + a[k + 8] * c.z + a[k + 12];
       sph[q + 1] = a[k + 1] * c.x + a[k + 5] * c.y + a[k + 9] * c.z + a[k + 13];
       sph[q + 2] = a[k + 2] * c.x + a[k + 6] * c.y + a[k + 10] * c.z + a[k + 14];
-      sph[q + 3] = s > 1e-9 ? Math.sqrt(s) * bs.radius + PAD : -1; // escala zero = escondida
+      sph[q + 3] = s > 1e-9 ? Math.sqrt(s) * R + PAD : -1; // escala zero = escondida
     }
     if (!e.still) return;
     for (let b = 0, q = 0; b * CHUNK < o.count; b++, q += 4) {
@@ -167,27 +170,30 @@ export class Culler {
     const dir = this.dir || (this.dir = new THREE.Vector3()), shade = !!sun;
     if (sun) {
       sun.getWorldDirection(dir);
-      this.shadowOnScreen(cams, sun, dir);
     }
     const views = cams.map((c) => new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     if (sun) views.push(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
     const held = this.held(cams, shade);
+    // com a camera quase parada basta rever as sombras a cada 5 quadros (algum objeto pode estar andando)
+    if (sun && (!held || ++this.age >= 5)) { this.age = 0; this.shadowOnScreen(cams, sun, dir); }
     const frusta = this.frusta || (this.frusta = []), d = this.ld || (this.ld = new THREE.Vector3());
     while (frusta.length < views.length) frusta.push(new THREE.Frustum());
     for (const e of this.inst) {
       const { o, p } = e;
       if (p.material !== o.material) p.material = o.material;
-      if (!o.visible) continue;
+      if (!o.visible) { e.stale = true; continue; }
       if (o.instanceColor && !p.instanceColor) this.addColor(o, p);
       const cver = o.instanceColor ? o.instanceColor.version : 0;
       const moved = e.ver !== o.instanceMatrix.version || e.count !== o.count, dirty = moved || e.cver !== cver;
-      if (moved) {
+      if (moved && !(o.userData.tilt && e.still >= 20 && e.count === o.count)) {
         e.still = 0;
         this.measure(e);
         e.ver = o.instanceMatrix.version; e.count = o.count;
       } else if (++e.still === 20) this.measure(e); // parou de mexer: passa a testar por blocos
+      e.ver = o.instanceMatrix.version;
       e.cver = cver;
-      if (held && !dirty && e.still > 20) continue;
+      if (held && !dirty && !e.stale && e.still > 20) continue;
+      e.stale = false;
       const nv = cams.length, cast = shade && o.castShadow;
 
       for (let i = 0; i < nv + (cast ? 1 : 0); i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));

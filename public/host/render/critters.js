@@ -1031,9 +1031,11 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         M4.compose(P.set(fl.x, fl.y - 0.05, fl.z), Q, SC.set(fl.s, fl.s, fl.s));
         fl.im.setMatrixAt(fl.idx, M4);
         fl.im.instanceMatrix.needsUpdate = true;
+        (fl.im.userData.tilted ||= []).push(fl.idx); // o Culler troca so estas
         if (fl.im2) {
           fl.im2.setMatrixAt(fl.idx, M4);
           fl.im2.instanceMatrix.needsUpdate = true;
+          (fl.im2.userData.tilted ||= []).push(fl.idx);
         }
         if (fl.ang >= 1.38) activeFalling.splice(i, 1);
       }

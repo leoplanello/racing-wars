@@ -29,7 +29,7 @@ try {
       const use = (on) => {
         for (const { o, p } of all) { o.layers.set(on ? 31 : 0); p.layers.set(on ? 0 : 31); }
         cu.update = on ? update : () => {};
-        if (!on) { for (const { o } of cu.casters) o.castShadow = true; } else cu.last = null;
+        if (!on) { for (const { o } of cu.casters) o.castShadow = true; } else for (const f of cu.fresh) f.list = [];
       };
       const go = async (f, n) => { g.startRound(g.track.length * f); g.timer = 0.1; for (const c of g.cars) c.god = true; for (let i = 0; i < n; i++) await raf(); };
       const during = async (ms) => { for (const t = performance.now(); performance.now() - t < ms;) await raf(); };

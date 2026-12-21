@@ -12,6 +12,10 @@ const CAR_SCALE = 0.72; // o modelo e desenhado em escala maior; o carro do jogo
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...o });
 
+const updateWorld = THREE.Object3D.prototype.updateMatrixWorld;
+/** Peca escondida (modelos dos poderes no teto, gelo, paineis que ja estao no lote) nao recalcula matrizes a cada quadro. */
+function sleepHidden(o) { o.updateMatrixWorld = function (force) { if (this.visible) updateWorld.call(this, force); }; }
+
 export class Actors {
   constructor(scene, { shadows = true } = {}) {
     this.scene = scene;
@@ -133,6 +137,7 @@ export class Actors {
         beam.position.set(11, 0.22, 0);
         truck.group.add(beam);
       }
+      truck.group.traverse(sleepHidden);
       this.cars.set(c.id, { truck, blob, cube, beam, size: 1, bounce: Math.random() * 6 });
     }
     const warm = new THREE.Mesh(this.oilGeo, this.oilMat); // escondida: so para o shader do oleo compilar na carga (warmShaders)

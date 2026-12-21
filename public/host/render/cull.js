@@ -9,8 +9,11 @@ import * as THREE from 'three';
 
 const HIDDEN = 31;
 const CHUNK = 16; // instancias paradas sao testadas em blocos de vizinhas
-const RESORT = 6; // u que a camera anda antes de reordenar as plantas
-const HOLD = { move: 5, turn: 0.012, pad: 12 }; // a lista de objetos parados vale ate a camera andar/girar isto; `pad` cobre a diferenca (ate 580 u)
+const RESORT = 16; // u que a camera anda antes de reordenar as plantas
+// A lista de objetos parados vale ate a camera andar `move` u ou girar `turn`; `pad` cobre a diferenca (ate 400 u de
+// distancia). Folga maior = refazer menos listas = menos processador, em troca de alguns objetos a mais fora do quadro.
+const HOLD = { move: 16, turn: 0.04, pad: 32 };
+const GROUPS = 4; // as malhas se revezam: cada grupo refaz as listas em um quadro diferente
 const PAD = 1.5; // folga (u) para shaders que balancam os vertices
 
 const m4 = new THREE.Matrix4(), ZERO = new THREE.Vector3();
@@ -28,6 +31,8 @@ export class Culler {
     this.sectors = this.inst.filter((e) => e.sort && e.o.boundingSphere).map(({ o, p }) => ({ p, c: o.boundingSphere.center.clone().applyMatrix4(o.matrixWorld) }));
     this.floor = -2;
     this.age = 0;
+    this.fresh = Array.from({ length: GROUPS }, () => ({ list: [], shade: false }));
+    this.inst.forEach((e, i) => { e.group = i % GROUPS; });
     const mirrored = new Set(this.inst.map((e) => e.o)), bb = new THREE.Box3();
     root.traverse((o) => {
       if (!o.isMesh || o.layers.mask !== 1) return;
@@ -74,10 +79,10 @@ export class Culler {
 
   addLarge(o) {
     const g = o.geometry, pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count;
-    if (!o.frustumCulled || n < 9000 || g.groups.length || g.drawRange.count !== Infinity) return;
+    if (!o.frustumCulled || n < 24000 || g.groups.length || g.drawRange.count !== Infinity) return;
     if (!g.boundingSphere) g.computeBoundingSphere();
     if (g.boundingSphere.radius < 120) return;
-    const size = Math.max(90, g.boundingSphere.radius / 5), cells = new Map();
+    const size = Math.max(160, g.boundingSphere.radius / 4), cells = new Map();
     for (let i = 0; i < n; i += 3) {
       const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2;
       const key = Math.floor((pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3 / size) + ',' + Math.floor((pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3 / size);
@@ -119,16 +124,16 @@ export class Culler {
   }
 
   /** As cameras quase nao mudaram desde a ultima lista? (senao, guarda a posicao nova) */
-  held(cams, shade) {
-    const L = this.last || (this.last = []);
-    let ok = L.length === cams.length && (this.lastShade || !shade);
+  held(g, cams, shade, k) {
+    const L = g.list, move = HOLD.move * k, turn = HOLD.turn * k;
+    let ok = L.length === cams.length && (g.shade || !shade);
     for (let i = 0; ok && i < cams.length; i++) {
       const c = cams[i], l = L[i], p = c.projectionMatrix.elements;
-      ok = l.pos.distanceToSquared(c.position) < HOLD.move * HOLD.move && l.quat.angleTo(c.quaternion) < HOLD.turn && l.x === p[0] && l.y === p[5] && l.z === p[10];
+      ok = l.pos.distanceToSquared(c.position) < move * move && l.quat.angleTo(c.quaternion) < turn && l.x === p[0] && l.y === p[5] && l.z === p[10];
     }
     if (ok) return true;
-    this.lastShade = shade;
-    this.last = cams.map((c) => ({ pos: c.position.clone(), quat: c.quaternion.clone(), x: c.projectionMatrix.elements[0], y: c.projectionMatrix.elements[5], z: c.projectionMatrix.elements[10] }));
+    g.shade = shade;
+    g.list = cams.map((c) => ({ pos: c.position.clone(), quat: c.quaternion.clone(), x: c.projectionMatrix.elements[0], y: c.projectionMatrix.elements[5], z: c.projectionMatrix.elements[10] }));
     return false;
   }
 
@@ -176,9 +181,9 @@ export class Culler {
     }
     const views = cams.map((c) => new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     if (sun) views.push(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
-    const held = this.held(cams, shade);
+    const held = this.fresh.map((g, i) => this.held(g, cams, shade, 1 - i * 0.12));
     // com a camera quase parada basta rever as sombras a cada 5 quadros (algum objeto pode estar andando)
-    if (sun && (!held || ++this.age >= 5)) { this.age = 0; this.shadowOnScreen(cams, sun, dir); }
+    if (sun && (!held[0] || ++this.age >= 5)) { this.age = 0; this.shadowOnScreen(cams, sun, dir); }
     const frusta = this.frusta || (this.frusta = []), d = this.ld || (this.ld = new THREE.Vector3());
     while (frusta.length < views.length) frusta.push(new THREE.Frustum());
     for (const e of this.inst) {
@@ -189,14 +194,29 @@ export class Culler {
       const cver = o.instanceColor ? o.instanceColor.version : 0;
       const moved = e.ver !== o.instanceMatrix.version || e.count !== o.count, dirty = moved || e.cver !== cver;
       if (moved && !(o.userData.tilt && e.still >= 20 && e.count === o.count)) {
-        e.still = 0;
+        e.still = o.userData.tilt ? 20 : 0; // plantas nao saem do lugar: ja comecam testadas por blocos
         this.measure(e);
         e.ver = o.instanceMatrix.version; e.count = o.count;
       } else if (++e.still === 20) this.measure(e); // parou de mexer: passa a testar por blocos
       e.ver = o.instanceMatrix.version;
-      e.cver = cver;
-      if (held && !dirty && !e.stale && e.still > 20) continue;
-      e.stale = false;
+      const tilted = o.userData.tilted;
+      if (held[e.group] && !e.stale && e.still > 20) {
+        if (!dirty) continue;
+        if (e.slot && tilted?.length && e.cver === cver) { // so plantas tombaram: troca a matriz delas no lugar
+          for (const i of tilted) {
+            const first = e.slot[i / CHUNK | 0];
+            if (first < 0) continue;
+            const at = (first + i % CHUNK) * 16;
+            p.instanceMatrix.array.set(o.instanceMatrix.array.subarray(i * 16, i * 16 + 16), at);
+            p.instanceMatrix.addUpdateRange(at, 16);
+            p.instanceMatrix.needsUpdate = true;
+          }
+          tilted.length = 0;
+          continue;
+        }
+      }
+      if (tilted) tilted.length = 0;
+      e.stale = false; e.cver = cver;
       const nv = cams.length, cast = shade && o.castShadow;
 
       for (let i = 0; i < nv + (cast ? 1 : 0); i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));
@@ -213,21 +233,31 @@ export class Culler {
       }
       const A = o.instanceMatrix.array, B = p.instanceMatrix.array, C = o.instanceColor?.array, D = p.instanceColor?.array;
       let n = 0;
-      const put = (i) => {
-        for (let k = 0, x = i * 16, y = n * 16; k < 16; k++) B[y + k] = A[x + k];
-        if (C) { D[n * 3] = C[i * 3]; D[n * 3 + 1] = C[i * 3 + 1]; D[n * 3 + 2] = C[i * 3 + 2]; }
-        n++;
+      const copy = (from, to) => { // instancias from..to-1, de uma vez
+        B.set(A.subarray(from * 16, to * 16), n * 16);
+        if (C) D.set(C.subarray(from * 3, to * 3), n * 3);
+        n += to - from;
       };
       const near = e.sort ? this.buckets() : null;
       if (near) e.eye.copy(cams[0].position);
+      const slot = o.userData.tilt ? (e.slot ||= new Int32Array(e.shown.length)).fill(-1) : null; // onde cada bloco comeca no espelho
+      const step = blocks ? CHUNK : 1;
+      let run = -1; // inicio da sequencia de vizinhas visiveis ainda nao copiada
       for (let b = 0; b < total; b++) {
-        if (blocks ? !e.shown[b] : !seen(src, b * 4)) continue;
-        for (let i = blocks ? b * CHUNK : b, end = blocks ? Math.min(o.count, i + CHUNK) : b + 1; i < end; i++) {
-          if (near) near[bucket(w[0] * A[i * 16 + 12] + w[4] * A[i * 16 + 13] + w[8] * A[i * 16 + 14] + w[12] - e.eye.x, w[2] * A[i * 16 + 12] + w[6] * A[i * 16 + 13] + w[10] * A[i * 16 + 14] + w[14] - e.eye.z)].push(i);
-          else put(i);
-        }
+        const show = blocks ? e.shown[b] : seen(src, b * 4);
+        if (show && near) {
+          const q = b * 4;
+          near[bucket(w[0] * src[q] + w[4] * src[q + 1] + w[8] * src[q + 2] + w[12] - e.eye.x, w[2] * src[q] + w[6] * src[q + 1] + w[10] * src[q + 2] + w[14] - e.eye.z)].push(b);
+        } else if (show) {
+          if (run < 0) run = b;
+          if (slot) slot[b] = n + (b - run) * step;
+        } else if (run >= 0) { copy(run * step, b * step); run = -1; }
       }
-      if (near) for (const list of near) for (const i of list) put(i);
+      if (run >= 0) copy(run * step, Math.min(o.count, total * step));
+      if (near) for (const list of near) for (const b of list) {
+        if (slot) slot[b] = n;
+        copy(b * step, Math.min(o.count, (b + 1) * step));
+      }
       p.count = n;
       p.visible = n > 0;
       send(p.instanceMatrix, n * 16);

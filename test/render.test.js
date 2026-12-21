@@ -83,3 +83,30 @@ test('Culler: nao religa a sombra de quem controla a propria sombra (teto do tun
   assert.equal(own.castShadow, false);
   assert.equal(other.castShadow, true);
 });
+
+for (const alphaTest of [0, 0.5]) test(`Culler: planta que tomba com a camera parada muda no mesmo quadro, sem refazer a lista (alphaTest ${alphaTest})`, () => {
+  const src = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial({ alphaTest }), 200);
+  for (let i = 0; i < 200; i++) src.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - 100) * 4, 1, 0));
+  src.userData.tilt = true;
+  const root = new THREE.Group();
+  root.add(src);
+  const cul = new Culler(root), mirror = src.children[0];
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 500);
+  cam.position.set(0, 10, 60); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  for (let k = 0; k < 30; k++) cul.update([cam], null);
+  const n = mirror.count, down = new THREE.Matrix4().makeRotationX(1.38).setPosition(0, 1, 0);
+  for (const i of [100, 0]) { // uma na tela, outra bem longe
+    src.setMatrixAt(i, i ? down : new THREE.Matrix4().makeRotationX(1.38).setPosition(-400, 1, 0));
+    src.instanceMatrix.needsUpdate = true;
+    (src.userData.tilted ||= []).push(i);
+    cul.update([cam], null);
+  }
+  const got = new THREE.Matrix4(), all = Array.from({ length: n }, (_, i) => { mirror.getMatrixAt(i, got); return got.elements.map((v) => v.toFixed(3)).join(); });
+  assert.equal(mirror.count, n);
+  assert.equal(all.filter((m) => m === down.elements.map((v) => v.toFixed(3)).join()).length, 1);
+  assert.equal(src.userData.tilted.length, 0);
+  cam.position.x = -400; cam.updateMatrixWorld(); // a que caiu longe aparece deitada quando a camera chega la
+  cul.update([cam], null);
+  mirror.getMatrixAt(0, got);
+  assert.ok(Array.from({ length: mirror.count }, (_, i) => { mirror.getMatrixAt(i, got); return got.elements[12] === -400 && Math.abs(got.elements[5] - Math.cos(1.38)) < 1e-3; }).includes(true));
+});

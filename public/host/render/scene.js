@@ -3,6 +3,7 @@ import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
 import { DETAIL } from './tiles.js';
 import { setCarEnv } from './models.js';
+import { Culler } from './cull.js';
 
 const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
 
@@ -238,7 +239,21 @@ export function createScene(canvas, quality = 'high') {
   // ---- tela dividida: uma camera Three por celula, desenhada com viewport + scissor
   // Em GPUs sobrecarregadas, reutiliza a sombra por um quadro. A matriz da
   // luz e o mapa ficam juntos. Cada camera dividida precisa do seu proprio passe.
-  let reuseShadow = false;
+  let reuseShadow = false, culler = null;
+  const sunCam = new THREE.OrthographicCamera();
+  /** Atualiza as matrizes e entrega ao Culler as cameras do quadro; quem chama desenha com `matrixWorldAutoUpdate` desligado. */
+  function cull(cams) {
+    scene.updateMatrixWorld();
+    if (!culler) return;
+    const redraw = shadows && sun.castShadow && (sun.shadow.autoUpdate || sun.shadow.needsUpdate);
+    if (redraw) {
+      sunCam.projectionMatrix.copy(sun.shadow.camera.projectionMatrix);
+      sunCam.position.copy(sun.position);
+      sunCam.lookAt(sun.target.position);
+      sunCam.updateMatrixWorld();
+    }
+    culler.update(cams, redraw ? sunCam : null);
+  }
   function limitDetails(x, z, factor) {
     for (const m of DETAIL) {
       const bs = m.boundingSphere;
@@ -254,7 +269,10 @@ export function createScene(canvas, quality = 'high') {
     reuseShadow = reduced && sun.shadow.autoUpdate;
     const kd = detailStep ? detailSteps[detailStep] : crowded ? 1 : 0;
     if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
+    cull([camera]);
+    scene.matrixWorldAutoUpdate = false;
     renderer.render(scene, camera);
+    scene.matrixWorldAutoUpdate = true;
     if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
   const viewCams = [];
@@ -312,13 +330,17 @@ export function createScene(canvas, quality = 'high') {
       c.lookAt(v.x + v.fx * 50, v.y + v.fy * 50, v.z + v.fz * 50);
       c.updateMatrixWorld();
       v.cam = c;
+    });
+    cull(views.map((v) => v.cam));
+    scene.matrixWorldAutoUpdate = false; // as matrizes do mundo ja foram atualizadas para todas as celulas
+    views.forEach((v) => {
+      const c = v.cam, r = v.rect;
       if (!capture) limitDetails(v.x, v.z, kd);
       const gy = H - r.y - r.h;
       renderer.setViewport(r.x, gy, r.w, r.h);
       renderer.setScissor(r.x, gy, r.w, r.h);
       renderer.render(scene, c);
       sun.shadow.autoUpdate = false; // as proximas celulas usam o mesmo mapa de sombra
-      scene.matrixWorldAutoUpdate = false; // as matrizes do mundo ja foram atualizadas na primeira celula
     });
     scene.matrixWorldAutoUpdate = true;
     sun.shadow.autoUpdate = !shadowOff;
@@ -338,6 +360,8 @@ export function createScene(canvas, quality = 'high') {
   }
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
-  function forgetWorld(root) { root.traverse((o) => DETAIL.delete(o)); }
-  return { THREE, renderer, scene, camera, sun, size, forgetWorld, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  function forgetWorld(root) { culler = null; root.traverse((o) => DETAIL.delete(o)); }
+  /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
+  function setWorld(root) { culler = new Culler(root); }
+  return { THREE, renderer, scene, camera, sun, size, forgetWorld, setWorld, get culler() { return culler; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

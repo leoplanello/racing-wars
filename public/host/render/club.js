@@ -230,6 +230,7 @@ export function buildClub(track, parent, { low = false } = {}) {
     if (!list.length) return;
     const [shirt, pants, hair] = LOOKS[v];
     const im = new THREE.InstancedMesh(dancerGeo(shirt, pants, hair, SKINS[v % SKINS.length], v % 3 !== 2), crowdMat, list.length);
+    im.userData.noCull = true; // o shader usa gl_InstanceID: a ordem nao pode mudar
     list.forEach((m, i) => im.setMatrixAt(i, m));
     crowdCount += list.length;
     group.add(im);

@@ -617,6 +617,7 @@ async function prepareGame(entry, opts, stage) {
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
   world.matClones = sc.splitSharedMaterials(world.group);
   sc.scene.add(world.group);
+  sc.setWorld(world.group);
   actors.setup(game);
   debris.clear();
   fx.clearScorch();

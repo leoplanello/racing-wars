@@ -1,0 +1,172 @@
+// Desenha so o que a camera ou a sombra enxergam, sem mudar a imagem. O mundo guarda malhas da pista inteira (publico,
+// cercas, bichos, relevo); cada uma ganha uma malha-espelho filha, que e a unica desenhada:
+//  - instancias: o espelho recebe a cada quadro apenas as visiveis (a original segue sendo escrita por quem a anima);
+//  - malha unica grande (relevo): vira pedacos que dividem os mesmos vertices, e o Three descarta os de fora do quadro.
+// A original fica na camada HIDDEN: ninguem a desenha, mas `visible` e a matriz dela continuam valendo para o espelho.
+import * as THREE from 'three';
+import { DETAIL } from './tiles.js';
+
+const HIDDEN = 31;
+const CHUNK = 16; // instancias paradas sao testadas em blocos de vizinhas
+const PAD = 1.5; // folga (u) para shaders que balancam os vertices
+
+const m4 = new THREE.Matrix4();
+
+export class Culler {
+  constructor(root) {
+    this.inst = [];
+    this.parts = [];
+    const found = [];
+    root.updateMatrixWorld(true);
+    root.traverse((o) => { if (o.isMesh && !Array.isArray(o.material) && !o.isSkinnedMesh && !o.morphTexture && !DETAIL.has(o) && !o.userData.noCull) found.push(o); });
+    for (const o of found) if (o.isInstancedMesh) this.addInstanced(o); else this.addLarge(o);
+  }
+
+  addInstanced(o) {
+    const g = o.geometry, max = o.instanceMatrix.count, tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    if (max < 8 || tris * max < 400) return;
+    for (const k in g.attributes) if (g.attributes[k].isInstancedBufferAttribute) return; // dado por instancia fora da matriz: nao da para reordenar
+    if (o.frustumCulled) {
+      o.computeBoundingSphere();
+      if (o.boundingSphere.radius < 70) return; // ja e um setor pequeno
+    }
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const p = new THREE.InstancedMesh(g, o.material, max);
+    p.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    p.instanceMatrix.array.set(o.instanceMatrix.array);
+    p.count = o.count;
+    if (o.instanceColor) this.addColor(o, p);
+    this.attach(o, p);
+    p.frustumCulled = false;
+    this.inst.push({ o, p, sph: new Float32Array(max * 4), ver: -1, cver: -1, count: -1, still: 0, chunks: new Float32Array(Math.ceil(max / CHUNK) * 4), shown: new Uint8Array(Math.ceil(max / CHUNK)) });
+  }
+
+  addColor(o, p) {
+    p.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceColor.array), 3);
+    p.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  attach(o, p) {
+    p.castShadow = o.castShadow; p.receiveShadow = o.receiveShadow; p.renderOrder = o.renderOrder;
+    p.matrixAutoUpdate = false;
+    p.userData.mirror = true;
+    o.layers.set(HIDDEN);
+    o.add(p);
+  }
+
+  addLarge(o) {
+    const g = o.geometry, pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count;
+    if (!o.frustumCulled || n < 9000 || g.groups.length || g.drawRange.count !== Infinity) return;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (g.boundingSphere.radius < 120) return;
+    const size = Math.max(90, g.boundingSphere.radius / 5), cells = new Map();
+    for (let i = 0; i < n; i += 3) {
+      const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2;
+      const key = Math.floor((pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3 / size) + ',' + Math.floor((pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3 / size);
+      let list = cells.get(key);
+      if (!list) cells.set(key, (list = []));
+      list.push(a, b, c);
+    }
+    if (cells.size < 2) return;
+    const v = new THREE.Vector3(), bb = new THREE.Box3();
+    for (const list of cells.values()) {
+      const part = new THREE.BufferGeometry();
+      for (const k in g.attributes) part.setAttribute(k, g.attributes[k]); // mesmos buffers na placa
+      part.setIndex(new THREE.BufferAttribute(pos.count > 65535 ? new Uint32Array(list) : new Uint16Array(list), 1));
+      bb.makeEmpty();
+      for (const i of list) bb.expandByPoint(v.fromBufferAttribute(pos, i));
+      part.boundingBox = bb.clone();
+      part.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+      part.boundingSphere.radius += PAD;
+      const p = new THREE.Mesh(part, o.material);
+      this.attach(o, p);
+      this.parts.push({ o, p });
+    }
+  }
+
+  /** Esferas de cada instancia (e de cada bloco) no espaco da malha. */
+  measure(e) {
+    const { sph, chunks, o } = e, a = o.instanceMatrix.array, bs = o.geometry.boundingSphere, c = bs.center;
+    for (let i = 0, k = 0, q = 0; i < o.count; i++, k += 16, q += 4) {
+      const s = Math.max(a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2], a[k + 4] * a[k + 4] + a[k + 5] * a[k + 5] + a[k + 6] * a[k + 6], a[k + 8] * a[k + 8] + a[k + 9] * a[k + 9] + a[k + 10] * a[k + 10]);
+      sph[q] = a[k] * c.x + a[k + 4] * c.y + a[k + 8] * c.z + a[k + 12];
+      sph[q + 1] = a[k + 1] * c.x + a[k + 5] * c.y + a[k + 9] * c.z + a[k + 13];
+      sph[q + 2] = a[k + 2] * c.x + a[k + 6] * c.y + a[k + 10] * c.z + a[k + 14];
+      sph[q + 3] = s > 1e-9 ? Math.sqrt(s) * bs.radius + PAD : -1; // escala zero = escondida
+    }
+    if (!e.still) return;
+    for (let b = 0, q = 0; b * CHUNK < o.count; b++, q += 4) {
+      const i0 = b * CHUNK, i1 = Math.min(o.count, i0 + CHUNK);
+      let x = 0, y = 0, z = 0, n = 0, r = -1;
+      for (let i = i0; i < i1; i++) if (sph[i * 4 + 3] >= 0) { x += sph[i * 4]; y += sph[i * 4 + 1]; z += sph[i * 4 + 2]; n++; }
+      if (n) { x /= n; y /= n; z /= n; }
+      for (let i = i0; i < i1; i++) if (sph[i * 4 + 3] >= 0) r = Math.max(r, Math.hypot(sph[i * 4] - x, sph[i * 4 + 1] - y, sph[i * 4 + 2] - z) + sph[i * 4 + 3]);
+      chunks[q] = x; chunks[q + 1] = y; chunks[q + 2] = z; chunks[q + 3] = r;
+    }
+  }
+
+  /** `cams`: cameras deste quadro (matrizes prontas); `sun`: camera da sombra, ou null quando ela nao e redesenhada. */
+  update(cams, sun) {
+    for (const { o, p } of this.parts) if (p.material !== o.material) p.material = o.material;
+    const views = cams.map((c) => new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+    if (sun) views.push(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
+    const frusta = this.frusta || (this.frusta = []);
+    while (frusta.length < views.length) frusta.push(new THREE.Frustum());
+    for (const e of this.inst) {
+      const { o, p } = e;
+      if (p.material !== o.material) p.material = o.material;
+      if (!o.visible) continue;
+      if (o.instanceColor && !p.instanceColor) this.addColor(o, p);
+      const cver = o.instanceColor ? o.instanceColor.version : 0;
+      const moved = e.ver !== o.instanceMatrix.version || e.count !== o.count, dirty = moved || e.cver !== cver;
+      if (moved) {
+        e.still = 0;
+        this.measure(e);
+        e.ver = o.instanceMatrix.version; e.count = o.count;
+      } else if (++e.still === 20) this.measure(e); // parou de mexer: passa a testar por blocos
+      e.cver = cver;
+      const nv = o.castShadow || !sun ? views.length : views.length - 1;
+      for (let i = 0; i < nv; i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));
+      const blocks = e.still >= 20, src = blocks ? e.chunks : e.sph, total = blocks ? Math.ceil(o.count / CHUNK) : o.count;
+      if (blocks) {
+        let same = !dirty && e.still > 20;
+        for (let b = 0; b < total; b++) { const s = inside(src, b * 4, frusta, nv) ? 1 : 0; if (s !== e.shown[b]) { e.shown[b] = s; same = false; } }
+        if (same) continue; // nada mudou: nem copia nem envia
+      }
+      const A = o.instanceMatrix.array, B = p.instanceMatrix.array, C = o.instanceColor?.array, D = p.instanceColor?.array;
+      let n = 0;
+      for (let b = 0; b < total; b++) {
+        if (blocks ? !e.shown[b] : !inside(src, b * 4, frusta, nv)) continue;
+        for (let i = blocks ? b * CHUNK : b, end = blocks ? Math.min(o.count, i + CHUNK) : b + 1; i < end; i++) {
+          for (let k = 0, x = i * 16, y = n * 16; k < 16; k++) B[y + k] = A[x + k];
+          if (C) { D[n * 3] = C[i * 3]; D[n * 3 + 1] = C[i * 3 + 1]; D[n * 3 + 2] = C[i * 3 + 2]; }
+          n++;
+        }
+      }
+      p.count = n;
+      p.visible = n > 0;
+      send(p.instanceMatrix, n * 16);
+      if (C) send(p.instanceColor, n * 3);
+    }
+  }
+}
+
+function send(attr, n) {
+  attr.clearUpdateRanges();
+  if (!n) return;
+  attr.addUpdateRange(0, n);
+  attr.needsUpdate = true;
+}
+
+function inside(s, q, frusta, n) {
+  const r = s[q + 3];
+  if (r < 0) return false;
+  const x = s[q], y = s[q + 1], z = s[q + 2];
+  for (let f = 0; f < n; f++) {
+    const pl = frusta[f].planes;
+    let ok = true;
+    for (let i = 0; i < 6; i++) { const { normal: v, constant } = pl[i]; if (v.x * x + v.y * y + v.z * z + constant < -r) { ok = false; break; } }
+    if (ok) return true;
+  }
+  return false;
+}

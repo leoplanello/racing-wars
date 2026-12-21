@@ -133,3 +133,46 @@ test('laser e garra na ponte alta da montanha (estrada por cima dela mesma): o p
     if (item === 'laser') assert.ok(Math.abs(a.progress - pb) < 1 && Math.abs(b.progress - pa) < 1, 'laser trocou o progresso');
   }
 });
+
+/** Partida andando (fisica completa, com colisoes): os carros ja saem a 30 u/s. Os outros testes so rodam `items.update`. */
+function rolling(at) {
+  const game = setup(at);
+  game.debug.noCut = game.debug.infinite = true;
+  for (const c of game.cars) { c.vx = Math.cos(c.h) * 30; c.vz = Math.sin(c.h) * 30; }
+  return game;
+}
+const jolt = (c, f) => { const { vx, vz } = c; f(); return Math.hypot(c.vx - vx, c.vz - vz); };
+
+test('garra com a corrida andando: o alvo passa por cima do dono sem dar tranco em ninguem', () => {
+  const s = straightAt();
+  for (const gap of [12, 25, 40]) {
+    const game = rolling([s, s + gap, s - 3.5]); // o terceiro vem colado atras: esta no caminho do alvo
+    const [a, b, c] = game.cars;
+    a.item = 'claw'; a.wantFire = true;
+    let hooked = false;
+    for (let i = 0; i < 240 && !(hooked && !b.hooked); i++) {
+      let worst = 0;
+      const own = jolt(a, () => { worst = jolt(c, () => game.step(DT)); });
+      hooked ||= b.hooked;
+      if (b.hooked) assert.ok(own < 5 && worst < 5, `gap ${gap}: tranco de ${own.toFixed(1)} no dono e ${worst.toFixed(1)} no terceiro`);
+    }
+    assert.ok(hooked && !b.hooked, `gap ${gap}: prendeu e soltou`);
+    assert.ok(a.vx * Math.cos(a.h) + a.vz * Math.sin(a.h) > 25, 'dono segue para a frente');
+    assert.ok(b.vx * Math.cos(b.h) + b.vz * Math.sin(b.h) > 25, 'alvo sai andando para a frente');
+  }
+});
+
+test('garra: se o alvo explode no meio do puxao, a carcaca nao sai na velocidade do cabo', () => {
+  const s = straightAt();
+  const game = rolling([s, s + 40]);
+  const [a, b] = game.cars;
+  a.item = 'claw'; a.wantFire = true;
+  for (let i = 0; i < 240 && !b.hooked; i++) game.step(DT);
+  for (let i = 0; i < 36; i++) game.step(DT); // meio do puxao: o cabo esta na velocidade maxima
+  assert.ok(b.hooked);
+  game.explodeCar(b, 'mine');
+  game.items.update(DT, game);
+  assert.equal(b.hooked, false);
+  const fwd = b.vx * Math.cos(a.h) + b.vz * Math.sin(a.h);
+  assert.ok(fwd > 0, `a carcaca segue o embalo da corrida, nao o do cabo (${fwd.toFixed(0)} u/s)`);
+});

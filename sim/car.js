@@ -740,6 +740,7 @@ function collideMass(c) {
 const hullB = HULL.map(() => ({ x: 0, z: 0 }));
 export function collideCars(a, b, events) {
   if (a.state === 'falling' || b.state === 'falling' || a.state === 'dead' || b.state === 'dead') return;
+  if (a.hooked || b.hooked) return; // preso na garra: passa por cima de todos (o cabo o puxa a mais de 100 u/s; bater viraria um tranco)
   if (Math.abs(a.y - b.y) > 2.2) return; // alturas diferentes (um em cima do plateau): nao se tocam
   if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 20) return; // longe demais para qualquer circulo se tocar
   const R2 = CAR.circleR * 2;

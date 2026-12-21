@@ -18,7 +18,7 @@ export const WHOMP = { radius: 30, speed: 55, push: 160, lambda: 8, lift: 14, li
 export const ICE = { range: 45, flight: 0.02, radius: 13, time: 4, gravity: 200, lob: 14 };
 
 // garra: dispara presa ao cabo; se pega um carro, arrasta ele pelo ar ate `behind` u ATRAS de quem atirou em `pull` s
-export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, behind: 7, lift: 2.6, back: 2.2 };
+export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, behind: 7, lift: 5, back: 2.2 };
 // laser: raio veloz que viaja a frente (um pouco mais lento que instantaneo); o primeiro carro atingido troca de lugar com quem atirou
 export const LASER = { range: 140, speed: 190, width: 3, dy: 4, beam: 0.4 };
 
@@ -393,7 +393,7 @@ export class Items {
         const e = smooth(k.t);
         const nx = k.sx + (dst.x - k.sx) * e, nz = k.sz + (dst.z - k.sz) * e;
         const ny = k.sy + (dst.y - k.sy) * e + Math.sin(Math.PI * k.t) * CLAW.lift;
-        tgt.vx = (nx - tgt.x) / dt; tgt.vz = (nz - tgt.z) / dt; tgt.vy = 0;
+        tgt.vx = o.vx; tgt.vz = o.vz; tgt.vy = 0; // velocidade do dono, nao a do cabo: se explodir ou soltar no meio, nao sai voando
         relocate(tgt, tr, nx, ny, nz, k.sh + wrapDelta(o.h - k.sh, Math.PI * 2) * e); // passo pequeno: a dica do proprio alvo vale
         tgt.air = true; tgt.grounded = false;
         k.x = nx; k.y = ny + 1.2; k.z = nz;

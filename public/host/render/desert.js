@@ -704,6 +704,7 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     group.add(lIm);
     const s0 = from * track.length, len = (to - from) * track.length;
     let op = 1;
+    roofIm.userData.ownShadow = lining.userData.ownShadow = true; // a sombra delas liga e desliga aqui embaixo, nao no Culler
     anims.push((t, dt, cars) => {
       let inside = false;
       if (cars && !track.kartView) for (const c of cars) if (c.alive && c.near && track.wrapS(c.near.s - s0 + 20) < len + 40) { inside = true; break; }

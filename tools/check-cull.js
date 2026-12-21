@@ -1,7 +1,7 @@
 // node tools/check-cull.js [pista...] -- prova que render/cull.js nao muda a imagem e mede o que ele economiza.
 // Em 6 pontos da volta, com a corrida andando, desenha o mesmo quadro com e sem o Culler e compara os pixels; depois mede
 // o tempo de CPU e GPU (primeiro quartil / mediana, em ms) de cada modo. Sai com erro se a imagem mudar.
-// W/H = tamanho da janela; FRAC = ponto da volta da medicao (padrao 0.17); SO=pixels ou SO=tempo faz uma parte so.
+// W/H = tamanho da janela; FRAC = ponto da volta da medicao (padrao 0.17); SO=pixels, SO=dividida ou SO=tempo faz uma parte so.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -33,11 +33,16 @@ try {
       };
       const go = async (f, n) => { g.startRound(g.track.length * f); g.timer = 0.1; for (const c of g.cars) c.god = true; for (let i = 0; i < n; i++) await raf(); };
       const during = async (ms) => { for (const t = performance.now(); performance.now() - t < ms;) await raf(); };
+      // SO=dividida: tela dividida em 4, cada camera atras de um carro
+      const draw = only !== 'dividida' ? () => sc.render() : () => sc.renderViews(g.cars.slice(0, 4).map((c, i) => {
+        const fx = Math.cos(c.a ?? 0), fz = Math.sin(c.a ?? 0), w = innerWidth / 2, h = innerHeight / 2;
+        return { x: c.x - fx * 14, y: (c.y || 0) + 7, z: c.z - fz * 14, fx, fy: -0.25, fz, fov: 70, rect: { x: (i % 2) * w, y: (i >> 1) * h, w, h } };
+      }));
       const pixels = [];
       if (only !== 'tempo') for (const f of [0, 0.17, 0.34, 0.5, 0.67, 0.84]) {
         await go(f, 12);
         const W = R.domElement.width, H = R.domElement.height;
-        const shot = () => { sc.sun.shadow.needsUpdate = true; sc.render(); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+        const shot = () => { sc.sun.shadow.needsUpdate = true; draw(); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
         const a = shot(), ta = R.info.render.triangles, ca = R.info.render.calls;
         use(false);
         const b = shot(), tb = R.info.render.triangles, cb = R.info.render.calls;
@@ -47,7 +52,7 @@ try {
         pixels.push({ volta: f, diferentes: n, maior: max, 'mil triangulos': `${Math.round(tb / 1000)} -> ${Math.round(ta / 1000)}`, chamadas: `${cb} -> ${ca}` });
       }
       const time = {};
-      if (only !== 'pixels') {
+      if (!only || only === 'tempo') {
         const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), render = sc.render, qs = [];
         let mode = null;
         cu.update = (a, b) => { const t = performance.now(); update(a, b); if (mode) (time[mode].cull ||= []).push(performance.now() - t); };

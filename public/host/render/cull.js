@@ -36,7 +36,7 @@ export class Culler {
         const y = bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y;
         if (Number.isFinite(y)) this.floor = Math.min(this.floor, y);
       }
-      if (o.castShadow && o.frustumCulled && !mirrored.has(o.parent) && !o.isSkinnedMesh) this.casters.push({ o, s: new THREE.Sphere() });
+      if (o.castShadow && !o.userData.ownShadow && o.frustumCulled && !mirrored.has(o.parent) && !o.isSkinnedMesh) this.casters.push({ o, s: new THREE.Sphere() });
     });
   }
 
@@ -166,7 +166,10 @@ export class Culler {
   update(cams, sun) {
     // setores do mesmo material tambem saem do mais perto para o mais longe (ver setOpaqueSort em scene.js)
     for (const { p, c } of this.sectors) p.near = c.distanceToSquared(cams[0].position);
-    for (const { o, p } of this.parts) if (p.material !== o.material) p.material = o.material;
+    for (const { o, p } of this.parts) {
+      if (p.material !== o.material) p.material = o.material;
+      if (o.userData.ownShadow) p.castShadow = o.castShadow;
+    }
     const dir = this.dir || (this.dir = new THREE.Vector3()), shade = !!sun;
     if (sun) {
       sun.getWorldDirection(dir);

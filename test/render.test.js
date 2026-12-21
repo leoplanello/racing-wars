@@ -68,3 +68,18 @@ test('Culler: envia so as instancias visiveis (e as que fazem sombra na tela), s
   assert.ok(mirror.count > before && Math.max(...xs()) > 40, 'sombra que entra na tela');
   assert.equal(src.count, 200);
 });
+
+test('Culler: nao religa a sombra de quem controla a propria sombra (teto do tunel)', () => {
+  const root = new THREE.Group(), box = () => new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial());
+  const own = box(), other = box();
+  for (const m of [own, other]) { m.castShadow = true; root.add(m); }
+  own.userData.ownShadow = true;
+  const cul = new Culler(root);
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 500), sun = new THREE.OrthographicCamera(-50, 50, 50, -50, 1, 300);
+  cam.position.set(0, 10, 30); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  sun.position.set(20, 80, 0); sun.lookAt(0, 0, 0); sun.updateMatrixWorld();
+  own.castShadow = other.castShadow = false;
+  for (let k = 0; k < 12; k++) cul.update([cam], sun);
+  assert.equal(own.castShadow, false);
+  assert.equal(other.castShadow, true);
+});

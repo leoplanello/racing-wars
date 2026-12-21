@@ -10,12 +10,12 @@ const firing = [
 // Famílias de motor (0.6.8): cada piloto tem um motor de verdade no sintetizador físico (engine-worklet.js).
 // cross = V8 de virabrequim cruzado (borbulha de Jeep/muscle), uneven = boxer, pipe = nota do escapamento.
 export const FAMILIES = [
-  { name: 'V8 Jeep', cyl: 8, cross: true, pipe: 92, boom: 62, idle: 720, red: 5600, lumpy: .32, squeal: 820 },
-  { name: '6 em linha', cyl: 6, pipe: 128, boom: 78, idle: 760, red: 6400, lumpy: .12, squeal: 960 },
-  { name: '4 cilindros', cyl: 4, pipe: 168, boom: 96, idle: 850, red: 7600, lumpy: .1, squeal: 1080 },
-  { name: 'V8 muscle', cyl: 8, cross: true, pipe: 80, boom: 55, idle: 680, red: 6200, lumpy: .4, squeal: 760 },
-  { name: 'boxer', cyl: 4, uneven: true, pipe: 140, boom: 84, idle: 820, red: 7000, lumpy: .2, squeal: 1010 },
-  { name: '6 off-road', cyl: 6, pipe: 104, boom: 66, idle: 700, red: 5200, lumpy: .18, squeal: 880 },
+  { name: 'V8 Jeep', cyl: 8, cross: true, pipe: 92, boom: 62, idle: 900, red: 5600, lumpy: .32, squeal: 820 },
+  { name: '6 em linha', cyl: 6, pipe: 128, boom: 78, idle: 950, red: 6400, lumpy: .12, squeal: 960 },
+  { name: '4 cilindros', cyl: 4, pipe: 168, boom: 96, idle: 1000, red: 7600, lumpy: .1, squeal: 1080 },
+  { name: 'V8 muscle', cyl: 8, cross: true, pipe: 80, boom: 55, idle: 880, red: 6200, lumpy: .4, squeal: 760 },
+  { name: 'boxer', cyl: 4, uneven: true, pipe: 140, boom: 84, idle: 980, red: 7000, lumpy: .2, squeal: 1010 },
+  { name: '6 off-road', cyl: 6, pipe: 104, boom: 66, idle: 900, red: 5200, lumpy: .18, squeal: 880 },
 ];
 export function profile(id) {
   const type = id % firing.length;

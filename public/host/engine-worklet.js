@@ -55,8 +55,9 @@ class Engine extends AudioWorkletProcessor {
     this.pulse = 0; this.pulseLp = 0;
     this.muffler = new Biquad(); this.boom = new Biquad(); this.intake = new Biquad(); this.dc = new Biquad();
     this.sq1 = new Biquad(); this.sq2 = new Biquad(); this.grit = new Biquad(); this.roar = new Biquad();
-    this.dc.set('hp', 28, 0.7, sr);
-    this.boom.set('bp', o.boom || 75, 1.6, sr);
+    this.dc.set('hp', 65, 0.7, sr); // corta o ronco de navio: nada util abaixo de ~65 Hz num carro pequeno
+    this.boom.set('bp', (o.boom || 75) * 1.6, 0.8, sr);
+    this.rasp = new Biquad(); this.rasp2 = new Biquad(); this.raspEnv = 0;
     this.seed = (o.seed || 1) * 2654435761 >>> 0;
     this.squeal = o.squeal || 900;
     this.walk = 0; this.flut = 0; this.flutHz = 22 + (o.seed || 1) % 13;
@@ -73,10 +74,12 @@ class Engine extends AudioWorkletProcessor {
     const dphi = 2 * Math.PI * rpm / 60 / sr;
     const r = Math.min(1, rpm / 7000);
     // o abafador abre com acelerador e giro; o pulso fica mais curto em giro alto
-    this.muffler.set('lp', 500 + 2600 * load * (0.4 + r) + 900 * r, 0.7, sr);
+    this.muffler.set('lp', 1600 + 3800 * load * (0.4 + r) + 1500 * r, 0.6, sr);
+    // aspereza da combustao: ruido que so existe durante cada explosao (e o que tira o som de 'nota pura')
+    this.rasp.set('bp', 900 + 1400 * r, 0.6, sr); this.rasp2.set('bp', 2600 + 1800 * r, 0.9, sr);
     this.intake.set('bp', 1800 + 2200 * r, 2.2, sr);
     const pk = Math.exp(-1 / (sr * (0.0009 + 0.0024 * (1 - r))));
-    const fb = 0.5 + 0.12 * (1 - r), damp = 0.35 + 0.4 * load;
+    const fb = 0.18 + 0.06 * (1 - r), damp = 0.25 + 0.3 * load;
     // pneu: a nota do grito sobe um pouco com a derrapagem e anda ao acaso (nunca dois gritos iguais)
     const sqf = this.squeal * (1 + 0.18 * skid) * (1 + 0.05 * this.walk);
     this.sq1.set('bp', sqf, 28, sr); this.sq2.set('bp', sqf * 1.93, 24, sr);
@@ -105,8 +108,12 @@ class Engine extends AudioWorkletProcessor {
       if (this.pop > 0.01) { pop = this.pop * (this.rand() * 0.5 + 0.5); this.pop *= 0.996; }
       const p = this.pulseLp + 0.015 * load * this.rand() + pop;
       // ---- escapamento: dois tubos ressonantes + abafador + ronco grave da carroceria
-      const ex = this.pipeA.run(p, fb, damp) * 0.6 + this.pipeB.run(p, fb * 0.9, damp) * 0.4 + p * 0.5;
-      let eng = this.muffler.run(ex) + this.boom.run(ex) * 1.4;
+      const ex = this.pipeA.run(p, fb, damp) * 0.3 + this.pipeB.run(p, fb * 0.9, damp) * 0.2 + p;
+      let eng = this.muffler.run(ex) * 0.8 + this.boom.run(ex) * 0.35;
+      // envelope da explosao com ruido: cada pulso vira um 'tapa' aspero, como num escapamento de verdade
+      this.raspEnv += (Math.min(2, this.pulse) - this.raspEnv) * 0.08;
+      const rn = this.rand();
+      eng += (this.rasp.run(rn) * 1.1 + this.rasp2.run(rn) * 0.45 * r) * this.raspEnv * (0.8 + 0.6 * load);
       // admissao e mecanica: chiado agudo que acompanha as explosoes
       eng += this.intake.run(this.rand()) * (0.02 + 0.06 * load) * r * (0.4 + Math.min(1, this.pulse));
       // ---- pneus e rodagem

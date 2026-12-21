@@ -241,6 +241,7 @@ export function think(brain, car, game, dt) {
   }
   for (const w of game.wheels) if (!w.dead) avoid(w.x, w.z, 0.7, 0.8);
   for (const m of game.items.mines) avoid(m.x, m.z, 2.1, 1.1);
+  if (!(car.giant > 0)) for (const o of game.items.oils) if (Math.abs(o.y - car.y) < 3) avoid(o.x, o.z, 3, 0.9);
   // perigos com hora marcada (onda, lava, pedras): puxa o volante para o lado seguro enquanto avisa/está ativo
   if (game.hazards) {
     for (const h of game.hazards.ahead(near.s, range * 1.4)) {
@@ -396,7 +397,7 @@ export function think(brain, car, game, dt) {
         const p3 = track.pointAt(near.s + 60);
         const bend = Math.abs(angDiff(Math.atan2(p3.tz, p3.tx), Math.atan2(near.tz, near.tx)));
         ok = Math.abs(steer) < 0.25 && !car.air && (d.nitroCurves || bend < 0.3) && !risky;
-      } else if (car.item === 'mine') ok = i >= 0 && i < rank.length - 1 && rank[i + 1] && Math.abs(rank[i + 1].progress - car.progress) < 30;
+      } else if (car.item === 'mine' || car.item === 'oil') ok = i >= 0 && i < rank.length - 1 && rank[i + 1] && Math.abs(rank[i + 1].progress - car.progress) < 30;
       else if (car.item === 'missile') {
         // o missil vai reto: so atira com alguem na linha de tiro
         ok = rank.some((c) => {
@@ -413,14 +414,15 @@ export function think(brain, car, game, dt) {
           const dx = c.x - car.x, dz = c.z - car.z;
           const ahead = dx * fx + dz * fz, lat = Math.abs(-dx * fz + dz * fx);
           return ahead > 8 && ahead < far && lat < 2.8 && (car.item === 'claw' || c.progress > car.progress + 8);
-        }) || brain.holdT > brain.hold + 5; // segurou demais sem alvo: gasta o tiro para poder pegar outra caixa
-
-      } else if (car.item === 'whomp') ok = rank.some((c) => c.id !== car.id && Math.hypot(c.x - car.x, c.z - car.z) < 13);
+        });
+      } else if (car.item === 'whomp' || car.item === 'giant') ok = rank.some((c) => c.id !== car.id && Math.hypot(c.x - car.x, c.z - car.z) < 13);
       else if (car.item === 'ice') {
         // o morteiro cai ICE.range u a frente: atira se ha carros por la (raio de 9 u)
         const tx2 = car.x + fx * ICE.range, tz2 = car.z + fz * ICE.range;
         ok = rank.some((c) => c.id !== car.id && c.freeze <= 0 && Math.hypot(c.x - tx2, c.z - tz2) < 8);
       }
+      // segurou demais sem alvo: gasta para poder pegar outra caixa (senao dois bots emparelhados correm para sempre)
+      if (car.item !== 'nitro' && brain.holdT > brain.hold + 5) ok = true;
       if (ok) { fire = true; brain.holdT = 0; brain.hold = pick(brain.rng, d.itemHold); }
     }
   }

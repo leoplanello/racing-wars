@@ -720,6 +720,14 @@ function debrisProbe(x, z, out, hint = -1) {
   out.pit = !!nr && out.y <= 0.3 && (t.inWater(nr) || (t.hasChasm && t.chasmAt(nr)));
 }
 
+/** Explosoes do mesmo piloto em ate 3 s viram aviso de combo. */
+function combo(e) {
+  if (!(e.owner >= 0) || !(e.car >= 0) || e.owner === e.car) return;
+  const t = S.game.time, last = S.combo?.get(e.owner), n = last && t >= last.t && t - last.t < 3 ? last.n + 1 : 1;
+  (S.combo ||= new Map()).set(e.owner, { n, t });
+  if (n > 1) ui.killfeed(`${nameOf(e.owner)} explodiu ${n} em sequência!`, hexOf(e.owner));
+}
+
 function handleEvents(events) {
   const g = S.game;
   const cam = g.camera;
@@ -749,7 +757,26 @@ function handleEvents(events) {
           vib(e.car, [60]);
         }
         break;
+      case 'oilSlip':
+        vib(e.car, [60, 30, 60, 30, 60]);
+        if (!onScreen(e.x, e.y, e.z)) break;
+        for (let i = 0; i < 8; i++) fx.dust(e.x + (Math.random() - 0.5) * 2, e.z + (Math.random() - 0.5) * 2, [0.08, 0.07, 0.1], e.y);
+        audio.play('slip');
+        break;
+      case 'stomp': // gigante arremessou alguem
+        vib(e.target, [200]); vib(e.car, [40]);
+        if (!onScreen(e.x, e.y, e.z)) break;
+        fx.flash(e.x, e.z, 0.7, e.y + 1.4, 0x7dff8c);
+        fx.sparks(e.x, e.z, 12, 0, 0, e.y);
+        audio.play('stomp');
+        cam.shake = Math.max(cam.shake, 2);
+        break;
+      case 'giantEnd':
+        audio.play('shrink');
+        for (let i = 0; i < 8; i++) fx.dust(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, [0.6, 1, 0.65], e.y);
+        break;
       case 'explode': {
+        combo(e);
         const big = e.kind === 'missile' ? 1.25 : 1;
         const c = e.car >= 0 ? g.carById(e.car) : null;
         const y0 = c ? c.y : gnd(e.x, e.z);
@@ -897,7 +924,7 @@ function handleEvents(events) {
       }
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
-        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
+        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');
@@ -1226,6 +1253,9 @@ function ambient(g, dt) {
     const fx0 = Math.cos(c.h), fz0 = Math.sin(c.h);
     if (c.boost > 0) fx.fire(c.x - fx0 * 2.6, c.z - fz0 * 2.6, fx0, fz0, c.y);
     const onGround = c.state === 'run' && !c.air;
+    // marcas dos pneus de tras quando derrapa, roda ou arranca de nitro
+    const mark = onGround && c.state === 'run' && (c.slip > 5 || c.oil > 0 || c.boost > 0) && !(c.freeze > 0);
+    for (const sd of [1, -1]) fx.skid(c.id * 2 + (sd > 0), mark, c.x - fx0 * 1.15 - fz0 * sd * 0.98, c.y, c.z - fz0 * 1.15 + fx0 * sd * 0.98);
     if (onGround && c.slip > 4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
     if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2 || c.surf === 8 || c.surf === 10) && Math.random() < dt * 30) {
       const dsK = g.track.theme?.kind === 'desert', vK = g.track.theme?.kind === 'volcano';
@@ -1241,7 +1271,7 @@ function ambient(g, dt) {
   }
   // bombas queimadas: fogo e fumaca ate o fim da partida; hidrantes quebrados soltam agua
   const pumps = g.track.scenery?.pumps;
-  if (pumps) for (const p of pumps) if (p.burnt) {
+  if (pumps) for (const p of pumps) if (p.burnt && p.type !== 'fuelbarrel') {
     if (Math.random() < dt * 22) fx.fire(p.x + (Math.random() - 0.5) * 0.8, p.z + (Math.random() - 0.5) * 0.8, 0, 0, p.y + 0.8);
     if (Math.random() < dt * 7) fx.smoke(p.x, p.z, 1.6, p.y + 2);
   }

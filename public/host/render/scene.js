@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
 import { DETAIL } from './tiles.js';
+import { setCarEnv } from './models.js';
 
 const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
 
@@ -37,6 +38,30 @@ export function splitSharedMaterials(root) {
   return clones;
 }
 
+/** Reflexo dos carros: ceu, horizonte claro, chao e dois paineis de luz, em cubemap de 1 vez so (nada por quadro). */
+function studioEnv(renderer) {
+  const room = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(50, 32, 24), pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const top = new THREE.Color(0x4f9be8), hor = new THREE.Color(0xfff3dc), low = new THREE.Color(0x4a4238), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 50;
+    c.copy(hor).lerp(y > 0 ? top : low, Math.min(1, Math.abs(y) * (y > 0 ? 1.6 : 5))).toArray(col, i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  room.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  for (const [x, y, z] of [[-22, 26, 14], [24, 20, -18]]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.8, 5.4), side: THREE.DoubleSide }));
+    panel.position.set(x, y, z);
+    panel.lookAt(0, 0, 0);
+    room.add(panel);
+  }
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(room, 0.02).texture;
+  pmrem.dispose();
+  room.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  return tex;
+}
+
 export function createScene(canvas, quality = 'high') {
   const qs = new URLSearchParams(location.search);
   const debug = qs.has('debug');
@@ -53,6 +78,8 @@ export function createScene(canvas, quality = 'high') {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = ultra ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   }
+
+  if (quality !== 'low') setCarEnv(studioEnv(renderer));
 
   const scene = new THREE.Scene();
   scene.background = skyTexture();

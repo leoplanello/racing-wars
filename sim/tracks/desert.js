@@ -116,6 +116,7 @@ objs.push(
 export default {
   id: 'desert',
   name: 'Death Mountain',
+  barrels: false, // ja tem dinamite; nos canions o barril ficaria na linha de pouso das rampas
   scale: 1,
   halfWidth: 11,
   verge: 3,

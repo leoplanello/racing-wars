@@ -676,3 +676,52 @@ export function ringTexture() {
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   return toTex(c, { repeat: false });
 }
+
+/** Poca de oleo: mancha preta de borda irregular com pelicula colorida. */
+export function oilTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.beginPath();
+  for (let i = 0; i <= 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const r = 104 + Math.sin(a * 3 + 1) * 9 + Math.sin(a * 5) * 7 + Math.sin(a * 9 + 2) * 4;
+    g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fillStyle = '#07070d';
+  g.fill();
+  g.clip();
+  ['#6b2fb8', '#1c6fd0', '#12a88a', '#c9a21a', '#c4337a'].forEach((col, i) => {
+    // faixas onduladas e largas, bem transparentes: brilho de oleo, nao alvo
+    g.strokeStyle = col; g.lineWidth = 15;
+    for (const [y0, amp, f] of [[78, 20, 0.021], [168, 14, 0.028]]) {
+      g.globalAlpha = 0.2;
+      g.beginPath();
+      for (let x = 24; x <= 232; x += 6) g.lineTo(x, y0 + i * 9 + Math.sin(x * f + i * 0.35 + y0) * amp);
+      g.stroke();
+    }
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Facho de dois farois visto de cima: nasce na esquerda (u = 0) e abre para a direita. */
+export function beamTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d'), im = g.createImageData(256, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) {
+    const u = x / 256, v = (y - 63.5) / 64;
+    let k = 0;
+    for (const s of [-1, 1]) k += Math.exp(-(((v - s * (0.16 + u * 0.22)) / (0.07 + u * 0.3)) ** 2) * 2);
+    k *= Math.min(1, u * 9) * (1 - u) ** 1.4 * Math.max(0, 1 - v * v);
+    const q = (y * 256 + x) * 4;
+    im.data[q] = 255; im.data[q + 1] = 238; im.data[q + 2] = 196; im.data[q + 3] = Math.min(255, k * 235);
+  }
+  g.putImageData(im, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { starburstTexture } from './textures.js';
 
 const MAX = 1600;
+const SKIDS = 700;
 const VERT = `
 attribute float size; attribute vec4 pcol; varying vec4 vCol; uniform float uScale;
 void main(){ vCol = pcol; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = clamp(size * uScale / max(0.5, -mv.z), 1.0, 256.0); gl_Position = projectionMatrix * mv; }`;
@@ -47,10 +48,45 @@ export class FX {
     this.scorchMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
     this.scorchGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.scorches = [];
+    // marcas de pneu: faixas reaproveitadas em uma malha so (1 desenho); as mais antigas somem
+    this.skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b0a0a, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), SKIDS);
+    this.skids.frustumCulled = false;
+    this.skids.renderOrder = 1;
+    this.skidN = 0;
+    this.skidPrev = new Map();
+    scene.add(this.skids);
+    this.clearSkids();
+  }
+
+  clearSkids() {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < SKIDS; i++) this.skids.setMatrixAt(i, zero);
+    this.skids.instanceMatrix.needsUpdate = true;
+    this.skidPrev.clear();
+  }
+
+  /** Marca do pneu `key` ate (x, y, z); `on` falso levanta o pneu (a proxima marca comeca do zero). */
+  skid(key, on, x, y, z, w = 0.42) {
+    const p = this.skidPrev.get(key);
+    if (!on) { if (p) this.skidPrev.delete(key); return; }
+    if (!p) { this.skidPrev.set(key, { x, y, z }); return; }
+    const d = Math.hypot(x - p.x, y - p.y, z - p.z);
+    if (d < 0.9) return;
+    if (d < 6) { // salto maior que isso = teleporte ou respawn
+      const { fx: f, sd, up, m } = this.skidTmp || (this.skidTmp = { fx: new THREE.Vector3(), sd: new THREE.Vector3(), up: new THREE.Vector3(), m: new THREE.Matrix4() });
+      f.set((x - p.x) / d, (y - p.y) / d, (z - p.z) / d);
+      sd.set(-f.z, 0, f.x).normalize();
+      up.crossVectors(sd, f).normalize();
+      m.makeBasis(f.multiplyScalar(d), up, sd.multiplyScalar(w)).setPosition((x + p.x) / 2, (y + p.y) / 2 + 0.05, (z + p.z) / 2);
+      this.skids.setMatrixAt(this.skidN, m);
+      this.skidN = (this.skidN + 1) % SKIDS;
+      this.skids.instanceMatrix.needsUpdate = true;
+    }
+    p.x = x; p.y = y; p.z = z;
   }
 
   /** Remove marcas de queimado (novo round). */
-  clearScorch() { for (const m of this.scorches) this.scene.remove(m); this.scorches.length = 0; }
+  clearScorch() { this.clearSkids(); for (const m of this.scorches) this.scene.remove(m); this.scorches.length = 0; }
   scorch(x, z, r = 4, y = 0.06) {
     const m = new THREE.Mesh(this.scorchGeo, this.scorchMat);
     m.position.set(x, y, z);

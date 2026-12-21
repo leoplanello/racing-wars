@@ -4,10 +4,11 @@ import { makeCar, placeCar, stepCar, updateProgress, collideCars, startFall, imp
 import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
 import { ChaseCamera } from './camera.js';
 import { Items } from './items.js';
-import { buildScenery, PUMP } from './scenery.js';
+import { buildScenery, PUMP, PROPS } from './scenery.js';
 import { makeRng } from './rng.js';
 import { Hazards } from './hazards.js';
 
+const GIANT_PROOF = new Set(['mine', 'missile', 'trail', 'pump', 'dynamite', 'barrel']); // explosoes que so encolhem o gigante
 const BOXCG = 1.1; // altura do centro de massa do carro (sim/body.js BOX.cg)
 const CLW = { pen: 0, nx: 0, nz: 0 };
 const HPW = { x: 0, z: 0 };
@@ -196,7 +197,7 @@ export class Game {
     car.asleep = false;
     car.restT = 0;
     car.thrust = Math.max(0, car.drive || 0) * 0.8;
-    car.boost = 0;
+    car.boost = car.oil = car.giant = 0;
     car.stun = 0;
     car.ox = car.oz = 0;
     car.revIn = false;
@@ -223,18 +224,25 @@ export class Game {
       if (p.fuse > 0) continue;
       p.burnt = true; p.lit = false; p.dead = true;
       for (const c of p.cols) c.dead = true;
-      const cause = p.type === 'dynamite' ? 'dynamite' : 'pump';
+      const cause = p.type === 'dynamite' ? 'dynamite' : p.type === 'fuelbarrel' ? 'barrel' : 'pump';
+      const radius = PROPS[p.type].radius ?? PUMP.radius;
       this.events.push({ type: 'pumpBoom', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z });
       this.items.blastWorld(this, p.x, p.z, PUMP.chain, 'pump'); // derruba cenario leve e acende as bombas vizinhas
       for (const c of this.cars) {
         if (!c.alive || c.state === 'falling' || Math.abs(c.y - p.y) > 5) continue;
-        if (Math.hypot(c.x - p.x, c.z - p.z) < PUMP.radius + 1) this.explodeCar(c, cause, -1, p.x, p.z);
+        if (Math.hypot(c.x - p.x, c.z - p.z) < radius + 1) this.explodeCar(c, cause, -1, p.x, p.z);
       }
     }
   }
 
   explodeCar(car, cause, by = -1, ex = car.x, ez = car.z) {
     if (!car.alive || car.state === 'falling' || car.god || car.shield > 0) return;
+    if (car.proofT > this.time && GIANT_PROOF.has(cause)) return;
+    if (car.giant > 0 && GIANT_PROOF.has(cause)) { // o gigante aguenta uma pancada: perde o tamanho e segue vivo
+      car.giant = 0; car.proofT = this.time + 0.4; // a mesma explosao (ou a cadeia de barris) nao acerta duas vezes
+      this.events.push({ type: 'explode', kind: cause, x: ex, z: ez, owner: by, car: -1 }, { type: 'giantEnd', car: car.id, x: car.x, y: car.y, z: car.z, broke: true });
+      return;
+    }
     this.events.push({ type: 'explode', kind: cause, x: car.x, z: car.z, owner: by, car: car.id });
     this.kill(car, cause);
     // a onda de choque empurra o carro para longe do epicentro, aplicada fora do centro de massa (gera giro)

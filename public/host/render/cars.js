@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLORS } from '/shared/protocol.js';
-import { buildTruck, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
-import { TRAIL } from '/sim/items.js';
+import { buildTruck, BODY_KINDS, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
+import { TRAIL, OIL, GIANT } from '/sim/items.js';
 
-import { crateTexture, softShadowTexture, glowTexture } from './textures.js';
+import { crateTexture, oilTexture, beamTexture, softShadowTexture, glowTexture } from './textures.js';
 
 const WHOMP_R = 16;
 const CAR_SCALE = 0.72; // o modelo e desenhado em escala maior; o carro do jogo e ~30% menor
@@ -28,6 +28,11 @@ export class Actors {
     this.mortarViews = [];
     this.clawViews = [];
     this.laserViews = [];
+    this.oilViews = [];
+    this.oilMat = std(0xffffff, { map: oilTexture(), transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -5 });
+    this.oilGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.beamMat = new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -5 });
+    this.beamGeo = new THREE.PlaneGeometry(17, 9).rotateX(-Math.PI / 2);
     this.flameMat = new THREE.SpriteMaterial({ map: glowTexture('255,150,40'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 });
     this.blobMat = new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.boxGeo = new RoundedBoxGeometry(2.4, 2.4, 2.4, 2, 0.12);
@@ -43,20 +48,20 @@ export class Actors {
     }
     this.root.clear();
     this.cars.clear();
-    this.boxes.length = this.mines.length = this.missiles.length = this.shocks.length = this.trails.length = this.wheelViews.length = this.mortarViews.length = this.clawViews.length = 0;
+    this.boxes.length = this.mines.length = this.missiles.length = this.shocks.length = this.trails.length = this.wheelViews.length = this.mortarViews.length = this.clawViews.length = this.laserViews.length = this.oilViews.length = 0;
   }
 
-  // Os painéis saem de batchBody na mesma ordem para toda a frota.
+  // Os painéis saem de batchBody na mesma ordem para todos os carros da mesma carroceria; cada carroceria tem seu lote
+  // (`truck.lot`) e os pneus, iguais em todas, ficam na última malha de `fleet`.
   // Itens, fogo e destroços continuam individuais.
   batchFleet(n) {
-    const { truck } = this.cars.values().next().value;
-    this.paint = truck.body.clone();
+    const trucks = [...this.cars.values()].map((v) => v.truck);
+    this.paint = trucks[0].body.clone();
     this.paint.color.set(0xffffff);
     this.paint.emissive.set(0);
-    this.fleet = [...truck.panels, truck.wheels[0].tire].map((part, i) => {
+    const batch = (truck, part, max) => {
       const painted = part.material === truck.body;
-      const mesh = new THREE.InstancedMesh(part.geometry, painted ? this.paint : part.material,
-        i === truck.panels.length ? 4 * n : n);
+      const mesh = new THREE.InstancedMesh(part.geometry, painted ? this.paint : part.material, max);
       mesh.castShadow = part.castShadow;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // Crie o atributo antes do aquecimento para compilar a variante com cor.
@@ -66,7 +71,14 @@ export class Actors {
       }
       this.root.add(mesh);
       return mesh;
-    });
+    };
+    const lots = new Map();
+    for (const t of trucks) {
+      if (!lots.has(t.kind)) lots.set(t.kind, t.panels.map((part) => batch(t, part, trucks.filter((o) => o.kind === t.kind).length)));
+      t.lot = lots.get(t.kind);
+    }
+    this.fleet = [...lots.values()].flat();
+    this.fleet.push(batch(trucks[0], trucks[0].wheels[0].tire, 4 * n));
     this.wheelMatrix = new THREE.Matrix4();
     this.wheelPose = new THREE.Object3D();
     this.wheelPose.scale.setScalar(CAR_SCALE);
@@ -79,11 +91,11 @@ export class Actors {
     truck.group.updateMatrix();
     const m = truck.group.matrix;
     for (let i = 0; i < truck.panels.length; i++) {
-      const mesh = this.fleet[i];
+      const mesh = truck.lot[i];
       if (mesh.material === this.paint) mesh.setColorAt(mesh.count, truck.body.color);
       mesh.setMatrixAt(mesh.count++, m);
     }
-    const tires = this.fleet[truck.panels.length];
+    const tires = this.fleet[this.fleet.length - 1];
     for (const { pivot, tire } of truck.wheels) {
       pivot.updateMatrix();
       tire.updateMatrix();
@@ -96,7 +108,7 @@ export class Actors {
     this.clear();
     this.track = game.track;
     for (const c of game.cars) {
-      const truck = buildTruck(COLORS[c.paint ?? c.color].hex);
+      const truck = buildTruck(COLORS[c.paint ?? c.color].hex, BODY_KINDS[c.id % BODY_KINDS.length]);
       truck.group.scale.setScalar(CAR_SCALE);
       this.root.add(truck.group);
       let blob = null;
@@ -110,8 +122,18 @@ export class Actors {
       cube.visible = false;
       cube.traverse((o) => { o.renderOrder = 5; });
       truck.group.add(cube);
-      this.cars.set(c.id, { truck, blob, cube, bounce: Math.random() * 6 });
+      // farois no chao (pistas de noite)
+      let beam = null;
+      if (game.track.theme?.night) {
+        beam = new THREE.Mesh(this.beamGeo, this.beamMat);
+        beam.position.set(11, 0.22, 0);
+        truck.group.add(beam);
+      }
+      this.cars.set(c.id, { truck, blob, cube, beam, size: 1, bounce: Math.random() * 6 });
     }
+    const warm = new THREE.Mesh(this.oilGeo, this.oilMat); // escondida: so para o shader do oleo compilar na carga (warmShaders)
+    warm.visible = false;
+    this.root.add(warm);
     if (game.cars.length >= 10) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();
@@ -147,7 +169,10 @@ export class Actors {
         g.rotation.z = c.fall * 1.8;
         g.scale.setScalar(CAR_SCALE * Math.max(0.25, 1 - c.fall * 0.45));
       } else {
-        g.scale.setScalar(CAR_SCALE);
+        // gigante: cresce com um tranco e pisca de tamanho no ultimo segundo
+        const want = !(c.giant > 0) ? 1 : c.giant < 1 && Math.floor(c.giant * 10) % 2 ? 1 + (GIANT.scale - 1) * 0.6 : GIANT.scale;
+        v.size += (want - v.size) * Math.min(1, dt * 12);
+        g.scale.setScalar(CAR_SCALE * v.size);
         g.quaternion.set(c.q[0], c.q[1], c.q[2], c.q[3]); // orientacao vem da simulacao (rumo, terreno, capotamento)
         if (c.state === 'run') {
           g.rotateX(c.steerSm * Math.min(1, c.speed / 24) * 0.07); // inclina nas curvas
@@ -158,6 +183,7 @@ export class Actors {
       // garra disparada: a base fica no teto enquanto o cabo estiver fora
       const clawOut = game.items.claws.some((k) => k.owner === c.id);
       truck.setItem(c.alive ? (c.boost > 0 ? 'nitro' : clawOut ? 'clawOut' : c.item) : null, time);
+      if (v.beam) v.beam.visible = c.state !== 'wreck' && !c.air;
       v.cube.visible = c.freeze > 0 && c.state !== 'wreck';
       if (v.cube.visible) v.cube.userData.setOpacity(c.freeze < 0.7 ? 0.55 + 0.27 * Math.abs(Math.sin(time * 28)) : 1); // pisca antes de quebrar
       truck.setSteer(c.steerSm);
@@ -212,6 +238,18 @@ export class Actors {
       g.position.set(m.x, m.y + 0.55, m.z);
       g.getObjectByName('led').visible = Math.floor(time * 4) % 2 === 0;
     }, (g) => this.root.remove(g));
+    // pocas de oleo: abrem depressa, deitadas no terreno, e secam encolhendo
+    sync(this.oilViews, game.items.oils, () => {
+      const m = new THREE.Mesh(this.oilGeo, this.oilMat);
+      m.receiveShadow = true;
+      this.root.add(m);
+      return m;
+    }, (m, o) => {
+      const gnd = track.groundAt(o.x, o.z, -1, this._og || (this._og = { y: 0, nx: 0, ny: 1, nz: 0 }));
+      m.position.set(o.x, o.y + 0.07, o.z);
+      m.quaternion.setFromUnitVectors(this._up || (this._up = new THREE.Vector3(0, 1, 0)), (this._n3 || (this._n3 = new THREE.Vector3())).set(gnd.nx, gnd.ny, gnd.nz).normalize());
+      m.scale.setScalar(OIL.radius * 1.15 * Math.min(1, o.age * 5 + 0.2, (OIL.life - o.age) * 0.8 + 0.05));
+    }, (m) => this.root.remove(m));
     // rastro do nitro: fogo no chao que tremula e apaga no fim
     sync(this.trails, game.items.trails, () => {
       const spr = new THREE.Sprite(this.flameMat);

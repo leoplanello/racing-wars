@@ -43,6 +43,7 @@ export const PROPS = {
   windpump: { r: 1.5, top: 12, solid: true, immune: true },
   minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
   dynamite: { r: 0.95, top: 1.8, explosive: true },
+  fuelbarrel: { r: 0.75, top: 1.8, explosive: true, radius: 4.5, respawn: true }, // barril vermelho (todas as pistas): volta na rodada nova
   skull: { r: 0.85, top: 1.4, knock: true, soft: 0.06 },
   // vulcao (Vulcano): colunas hexagonais de basalto e estacao vulcanologica
   mossRock: { r: 1.65, top: 2.8, solid: true, immune: true },
@@ -315,6 +316,22 @@ export function buildScenery(track, seed = 99) {
     }
   }
 
+  // barris explosivos em toda pista: grupos de 3 na beirada, longe da largada, de ponte, abismo, tunel e trecho aberto
+  if (track.boundary === 'wall' && !track.map && track.def.barrels !== false) {
+    const step = L / 12, liv = track.def.living || {};
+    const crops = [liv.sunflowers, liv.wheat, liv.flowerFarm].flatMap((z) => z || []); // dentro da plantacao ninguem veria o barril
+    for (let g = 1; g < 12; g++) {
+      const sg = g % 2 ? 1 : -1;
+      for (let k = 0; k < 3; k++) {
+        const q = g * step + k * 2.1, pt = track.pointAt(q), i = pt.idx;
+        if (track.HW[i] < 8 || track.BRIDGE[i] || track.CH[i] || track.OPEN[i] || track.inTunnel?.({ idx: i, d: 0 }) || crops.some((z) => q / L > z.from - 0.005 && q / L < z.to + 0.005)) continue;
+        const d = sg * (edgeAt(i) - 1.2 - (k % 2) * 0.9), x = pt.x + pt.nx * d, z = pt.z + pt.nz * d, y = track.elevAt(q);
+        if (track.terrain?.waterAt?.(x, z) || inField(x, z) || props.some((p) => Math.abs(p.y - y) < 6 && Math.hypot(p.x - x, p.z - z) < (p.type === 'fuelbarrel' ? 1.5 : 4 + PROPS[p.type].r))) continue;
+        addProp('fuelbarrel', x, z, k, { y });
+      }
+    }
+  }
+
   // colisores (circulos) + grade para consulta rapida
   const colliders = [];
   // dead: arvore/pedra destruida por um poder (some do cenario); idx = indice no array do render
@@ -390,6 +407,7 @@ export function buildScenery(track, seed = 99) {
     },
     /** Nova corrida: tudo volta ao lugar. */
     restore() {
+      for (const c of colliders) if (c.beh?.respawn) c.ref.burnt = c.ref.lit = false;
       for (const c of colliders) {
         if (c.ref.lit && !c.ref.burnt) { c.ref.burnt = true; c.ref.lit = false; c.ref.dead = c.dead = true; continue; } // cadeia interrompida pelo fim da rodada: queima de vez
         if (c.ref.burnt) continue; // bomba queimada: fica assim ate o fim da partida

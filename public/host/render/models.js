@@ -13,8 +13,9 @@ function mats() {
   shared.white = std(0xf3f5f9, { roughness: 0.45 });
   shared.dark = std(0x1b1d24, { roughness: 0.75 });
   shared.tire = std(0xffffff, { vertexColors: true, roughness: 0.7 });
-  shared.glass = std(0xffffff, { vertexColors: true, roughness: 0.14, metalness: 0.22 });
+  shared.glass = std(0xffffff, { vertexColors: true, roughness: 0.14, metalness: 0.22, envMap: shared.env ?? null, envMapIntensity: 0.9 });
   shared.hubMat = std(0xffd23a, { roughness: 0.4 });
+  shared.chrome = std(0xe6ebf2, { roughness: 0.22, metalness: 0.75, envMap: shared.env ?? null, envMapIntensity: 1 });
   shared.head = std(0xfff4b8, { emissive: 0xfff0a0, emissiveIntensity: 1.3 });
   shared.tail = std(0xff2a2a, { emissive: 0xff1010, emissiveIntensity: 0.9 });
   shared.geo = {
@@ -106,12 +107,136 @@ function batchBody(group) {
   }
 }
 
-/** Picape 4x4. Frente = +x. Retorna {group, wheels:[{pivot,tire,front}], setSteer, spin}. */
-export function buildTruck(hex) {
+/** Vidro: azul escuro embaixo e ceu em cima, com uma faixa de brilho na diagonal. */
+function tintGlass(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox, lo = new THREE.Color(0x10214e), hi = new THREE.Color(0x58c8f0);
+  return paint(g, (x, y, z) => lo.clone().lerp(hi, ((y - min.y) / (max.y - min.y)) ** 2 * 0.8).multiplyScalar(Math.abs(x + z * 0.43 - 0.12) < 0.18 ? 1.5 : 1));
+}
+
+/** Reflexo do ambiente (cubemap de scene.js) so nos materiais do carro: pintura, vidro e metal. */
+export function setCarEnv(tex) { shared.env = tex; }
+
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const tube = (r, len, axis = 'y') => {
+  const c = new THREE.CylinderGeometry(r, r, len, 8);
+  return axis === 'x' ? c.rotateZ(Math.PI / 2) : axis === 'z' ? c.rotateX(Math.PI / 2) : c;
+};
+/** Bloco com o topo encolhido (cabine inclinada): `fx`/`bx` recuam a frente e a traseira do teto, `z` estreita os lados. */
+function wedge(w, h, d, fx, bx, z) {
+  const g = new RoundedBoxGeometry(w, h, d, 2, 0.12), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = p.getY(i) / h + 0.5, x = p.getX(i);
+    p.setX(i, x - k * (x > 0 ? fx : -bx) * Math.min(1, Math.abs(x) * 2 / w));
+    p.setZ(i, p.getZ(i) * (1 - k * z));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Carrocerias. Todas ocupam o mesmo casco da simulacao (rodas e tamanho iguais); muda so a silhueta, para cada piloto
+ * se achar na tela. Devolvem a altura do teto, onde os poderes sao montados.
+ */
+const BODIES = {
+  pickup({ add, m, G, body }) {
+    add(G.chassis, body, 0, 1.3, 0);
+    add(G.stripe, m.white, 0, 1.0, 0, false);
+    add(G.hood, body, 1.45, 1.95, 0);
+    add(wedge(2.15, 1.2, 2.05, 0.45, 0.12, 0.12), m.glass, -0.45, 2.3, 0);
+    add(rbox(1.62, 0.2, 1.86, 0.09), body, -0.6, 2.93, 0);
+    for (const z of [0.93, -0.93]) add(rbox(0.16, 1.0, 0.14, 0.05), body, -0.95, 2.35, z, false);
+    for (const z of [0.3, -0.3]) {
+      add(box(1.75, 0.03, 0.26), m.white, 1.45, 2.27, z, false);
+      add(box(1.55, 0.03, 0.26), m.white, -0.6, 3.05, z, false);
+    }
+    // barra de farois no teto, santantonio e estepe na cacamba
+    add(box(0.3, 0.2, 1.5), m.dark, -0.05, 3.12, 0, false);
+    for (const z of [-0.55, -0.18, 0.18, 0.55]) add(box(0.1, 0.16, 0.26), m.head, 0.13, 3.14, z, false);
+    for (const z of [1.02, -1.02]) add(rbox(0.95, 0.42, 0.16, 0.06), body, -1.95, 1.95, z);
+    add(box(0.95, 0.06, 1.9), m.dark, -1.95, 1.8, 0, false);
+    add(new THREE.TorusGeometry(0.42, 0.2, 8, 14).rotateX(Math.PI / 2), m.dark, -1.95, 1.98, 0);
+    add(tube(0.07, 1.9, 'z'), m.chrome, -1.62, 2.72, 0, false);
+    for (const z of [0.9, -0.9]) add(tube(0.07, 0.95), m.chrome, -1.62, 2.28, z, false);
+    add(G.tailgate, body, -2.4, 1.9, 0);
+    return 3.02;
+  },
+  muscle({ add, m, G, body }) {
+    add(rbox(4.75, 0.85, 2.3, 0.32), body, 0, 1.3, 0);
+    add(G.stripe, m.dark, 0, 0.98, 0, false);
+    add(wedge(2.3, 0.45, 2.1, 0.3, 0, 0.1), body, 1.3, 1.85, 0);
+    add(wedge(2.5, 0.95, 1.95, 0.75, 0.95, 0.18), m.glass, -0.6, 2.12, 0);
+    add(rbox(1.15, 0.16, 1.6, 0.07), body, -0.72, 2.6, 0);
+    add(wedge(1.2, 0.35, 2.1, 0, 0.1, 0.06), body, -1.95, 1.82, 0);
+    for (const z of [0.34, -0.34]) {
+      add(box(2.0, 0.03, 0.34), m.white, 1.35, 2.09, z, false);
+      add(box(1.1, 0.03, 0.34), m.white, -0.72, 2.69, z, false);
+      add(box(0.9, 0.03, 0.34), m.white, -1.98, 2.0, z, false);
+    }
+    // motor com compressor saindo do capo e escapes laterais
+    add(rbox(0.85, 0.42, 0.8, 0.08), m.chrome, 1.25, 2.24, 0);
+    add(rbox(0.5, 0.26, 0.95, 0.08), m.dark, 1.35, 2.55, 0);
+    add(box(0.06, 0.14, 0.75), m.tail, 1.6, 2.56, 0, false);
+    for (const z of [1.2, -1.2]) {
+      add(tube(0.11, 1.5, 'x'), m.chrome, -0.1, 0.92, z, false);
+      add(box(0.45, 0.5, 0.1), body, -2.4, 2.22, z * 0.8, false);
+    }
+    add(rbox(0.6, 0.12, 2.35, 0.05), body, -2.42, 2.48, 0);
+    return 2.7;
+  },
+  buggy({ add, m, body }) {
+    add(rbox(4.1, 0.5, 1.7, 0.2), body, 0, 1.15, 0);
+    add(wedge(1.7, 0.75, 1.55, 0.95, 0, 0.3), body, 1.35, 1.65, 0);
+    add(rbox(1.5, 0.6, 1.75, 0.2), body, -1.6, 1.6, 0);
+    add(rbox(1.7, 0.35, 1.5, 0.1), m.dark, -0.2, 1.5, 0, false);
+    for (const z of [0.38, -0.38]) { // bancos
+      add(rbox(0.6, 0.2, 0.55, 0.08), m.white, -0.25, 1.78, z, false);
+      add(rbox(0.2, 0.8, 0.55, 0.08), m.white, -0.62, 2.1, z, false);
+    }
+    // gaiola: arcos e travessas
+    for (const z of [0.85, -0.85]) {
+      const front = tube(0.085, 1.65).rotateZ(0.5); add(front, m.chrome, 0.42, 2.25, z);
+      add(tube(0.085, 1.5), m.chrome, -0.95, 2.25, z);
+      add(tube(0.085, 1.0, 'x'), m.chrome, -0.45, 2.96, z);
+      add(tube(0.085, 1.65).rotateZ(-0.62), m.chrome, -1.4, 2.32, z);
+    }
+    for (const [x, y] of [[0.03, 2.96], [-0.95, 2.96], [0.8, 1.6]]) add(tube(0.085, 1.75, 'z'), m.chrome, x, y, 0);
+    add(rbox(0.95, 0.09, 1.6, 0.04), body, -0.47, 3.0, 0);
+    // motor exposto, escapes para cima e faroletes redondos
+    add(rbox(0.8, 0.55, 1.0, 0.08), m.dark, -1.75, 2.1, 0);
+    for (const z of [0.3, -0.3]) add(tube(0.12, 0.8).rotateZ(0.5), m.chrome, -2.25, 2.4, z);
+    for (const z of [0.5, -0.5]) add(new THREE.CylinderGeometry(0.24, 0.24, 0.2, 12).rotateZ(Math.PI / 2), m.head, 0.95, 2.2, z, false);
+    for (const z of [0.3, -0.3]) add(box(1.35, 0.03, 0.2), m.white, 1.25, 1.99, z, false);
+    return 3.05;
+  },
+  van({ add, m, G, body }) {
+    add(rbox(4.6, 1.0, 2.35, 0.34), body, 0, 1.35, 0);
+    add(G.stripe, m.white, 0, 1.0, 0, false);
+    add(wedge(4.1, 1.35, 2.2, 0.75, 0.1, 0.1), body, -0.25, 2.35, 0);
+    // vidros por fora da cabine: para-brisa, laterais e traseiro
+    add(box(0.08, 0.72, 1.75).rotateZ(0.5), m.glass, 1.52, 2.5, 0, false);
+    for (const z of [1.05, -1.05]) {
+      for (const [x, w] of [[0.75, 0.8], [-0.35, 1.0], [-1.5, 0.95]]) add(box(w, 0.55, 0.08).rotateX(-Math.sign(z) * 0.1), m.glass, x, 2.52, z, false);
+      add(box(3.9, 0.14, 0.05), m.white, -0.2, 2.02, z * 1.09, false);
+    }
+    add(box(0.08, 0.5, 1.5), m.glass, -2.27, 2.55, 0, false);
+    // bagageiro com prancha
+    for (const x of [0.4, -1.3]) add(tube(0.06, 1.9, 'z'), m.chrome, x, 3.1, 0, false);
+    for (const z of [0.88, -0.88]) add(tube(0.06, 2.5, 'x'), m.chrome, -0.45, 3.14, z, false);
+    for (const z of [0.55, -0.55]) add(rbox(2.6, 0.08, 0.42, 0.04), z > 0 ? m.white : m.hubMat, -0.45, 3.2, z, false);
+    return 3.1;
+  },
+};
+export const BODY_KINDS = Object.keys(BODIES);
+
+/** Carro com uma das carrocerias. Frente = +x. Retorna {group, wheels:[{pivot,tire,front}], setSteer, spin}. */
+export function buildTruck(hex, kind = 'pickup') {
   const m = mats(), G = m.geo;
-  const body = std(hex, { roughness: 0.26, metalness: 0.12, emissive: hex, emissiveIntensity: 0.12 });
+  const body = std(hex, { roughness: 0.26, metalness: 0.12, emissive: hex, emissiveIntensity: 0.1, envMap: shared.env ?? null, envMapIntensity: 0.55 });
   const g = new THREE.Group();
   const add = (geo, mat, x, y, z, cast = true) => {
+    if (mat === m.glass) geo = tintGlass(geo);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     mesh.castShadow = cast;
@@ -119,32 +244,16 @@ export function buildTruck(hex) {
     return mesh;
   };
   add(G.under, m.dark, 0, 0.85, 0, false);
-  add(G.chassis, body, 0, 1.3, 0);
-  add(G.stripe, m.white, 0, 1.0, 0, false);
-  add(G.hood, body, 1.45, 1.95, 0);
-  add(G.cabin, body, -0.45, 2.3, 0);
-  add(G.glass, m.glass, -0.45, 2.38, 0, false);
-  add(G.roof, body, -0.45, 2.88, 0);
-  // faixas brancas de corrida (capo e teto)
-  for (const z of [0.3, -0.3]) {
-    add(new THREE.BoxGeometry(1.75, 0.03, 0.26), m.white, 1.45, 2.27, z, false);
-    add(new THREE.BoxGeometry(1.9, 0.03, 0.26), m.white, -0.45, 3.0, z, false);
-  }
-  // barra de farois no teto
-  add(new THREE.BoxGeometry(0.34, 0.22, 1.5), m.dark, 0.1, 3.12, 0, false);
-  for (const z of [-0.55, -0.18, 0.18, 0.55]) add(new THREE.BoxGeometry(0.1, 0.16, 0.26), m.head, 0.3, 3.15, z, false);
-  // aerofolio traseiro
-  add(rbox(0.5, 0.14, 2.3, 0.05), body, -2.45, 2.55, 0);
-  for (const z of [0.8, -0.8]) add(new THREE.BoxGeometry(0.12, 0.6, 0.12), m.dark, -2.35, 2.25, z, false);
-  add(G.tailgate, body, -2.27, 1.9, 0);
-  // para-choques, grade, farois, lanternas
-  add(G.bumperF, m.white, 2.4, 1.0, 0);
-  add(G.bumperR, m.white, -2.4, 1.0, 0);
-  add(G.grille, m.dark, 2.3, 1.75, 0, false);
-  add(new THREE.BoxGeometry(0.5, 0.12, 2.0), m.dark, 2.55, 0.62, 0, false);
+  const roof = BODIES[kind]({ add, m, G, body });
+  // comum a todas: para-choques, grade, farois e lanternas
+  add(G.bumperF, m.chrome, 2.4, 1.0, 0);
+  add(G.bumperR, m.chrome, -2.4, 1.0, 0);
+  const nose = kind === 'buggy' ? 1.42 : 1.6;
+  add(G.grille, m.dark, 2.33, nose, 0, false);
+  add(box(0.5, 0.12, 2.0), m.dark, 2.55, 0.62, 0, false);
   for (const z of [0.82, -0.82]) {
-    add(G.lamp, m.head, 2.3, 1.78, z, false);
-    add(G.lamp, m.tail, -2.3, 1.55, z, false);
+    add(G.lamp, m.head, 2.33, nose, z, false);
+    add(G.lamp, m.tail, -2.36, 1.5, z, false);
   }
   // caixas de roda
   const wheels = [];
@@ -157,18 +266,7 @@ export function buildTruck(hex) {
     g.add(pivot);
     wheels.push({ pivot, tire, front: x > 0 });
   }
-  // Filetes, entradas de ar, retrovisores e aletas nas pontas do aerofolio.
-  for (const sign of [-1, 1]) {
-    for (const [x, y, length] of [[1.45, 2.27, 1.6], [-0.45, 3, 1.8]]) {
-      add(new THREE.BoxGeometry(length, 0.027, 0.065), m.dark, x, y, sign * 0.49, false);
-    }
-    add(G.lamp, body, 0.28, 2.27, sign * 1.17, false);
-    add(new THREE.BoxGeometry(0.55, 0.36, 0.09), m.dark, -2.45, 2.59, sign * 1.13, false);
-    add(new THREE.BoxGeometry(0.52, 0.04, 0.095), m.tail, -2.45, 2.77, sign * 1.13, false);
-    for (const x of [1.2, 1.4, 1.6]) {
-      add(new THREE.BoxGeometry(0.09, 0.035, 0.25), m.dark, x, 2.25, sign * 0.69, false);
-    }
-  }
+  if (kind !== 'buggy') for (const sign of [-1, 1]) add(G.lamp, body, 0.55, 2.15, sign * 1.2, false); // retrovisores
   batchBody(g);
   const panels = g.children.filter(o => o.isMesh);
   // chama do nitro
@@ -185,6 +283,7 @@ export function buildTruck(hex) {
     grp.updateMatrixWorld = function(force) {
       if (this.visible) THREE.Group.prototype.updateMatrixWorld.call(this, force);
     };
+    grp.position.y = roof - 3.02; // os poderes foram modelados para o teto da picape
     grp.visible = false; g.add(grp); items[name] = grp; return grp;
   };
   const metal = std(0x8a93a6, { roughness: 0.3, metalness: 0.8 });
@@ -312,6 +411,39 @@ export function buildTruck(hex) {
     clawHead.scale.setScalar(0.95);
     grp.add(base, turret, drum, arm, fore, piston, pistonBody, cable, clawHead);
   }
+  // oleo: tambor deitado no teto, pingando para tras
+  {
+    const grp = holder('oil');
+    const black = std(0x15161c, { roughness: 0.25, metalness: 0.4 }), yel = std(0xffc21a);
+    const drum = new THREE.Mesh(tube(0.72, 1.7, 'x'), black);
+    drum.position.set(-0.55, 3.75, 0);
+    grp.add(drum);
+    for (const x of [-1.2, 0.1]) {
+      const hoop = new THREE.Mesh(tube(0.77, 0.16, 'x'), yel);
+      hoop.position.set(x, 3.75, 0);
+      grp.add(hoop);
+    }
+    const spout = new THREE.Mesh(tube(0.2, 0.7, 'x'), metal);
+    spout.position.set(-1.7, 3.5, 0);
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8).scale(1, 1.3, 1), black);
+    drop.position.set(-2.05, 3.2, 0);
+    const rack = new THREE.Mesh(box(1.5, 0.16, 1.2), m.dark);
+    rack.position.set(-0.55, 3.08, 0);
+    grp.add(spout, drop, rack);
+  }
+  // gigante: cogumelo de setas verdes apontando para cima
+  {
+    const grp = holder('giant');
+    const green = new THREE.MeshStandardMaterial({ color: 0x4dff6a, emissive: 0x22d048, emissiveIntensity: 0.9, roughness: 0.3 });
+    for (const [y, s] of [[3.5, 1], [4.35, 0.72]]) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95 * s, 0.9 * s, 4).rotateY(Math.PI / 4), green);
+      cone.position.set(-0.45, y + 0.35, 0);
+      grp.add(cone);
+    }
+    const stem = new THREE.Mesh(rbox(0.6, 0.55, 0.6, 0.1), green);
+    stem.position.set(-0.45, 3.3, 0);
+    grp.add(stem);
+  }
   // arminha de laser no teto: suporte, corpo com aletas de dissipacao, cano com aneis que pulsam, lente e celula de energia
   const laserGlow = [];
   {
@@ -368,6 +500,7 @@ export function buildTruck(hex) {
 
   return {
     group: g,
+    kind,
     flame,
     wheels, panels, body,
     /** Mostra o poder guardado montado no carro (null = nenhum). */

@@ -5,7 +5,7 @@ import { buildTrack } from '../sim/track.js';
 import testCircuit from '../sim/tracks/testcircuit.js';
 import { placeCar, DT } from '../sim/car.js';
 import { Game } from '../sim/game.js';
-import { CLAW } from '../sim/items.js';
+import { CLAW, OIL } from '../sim/items.js';
 
 const track = buildTrack(testCircuit);
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
@@ -175,4 +175,66 @@ test('garra: se o alvo explode no meio do puxao, a carcaca nao sai na velocidade
   assert.equal(b.hooked, false);
   const fwd = b.vx * Math.cos(a.h) + b.vz * Math.sin(a.h);
   assert.ok(fwd > 0, `a carcaca segue o embalo da corrida, nao o do cabo (${fwd.toFixed(0)} u/s)`);
+});
+
+test('oleo: quem passa roda, o dono nao escorrega na propria poca ao largar, e a poca seca', () => {
+  const s = straightAt();
+  const game = rolling([s + 14, s]);
+  const [a, b] = game.cars;
+  a.item = 'oil'; a.wantFire = true;
+  let own = false, spin = 0;
+  for (let i = 0; i < 180; i++) { game.step(DT); own ||= a.oil > 0; if (b.oil > 0) spin = Math.max(spin, Math.abs(b.w)); }
+  assert.ok(game.events.some((e) => e.type === 'oilSlip' && e.car === b.id), 'o de tras escorregou');
+  assert.ok(spin > 3, `rodou (${spin.toFixed(1)} rad/s)`);
+  assert.equal(own, false);
+  assert.ok(b.alive);
+  for (let i = 0; i < OIL.life / DT; i++) game.items.updateOil(DT, game);
+  assert.equal(game.items.oils.length, 0);
+});
+
+test('gigante: arremessa quem encosta, nao e preso pela garra, aguenta uma mina e volta ao normal', () => {
+  const s = straightAt();
+  const game = rolling([s, s + 4.6, s - 30]);
+  const [a, b, c] = game.cars;
+  a.item = 'giant'; a.wantFire = true;
+  game.step(DT);
+  assert.ok(a.giant > 0);
+  for (let i = 0; i < 40; i++) game.step(DT);
+  assert.ok(game.events.some((e) => e.type === 'stomp' && e.target === b.id), 'arremessou o vizinho');
+  assert.ok(b.alive);
+  c.item = 'claw';
+  game.items.use(c, game);
+  for (let i = 0; i < 120; i++) { game.step(DT); assert.ok(!a.hooked, 'garra nao prende gigante'); }
+  game.explodeCar(a, 'mine'); game.explodeCar(a, 'mine');
+  assert.ok(a.alive && a.giant === 0, 'a mina so encolheu (e a mesma explosao nao conta duas vezes)');
+  game.time += 1;
+  game.explodeCar(a, 'mine');
+  assert.equal(a.alive, false, 'sem o tamanho, a mina mata');
+  const g2 = rolling([s]);
+  g2.cars[0].giant = 1;
+  g2.explodeCar(g2.cars[0], 'cut');
+  assert.equal(g2.cars[0].alive, false, 'gigante nao escapa do corte da camera');
+});
+
+test('barris explosivos: as pistas tem, ficam fora da largada, matam de perto e voltam na rodada nova', async () => {
+  for (const id of ['testcircuit', 'mountain', 'ice', 'farm', 'water', 'city']) { // desert usa dinamite (barrels: false)
+    const t = buildTrack((await import(`../sim/tracks/${id}.js`)).default);
+    const game = new Game(players(3), { track: t, cup: 'fast' });
+    const barrels = t.scenery.pumps.filter((p) => p.type === 'fuelbarrel');
+    assert.ok(barrels.length >= 12, `${id}: ${barrels.length} barris`);
+    for (const p of barrels) {
+      const n = t.nearest(p.x, p.z, -1, t.newNear());
+      assert.ok(n.s > 0.05 * t.length && n.s < 0.95 * t.length, `${id}: barril na largada`);
+    }
+    if (id !== 'testcircuit') continue;
+    const p = barrels[0], c = game.cars[0];
+    game.state = 'RACING'; game.time = 5;
+    c.locked = false; c.state = 'run'; c.x = p.x + 3; c.z = p.z; c.y = p.y;
+    t.scenery.ignite(p, 0);
+    game.updatePumps(DT);
+    assert.ok(p.burnt && !c.alive);
+    assert.ok(game.events.some((e) => e.type === 'dead' && e.cause === 'barrel'));
+    t.scenery.restore();
+    assert.ok(!p.burnt && !p.dead && p.cols.every((k) => !k.dead), 'barril voltou inteiro');
+  }
 });

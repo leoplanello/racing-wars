@@ -134,8 +134,8 @@ export default {
     night: true,
     sky: ['#04050d', '#0d1030', '#2a1640'],
     fog: [0x120e24, 120, 620],
-    hemi: [0x5a6bb0, 0x18121f, 0.55],
-    sun: [0x8fa4ff, 0.55, -60, 120, 40],
-    exposure: 1.15,
+    hemi: [0x7f8fdc, 0x3a2c4a, 1.05],
+    sun: [0x8fa4ff, 0.9, -60, 120, 40],
+    exposure: 1.35,
   },
 };

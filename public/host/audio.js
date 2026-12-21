@@ -347,6 +347,11 @@ export class GameAudio {
       case 'clawDrop': this.tone(140, 60, 0.18, 'square', 0.3); this.noise(t, 0.2, 1500, 200, 0.35); break;
       case 'laser': this.tone(2600, 220, 0.32, 'sawtooth', 0.22); this.tone(1300, 160, 0.4, 'sine', 0.3); this.noise(t, 0.15, 6000, 2000, 0.2, 'highpass'); break;
       case 'laserSwap': this.tone(180, 1500, 0.35, 'sine', 0.3, 0.05); this.tone(1500, 180, 0.35, 'triangle', 0.18, 0.05); break;
+      case 'oil': this.noise(t, 0.35, 500, 160, 0.5, 'bandpass'); this.tone(240, 70, 0.3, 'sine', 0.3); this.tone(180, 60, 0.18, 'sine', 0.25, 0.16); break; // glub da poca
+      case 'slip': this.noise(t, 0.45, 2600, 1300, 0.22, 'bandpass'); this.tone(620, 260, 0.4, 'sine', 0.14); break;
+      case 'giant': [110, 147, 196, 262].forEach((f, i) => this.tone(f, f * 1.12, 0.2, 'square', 0.17, i * 0.08)); this.noise(t, 0.5, 120, 700, 0.4); break;
+      case 'stomp': this.tone(120, 32, 0.35, 'sine', 0.75); this.noise(t, 0.2, 900, 120, 0.5); break;
+      case 'shrink': [262, 196, 147].forEach((f, i) => this.tone(f, f * 0.9, 0.14, 'square', 0.13, i * 0.07)); break;
       case 'whomp': this.tone(180, 30, 0.7, 'sine', 0.8); this.noise(t, 0.5, 900, 80, 0.5); break;
       case 'explode': { // estrondo grave, bola de fogo, estilhacos caindo e eco
         const big = arg > 1 ? 1.35 : 1;

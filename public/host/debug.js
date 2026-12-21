@@ -53,7 +53,7 @@ export class DebugTools {
       else if (k === 'f4') this.onEditor?.();
       else if (k === 'r') this.pending.push({ type: 'respawn' });
       else if (k === 'x') this.pending.push({ type: 'killbots' });
-      else if (k >= '1' && k <= '7') this.pending.push({ type: 'item', item: ITEMS[Number(k) - 1] });
+      else if (k >= '1' && k <= String(ITEMS.length)) this.pending.push({ type: 'item', item: ITEMS[Number(k) - 1] });
     });
     addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     sc.renderer.domElement.addEventListener('pointerdown', (e) => { if (this.on && this.free && !this.selecting) { this.drag = true; e.target.setPointerCapture?.(e.pointerId); } });
@@ -152,6 +152,6 @@ export class DebugTools {
       `[F] freecam ${f(this.free)} (WASD mover, Z/Q altura, Shift rapido, arrastar mouse; seu carro vira bot)\n` +
       `[T] velocidade x${SPEEDS[this.speedIdx]}   [V] freeze ${f(this.frozen)} ([.] 1 quadro)   [R] renasce eu   [X] explode bots\n` +
       `[F4] editor (valores, camera, pista)   [E] selecionar area ${f(this.selecting)}\n` +
-      `[1-7] da item: nitro/mina/missil/whomp/gelo/garra/laser`;
+      `[1-9] da item: nitro/mina/missil/whomp/gelo/garra/laser/oleo/gigante`;
   }
 }

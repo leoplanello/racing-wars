@@ -18,10 +18,10 @@ Ser o último carro vivo em cada rodada e chegar a **20 pontos**, ou ter mais po
 ## Câmera e eliminação
 - Câmera de **perseguição** alta, mas ainda inclinada (44°; ajustável no debug), sempre **atrás** do pelotão. A câmera segue a **média de todos os carros** (posição, velocidade e rumo da pista no ponto médio), com a âncora baixa na tela para mostrar **bastante pista à frente**; o zoom afasta para caber o primeiro e o último carro. A câmera dá zoom out para caber o último carro, até um **limite fixo**; ela sobe e desce com o terreno (rampas, plateau) e não treme com as batidas: a âncora segue o líder devagar na lateral, o rumo e o zoom têm zona morta, e o tremor de explosões é suave e tem teto.
 - Passando do limite, a câmera favorece o líder. **Ninguém é eliminado por estar na frente**; só explode quem fica para trás (sai pela borda de baixo), e **não na hora**: quem sai do quadro vê a contagem no círculo vermelho da TV e "VOLTE PARA A TELA! N" no celular, e tem **4 s** (`RULES.cutWarn`) para voltar. Dentro de um **atalho** ou de um **caminho de volta** (ravina rasa) ninguém explode por sair do quadro.
-- Carros que **saem muito da estrada** (em terra aberta, mais de ~28 unidades da borda) **explodem**. Dá para sair e explorar o cenário, mas árvores, pedras e casas são sólidas e as cercas quebram. Na ponte as vigas são sólidas; cair no rio afunda o carro.
+- **Sair da pista** (1.0.0): quem se afasta mais de ~10 u da borda vê **3, 2, 1** na TV e no celular (`RULES.offWarn`). A câmera da TV não vai atrás dele: continua no pelotão. No celular liga sozinha a câmera de kart para ajudar a voltar. Se não voltar em 3 s, ou se for longe demais, o carro explode. Árvores, pedras e casas são sólidas e as cercas quebram. Na ponte as vigas são sólidas; cair no rio afunda o carro.
 - **Carros explodidos viram carcaças** que ficam no mapa (escuras, soltando fumaça) e **continuam sólidas**: batem nos outros, no cenário e nos muros, e **ficam na pista por uma volta** (veja Largada e destroços). A carcaça **mantém a velocidade** do carro (o motor "preso" ainda empurra ~1 s), é **~2,5× mais pesada** e capota e rola pela física, sem animação fixa. Os 4 **pneus saem do carro** como corpos físicos (veja Efeitos).
 - **Retardatário acelera**: quem está perto de sair do quadro (por trás) ganha até **+20%** de velocidade até voltar para perto do centro da tela. O líder não recebe o bônus.
-- Um marcador pulsante avisa que um carro está perto de ser cortado ou de se perder no mato.
+- Um marcador pulsante com a contagem avisa que um carro está perto de ser cortado ou está fora da pista.
 - **Perigos**. Observe a espuma, o vapor e as sombras. Os avisos dão tempo de desviar e não causam dano. Os bots também procuram o lado seguro. Escudo e imortalidade protegem contra os perigos temporizados. Manadas, trens e animais seguem trajetórias contínuas.
 - **Câmera: estilo atual ou tela dividida (kart).** No lobby há a opção "Câmera" e a tecla **C** alterna (também durante a partida); a escolha fica salva no navegador (`rw-camera-mode`). Na **tela dividida** cada jogador humano (celular ou teclado) ganha uma célula com a **câmera tradicional de jogos de kart**, atrás do próprio carro (`KartCamera` em `sim/camera.js`, com os valores do SRB2Kart: 160 atrás, 82 acima, mira 64 à frente, filtros de rumo/altura/inclinação, deslocamento lateral na derrapagem, aproximação com nitro, recuo em alta velocidade). Layout: 2 jogadores = uma célula em cima da outra; 3-4 = 2×2; 5-6 = 3×2; 7-9 = 3×3; 10-12 = 4×3; 13-16 = 4×4, 17-20 = 5×4, 21-25 = 5×5 e 26-30 = 6×5 (a classificação aparece no espaço livre quando cabe). Bots não ganham célula; sem humanos, volta ao estilo atual. Quem morre passa a acompanhar o líder. Cada câmera **não atravessa paredes nem objetos**: se há parede (`MapWorld.nearestWall`), objeto do cenário ou muro entre o kart e a câmera, ela se aproxima na hora e volta devagar quando livre (`camBlocked`); a câmera de cima (só na posição de render `vx/vy/vz`; o enquadramento e o corte seguem a posição das regras) se aproxima da mira pelo mesmo critério. Nenhuma das duas fica **acima de teto** (setor sem céu aberto ou base de piso 3D que cobre o carro), atravessa parede nem entra em objeto do cenário (`camFrac`/`camBlocked` em `sim/camera.js`, `MapWorld.solidAt`). **É só visual**: as regras (corte de quem fica para trás, pontos) continuam na câmera compartilhada, e cada célula mostra "VOLTE PARA O PELOTÃO!" quando o carro está perto de ser cortado. Com 5 ou mais células a sombra do sol é desligada (ela seria renderizada uma vez por célula). A freecam do debug sempre usa tela cheia.
 
@@ -94,21 +94,23 @@ Caixotes de madeira com símbolo azul brilhante (grupos de 5 na War Cup e de 3 n
 - **Pessoas** (`living.people`, `render/people.js`): cowboys, esquimós, moradores, campistas, turistas, cientistas, esquiadores e fazendeiros, homens, mulheres e crianças, com roupa, pele e cabelo variados. Ficam sozinhas ou em grupinhos na beira da pista, passeiam e levantam os braços quando um carro passa perto. **Algumas atravessam a pista** (`CROSS`; `cross: 0` na zona desliga): umas correm assustadas quando o pelotão chega, outras seguem no passo delas. **Dá para atropelar**: a pessoa voa, fica 25 s caída e volta para a beira. O celular vibra, toca um gritinho e a tela avisa a cada 5 do mesmo piloto. É só visual: atropelar não freia o carro nem dá pontos, e os bots não desviam. Na Cidade Neon ninguém atravessa.
 - **Paredes para tudo**: pedaços de destroços e bichos atropelados quicam nas paredes da pista e nos colisores do cenário em vez de atravessar.
 
-## Árvores-armadilha e barra de ação (0.9.0)
-- **Barra de ação** (3 segmentos, no celular e no placar): enche ao derrapar, saltar, andar no vácuo e passar raspando em outro carro.
-- **Árvores-armadilha** (`sim/traps.js`): árvores na beira da pista, espalhadas pela volta (pinheiro com neve na Geleira, coqueiro na Water Hill; fora de lavoura, água, lago, ponte, rampa, túnel e atalho; nenhuma no deserto e na cidade). Em pé, o tronco é sólido.
-- Com um segmento cheio e uma árvore à frente (25 a 120 u), o botão 🌲 do celular (à direita do botão de ação) acende e a TV mostra o ícone sobre a árvore; no teclado é **Shift** ou **E**. O botão é próprio: dá para derrubar a árvore mesmo segurando um poder.
-- Derrubada, a árvore **range e inclina por 1 s** (a sombra suave do tronco e da copa cresce no chão onde ela vai cair) e então **cai atravessada**, cobrindo ~62% da largura: sempre sobra uma brecha do outro lado. Quem estiver embaixo na queda é **esmagado** ("foi esmagado por uma árvore"). O tronco fica 24 s na pista e some; a árvore volta a ficar em pé 6 s depois. Explosões também derrubam árvores próximas.
-- Os bots derrubam quando um rival vai chegar na árvore perto da queda, e miram a brecha quando o tronco está deitado.
+## Pontos de estilo e ações (1.0.0)
+- **3 pontos de estilo** (`sim/style.js`), mostrados no anel do botão do meio do celular. Enchem ao **derrapar** em velocidade, ao **voar** de uma rampa e ao **eliminar** alguém, com explosão de poder ou batendo até tirar o rival do jogo (vale a batida dos últimos 2,5 s). Vácuo e raspão não contam mais.
+- Cada manobra mostra uma placa junto do carro na TV e no celular: "DERRAPAGEM 2,1 s", "PULO 1,4 s", "3 PULOS", "ELIMINOU AZUL", "DERRUBOU AZUL".
+- **Ação pequena (1 ponto)**: o botão do meio aciona o alvo mais perto à frente (25 a 120 u). A TV mostra um ícone sobre ele e o botão do celular mostra o que vai acionar. No teclado é **Shift** ou **E**. O botão não depende do poder.
+  - **Árvore** (`sim/traps.js`): uma carga explode no tronco, a árvore range ~1 s e tomba girando sobre a base quebrada, quica e fica atravessada cobrindo ~62% da largura (sempre sobra uma brecha). Quem estiver embaixo é esmagado. O tronco fica 24 s e a árvore volta 6 s depois. Explosões de poder também derrubam árvores próximas.
+  - **Explosivo** (barril, bomba de combustível, caixa de dinamite a até ~14 u da pista): o pavio acende, o ícone pisca e ele explode em 0,9 s. Quem estiver no raio explode, e a eliminação conta para quem detonou.
+- **Ação grande (3 pontos)**: muda o caminho da pista de vez (ponte que cai, passagem que abre). Entra com as pistas refeitas, pelo menos duas por pista.
+- Os bots usam as duas ações quando um rival vai passar no alvo na hora certa.
 
 ## Barris explosivos
 
-Barris vermelhos em grupos de 3 na beirada da estrada, em até 11 pontos por volta (`PROPS.fuelbarrel`, raio de explosão 4,5 u). Explodem com batida ou poder e acendem os vizinhos. Voltam a cada rodada. Não aparecem na largada, em ponte, abismo, túnel, trecho estreito, lavoura nem na Death Mountain (`barrels: false`, que já tem dinamite).
+Barris vermelhos em grupos de 3 na beirada da estrada, em até 11 pontos por volta (`PROPS.fuelbarrel`, raio de explosão 4,5 u). Explodem com batida, poder ou a ação pequena e acendem os vizinhos. Voltam a cada rodada. Não aparecem na largada, em ponte, abismo, túnel, trecho estreito nem lavoura. A Death Mountain não usa a regra automática (`barrels: false`): tem barris e caixas de dinamite colocados na borda da trilha, fora da linha de pouso das rampas.
 
 ## Pistas
 Itens: nitro, mina, míssil, magnético, gelo, garra, laser, óleo e gigante (sorteio uniforme entre os nove).
 
-Pistas disponíveis: **Ponte do Rio**, **Passo da Montanha**, **Geleira**, **Water Hill**, **Death Mountain**, **Cidade Neon** e **Farm Jump**, mais a pasta **Pistas Sonic** (SRB2Kart).
+Pistas disponíveis, nesta ordem: **Ponte do Rio**, **Passo da Montanha**, **Farm Jump**, **Geleira**, **Water Hill** e **Death Mountain**, mais a pasta **Pistas Sonic** (SRB2Kart). A Cidade Neon saiu do jogo na 1.0.0.
 
 Ao confirmar uma das seis pistas, a tela mostra o desenho do circuito e a etapa do carregamento. Antes da contagem, a câmera sobrevoa três pontos e termina na largada. O voo dura cerca de 13 segundos e acontece uma vez por partida, inclusive na tela dividida. Para pular, pressione Enter ou espaço, clique em **Pular** ou use o botão do Master no celular. Esc volta à escolha de pista.
 
@@ -136,7 +138,7 @@ Na descida, as bolas de neve e as avalanches enterram o carro por alguns segundo
 Estrada de terra batida numa fazenda ao meio-dia (tema `kind:'farm'`: céu azul, sol alto, sombras curtas, morros suaves). Volta **horária**, terreno aberto (dá para sair da estrada e cortar pelas lavouras; plantas não seguram o carro). Em ordem: reta de largada com a **rampa 1**; curva nordeste por cima de um morro; reta leste com a **rampa 2** e uma lombada; reta sul com a **rampa 3** e a **ponte de madeira sobre o açude** (cair na água elimina); curva sudoeste e a reta do **terreiro de cascalho** (`SURF.STONE`) com a **rampa 4**, passando entre celeiro, silos, moinho, casa e trator; grampo num morro, volta pelo meio das lavouras e cascalho no morro oeste.
 - Celeiro, silos, moinho, casa e tratores são **sólidos e indestrutíveis**.
 - **Fardos de feno** (barreiras do lado de fora das curvas e pilhas no terreiro) quebram ao toque e tiram 15% da velocidade; voltam na rodada nova.
-- **Plantações** (girassóis, trigo, flores, milho): tombam no instante em que o para-choque dianteiro encosta (sem atraso atrás do carro). O **plantio de flores** são fileiras densas de uma cor em camalhões de terra molhada (sem irrigação). Os pastos têm muitas vacas, porcos, ovelhas e galinhas que voam quando atropelados (só visual).
+- **Plantações** (girassóis, trigo, flores, milho): tombam no instante em que o para-choque dianteiro encosta (sem atraso atrás do carro). O **plantio de flores** é um canteiro quadrado e cercado que a estrada atravessa: fileiras retas e densas de uma cor em camalhões de terra molhada. Os carros arrebentam a cerca na entrada e na saída e abrem rastro nas flores. Os pastos têm muitas vacas, porcos, ovelhas e galinhas que voam quando atropelados (só visual).
 - **Milharal** encurtado (0,70–0,81 da volta): cada passagem cabe na faixa do milharal (`cornfield.mp3`, ~84 s), que toca **uma vez, sem repetir**; se acabar com alguém ainda dentro, volta a música normal. `node tools/cornfield-time.js` mede a ocupação com bots.
 - As cercas de madeira do pasto, a alguns metros da estrada, quebram como as cercas brancas.
 - **Milharal alto** (58 u para cada lado da estrada): o milho é mais alto que o carro. Só tomba o pé que o carro realmente toca (caixa do carro orientada), sem círculo em volta; os corredores abertos ficam até a rodada seguinte. É só visual (não freia nem segura carro). Enquanto algum carro está no milharal, a música de rock fica muda e toca a faixa do milharal (`public/host/cornfield.mp3`). Se o MP3 não carregar, entra a trilha procedural de órgão com tique-taque (`setCornfield` em `public/host/audio.js`).
@@ -154,12 +156,6 @@ Depois do farol, siga o centro da correnteza para ganhar até 35% na velocidade 
 A rua de terra da vila leva às dunas. Os cowboys trocam tiros entre si. Os cavalos e o trem dão um tranco ao bater, e os redemoinhos levantam os carros.
 
 A rampa joga o pelotão no leito seco do cânion. A trilha sobe e cruza o mesmo trecho por uma ponte de tábuas com espaço para dois carros. Cair da ponte elimina o jogador. Na mina, o teto desaparece para a câmera de cima quando um carro entra.
-
-### Cidade Neon
-
-Centro da cidade à noite, com chuva. As ruas têm calçada, faixa de pedestre, semáforo, carros estacionados e gente nas calçadas. Carros e táxis andam pela pista e dão um tranco em quem bate, sem eliminar ninguém. Cones, lixeiras e hidrantes caem quando um carro passa.
-
-No meio da volta, a pista entra na balada NOX. Milhares de pessoas dançam dos dois lados, atrás de grades, e o DJ toca ao vivo no palco da curva. Na câmera de cima, o teto some quando há carro dentro. Enquanto um carro estiver lá, a música do jogo dá lugar ao som do DJ.
 
 ## Modo corrida (pistas do SRB2Kart)
 - As pistas importadas do SRB2Kart rodam em `mode:'race'` (`sim/game.js`): corrida clássica de N voltas (`track.def.laps`, de 2 a 5), sem rodadas (sair do quadro da câmera explode o carro, como na sobrevivência, exceto o líder). As pistas locais (Ponte do Rio, Passo da Montanha, Farm Jump) seguem na sobrevivência.
@@ -198,13 +194,15 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 - Abra uma pista específica com **`/editor/?track=mountain`**.
 - **Salvar** grava em `localStorage` (`rw-debug-track:<id>`, a mesma chave do F4); **Testar no jogo** abre o jogo com `?debug`, que usa a pista salva. Exportar/Importar JSON.
 
-## Olhar para a TV (0.9.1)
-- O jogo se olha na TV. Cada piloto humano tem na TV um **anel na própria cor** em volta do carro e uma plaquinha acima dele com o **nome**, o **poder** que está carregando e a **barra de ação** (3 segmentos).
-- Os avisos aparecem junto do carro na TV: "🌲 ÁRVORE PRONTA" (amarelo), "🎯 MÍSSIL!" e "VOLTE PARA A TELA!" (vermelho).
-- O celular vibra quando o piloto pega poder, é atingido, a árvore fica pronta ou ele está saindo do quadro (o iPhone não vibra por site).
+## Olhar para a TV (1.0.0)
+- O jogo se olha na TV. Não há anel nem plaquinha de nome em volta dos carros. O que importa aparece junto do carro: as placas de estilo, a contagem de quem está saindo do quadro ou da pista e o ícone sobre a árvore ou o explosivo que dá para acionar.
+- **Mural** no canto superior direito (`public/host/feed.js`): frases curtas e variadas para cada eliminação (por causa, por batida, vingança, morte no mesmo lugar), manobras grandes, árvores e explosivos acionados, marcos de atropelamento ("aquilo lá já atropelou 20 pessoas"), bichos e cercas, líder que não larga e quem saiu do último para o primeiro. Vale para bots também.
+- **Dicas** na tela de carregamento e no sobrevoo da pista: poderes, estilo, ações, sair da pista e controles.
+- O celular vibra quando o piloto pega poder, é atingido, tem ação pronta ou está saindo do quadro (o iPhone não vibra por site).
+- Nenhum emoji no jogo: ícones em SVG (`shared/icons.js`) que cabem dentro dos botões.
 
-## Câmera de kart no celular (0.9.0; opcional desde a 0.9.1)
-- **Desligada por padrão.** Liga no perfil do celular ("Câmera de kart no celular") ou com `?3d` no endereço do controle; só nas pistas de curva (não nas do SRB2Kart).
+## Câmera de kart no celular (automática desde a 1.0.0)
+- Por padrão o celular é só controle: poder em cima, botão de estilo grande no meio, setas dos lados. A câmera de kart aparece sozinha atrás dos botões quando o piloto **some da TV**: fora da pista, muito atrás ou dentro de um atalho, e some ~0,8 s depois que ele volta. `?3d` no endereço do controle deixa sempre ligada; só nas pistas de curva (não nas do SRB2Kart).
 - Mostra o mesmo que a TV: caixas, minas, mísseis, óleo, garras, carcaças, árvores-armadilha, explosões e os perigos (o celular roda a mesma simulação dos perigos com a semente e o relógio do computador; poderes, carcaças e árvores chegam ~10×/s pelo canal direto). Quando a partida começa, o celular carrega o motor 3D (`public/host/render/phone.js`, import dinâmico) e desenha a câmera de kart atrás do próprio carro; os botões ficam transparentes por cima.
 - O computador continua mandando na corrida e envia o estado dos carros ~20×/s **só pelo canal direto** (WebRTC; `encodeViewState` em `shared/protocol.js`, 24 bytes por carro). Sem canal direto, o celular fica como controle.
 - Antes da largada um teste curto escolhe a qualidade (resolução cheia → 75% → 55%, depois menos detalhe e sombra) e ela não muda na corrida. Se nem a mais leve passa de **30 FPS**, ou o 3D falhar, o celular volta sozinho a ser só controle. O comando continua saindo a cada 33 ms, independente do desenho.

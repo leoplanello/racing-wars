@@ -1036,6 +1036,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       if (bridgeRuns.length && dist(x, z, true) < W + 4) continue;
       if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue;
       if (track.scenery?.inField?.(x, z)) continue; // lavouras da fazenda
+      if (track.branches?.length && track.branchAt(x, z, 6)) continue; // atalho de terra livre
       out.push([x, z]);
     }
     return out;

@@ -3,6 +3,8 @@
 // a arvore gasta 1) ou por um poder que explode perto dela. Sempre ha ~1 s de aviso antes de cair.
 // Quem esta embaixo na hora da queda explode; depois o tronco fica deitado como obstaculo, com uma passagem do outro lado.
 
+import { inCornfield } from './farm.js';
+
 export const TRAP = {
   warn: 1.0, // s de aviso (rangido + sombra no chao)
   down: 24, // s que o tronco fica na pista
@@ -143,30 +145,48 @@ export class Traps {
   }
 }
 
-/** Lugares das arvores: espalhados na volta, longe de ponte, precipicio, tunel, rampa e atalho. */
+/** Lugares das arvores: espalhados na volta, longe de ponte, precipicio, tunel, rampa e atalho; nunca em lavoura, agua ou lago. */
 function buildSites(track) {
-  const def = track.def, L = track.length, N = track.N;
+  const def = track.def, L = track.length;
   const fracs = def.traps ?? autoFracs(track);
   const sites = [];
+  const T = track.terrain;
+  const fields = track.fields || [];
+  const blocked = (x, z) => (T && T.contains(x, z) && (T.waterAt(x, z) || T.heightAt(x, z) < -0.3))
+    || inCornfield(track, x, z) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
+    || track.chasmContains(x, z) || (track.branches?.length && track.branchAt(x, z, 4));
   fracs.forEach((spec, n) => {
-    const at = typeof spec === 'number' ? spec : spec.at;
-    const s = at * L, p = track.pointAt(s), i = p.idx;
-    const side = (typeof spec === 'object' && spec.side) || (n % 2 ? 1 : -1);
-    const hw = track.HW[i], edge = hw + track.verge;
-    const bx = p.x + p.nx * side * (edge + 4), bz = p.z + p.nz * side * (edge + 4), y = track.ELEV[i] || 0;
-    // tronco: do pe da arvore atravessando a pista ate cobrir TRAP.cover da largura
-    const d0 = side * (edge + 3), d1 = side * (edge - 2 * hw * TRAP.cover);
-    const circles = [];
-    const n2 = Math.max(2, Math.ceil(Math.abs(d1 - d0) / CIRCLE_GAP));
-    for (let k = 0; k <= n2; k++) {
-      const d = d0 + (d1 - d0) * (k / n2);
-      circles.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, r: CIRCLE_R, y, active: false, trap: true });
+    const at0 = typeof spec === 'number' ? spec : spec.at;
+    const pref = (typeof spec === 'object' && spec.side) || (n % 2 ? 1 : -1);
+    // procura um lado e um ponto proximos que nao caiam em lavoura/agua (o tronco tambem nao pode cair na agua)
+    for (let k = 0; k < 9; k++) {
+      const at = at0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.006;
+      for (const side of [pref, -pref]) {
+        const site = makeSite(track, at * L, side, sites.length);
+        if (blocked(site.bx, site.bz) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
+        if (sites.some((o) => Math.abs(o.s - site.s) < 60)) continue;
+        sites.push(site);
+        return;
+      }
     }
-    const trunk = { x: bx, z: bz, r: 1.0, y, active: true, trap: true }; // arvore em pe: o tronco e solido
-    sites.push({ id: sites.length, s, idx: i, side, bx, bz, y, trunk, yaw: Math.atan2(-p.nz * side, -p.nx * side), len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 });
-    void N;
   });
   return sites;
+}
+
+function makeSite(track, s, side, id) {
+  const p = track.pointAt(s), i = p.idx;
+  const hw = track.HW[i], edge = hw + track.verge;
+  const bx = p.x + p.nx * side * (edge + 4), bz = p.z + p.nz * side * (edge + 4), y = track.ELEV[i] || 0;
+  // tronco: do pe da arvore atravessando a pista ate cobrir TRAP.cover da largura
+  const d0 = side * (edge + 3), d1 = side * (edge - 2 * hw * TRAP.cover);
+  const circles = [];
+  const n2 = Math.max(2, Math.ceil(Math.abs(d1 - d0) / CIRCLE_GAP));
+  for (let k = 0; k <= n2; k++) {
+    const d = d0 + (d1 - d0) * (k / n2);
+    circles.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, r: CIRCLE_R, y, active: false, trap: true });
+  }
+  const trunk = { x: bx, z: bz, r: 1.0, y, active: true, trap: true }; // arvore em pe: o tronco e solido
+  return { id, s, idx: i, side, bx, bz, y, trunk, len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {

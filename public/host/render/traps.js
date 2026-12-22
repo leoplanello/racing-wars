@@ -41,6 +41,13 @@ export function buildTraps(game, parent) {
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d2f, roughness: 0.9, flatShading: true });
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTexture(), transparent: true, opacity: 0, depthWrite: false });
   const crownGeo = new THREE.IcosahedronGeometry(1, 1);
+  const kind = track.theme?.kind;
+  const pineGeo = new THREE.ConeGeometry(1, 1, 8);
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f4a33, roughness: 0.9, flatShading: true });
+  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f6fa, roughness: 0.8, flatShading: true });
+  const frondGeo = new THREE.BoxGeometry(5.5, 0.12, 1.1).translate(2.75, 0, 0);
+  const palmMat = new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.85, side: THREE.DoubleSide });
+  if (kind === 'coast') barkMat.color.set(0x8a6a48);
   const iconMat = new THREE.SpriteMaterial({ map: iconTexture(), depthTest: false, transparent: true });
   for (const t of sites) {
     const gy = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
@@ -50,10 +57,29 @@ export function buildTraps(game, parent) {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, H, 8), barkMat);
     trunk.position.y = H / 2; trunk.castShadow = true; trunk.receiveShadow = true;
     pivot.add(trunk);
-    for (const [y, s, ox] of [[H * 0.78, 3.4, 0], [H * 0.92, 2.6, 0.9], [H * 0.66, 2.4, -1.1], [H * 1.02, 2, -0.4]]) {
-      const c = new THREE.Mesh(crownGeo, leafMat);
-      c.position.set(ox, y, ox * 0.6); c.scale.setScalar(s); c.castShadow = true;
-      pivot.add(c);
+    if (kind === 'snow') { // pinheiro com neve: cones escuros empilhados e ponta branca
+      for (const [y, r, h] of [[H * 0.45, 3.6, H * 0.4], [H * 0.66, 2.8, H * 0.34], [H * 0.85, 1.9, H * 0.28]]) {
+        const c = new THREE.Mesh(pineGeo, pineMat);
+        c.position.y = y; c.scale.set(r, h, r); c.castShadow = true;
+        pivot.add(c);
+        const sn = new THREE.Mesh(pineGeo, snowMat);
+        sn.position.y = y + h * 0.28; sn.scale.set(r * 0.55, h * 0.45, r * 0.55);
+        pivot.add(sn);
+      }
+    } else if (kind === 'coast') { // coqueiro: folhas compridas abertas no topo
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2, f = new THREE.Mesh(frondGeo, palmMat);
+        f.position.set(Math.cos(a) * 1.6, H + 0.2, Math.sin(a) * 1.6);
+        f.rotation.set(0, -a, 0.55); f.castShadow = true;
+        pivot.add(f);
+      }
+      const nut = new THREE.Mesh(crownGeo, barkMat); nut.position.y = H - 0.4; nut.scale.setScalar(0.9); pivot.add(nut);
+    } else {
+      for (const [y, s, ox] of [[H * 0.78, 3.4, 0], [H * 0.92, 2.6, 0.9], [H * 0.66, 2.4, -1.1], [H * 1.02, 2, -0.4]]) {
+        const c = new THREE.Mesh(crownGeo, leafMat);
+        c.position.set(ox, y, ox * 0.6); c.scale.setScalar(s); c.castShadow = true;
+        pivot.add(c);
+      }
     }
     parent.add(pivot);
     // sombra no chao onde o tronco vai cair

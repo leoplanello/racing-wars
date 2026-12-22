@@ -316,7 +316,11 @@ function onRtc(m) {
         const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; $('ping').textContent = S.dc ? '● P2P' : '● servidor'; } };
         dc.onopen = dc.onclose = mark;
         dc.binaryType = 'arraybuffer';
-        dc.onmessage = (ev) => { if (V.view && typeof ev.data !== 'string') V.view.push(ev.data); }; // estado da corrida (camera de kart)
+        dc.onmessage = (ev) => { // estado da corrida (camera de kart): carros em binario, poderes/carcacas/arvores em JSON
+          if (!V.view) return;
+          if (typeof ev.data !== 'string') V.view.push(ev.data);
+          else { try { const m = JSON.parse(ev.data); if (m.t === 'w') V.view.world(m); } catch {} }
+        };
       };
       await pc.setRemoteDescription(m.sdp);
       await pc.setLocalDescription(await pc.createAnswer());
@@ -520,7 +524,20 @@ document.addEventListener('visibilitychange', () => sendInput());
 // Ligada por padrao: quando a corrida comeca o celular carrega o motor 3D (import dinamico, nunca quebra o controle),
 // recebe o estado pelo canal direto e desenha a camera atras do proprio carro. Um teste curto escolhe a resolucao;
 // se nem a mais leve passa de 30 FPS, ou qualquer coisa falhar, volta sozinho a ser so controle.
-const V = { view: null, loading: false, failed: store('rw-3d') === 'off' || /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0 };
+// camera de kart no celular: opcional e desligada por padrao (o jogo se olha na TV); liga no perfil ou com ?3d
+const want3d = () => (store('rw-3d') === 'on' || /[?&]3d\b/.test(location.search)) && !/[?&]no3d\b/.test(location.search);
+const V = { view: null, loading: false, failed: !want3d(), key: '', on: false, test: 0, scale: 1, t0: 0 };
+{
+  const box = $('p3d');
+  if (box) {
+    box.checked = store('rw-3d') === 'on';
+    box.addEventListener('change', () => {
+      store('rw-3d', box.checked ? 'on' : 'off');
+      V.failed = !want3d();
+      if (V.failed) view3dOff();
+    });
+  }
+}
 function view3dOff(reason) {
   if (V.view) { try { V.view.dispose(); } catch {} }
   V.view = null; V.on = false; V.key = '';

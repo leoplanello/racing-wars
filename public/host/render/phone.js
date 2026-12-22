@@ -10,6 +10,10 @@ import { buildTrack } from '/sim/track.js';
 import { KartCamera, kartFovV } from '/sim/camera.js';
 import { CAR } from '/sim/car.js';
 import { decodeViewState } from '/shared/protocol.js';
+import { Hazards } from '/sim/hazards.js';
+import { Traps } from '/sim/traps.js';
+import { buildTraps } from './traps.js';
+import { FX } from './fx.js';
 import testcircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
@@ -21,17 +25,21 @@ import city from '/sim/tracks/city.js';
 const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, city };
 export const phoneTracks = Object.keys(DEFS);
 const LERP_MS = 60; // ~1 pacote: chega na pose nova em um intervalo de envio
-const EMPTY_ITEMS = { boxes: [], claws: [], lasers: [], mines: [], missiles: [], mortars: [], oils: [], shocks: [], trails: [] };
+const emptyItems = () => ({ boxes: [], claws: [], lasers: [], mines: [], missiles: [], mortars: [], oils: [], shocks: [], trails: [] });
 
 export function createPhoneView(canvas) {
   const sc = createScene(canvas, 'high');
   const actors = new Actors(sc.scene, { shadows: sc.shadows });
+  const fx = new FX(sc.scene);
   const kc = new KartCamera(), fwd = { x: 0, y: 0, z: 0 };
   const latest = new Map(); // id -> ultimo pacote decodificado
   const pose = new Map(); // id -> carro desenhado (interpolado)
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   let world = null, track = null, game = null, trackId = '', carsKey = '', me = -1;
   let lastPkt = 0, raf = 0, last = 0, running = false;
+  // perigos: o celular roda a mesma simulacao (mesma semente, relogio do computador); sem carros, so o visual
+  let hz = null, hzSeed = null, traps = null, trapsView = null, hostT = 0, hostAt = 0, lapBest = 0;
+  const hzGame = { cars: [], events: [], state: 'RACING', time: 0, kill() {}, explodeCar() {} };
   const frames = []; // duracao dos quadros (ms) para o teste de FPS
 
   function setRace(info) {
@@ -45,8 +53,11 @@ export function createPhoneView(canvas) {
       world = buildWorld(track, 'high');
       sc.scene.add(world.group);
       sc.setWorld(world.group);
+      traps = new Traps(track);
+      trapsView = null; hzSeed = null;
       carsKey = '';
     }
+    if (info.seed !== hzSeed) { hzSeed = info.seed; hz = new Hazards(track, info.seed ?? 1); track.hzLive = hz; if (game) game.hazards = hz; }
     const key = JSON.stringify(info.cars);
     if (key !== carsKey) {
       carsKey = key;
@@ -57,15 +68,28 @@ export function createPhoneView(canvas) {
         pose.set(id, c);
         return c;
       });
-      game = { track, cars, items: EMPTY_ITEMS, hulks: [], wheels: [] };
+      game = { track, cars, items: emptyItems(), hulks: [], wheels: [], hazards: hz, traps };
       actors.setup(game);
+      if (!trapsView) trapsView = buildTraps(game, world.group);
       kc.ready = false;
     }
   }
 
+  /** Poderes, carcacas, arvores e explosoes (~10x/s, so o que mudou). */
+  function worldMsg(m) {
+    if (!game) return;
+    for (const k of Object.keys(game.items)) if (m[k]) game.items[k] = m[k];
+    if (m.hulks) game.hulks = m.hulks;
+    if (m.traps && traps) m.traps.forEach(([st, t], i) => { const site = traps.sites[i]; if (site) { site.state = st; site.t = t; } });
+    if (m.lb != null) lapBest = m.lb;
+    if (m.fx) for (const [x, z, big, y] of m.fx) fx.explosion(x, z, big, y);
+  }
+
   function push(buf) {
-    if (decodeViewState(buf, latest) < 0) return;
+    const t = decodeViewState(buf, latest);
+    if (t < 0) return;
     const now = performance.now();
+    hostT = t; hostAt = now;
     lastPkt = now;
     for (const [id, s] of latest) {
       const c = pose.get(id);
@@ -103,6 +127,15 @@ export function createPhoneView(canvas) {
       kc.forward(fwd);
       actors.update(game, now / 1000, dt);
       world.update(now / 1000, game.cars);
+      if (hz) {
+        const t = hostT + Math.min(0.25, (now - hostAt) / 1000);
+        if (t < (hz.lastT ?? 0)) hz.update(0, null); // rodada nova
+        hz.lapBest = lapBest; hzGame.time = t; hzGame.events.length = 0;
+        hz.update(t, hzGame);
+        world.hazards?.update(game, now / 1000, fx);
+      }
+      trapsView?.update(dt, now / 1000);
+      fx.update(dt, sc.renderer.domElement.height / (2 * Math.tan((kartFovV(sc.size.w / sc.size.h, 1) * Math.PI) / 360)));
       sc.setSunShadow(true);
       sc.renderViews([{ id: me, rect: { x: 0, y: 0, w: sc.size.w, h: sc.size.h }, fov: kartFovV(sc.size.w / sc.size.h, 1), x: kc.x, y: kc.vy, z: kc.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, sunAt: { x: mine.x, y: mine.y || 0, z: mine.z } }]);
     }
@@ -119,6 +152,7 @@ export function createPhoneView(canvas) {
   return {
     setRace,
     push,
+    world: worldMsg,
     start() { if (!running) { running = true; last = 0; raf = requestAnimationFrame(loop); } },
     stop() { running = false; cancelAnimationFrame(raf); },
     /** FPS medio dos ultimos `ms` (a partir dos carimbos dos quadros). */
@@ -136,5 +170,7 @@ export function createPhoneView(canvas) {
       try { sc.renderer.dispose(); sc.renderer.forceContextLoss?.(); } catch {}
     },
     get renderer() { return sc.renderer; },
+    /** Para testes: o espelho da corrida que o celular desenha. */
+    get mirror() { return { game, hz, traps }; },
   };
 }

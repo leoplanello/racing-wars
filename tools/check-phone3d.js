@@ -12,11 +12,13 @@ const track = process.argv[2] || 'test';
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
 const app = await start(0);
-let browser, fail = 0;
+let browser, browser2, fail = 0;
 const ok = (c, msg) => { console.log((c ? 'OK   ' : 'FALHA ') + msg); if (!c) fail++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
-  browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  // TV e celular em navegadores separados: numa aba escondida a TV para (sem requestAnimationFrame) e fica na contagem
+  const launch = () => puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  browser = await launch(); browser2 = await launch();
   const origin = 'http://127.0.0.1:' + app.port;
   const host = await browser.newPage();
   await host.setViewport({ width: 1280, height: 720 });
@@ -25,13 +27,13 @@ try {
   await host.waitForFunction(() => window.__rw && window.__rw.code && window.__start, { timeout: 60000 });
   const code = await host.evaluate(() => window.__rw.code);
 
-  const pad = await browser.newPage();
+  const pad = await browser2.newPage();
   await pad.setViewport({ width: 915, height: 412, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
   pad.on('pageerror', (e) => { console.error('pad:', e.message); fail++; });
   pad.on('console', (m) => { if (/camera de kart/.test(m.text())) console.log('  [pad] ' + m.text()); });
   const cdp = await pad.target().createCDPSession();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 3) });
-  await pad.goto(origin + '/pad/?room=' + code);
+  await pad.goto(origin + '/pad/?3d&room=' + code);
   await host.waitForFunction(() => window.__rw.devices.size === 1, { timeout: 30000 });
   await pad.waitForFunction(() => /P2P/.test(document.getElementById('ping').textContent), { timeout: 30000 });
   ok(true, 'canal direto aberto');
@@ -59,13 +61,26 @@ try {
   }
   console.log('  latencia do volante (ms):', lat.join(', '));
   ok(lat.every((l) => l < 400), 'volante chega no host com a camera ligada');
+  // o celular desenha o mesmo que a TV: caixas, minas, carcacas, arvores e fase dos perigos
+  const why = await host.evaluate(() => ({ phase: window.__rw.phase, state: window.__rw.game?.state, t: window.__rw.game?.time, paused: window.__rw.paused }));
+  console.log('  host antes:', JSON.stringify(why));
+  await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 6, { timeout: 40000 }).catch(() => console.log('  (corrida nao andou 6 s)'));
+  await new Promise((r) => setTimeout(r, 1500));
+  const H = await host.evaluate(() => { const g = window.__rw.game; return { boxes: g.items.boxes.length, mines: g.items.mines.length, hulks: g.hulks.length, traps: (g.traps?.sites || []).map((t) => t.state).join(''), hz: (g.hazards?.list || []).map((h) => h.phase).join(','), t: g.time }; });
+  const P = await pad.evaluate(() => { const m = window.__v3d.view?.mirror; if (!m?.game) return null; const g = m.game; return { boxes: g.items.boxes.length, mines: g.items.mines.length, hulks: g.hulks.length, traps: (m.traps?.sites || []).map((t) => t.state).join(''), hz: (m.hz?.list || []).map((h) => h.phase).join(','), t: m.hz?.lastT }; });
+  console.log('  TV     :', JSON.stringify(H));
+  console.log('  celular:', JSON.stringify(P));
+  ok(P && P.boxes === H.boxes && P.mines === H.mines && P.hulks === H.hulks, 'poderes e carcacas iguais no celular');
+  ok(P && P.traps === H.traps, 'arvores iguais no celular');
+  ok(P && P.hz === H.hz, 'perigos na mesma fase no celular');
   fs.mkdirSync('tmp', { recursive: true });
   await pad.screenshot({ path: `tmp/phone3d-${track}.png` });
+  await host.screenshot({ path: `tmp/tv-${track}.png` });
   console.log('  foto: tmp/phone3d-' + track + '.png');
 } catch (e) {
   console.error(e); fail++;
 } finally {
-  await browser?.close();
+  await browser?.close(); await browser2?.close();
   app.close?.();
   console.log(fail ? `${fail} falha(s)` : 'tudo certo');
   process.exit(fail ? 1 : 0);

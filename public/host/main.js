@@ -325,7 +325,7 @@ function phoneView(id) {
   // camera de kart no celular: pista e carros da corrida (so pistas de curva; o celular decide se aguenta)
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
@@ -371,7 +371,27 @@ setInterval(() => {
     if (!built) { viewBuf = encodeViewState(g.cars, g.time || 0, viewBuf); built = true; }
     net.sendDirect(d.id, viewBuf);
   }
+  if (built && ++worldTick % 2 === 0) { // ~10x/s: poderes, carcacas, arvores e explosoes (so o que mudou; tudo a cada 1 s)
+    const msg = worldSnap(g, worldTick % 20 === 0);
+    for (const d of S.devices.values()) if (d.connected && d.view3d && net.hasDirect(d.id)) net.sendDirect(d.id, msg);
+  }
 }, 50);
+// O canal direto nao reenvia o que se perde: por isso o envio completo a cada segundo.
+let worldTick = 0;
+const worldLast = new Map(), phoneFx = [];
+const ITEM_KEYS = ['boxes', 'mines', 'missiles', 'mortars', 'oils', 'trails', 'claws', 'lasers', 'shocks'];
+const SNAP_DROP = new Set(['near', 'hit', 'ref', 'cols', 'track', 'game', 'rng']);
+const snapRep = (k, v) => (SNAP_DROP.has(k) || v instanceof Set || v instanceof Map ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v);
+function worldSnap(g, full) {
+  const parts = [];
+  const add = (k, json) => { if (full || worldLast.get(k) !== json) { worldLast.set(k, json); parts.push(`"${k}":${json}`); } };
+  for (const k of ITEM_KEYS) add(k, JSON.stringify(g.items[k] || [], snapRep));
+  add('hulks', JSON.stringify(g.hulks.map((h) => ({ x: h.x, y: h.y, z: h.z, q: h.q, state: h.state, fall: h.fall, paint: h.paint, color: h.color, body: h.body })), snapRep));
+  add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
+  parts.push(`"lb":${Math.round(g.hazards?.lapBest || 0)}`);
+  if (phoneFx.length) parts.push(`"fx":${JSON.stringify(phoneFx.splice(0))}`);
+  return `{"t":"w",${parts.join(',')}}`;
+}
 
 // ---------------------------------------------------------------- menus
 async function loadIps() {
@@ -615,7 +635,9 @@ async function prepareGame(entry, opts, stage) {
     S.preload = null;
   }
   if (!await stage('Montando o cenário…')) return;
-  const game = new Game(list, { track, cup, seed: (Math.random() * 1e9) | 0, aspect: sc.size.aspect, mode });
+  const seed = (Math.random() * 1e9) | 0;
+  const game = new Game(list, { track, cup, seed, aspect: sc.size.aspect, mode });
+  game.seed = seed; // o celular com camera de kart refaz os perigos com a mesma semente
   for (const c of game.cars) { const p = list.find((q) => q.id === c.id); c.paint = p?.paint ?? c.color; c.body = p?.body ?? null; }
   S.game = game;
   S.geysers = [];
@@ -694,7 +716,7 @@ function beginCountdown() {
   kbd.takeFire();
   for (const d of S.devices.values()) d.fireQueued = false;
   ui.clear();
-  ui.initHud(game, S.names, S.avatars);
+  ui.initHud(game, S.names, S.avatars, S.kinds);
   S.phase = 'game';
   syncMutes();
   handleEvents(game.drainEvents());
@@ -811,6 +833,7 @@ function handleEvents(events) {
         // a classificação e a vibração continuam independentes do efeito.
         if (e.kind === 'cut' && !onScreen(e.x, y0 + 1, e.z, 6)) break;
         fx.explosion(e.x, e.z, big, y0);
+        if (phoneFx.length < 24) phoneFx.push([Math.round(e.x * 10) / 10, Math.round(e.z * 10) / 10, big, Math.round(y0 * 10) / 10]);
         if (c) {
           const sp = Math.hypot(c.vx, c.vz) || 1;
           scrap.born = c.progress;
@@ -909,7 +932,7 @@ function handleEvents(events) {
         g.camera.shake = Math.max(g.camera.shake, e.kind === 'train' ? 1.2 : 0.5);
         break;
       case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
-      case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
+      case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); ui.flagWarn(e.car, '🎯 MÍSSIL!'); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
         // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
@@ -1178,7 +1201,7 @@ function tick(dt, now, runAi = true) {
     } else {
       ui.splitHud(g, null, null, S.names);
       sc.setSunShadow(true);
-      ui.updateLabels(g, (x, y, z) => sc.toScreen(x, y, z, scr), g.camera);
+      ui.updateLabels(g, (x, y, z) => sc.toScreen(x, y, z, scr), g.camera, (c) => g.traps.canTrigger(c), (id) => vib(id, [30, 40, 30, 40, 90]));
     }
     debris.update(S.paused ? 0 : dt * dbg.timeScale);
     scrap.update(S.paused ? 0 : dt * dbg.timeScale, S.game?.cars, S.game ? Math.max(...S.game.cars.map((c) => (c.alive ? c.progress : -1e9))) - S.game.track.length - WRECKS.tail : undefined);

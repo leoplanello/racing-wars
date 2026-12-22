@@ -332,3 +332,19 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 #hud .lap b { font: 700 22px var(--hudfont); -webkit-text-stroke: 0; letter-spacing: .12em; }
 #hud .lap small { font: 500 10px var(--hudfont); color: #aab2bb; text-transform: uppercase; letter-spacing: .1em; }
 #hud .kill span { background: rgba(8, 10, 12, .72); border-radius: 2px; font: 600 14px var(--hudfont); letter-spacing: .02em; text-shadow: none; }
+
+/* 0.9.1: plaquinha de cada piloto humano na TV (anel na cor, nome, poder, barra de acao e avisos) */
+.pring { position: absolute; left: 0; top: 0; border: 3px solid currentColor; border-radius: 50%; box-shadow: 0 0 10px currentColor, inset 0 0 8px currentColor; opacity: .85; will-change: transform; }
+.ptag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; will-change: transform; font-family: "Bahnschrift SemiCondensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif; }
+.ptag .pt { display: flex; align-items: center; gap: 4px; background: rgba(8, 10, 12, .78); border-bottom: 3px solid var(--c); border-radius: 3px; padding: 2px 7px 1px; }
+.ptag .pt b { font-weight: 700; font-size: 15px; color: #fff; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.ptag .pi { display: none; font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 2px #000); }
+.ptag .pi.on { display: inline; animation: pi-in .25s ease-out; }
+.ptag .pb { display: flex; gap: 2px; }
+.ptag .pb i { width: 14px; height: 4px; border-radius: 1px; background: rgba(0, 0, 0, .55); }
+.ptag .pb i.on { background: #f0b429; box-shadow: 0 0 5px #f0b429; }
+.ptag .pw { display: none; font-weight: 800; font-size: 14px; color: #111; background: #f0b429; border-radius: 3px; padding: 2px 8px; white-space: nowrap; }
+.ptag .pw.on { display: block; animation: pw-pulse .45s infinite alternate; }
+.ptag .pw.red { background: #ff3b30; color: #fff; }
+@keyframes pi-in { from { transform: scale(1.8); } }
+@keyframes pw-pulse { to { transform: scale(1.08); } }

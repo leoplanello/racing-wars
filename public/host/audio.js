@@ -417,7 +417,6 @@ export class GameAudio {
       case 'bump': if ((arg || 0) > 0.35 && this.recPlay('metal', 0.15 + arg * 0.55, 1.05 + Math.random() * 0.2)) return; break;
       case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.tone(300, 900, 0.5, 'sawtooth', 0.08, 0.08); return; } break;
       case 'alarm': if (this.recPlay('siren', 0.4, 1, 0.75, 0.5)) return; break;
-      case 'go': this.recPlay('siren', 0.45, 1, 1.0, 0.5); break; // sirene junto do impacto gerado
       case 'creak': if (this.recPlay('creak', 0.9, 0.75)) return; break;
       case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
     }

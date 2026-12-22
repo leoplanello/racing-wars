@@ -3,6 +3,28 @@ import qrcode from 'qrcode';
 import { COLORS, ITEM_ICON, cleanAvatar, CARS, carSvg } from '/shared/protocol.js';
 import { icon, avatarSvg, ICONS } from '/shared/icons.js';
 
+// dicas da tela de carregamento: [icone, titulo, texto]
+const TIPS = [
+  ['blast', 'Pontos de estilo', 'Derrapar, pular de rampa e eliminar rivais enche os 3 pontos do botão do meio do celular.'],
+  ['tree', 'Ação pequena', 'Com 1 ponto, o botão do meio derruba a árvore marcada à frente. Ela explode no tronco e cai atravessada na pista.'],
+  ['star', 'Ação grande', 'Com 3 pontos dá para mudar a pista até o fim da partida, como explodir uma ponte e obrigar todo mundo a pegar o desvio.'],
+  ['skull', 'Eliminar dá ponto', 'Explodir um rival com um poder ou empurrar ele para o rio, o precipício ou o mato também vale ponto de estilo.'],
+  ['warning', 'Saiu da pista?', 'Você tem 3 segundos para voltar. O celular mostra a câmera do seu carro para você achar o caminho.'],
+  ['monitor', 'Olhe para a TV', 'Tudo que importa aparece na tela grande. O celular vibra quando você pega poder, é atingido ou está saindo do quadro.'],
+  ['video', 'Ficou para trás?', 'Quem sai do quadro da câmera tem 4 segundos para voltar antes de explodir. O líder nunca é cortado.'],
+  ['missile', 'Míssil', 'Vai reto para a frente. Mire num rival alinhado com você.'],
+  ['mine', 'Mina', 'Fica no chão atrás de você. Cuidado para não passar por cima da própria mina.'],
+  ['nitro', 'Nitro', 'Um empurrão de velocidade. Use numa reta e o rastro de fogo queima quem vem atrás.'],
+  ['claw', 'Garra', 'Agarra o carro da frente e puxa você para cima dele.'],
+  ['oil', 'Óleo', 'Deixa uma poça escorregadia atrás de você.'],
+  ['ice', 'Gelo', 'Lança uma bomba de gelo à frente que congela quem estiver lá.'],
+  ['laser', 'Laser', 'Raio longo para a frente que derrete quem estiver na linha.'],
+  ['whomp', 'Whomp', 'Empurra para longe todo mundo que estiver em volta de você.'],
+  ['gamepad', 'Controle no celular', 'Segure a seta da esquerda ou da direita para virar. As duas juntas dão ré.'],
+  ['keyboard', 'Teclado', 'No computador, as setas viram, Espaço usa o poder e Shift (ou E) aciona o botão de estilo.'],
+  ['bridge', 'Atalhos', 'Algumas pistas têm atalhos e caminhos alternativos. Quem está no atalho não é cortado pela câmera.'],
+];
+
 const LOGO = new URL('./logo.png', import.meta.url).href;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,6 +73,7 @@ export class UI {
   trackLoading(entry, stage) {
     this.setTeaser(false);
     const el = this.loaderEl;
+    if (!el.classList.contains('track-loading')) this.showTip(); // dica nova a cada pista carregando
     el.classList.add('track-loading');
     el.querySelector('.ld-title').textContent = entry.name;
     const img = el.querySelector('img');
@@ -63,6 +86,7 @@ export class UI {
       <div class="tour-caption"><strong>${esc(name)}</strong>
       <div><span class="tour-count"></span><span class="tour-place"></span></div></div>
       <button class="tour-skip" data-nav="ok">Pular ${icon('next')}</button>
+      <div class="ld-tip tour-tip">${this.tipHtml || ''}</div>
     </div>`;
   }
 
@@ -71,6 +95,19 @@ export class UI {
     caption.querySelector('.tour-count').textContent = '0' + (shot.index + 1) + ' / 04';
     caption.querySelector('.tour-place').textContent = shot.label;
     caption.classList.toggle('alt', shot.index % 2 === 1);
+  }
+
+  /** Dica na tela de carregamento: sorteia uma que nao saiu nas ultimas vezes. */
+  showTip() {
+    let el = this.loaderEl.querySelector('.ld-tip');
+    if (!el) { el = document.createElement('div'); el.className = 'ld-tip'; this.loaderEl.appendChild(el); }
+    this.tipSeen ||= [];
+    const pool = TIPS.map((_, i) => i).filter((i) => !this.tipSeen.includes(i));
+    const i = pool[Math.floor(Math.random() * pool.length)];
+    this.tipSeen.push(i); if (this.tipSeen.length > TIPS.length - 3) this.tipSeen.shift();
+    const [ic, title, text] = TIPS[i];
+    this.tipHtml = `<span class="tip-ic">${icon(ic)}</span><div><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
+    el.innerHTML = this.tipHtml; // a mesma dica continua no sobrevoo da pista
   }
 
   /** Esconde o loader inicial (index.html) ou exibe com mensagem customizada. */

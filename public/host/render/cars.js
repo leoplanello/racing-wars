@@ -196,7 +196,7 @@ export class Actors {
     if (game.cars.length >= 3) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();
-      const isCase = this.boxes.length % 3 === 1; // um em cada tres e estojo de equipamento; o resto, caixote
+      const isCase = true; // 1.0.0: todas as caixas no mesmo estilo (estojo de equipamento com faixa ambar)
       const m = new THREE.Mesh(isCase ? this.caseGeo : this.boxGeo, isCase ? this.caseMat : this.boxMat);
       m.castShadow = true;
       g.add(m);

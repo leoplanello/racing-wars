@@ -20,9 +20,8 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
-import city from '/sim/tracks/city.js';
 
-const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, city };
+const DEFS = { test: testcircuit, mountain, ice, farm, water, desert };
 export const phoneTracks = Object.keys(DEFS);
 const LERP_MS = 60; // ~1 pacote: chega na pose nova em um intervalo de envio
 const emptyItems = () => ({ boxes: [], claws: [], lasers: [], mines: [], missiles: [], mortars: [], oils: [], shocks: [], trails: [] });

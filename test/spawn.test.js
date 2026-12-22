@@ -8,12 +8,11 @@ import water from '../sim/tracks/water.js';
 import farm from '../sim/tracks/farm.js';
 import desert from '../sim/tracks/desert.js';
 import ice from '../sim/tracks/ice.js';
-import city from '../sim/tracks/city.js';
 import volcano from './fixtures/volcano.js';
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 
-for (const def of [water, farm, desert, ice, city, volcano]) {
+for (const def of [water, farm, desert, ice, volcano]) {
   test(`${def.id}: nenhuma grade nasce de cara para um objeto solido`, () => {
     const track = buildTrack(def);
     const g = new Game(players(8), { track });
@@ -67,7 +66,7 @@ test('renascer: re segurada desde antes so vale depois de soltar', async () => {
   assert.ok(c.vx * q.tx + c.vz * q.tz < 0, 'depois de soltar e segurar de novo a re funciona');
 });
 
-for (const def of [circuit, mountain, water, farm, desert, ice, city, volcano]) {
+for (const def of [circuit, mountain, water, farm, desert, ice, volcano]) {
   test(`${def.id}: 30 carros cabem na câmera e na pista ao largar e reagrupar`, () => {
     const track = buildTrack(def);
     const g = new Game(players(30), { track });

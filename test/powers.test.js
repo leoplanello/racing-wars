@@ -193,7 +193,7 @@ test('oleo: quem passa roda, o dono nao escorrega na propria poca ao largar, e a
 });
 
 test('barris explosivos: as pistas tem, ficam fora da largada, matam de perto e voltam na rodada nova', async () => {
-  for (const id of ['testcircuit', 'mountain', 'ice', 'farm', 'water', 'city']) { // desert usa dinamite (barrels: false)
+  for (const id of ['testcircuit', 'mountain', 'ice', 'farm', 'water']) { // desert usa dinamite (barrels: false)
     const t = buildTrack((await import(`../sim/tracks/${id}.js`)).default);
     const game = new Game(players(3), { track: t, cup: 'fast' });
     const barrels = t.scenery.pumps.filter((p) => p.type === 'fuelbarrel');

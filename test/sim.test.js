@@ -639,10 +639,13 @@ test('terra aberta: sair da estrada e permitido, mas longe demais explode', () =
   game.step(DT);
   assert.equal(a.alive, true, 'perto da estrada: ainda vivo');
   assert.ok(game.offroadRatio(a) > 0 && game.offroadRatio(a) < 1);
-  relocate(a, track, p.x + p.nx * (edge + 40) * sg, p.z + p.nz * (edge + 40) * sg);
+  relocate(a, track, p.x + p.nx * (edge + 40) * sg, p.z + p.nz * (edge + 40) * sg); a.vx = a.vz = 0;
   game.frameCamera(true);
   game.step(DT);
-  assert.equal(a.alive, false, 'longe demais da estrada: explode');
+  assert.equal(a.alive, true, 'fora da pista: contagem, nao explode na hora');
+  assert.ok(a.offT > 0, 'contagem 3, 2, 1 correndo');
+  for (let t = 0; t < RULES.offWarn + 0.2 && a.alive; t += DT) { a.vx = a.vz = 0; game.step(DT); }
+  assert.equal(a.alive, false, 'fora da pista por 3 s: explode');
   assert.equal(a.state, 'wreck');
 });
 

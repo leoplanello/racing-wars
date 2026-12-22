@@ -77,7 +77,7 @@ function connect() {
       case 'st': applyState(m); break;
       case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
-        { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = `VOLTE PARA A TELA! ${m.left}`; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
+        { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
         break;
       case 'pong': S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
       case 'rtc': onRtc(m); break;
@@ -524,23 +524,13 @@ document.addEventListener('visibilitychange', () => sendInput());
 // Ligada por padrao: quando a corrida comeca o celular carrega o motor 3D (import dinamico, nunca quebra o controle),
 // recebe o estado pelo canal direto e desenha a camera atras do proprio carro. Um teste curto escolhe a resolucao;
 // se nem a mais leve passa de 30 FPS, ou qualquer coisa falhar, volta sozinho a ser so controle.
-// camera de kart no celular: opcional e desligada por padrao (o jogo se olha na TV); liga no perfil ou com ?3d
-const want3d = () => (store('rw-3d') === 'on' || /[?&]3d\b/.test(location.search)) && !/[?&]no3d\b/.test(location.search);
-const V = { view: null, loading: false, failed: !want3d(), key: '', on: false, test: 0, scale: 1, t0: 0 };
-{
-  const box = $('p3d');
-  if (box) {
-    box.checked = store('rw-3d') === 'on';
-    box.addEventListener('change', () => {
-      store('rw-3d', box.checked ? 'on' : 'off');
-      V.failed = !want3d();
-      if (V.failed) view3dOff();
-    });
-  }
-}
+// camera de kart no celular: carrega quieta na largada e so aparece quando o piloto some da TV
+// (fora da pista, para tras do quadro ou no atalho); ?no3d desliga
+const FORCE3D = /[?&]3d\b/.test(location.search); // teste: camera sempre visivel
+const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0 };
 function view3dOff(reason) {
   if (V.view) { try { V.view.dispose(); } catch {} }
-  V.view = null; V.on = false; V.key = '';
+  V.view = null; V.on = false; V.key = ''; V.shown = false; clearTimeout(V.hideT);
   document.body.classList.remove('v3d');
   $('v3d').hidden = true;
   send({ t: 'view3d', on: false });
@@ -558,7 +548,6 @@ function view3d(m) {
       V.loading = false;
       if (V.failed) return;
       const cv = $('v3d');
-      cv.hidden = false;
       cv.addEventListener('webglcontextlost', () => { if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
       V.view = mod.createPhoneView(cv);
       V.scale = 1; V.test = 0;
@@ -566,20 +555,38 @@ function view3d(m) {
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
-  const key = JSON.stringify(m.v3d);
+  const { show, ...race } = m.v3d;
+  const key = JSON.stringify(race);
   if (key !== V.key) {
-    try { V.view.setRace(m.v3d); } catch (e) { view3dOff('pista: ' + e.message); return; }
+    try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
     V.key = key;
+    if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); } // o computador ja manda o estado: o espelho fica pronto
+  }
+  show3d(!!show || FORCE3D);
+}
+/** Mostra ou esconde a camera (esconde 0,8 s depois, para nao piscar na borda). */
+function show3d(want) {
+  clearTimeout(V.hideT);
+  if (want && !V.shown) {
+    V.shown = true; V.shownAt = Date.now();
     V.view.start();
-    if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); }
+    $('v3d').hidden = false;
     document.body.classList.add('v3d');
-    if (!V.test) { V.test = 1; V.t0 = performance.now(); setTimeout(qualityTest, 2500); }
+    if (!V.test) { V.test = 1; V.t0 = performance.now(); setTimeout(qualityTest, 1500); }
+  } else if (!want && V.shown) {
+    V.hideT = setTimeout(() => {
+      V.shown = false;
+      V.view?.stop();
+      $('v3d').hidden = true;
+      document.body.classList.remove('v3d');
+    }, 800);
   }
 }
 // teste de FPS antes da largada: resolucao cheia -> 75% -> 55%, depois menos detalhe e sombra (escada da TV);
 // abaixo de 30 FPS no degrau mais leve, desliga. Escolhido aqui e fixo na corrida (nao muda no meio, nao pisca).
 function qualityTest() {
   if (!V.view) return;
+  if (!V.shown) { V.test = 0; return; } // escondeu antes do fim: mede na proxima vez
   const fps = V.view.fps(1500), fresh = performance.now() - V.view.lastPacket < 1000;
   if (!fresh) { setTimeout(qualityTest, 1000); return; } // ainda sem estado: espera
   if (fps >= 30) { V.test = 2; console.info('camera de kart: ' + fps.toFixed(0) + ' FPS, escala ' + V.scale + ', degraus ' + (V.steps || 0)); return; }

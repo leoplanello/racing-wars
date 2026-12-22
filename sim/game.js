@@ -25,6 +25,9 @@ export const RULES = {
   countdown: 3,
   cutGrace: 1.0, // segundos apos o GO sem corte de camera
   cutWarn: 4, // fora do quadro: aviso e esse tempo para voltar antes de explodir
+  offWarn: 3, // fora da pista: contagem 3, 2, 1 para voltar (a camera da TV nao acompanha; o celular mostra o caminho)
+  offMargin: 10, // fora da pista = alem da borda por mais que isso (u)
+  offHard: 4, // longe demais (x CAR.offroadMax): explode na hora
   chasmFallMax: 3, // queda no precipicio: elimina ao sair do quadro ou, no maximo, apos esse tempo (s)
   zoomIn: 0.3, // zoom rapido no sobrevivente
   hold: 0.5, // tempo mostrando o sobrevivente
@@ -129,6 +132,20 @@ export class Game {
     return Math.max(0, out) / CAR.offroadMax;
   }
 
+  /** Fora da pista (terreno aberto, alem da borda): conta 3 s e nao puxa a camera. */
+  isOff(c) { return c.alive && c.state !== 'falling' && this.offroadRatio(c) * CAR.offroadMax > RULES.offMargin; }
+  offTick(c, dt) {
+    const before = c.offT || 0;
+    c.offT = before + dt;
+    const left = Math.max(0, Math.ceil(RULES.offWarn - c.offT));
+    if (!before || left !== Math.max(0, Math.ceil(RULES.offWarn - before))) this.events.push({ type: 'offWarn', car: c.id, left });
+    if (c.offT >= RULES.offWarn || this.offroadRatio(c) > RULES.offHard) { c.offT = 0; this.explodeCar(c, 'offroad'); }
+  }
+  offClear(c) {
+    if (c.offT) this.events.push({ type: 'offWarn', car: c.id, left: -1 }); // voltou para a pista
+    c.offT = 0;
+  }
+
   carById(id) { return this.cars.find((c) => c.id === id) || null; }
   aliveCars() { return this.cars.filter((c) => c.alive); }
   get ids() { return this.cars.map((c) => c.id); }
@@ -206,7 +223,7 @@ export class Game {
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
     this.traps?.reset();
-    for (const c of this.cars) { c.bar = 0; c.cutT = 0; }
+    for (const c of this.cars) { c.bar = 0; c.cutT = 0; c.offT = 0; }
     if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
@@ -230,7 +247,7 @@ export class Game {
   frameCamera(snap = false) {
     // corrida e sobrevivencia usam a mesma camera de sempre: enquadra o pelotao (media dos carros vivos, zoom ate o maximo); quem
     // fica para tras e sai do quadro e cortado (o lider nunca)
-    const alive = this.aliveCars().filter((c) => c.state !== 'falling'); // quem despenca nao puxa a camera
+    const alive = this.aliveCars().filter((c) => c.state !== 'falling' && !(c.offT > 0)); // quem despenca ou saiu da pista nao puxa a camera
     this.camera.fast = 1;
     this.camera.computeTarget(alive.length ? alive : this.cars, this.track);
     if (snap) this.camera.snap();
@@ -534,7 +551,8 @@ export class Game {
           if (this.track.terrain.lavaAt(c.x, c.z)) this.explodeCar(c, 'lava');
           else startFall(c, this.events, 'fall');
         }
-        if (c.state !== 'falling' && !this.debug.noCut && this.offroadRatio(c) > 1) this.explodeCar(c, 'offroad');
+        if (!this.debug.noCut && this.isOff(c)) this.offTick(c, dt);
+        else if (c.offT) this.offClear(c);
       }
       this.sinkWreck(c);
       // agua: some ao fim da animacao; precipicio: despenca ate sair do enquadramento (corte da camera), com limite de seguranca
@@ -553,7 +571,7 @@ export class Game {
       const lead = this.leaderId(); // o lider nunca e cortado
       for (const c of this.cars) {
         if (!c.alive) continue;
-        if (!this.camera.isCut(c.x, c.z, c.y) || this.onBranch(c)) { this.cutClear(c); continue; }
+        if (!this.camera.isCut(c.x, c.z, c.y) || this.onBranch(c) || c.offT > 0) { this.cutClear(c); continue; } // fora da pista: contagem propria
         if (c.state === 'falling') this.kill(c, 'chasm'); // despencou e saiu do quadro
         else if (c.id !== lead) this.cutTick(c, dt);
         else this.cutClear(c); // virou lider fora do quadro: o aviso some
@@ -602,7 +620,7 @@ export class Game {
       const lead = this.leaderId();
       for (const c of this.cars) {
         if (!c.alive || c.finished || c.id === lead || c.state === 'falling') { if (c.cutT) this.cutClear(c); continue; }
-        if (this.camera.isCut(c.x, c.z, c.y) && !this.onBranch(c)) this.cutTick(c, dt); else this.cutClear(c);
+        if (this.camera.isCut(c.x, c.z, c.y) && !this.onBranch(c) && !(c.offT > 0)) this.cutTick(c, dt); else this.cutClear(c);
       }
     }
     this.raceFinish();
@@ -691,7 +709,7 @@ export class Game {
       c.hidden = false;
       c.wantFire = false;
       c.shield = RULES.shieldTime;
-      c.deadT = c.stuckT = c.lostT = c.safeT = c.cutT = 0;
+      c.deadT = c.stuckT = c.lostT = c.safeT = c.cutT = c.offT = 0;
       c.watchT = 0; c.watchP = c.progress;
       c.safes = [];
       c.respawns = (c.respawns || 0) + 1;
@@ -852,7 +870,7 @@ export class Game {
     c.state = 'run';
     c.vx = Math.cos(c.h) * 12; c.vz = Math.sin(c.h) * 12;
     c.shield = RULES.shieldTime;
-    c.deadT = c.stuckT = c.lostT = c.safeT = c.cutT = 0;
+    c.deadT = c.stuckT = c.lostT = c.safeT = c.cutT = c.offT = 0;
     c.watchT = 0; c.watchP = c.progress;
     c.respawns = (c.respawns || 0) + 1;
     c.wantFire = false;

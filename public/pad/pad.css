@@ -162,6 +162,3 @@ body.v3d #act #itl, body.v3d #act .hint { text-shadow: 0 1px 3px #000; }
 body.v3d #arrows { justify-content: space-between; }
 body.v3d .arrow { flex: 0 0 30%; background: #00000018; border-color: #ffffff38; font-size: 48px; color: #ffffffaa; }
 body.v3d #revhint { text-shadow: 0 1px 3px #000; }
-.p3d { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
-.p3d input { width: 22px; height: 22px; accent-color: var(--gold); }
-.p3d small { font-weight: 500; opacity: .7; }

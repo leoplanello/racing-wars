@@ -323,7 +323,10 @@ function phoneView(id) {
   // camera de kart no celular: pista e carros da corrida (so pistas de curva; o celular decide se aguenta)
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    const mc = g.carById(id);
+    // a camera do celular so aparece quando o piloto some da TV: fora da pista, fora do quadro ou no atalho
+    const show = !!mc && mc.alive && g.state === 'RACING' && (mc.offT > 0 || mc.cutT > 0 || g.onBranch(mc));
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, show, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
@@ -714,7 +717,7 @@ function beginCountdown() {
   kbd.takeFire();
   for (const d of S.devices.values()) d.fireQueued = false;
   ui.clear();
-  ui.initHud(game, S.names, S.avatars, S.kinds);
+  ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';
   syncMutes();
   handleEvents(game.drainEvents());
@@ -930,7 +933,7 @@ function handleEvents(events) {
         g.camera.shake = Math.max(g.camera.shake, e.kind === 'train' ? 1.2 : 0.5);
         break;
       case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
-      case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); ui.flagWarn(e.car, '🎯 MÍSSIL!'); break;
+      case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
         // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
@@ -983,6 +986,11 @@ function handleEvents(events) {
         break;
       }
       case 'barUp': if (S.kinds.get(e.car) !== 'bot') vib(e.car, [25, 30, 25]); break;
+      case 'offWarn': // fora da pista: 3, 2, 1 no celular (e a camera de kart aparece para achar a volta)
+        if (e.left > 0) { vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
+        else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
+        syncPhones();
+        break;
       case 'cutWarn': // fora do quadro: aviso no celular a cada segundo
         if (e.left > 0) { vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
@@ -1199,7 +1207,7 @@ function tick(dt, now, runAi = true) {
     } else {
       ui.splitHud(g, null, null, S.names);
       sc.setSunShadow(true);
-      ui.updateLabels(g, (x, y, z) => sc.toScreen(x, y, z, scr), g.camera, (c) => g.traps.canTrigger(c), (id) => vib(id, [30, 40, 30, 40, 90]));
+      ui.updateLabels(g, (x, y, z) => sc.toScreen(x, y, z, scr), g.camera);
     }
     debris.update(S.paused ? 0 : dt * dbg.timeScale);
     scrap.update(S.paused ? 0 : dt * dbg.timeScale, S.game?.cars, S.game ? Math.max(...S.game.cars.map((c) => (c.alive ? c.progress : -1e9))) - S.game.track.length - WRECKS.tail : undefined);

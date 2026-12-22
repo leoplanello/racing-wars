@@ -254,7 +254,7 @@ export class UI {
   }
 
   // ---------- HUD ----------
-  initHud(game, names, avatars = new Map(), kinds = new Map()) {
+  initHud(game, names, avatars = new Map()) {
     this.vpRoot = null; this.vpEls = null; this.vpKey = '';
     this.laps = game.track.def.laps ?? 3;
     this.race = game.mode === 'race';
@@ -277,8 +277,6 @@ export class UI {
     this.killEl = this.hud.querySelector('.kill');
     for (const e of this.labelEls.values()) e?.remove();
     for (const e of this.dangerEls.values()) e.remove();
-    for (const t of (this.tags || new Map()).values()) { t.ring.remove(); t.el.remove(); }
-    this.tags = new Map(); this.warns = new Map();
     this.labelEls.clear();
     this.dangerEls.clear();
     for (const c of game.cars) {
@@ -289,21 +287,9 @@ export class UI {
       d.style.display = 'none';
       this.labelsEl.appendChild(d);
       this.dangerEls.set(c.id, d);
-      if (kinds.get(c.id) === 'bot') continue;
-      // plaquinha do piloto humano na TV: anel no chao na cor dele, nome, poder e barra de acao acima do carro
-      const hex = COLORS[c.color].hex;
-      const ring = document.createElement('div');
-      ring.className = 'pring'; ring.style.color = hex; ring.style.display = 'none';
-      const el = document.createElement('div');
-      el.className = 'ptag'; el.style.setProperty('--c', hex); el.style.display = 'none';
-      el.innerHTML = `<div class="pw"></div><div class="pt"><b>${esc((names.get(c.id) || 'Piloto').slice(0, 10))}</b><span class="pi"></span></div><div class="pb"><i></i><i></i><i></i></div>`;
-      this.labelsEl.prepend(ring); this.labelsEl.appendChild(el);
-      this.tags.set(c.id, { ring, el, pw: el.querySelector('.pw'), pi: el.querySelector('.pi'), pb: [...el.querySelectorAll('.pb i')], item: null, bar: -1, warn: '', ready: false });
     }
   }
 
-  /** Aviso curto junto do carro na TV (ex.: missil chegando). */
-  flagWarn(id, text, secs = 1.6) { if (this.tags?.has(id)) this.warns.set(id, { text, until: performance.now() + secs * 1000 }); }
 
   clearHud() {
     this.vpRoot = null; this.vpEls = null; this.vpKey = '';
@@ -388,40 +374,16 @@ export class UI {
     while (this.killEl.children.length > 5) this.killEl.firstChild.remove();
   }
 
-  updateLabels(game, project, cam, trapReady = null, onReady = null) {
-    const W = innerWidth, H = innerHeight, now = performance.now();
-    for (const [id, t] of this.tags || []) {
-      const c = game.carById(id);
-      const show = c && c.alive && !c.hidden && game.state !== 'FINISHED';
-      if (!show) { t.ring.style.display = t.el.style.display = 'none'; t.ready = false; continue; }
-      const g = project(c.x, c.y, c.z), gx = g.x, gy = g.y, behind = g.behind;
-      if (behind || gx < -60 || gx > W + 60 || gy < -60 || gy > H + 60) { t.ring.style.display = t.el.style.display = 'none'; continue; }
-      const ax = project(c.x + 2.8, c.y, c.z), rx1 = Math.hypot(ax.x - gx, ax.y - gy);
-      const az = project(c.x, c.y, c.z + 2.8), rx2 = Math.hypot(az.x - gx, az.y - gy);
-      const r = Math.max(14, Math.min(90, Math.max(rx1, rx2)));
-      const top = project(c.x, c.y + 3.4, c.z);
-      t.ring.style.display = t.el.style.display = 'block';
-      t.ring.style.transform = `translate(${gx - r}px, ${gy - r * 0.62}px)`;
-      t.ring.style.width = 2 * r + 'px'; t.ring.style.height = 1.24 * r + 'px';
-      t.el.style.transform = `translate(${top.x}px, ${Math.min(top.y, gy - r * 0.7)}px) translate(-50%, -100%)`;
-      const it = c.item || '';
-      if (t.item !== it) { t.item = it; t.pi.textContent = it ? ITEM_ICON[it] : ''; t.pi.classList.toggle('on', !!it); }
-      const bar = Math.floor(c.bar || 0);
-      if (t.bar !== bar) { t.bar = bar; t.pb.forEach((b, i) => b.classList.toggle('on', i < bar)); }
-      const ready = game.state === 'RACING' && !!trapReady?.(c);
-      if (ready && !t.ready) onReady?.(id);
-      t.ready = ready;
-      const w = this.warns.get(id);
-      const warn = c.cutT > 0 ? 'VOLTE PARA A TELA!' : w && w.until > now ? w.text : ready ? '🌲 ÁRVORE PRONTA' : '';
-      if (t.warn !== warn) { t.warn = warn; t.pw.textContent = warn; t.pw.className = 'pw' + (warn ? ' on' : '') + (c.cutT > 0 || (w && w.until > now) ? ' red' : ''); }
-    }
+  updateLabels(game, project, cam) {
+    const W = innerWidth, H = innerHeight;
     for (const c of game.cars) {
       const d = this.dangerEls.get(c.id);
       if (!d) continue;
       if (!c.alive || c.hidden) { d.style.display = 'none'; continue; }
       // perigo: o carro esta perto de ficar para tras (borda de baixo) ou de sair pelos lados
       const r = game.state === 'RACING' ? Math.max(cam.edgeRatio(c.x, c.z, c.y), game.offroadRatio(c)) : 0;
-      const left = c.cutT > 0 ? String(Math.max(1, Math.ceil(4 - c.cutT))) : ''; // fora do quadro: contagem ate explodir
+      // fora do quadro (4 s) ou fora da pista (3 s): contagem ate explodir
+      const left = c.offT > 0 ? String(Math.max(1, Math.ceil(3 - c.offT))) : c.cutT > 0 ? String(Math.max(1, Math.ceil(4 - c.cutT))) : '';
       if (d.textContent !== left) d.textContent = left;
       d.classList.toggle('count', !!left);
       if (r > 0.72 || left) {
@@ -437,7 +399,6 @@ export class UI {
   /** Esconde os avisos de perigo da camera compartilhada (na tela dividida cada celula tem o seu). */
   hideDanger() {
     for (const d of this.dangerEls.values()) d.style.display = 'none';
-    for (const t of (this.tags || new Map()).values()) t.ring.style.display = t.el.style.display = 'none';
   }
 
   // ---------- tela dividida ----------

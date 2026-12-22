@@ -9,3 +9,10 @@ tires.wav
   Origem: "Car tire squeal skid loop", de audible-edge (Tom Haigh), enviado por qubodup
   https://opengameart.org/content/car-tire-squeal-skid-loop
   Licenca: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
+
+sfx-explosion.mp3 ("Car explosion debris", 1562), sfx-mine.mp3 ("Fuel explosion", 1705),
+sfx-metal.mp3 ("Factory metal hard hit", 2980), sfx-crash.mp3 ("Truck crash with explosion", 1616),
+sfx-siren.mp3 ("Police siren US", 1643), sfx-creak.mp3 ("Creaky wooden scrap", 3157),
+sfx-snap.mp3 ("Tree branch brake", 2943)
+  Origem: Mixkit (https://mixkit.co/free-sound-effects/), arquivos de previa (assets.mixkit.co/active_storage/sfx/<id>/<id>-preview.mp3)
+  Licenca: Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree); baixados em 22-12-2026

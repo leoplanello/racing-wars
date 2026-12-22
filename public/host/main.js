@@ -839,7 +839,7 @@ function handleEvents(events) {
           scrap.born = c.progress;
           scrap.carBlast(e.x, e.z, parseInt(COLORS[c.paint ?? c.color].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
         }
-        audio.play('explode', e.kind === 'missile' ? 2 : 1);
+        audio.play('explode', e.kind === 'missile' ? 2 : e.kind === 'mine' ? 0.5 : 1);
         cam.shake = Math.max(cam.shake, e.kind === 'cut' ? 1.6 : 3.4);
         break;
       }

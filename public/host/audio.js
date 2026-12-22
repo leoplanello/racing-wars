@@ -54,6 +54,12 @@ export class GameAudio {
         this.motors?.stop();
         this.motors = new SampleVoices(ctx, this.sfx, Object.fromEntries(names.map((n, i) => [n, bufs[i]])), this.noiseBuf);
       }).catch(() => {});
+    // efeitos gravados (0.9.1, Mixkit): explosao, mina, metal, batida, sirene, arvore; sem o arquivo fica o som gerado
+    this.rec = {}; this.recLast = {};
+    for (const n of ['explosion', 'mine', 'metal', 'crash', 'siren', 'creak', 'snap']) {
+      fetch(new URL(`./sounds/sfx-${n}.mp3`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((b) => (b && this.ctx ? this.ctx.decodeAudioData(b) : null)).then((buf) => { if (buf) this.rec[n] = buf; }).catch(() => {});
+    }
     // distorcao para a guitarra
     this.dist = ctx.createWaveShaper();
     const curve = new Float32Array(1024);
@@ -329,9 +335,39 @@ export class GameAudio {
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.05);
   }
+  /** Toca uma gravacao (false se ainda nao carregou). dur corta com fade; gap evita empilhar a mesma. */
+  recPlay(n, gain = 1, rate = 1, dur = 0, gap = 0.06) {
+    const b = this.rec?.[n];
+    if (!b) return false;
+    const t = this.ctx.currentTime;
+    if (t - (this.recLast[n] || -1) < gap) return true;
+    this.recLast[n] = t;
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = b; src.playbackRate.value = rate;
+    g.gain.value = gain;
+    src.connect(g); g.connect(this.sfx);
+    if (dur) { g.gain.setValueAtTime(gain, t + dur * 0.65); g.gain.linearRampToValueAtTime(0.0001, t + dur); src.start(t, 0, dur); }
+    else src.start(t);
+    return true;
+  }
+
   play(name, arg) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    const jit = () => 0.92 + Math.random() * 0.16;
+    switch (name) {
+      // gravacoes primeiro; o som gerado abaixo fica de reserva
+      case 'explode':
+        if (arg === 0.5 ? this.recPlay('mine', 0.95, jit()) : this.recPlay('explosion', arg > 1 ? 1 : 0.85, jit(), 3.2)) { this.tone(80, 26, 0.5, 'sine', 0.5); return; }
+        break;
+      case 'wall': if ((arg || 0) > 0.55 && this.recPlay('crash', Math.min(1, arg), jit(), 1.8)) return; break;
+      case 'bump': if ((arg || 0) > 0.35 && this.recPlay('metal', 0.15 + arg * 0.55, 1.05 + Math.random() * 0.2)) return; break;
+      case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.tone(300, 900, 0.5, 'sawtooth', 0.08, 0.08); return; } break;
+      case 'alarm': if (this.recPlay('siren', 0.4, 1, 0.75, 0.5)) return; break;
+      case 'go': this.recPlay('siren', 0.45, 1, 1.0, 0.5); break; // sirene junto do impacto gerado
+      case 'creak': if (this.recPlay('creak', 0.9, 0.75)) return; break;
+      case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
+    }
     switch (name) {
       case 'count': this.tone(78, 38, 0.5, 'sine', 0.75); this.noise(t, 0.35, 700, 60, 0.55); this.noise(t, 0.05, 3800, 1500, 0.12, 'highpass'); break; // golpe surdo
       case 'go': this.tone(60, 30, 0.9, 'sine', 0.85); this.noise(t, 0.9, 2600, 70, 0.7); [523, 1131, 1873].forEach((f) => this.tone(f, f * 0.995, 0.8, 'triangle', 0.07)); this.noise(t + 0.05, 0.8, 900, 6000, 0.2, 'bandpass'); break; // impacto + metal soando

@@ -194,8 +194,14 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 - Abra uma pista específica com **`/editor/?track=mountain`**.
 - **Salvar** grava em `localStorage` (`rw-debug-track:<id>`, a mesma chave do F4); **Testar no jogo** abre o jogo com `?debug`, que usa a pista salva. Exportar/Importar JSON.
 
-## Câmera de kart no celular (0.9.0)
-- Ligada por padrão nas pistas de curva (não nas do SRB2Kart). Quando a partida começa, o celular carrega o motor 3D (`public/host/render/phone.js`, import dinâmico) e desenha a câmera de kart atrás do próprio carro; os botões ficam transparentes por cima.
+## Olhar para a TV (0.9.1)
+- O jogo se olha na TV. Cada piloto humano tem na TV um **anel na própria cor** em volta do carro e uma plaquinha acima dele com o **nome**, o **poder** que está carregando e a **barra de ação** (3 segmentos).
+- Os avisos aparecem junto do carro na TV: "🌲 ÁRVORE PRONTA" (amarelo), "🎯 MÍSSIL!" e "VOLTE PARA A TELA!" (vermelho).
+- O celular vibra quando o piloto pega poder, é atingido, a árvore fica pronta ou ele está saindo do quadro (o iPhone não vibra por site).
+
+## Câmera de kart no celular (0.9.0; opcional desde a 0.9.1)
+- **Desligada por padrão.** Liga no perfil do celular ("Câmera de kart no celular") ou com `?3d` no endereço do controle; só nas pistas de curva (não nas do SRB2Kart).
+- Mostra o mesmo que a TV: caixas, minas, mísseis, óleo, garras, carcaças, árvores-armadilha, explosões e os perigos (o celular roda a mesma simulação dos perigos com a semente e o relógio do computador; poderes, carcaças e árvores chegam ~10×/s pelo canal direto). Quando a partida começa, o celular carrega o motor 3D (`public/host/render/phone.js`, import dinâmico) e desenha a câmera de kart atrás do próprio carro; os botões ficam transparentes por cima.
 - O computador continua mandando na corrida e envia o estado dos carros ~20×/s **só pelo canal direto** (WebRTC; `encodeViewState` em `shared/protocol.js`, 24 bytes por carro). Sem canal direto, o celular fica como controle.
 - Antes da largada um teste curto escolhe a qualidade (resolução cheia → 75% → 55%, depois menos detalhe e sombra) e ela não muda na corrida. Se nem a mais leve passa de **30 FPS**, ou o 3D falhar, o celular volta sozinho a ser só controle. O comando continua saindo a cada 33 ms, independente do desenho.
-- `?no3d` na URL do controle, ou `localStorage rw-3d = off`, desliga. `node tools/check-phone3d.js [pista]` testa com um celular emulado.
+- `?no3d` na URL do controle desliga mesmo com a opção marcada. `node tools/check-phone3d.js [pista]` testa com um celular emulado.

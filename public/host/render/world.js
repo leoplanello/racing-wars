@@ -1030,7 +1030,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
               hideFence(tag, idx);
             }
             const sp = c.speed || 1;
-            broke.push({ x: bk.x, z: bk.z, y: bk.y, kind: bk.kind, dx: c.vx / sp, dz: c.vz / sp, speed: c.speed });
+            broke.push({ x: bk.x, z: bk.z, y: bk.y, kind: bk.kind, dx: c.vx / sp, dz: c.vz / sp, speed: c.speed, car: c.id });
           }
         }
       }

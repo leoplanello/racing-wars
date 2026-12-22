@@ -282,7 +282,7 @@ export class Game {
     // pontos provisorios da rodada (o placar so muda no fim): 1o a morrer -2, demais -1, penultimo +1
     const left = this.cars.filter((c) => c.alive).length;
     const pd = this.deaths.length === 1 ? -2 : left <= 1 ? 1 : -1;
-    this.events.push({ type: 'dead', car: car.id, cause, x: car.x, z: car.z, pd, by: credit, own: by === car.id });
+    this.events.push({ type: 'dead', car: car.id, cause, x: car.x, z: car.z, pd, by: credit, how: car.killedHow, own: by === car.id });
     if (car.state === 'falling') return; // cai na agua: some depois da animacao
     // qualquer outra morte deixa uma CARCACA na pista ate o proximo spawn. Ela mantem a velocidade (e o
     // motor "preso" ainda empurra um pouco): quem decide o giro e o capotamento e a fisica, nao um valor fixo.

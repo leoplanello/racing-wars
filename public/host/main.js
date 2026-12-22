@@ -1,4 +1,5 @@
 import { icon } from '/shared/icons.js';
+import { createFeed } from './feed.js';
 import { flight, frameTour, DURATION, hasTour } from './intro.js';
 import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
@@ -666,11 +667,18 @@ async function prepareGame(entry, opts, stage) {
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
   world.matClones = sc.splitSharedMaterials(world.group);
-  trapsView = buildTraps(game, world.group);
+  trapsView = buildTraps(game, world.group, {
+    land: (t) => { // o tronco bateu no chao: tremor, poeira ao longo dele e o estalo
+      if (!onScreen(t.bx, t.y + 2, t.bz, 16)) return;
+      audio.play('treeFall'); S.game.camera.shake = Math.max(S.game.camera.shake, 2.2);
+      for (const m of t.circles) if (Math.random() < 0.7) { fx.dust(m.x, m.z, [0.55, 0.45, 0.32], t.y); if (Math.random() < 0.4) fx.leaves(m.x, m.z, 0.6, false, t.y); }
+    },
+  });
   sc.scene.add(world.group);
   sc.setWorld(world.group);
   actors.setup(game);
   S.ranOver = new Map();
+  feed.reset();
   debris.clear(); scrap.clear();
   fx.clearScorch();
   // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
@@ -753,6 +761,8 @@ function trafficLight(n) {
 
 const nameOf = (id) => S.names.get(id) || 'Piloto';
 const hexOf = (id) => COLORS[id].hex;
+const feed = createFeed({ post: (t, c) => ui.killfeed(t, c), nameOf, hexOf, game: () => S.game });
+const STYLE_TXT = { drift: (e) => 'DERRAPAGEM ' + e.t.toFixed(1).replace('.', ',') + ' s', air: (e) => (e.combo >= 2 ? e.combo + ' PULOS' : 'PULO ' + e.t.toFixed(1).replace('.', ',') + ' s'), kill: (e) => 'ELIMINOU ' + nameOf(e.victim).toUpperCase(), ram: (e) => 'DERRUBOU ' + nameOf(e.victim).toUpperCase() };
 
 const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
 const ptmp = { y: 0, nx: 0, ny: 1, nz: 0 };
@@ -778,7 +788,7 @@ function ranOver(h) {
   const n = (S.ranOver.get(h.car) || 0) + 1;
   S.ranOver.set(h.car, n);
   vib(h.car, [45]);
-  if (n % 5 === 0) ui.killfeed(`${nameOf(h.car)} já atropelou ${n} pessoas`, hexOf(h.car));
+  feed.ranOver(h.car);
   if (!onScreen(h.x, h.y, h.z)) return;
   fx.dust(h.x, h.z, [0.8, 0.74, 0.64], h.y + 0.6);
   audio.play('scream');
@@ -979,12 +989,27 @@ function handleEvents(events) {
       case 'trapWarn': { // arvore rangendo: 1 s para sair de baixo
         const t = g.traps.sites[e.id];
         if (t && onScreen(t.bx, t.y + 4, t.bz, 14)) audio.play('creak');
-        if (e.by != null && S.kinds.get(e.by) !== 'bot') ui.killfeed(`${nameOf(e.by)} derrubou uma árvore`, hexOf(e.by));
+        feed.trap(e);
         break;
       }
       case 'trapFall': {
         const t = g.traps.sites[e.id];
-        if (t && onScreen(t.bx, t.y + 2, t.bz, 16)) { audio.play('treeFall'); cam.shake = Math.max(cam.shake, 2.2); for (const m of t.circles) if (Math.random() < 0.6) fx.dust(m.x, m.z, [0.55, 0.45, 0.32], t.y); }
+        // a carga explode no tronco: fogo, lascas e fumaca na base; o impacto no chao vem quando o tronco deita (trapLand)
+        if (t && onScreen(t.bx, t.y + 2, t.bz, 16)) {
+          const gy = g.track.terrain?.contains(t.bx, t.bz) ? g.track.terrain.heightAt(t.bx, t.bz) : t.y;
+          fx.explosion(t.bx, t.bz, 0.55, gy + 1.2); fx.flash(t.bx, t.bz, 0.7, gy + 1.4, 0xffaa55);
+          const c0 = t.circles[0], c1 = t.circles[t.circles.length - 1], L = Math.hypot(c1.x - c0.x, c1.z - c0.z) || 1;
+          fx.woodChips(t.bx, t.bz, (c1.x - c0.x) / L, (c1.z - c0.z) / L, 16, gy + 1.3); fx.woodChips(t.bx, t.bz, -(c1.z - c0.z) / L, (c1.x - c0.x) / L, 10, gy + 1.3);
+          fx.smoke(t.bx, t.bz, 0.8, gy + 1);
+          audio.play('explode', 0.45);
+          cam.shake = Math.max(cam.shake, 1.2);
+        }
+        break;
+      }
+      case 'style': { // ganhou estilo: placa sobre o carro na TV, no botao do celular e (os grandes) no mural
+        const txt = STYLE_TXT[e.kind]?.(e);
+        if (txt) { ui.stylePop(e.car, txt, hexOf(e.car)); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'style', text: txt }); }
+        feed.style(e);
         break;
       }
       case 'barUp': if (S.kinds.get(e.car) !== 'bot') vib(e.car, [25, 30, 25]); break;
@@ -999,8 +1024,7 @@ function handleEvents(events) {
         break;
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
-        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras', trap: 'foi esmagado por uma árvore' }[e.cause] || 'explodiu';
-        ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
+        feed.dead(e);
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');
         vib(e.car, [400]);
@@ -1171,6 +1195,7 @@ function tick(dt, now, runAi = true) {
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }
+      feed.tick(g, dt * dbg.timeScale);
       ambient(g, dt * dbg.timeScale);
     }
     sc.frame(g.camera);
@@ -1184,8 +1209,9 @@ function tick(dt, now, runAi = true) {
     trapsView?.update(S.paused ? 0 : dt, now / 1000);
     if (world) {
       const broke = world.update(now / 1000, g.cars);
-      for (const h of broke.hits || []) ranOver(h);
+      for (const h of broke.hits || []) if (h.person) ranOver(h); else feed.animal(h.car);
       for (const b of broke) {
+        feed.fence(b.car ?? -1);
         if (!onScreen(b.x, b.y, b.z, 6)) continue; // cerca quebrada longe da tela: sem pedacos nem som
         debris.fence(b.x, b.z, b.dx, b.dz, b.speed, b.y, b.kind);
         if (b.kind === 'iron') fx.sparks(b.x, b.z, 8); else fx.woodChips(b.x, b.z, b.dx, b.dz, b.speed, b.y + 1);

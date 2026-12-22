@@ -395,6 +395,32 @@ export class UI {
         d.style.top = (q.behind ? H - m : Math.max(m, Math.min(H - m, q.y))) + 'px';
       } else d.style.display = 'none';
     }
+    // placas de estilo: sobem acima do carro e somem em 1,4 s
+    const now = performance.now();
+    for (let i = (this.pops || []).length - 1; i >= 0; i--) {
+      const p = this.pops[i], age = (now - p.t0) / 1400;
+      if (age >= 1) { p.el.remove(); this.pops.splice(i, 1); continue; }
+      const c = game.carById(p.car);
+      if (c) { const q = project(c.x, c.y, c.z); if (!q.behind) { p.x = q.x; p.y = q.y; } }
+      if (p.x == null) { p.el.style.display = 'none'; continue; }
+      p.el.style.display = 'block';
+      p.el.style.left = Math.max(80, Math.min(W - 80, p.x)) + 'px';
+      p.el.style.top = Math.max(96, Math.min(H - 40, p.y - 54 - age * 40 - p.stack * 30)) + 'px';
+      p.el.style.opacity = age < 0.75 ? 1 : 1 - (age - 0.75) / 0.25;
+    }
+  }
+
+  /** Placa de estilo sobre o carro (DERRAPAGEM 1,8 s, PULO 1,4 s, ELIMINOU AZUL). */
+  stylePop(car, text, color) {
+    this.pops ||= [];
+    const el = document.createElement('div');
+    el.className = 'spop';
+    el.style.setProperty('--c', color);
+    el.textContent = text;
+    document.body.appendChild(el);
+    const stack = this.pops.filter((p) => p.car === car).length; // duas placas juntas no mesmo carro: uma acima da outra
+    this.pops.push({ car, el, t0: performance.now(), stack, x: null, y: null });
+    while (this.pops.length > 8) this.pops.shift().el.remove();
   }
 
   /** Esconde os avisos de perigo da camera compartilhada (na tela dividida cada celula tem o seu). */

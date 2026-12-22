@@ -33,7 +33,12 @@ function iconTexture() {
   return t;
 }
 
-export function buildTraps(game, parent) {
+const BREAK = 1.3; // altura do corte no tronco (u)
+const FALL_K = 30; // aceleracao da queda: ~0,35 s do tranco ate o chao
+const chargeGeo = new THREE.BoxGeometry(0.9, 0.6, 0.5);
+const chargeMat = new THREE.MeshStandardMaterial({ color: 0x3a2a22, emissive: 0xff2200, emissiveIntensity: 0.2, roughness: 0.6 });
+
+export function buildTraps(game, parent, hooks = {}) {
   const sites = game.traps?.sites || [];
   const track = game.track;
   const items = [];
@@ -53,32 +58,40 @@ export function buildTraps(game, parent) {
   for (const t of sites) {
     const gy = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
     const H = Math.max(10, t.len + 1.5);
+    // 1.0.0: a carga explode no tronco a BREAK de altura: o toco fica, o resto cai girando na base quebrada
     const pivot = new THREE.Group();
-    pivot.position.set(t.bx, gy, t.bz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, H, 8), barkMat);
-    trunk.position.y = H / 2; trunk.castShadow = true; trunk.receiveShadow = true;
+    pivot.position.set(t.bx, gy + BREAK, t.bz);
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.95, BREAK, 8), barkMat);
+    stump.position.set(t.bx, gy + BREAK / 2, t.bz); stump.castShadow = true; stump.receiveShadow = true;
+    parent.add(stump);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.86, H - BREAK, 8), barkMat);
+    trunk.position.y = (H - BREAK) / 2; trunk.castShadow = true; trunk.receiveShadow = true;
     pivot.add(trunk);
+    // carga presa no tronco (pisca durante o aviso)
+    const charge = new THREE.Mesh(chargeGeo, chargeMat.clone());
+    charge.position.set(0, -0.15, 0.85); charge.visible = false;
+    pivot.add(charge);
     if (kind === 'snow') { // pinheiro com neve: cones escuros empilhados e ponta branca
       for (const [y, r, h] of [[H * 0.45, 3.6, H * 0.4], [H * 0.66, 2.8, H * 0.34], [H * 0.85, 1.9, H * 0.28]]) {
         const c = new THREE.Mesh(pineGeo, pineMat);
-        c.position.y = y; c.scale.set(r, h, r); c.castShadow = true;
+        c.position.y = y - BREAK; c.scale.set(r, h, r); c.castShadow = true;
         pivot.add(c);
         const sn = new THREE.Mesh(pineGeo, snowMat);
-        sn.position.y = y + h * 0.28; sn.scale.set(r * 0.55, h * 0.45, r * 0.55);
+        sn.position.y = y - BREAK + h * 0.28; sn.scale.set(r * 0.55, h * 0.45, r * 0.55);
         pivot.add(sn);
       }
     } else if (kind === 'coast') { // coqueiro: folhas compridas abertas no topo
       for (let k = 0; k < 7; k++) {
         const a = (k / 7) * Math.PI * 2, f = new THREE.Mesh(frondGeo, palmMat);
-        f.position.set(Math.cos(a) * 1.6, H + 0.2, Math.sin(a) * 1.6);
+        f.position.set(Math.cos(a) * 1.6, H - BREAK + 0.2, Math.sin(a) * 1.6);
         f.rotation.set(0, -a, 0.55); f.castShadow = true;
         pivot.add(f);
       }
-      const nut = new THREE.Mesh(crownGeo, barkMat); nut.position.y = H - 0.4; nut.scale.setScalar(0.9); pivot.add(nut);
+      const nut = new THREE.Mesh(crownGeo, barkMat); nut.position.y = H - BREAK - 0.4; nut.scale.setScalar(0.9); pivot.add(nut);
     } else {
       for (const [y, s, ox] of [[H * 0.78, 3.4, 0], [H * 0.92, 2.6, 0.9], [H * 0.66, 2.4, -1.1], [H * 1.02, 2, -0.4]]) {
         const c = new THREE.Mesh(crownGeo, leafMat);
-        c.position.set(ox, y, ox * 0.6); c.scale.setScalar(s); c.castShadow = true;
+        c.position.set(ox, y - BREAK, ox * 0.6); c.scale.setScalar(s); c.castShadow = true;
         pivot.add(c);
       }
     }
@@ -97,7 +110,8 @@ export function buildTraps(game, parent) {
     shadow.renderOrder = 2;
     parent.add(shadow);
     const dir = new THREE.Vector3(lx, 0, lz).normalize();
-    const down = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(dir.x, -0.02, dir.z).normalize());
+    const rest = Math.PI / 2 + Math.atan2(BREAK, H - BREAK); // deitada: a ponta encosta no chao, o pe apoiado no toco
+    const axis = new THREE.Vector3(dir.z, 0, -dir.x); // gira em torno da base quebrada, de pe para a pista
     const icon = new THREE.Sprite(iconMat);
     icon.scale.setScalar(4.2);
     icon.position.set(t.bx, gy + H + 4, t.bz);
@@ -105,7 +119,7 @@ export function buildTraps(game, parent) {
     icon.userData.h0 = H + 4;
     icon.visible = false;
     parent.add(icon);
-    items.push({ t, pivot, shadow, down, icon, fallK: 0, shake: 0 });
+    items.push({ t, pivot, shadow, axis, rest, icon, charge, th: 0, w: 0, bounces: 0, landed: false, H });
   }
   return {
     update(dt, time) {
@@ -118,20 +132,32 @@ export function buildTraps(game, parent) {
         const st = it.t.state;
         if (st === 'warn') {
           const k = Math.min(1, it.t.t / 1.0); // 0 -> 1 durante o aviso
-          // inclina para a pista (ate ~14 graus) tremendo; a sombra alonga junto
-          const lean = 0.24 * k * k + 0.03 * Math.sin(time * 38) * Math.min(1, it.t.t * 2);
-          it.pivot.quaternion.identity().slerp(it.down, lean / (Math.PI / 2));
+          // a carga pisca cada vez mais rapido; a arvore so treme (ainda inteira)
+          it.charge.visible = true;
+          it.charge.material.emissiveIntensity = Math.sin(time * (10 + 30 * k)) > 0 ? 3 : 0.2;
+          it.th = 0.012 * Math.sin(time * 40) * k; it.w = 0;
+          it.pivot.quaternion.setFromAxisAngle(it.axis, it.th);
           it.shadow.scale.x = 0.25 + 0.75 * k;
           it.shadow.material.opacity = 0.18 + 0.4 * k;
-          it.fallK = 0;
+          it.bounces = 0; it.landed = false;
         } else if (st === 'down') {
-          it.fallK = Math.min(1, it.fallK + dt / 0.45);
-          const k = it.fallK * it.fallK; // acelera na queda
-          it.pivot.quaternion.identity().slerp(it.down, k);
+          if (it.charge.visible) { it.charge.visible = false; it.th = 0.1; it.w = 2.4; } // explodiu: tranco inicial
+          // queda de verdade: barra presa na base, gravidade acelera com o seno do angulo; quica e assenta
+          if (!it.landed) {
+            const h = Math.min(dt, 1 / 30);
+            it.w += FALL_K * Math.sin(Math.min(it.th, Math.PI / 2)) * h;
+            it.th += it.w * h;
+            if (it.th >= it.rest) {
+              it.th = it.rest;
+              if (it.bounces === 0) hooks.land?.(it.t, it.H);
+              if (it.w > 1.2 && it.bounces < 2) { it.w = -it.w * 0.28; it.bounces++; } else { it.w = 0; it.landed = true; }
+            }
+          }
+          it.pivot.quaternion.setFromAxisAngle(it.axis, it.th);
           it.shadow.scale.x = 1;
           it.shadow.material.opacity = Math.max(0, it.shadow.material.opacity - dt * 2);
         } else {
-          it.fallK = 0;
+          it.th = 0; it.w = 0; it.landed = false; it.charge.visible = false;
           it.pivot.quaternion.identity();
           it.shadow.material.opacity = 0;
           it.shadow.scale.x = 0.01;

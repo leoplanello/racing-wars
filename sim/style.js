@@ -64,12 +64,14 @@ export function noteBump(a, b, vn) {
 /** Morte de `car`: credita quem eliminou (explosao do dono ou batida recente). Devolve o id creditado ou -1. */
 export function creditKill(game, car, cause, by = -1) {
   let who = by, kind = 'kill';
+  car.killedHow = '';
   if (!(who >= 0) || who === car.id) {
     who = -1;
     if (car.bumpBy >= 0 && car.bumpT < STYLE.ramWindow && RAM_CAUSES.has(cause)) { who = car.bumpBy; kind = 'ram'; }
   }
   const k = who >= 0 ? game.carById(who) : null;
   if (!k || k === car) return -1;
+  car.killedHow = kind;
   if (k.alive) add(game, k, kind === 'ram' ? STYLE.ram : STYLE.kill);
   game.events.push({ type: 'style', car: k.id, kind, victim: car.id, cause });
   return k.id;

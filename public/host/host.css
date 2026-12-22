@@ -339,3 +339,6 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 #mute-music .ic, #mute-sfx .ic { width: 1.2em; height: 1.2em; }
 .slot .tag .ic { width: 1.1em; height: 1.1em; }
 .avatar .ic { width: 80%; height: 80%; display: block; margin: 10%; }
+/* placa de estilo sobre o carro */
+.spop { position: fixed; z-index: 30; transform: translate(-50%, -50%); pointer-events: none; padding: 4px 12px 5px; border-radius: 8px; background: rgba(10, 12, 16, .82); border: 2px solid var(--c, #ffb000); color: #fff; font: 900 clamp(14px, 1.6vw, 22px)/1 system-ui, sans-serif; letter-spacing: .06em; white-space: nowrap; text-shadow: 0 2px 0 #000; box-shadow: 0 0 14px color-mix(in srgb, var(--c, #ffb000) 55%, transparent); animation: spop-in .18s ease-out; }
+@keyframes spop-in { from { transform: translate(-50%, -50%) scale(1.5); } to { transform: translate(-50%, -50%) scale(1); } }

@@ -79,6 +79,9 @@ function connect() {
       case 'role': S.master = m.master; showPause(); break;
       case 'st': applyState(m); break;
       case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
+      case 'style': // ganhou estilo: a mesma placa da TV sobe do botao especial
+        { const el = $('spop'); el.textContent = m.text; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+        break;
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
         { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
         break;

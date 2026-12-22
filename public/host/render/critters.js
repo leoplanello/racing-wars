@@ -835,7 +835,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
     r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
     r.state = 'fly'; r.t = 0;
-    if (r.person) hits.push({ car: c.id, x: r.x, y: r.y, z: r.z });
+    hits.push({ car: c.id, x: r.x, y: r.y, z: r.z, person: !!r.person }); // pessoa ou bicho: o mural conta os dois
   };
 
   let prevT = 0;

@@ -1123,7 +1123,7 @@ test('largada: nenhum carro nasce dentro de outro (grade e respawn do debug)', (
 
 test('bots (Facil): quem fica mais de 5 s na frente alivia o ritmo; Medio nao', () => {
   const run = (level) => {
-    const game = new Game(players(4), { track, cup: 'fast', seed: 9 });
+    const game = new Game(players(4), { track: buildTrack({ ...testCircuit, branches: [] }), cup: 'fast', seed: 9 }); // sem o atalho: mede so a regra do Facil
     game.debug.infinite = true; game.debug.noCut = true;
     const rng = makeRng(5);
     const brains = new Map(game.cars.map((c) => [c.id, makeBrain(rng, 0.9, level)]));

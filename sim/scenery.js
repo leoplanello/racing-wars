@@ -123,6 +123,7 @@ export function buildScenery(track, seed = 99) {
   const river = track.riverHalf ?? 34;
   const hasBridge = track.BRIDGE.some((v) => v);
   const clear = edge + 9;
+  const onBranch = (x, z, m) => track.branches?.length > 0 && !!track.branchAt(x, z, m);
   // lavouras da fazenda: sem arvores nem pedras dentro (o render planta as lavouras)
   const fields = track.def.farm ? (track.fields ||= farmFields(track, dist)) : [];
   const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 4 && Math.abs(z - f.z) < f.d / 2 + 4) || inCornfield(track, x, z);
@@ -136,6 +137,7 @@ export function buildScenery(track, seed = 99) {
       if (hasBridge && dist(x, z, true) < river + 4) continue;
       if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue; // nada no precipicio, na encosta, na agua nem em encostas ingremes
       if (fields.length && inField(x, z)) continue;
+      if (onBranch(x, z, 9)) continue; // atalho: nada de arvore, pedra ou casa em cima
       out.push([x, z]);
     }
     return out;
@@ -160,6 +162,7 @@ export function buildScenery(track, seed = 99) {
   const addProp = (type, x, z, yaw, extra = {}) => {
     const spec = PROPS[type];
     if (!spec) return;
+    if (onBranch(x, z, (spec.r ?? 1) + 1)) return; // o atalho fica livre
     const p = { type, x, z, yaw, idx: props.length, dead: false, burnt: false, lit: false, fuse: 0, cols: [], y: extra.y ?? 0, ...extra };
     props.push(p);
     return p;

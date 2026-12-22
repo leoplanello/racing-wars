@@ -201,6 +201,30 @@ export function think(brain, car, game, dt) {
       tx = q.x + q.nx * lane * hw; tz = q.z + q.nz * lane * hw;
     }
   }
+  // atalho: decide na chegada (por volta, sem sorteio no meio) e segue a reta de terra ate o fim
+  let onBr = false;
+  if (track.branches?.length && !jumpNear) {
+    const L = track.length, lapS = ((near.s % L) + L) % L, lap = Math.floor(car.progress / L);
+    for (const b of track.branches) {
+      const toFrom = b.sFrom - lapS;
+      if (toFrom > 0 && toFrom < 45 && brain.brLap !== lap * 100 + track.branches.indexOf(b)) {
+        brain.brLap = lap * 100 + track.branches.indexOf(b);
+        brain.br = (((car.id + 1) * 7919 + (lap + 3) * 104729) % 97) / 97 < (b.botChance ?? (0.3 + 0.35 * skill)) ? b : null; // Dificil usa mais
+      }
+    }
+    const b = brain.br;
+    if (b) {
+      const hit = track.branchAt(car.x, car.z, 10, brain.brHit || (brain.brHit = {}));
+      const lapS2 = lapS < b.sFrom - 60 ? lapS + L : lapS;
+      if (hit && hit.b === b) {
+        onBr = true;
+        if (hit.f > 0.985) brain.br = null; // saiu do outro lado
+        else { const q = track.branchPoint(b, Math.min(1, hit.f + look / b.len)); tx = q.x; tz = q.z; }
+      } else if (lapS2 > b.sFrom - 45 && lapS2 < b.sFrom + 8) { const q = track.branchPoint(b, Math.min(1, 12 / b.len)); tx = q.x; tz = q.z; } // entrada
+      else if (lapS2 > b.sFrom + 8) brain.br = null; // passou da entrada sem pegar: segue a pista
+    }
+  }
+  brain.onBranch = onBr;
   let aim = Math.atan2(tz - car.z, tx - car.x), clearBest = 1e9;
   if (track.map && !AI.off.ray && !car.air && !jumpNear && !brain.assist && car.speed > 4) {
     // sensores: o rumo da rota esta livre? senao escolhe o rumo livre mais proximo (e freia pela distancia livre)
@@ -271,7 +295,7 @@ export function think(brain, car, game, dt) {
   const margin0 = (risky ? AI.riskMargin : AI.edgeMargin) + (track.map ? AI.edgeSpeed * car.speed : 0);
   const margin = track.map && AI.edgeNarrow > 0 ? Math.min(margin0, Math.max(1.2, hw * AI.edgeNarrow)) : margin0;
   const edge = hw + track.verge - Math.abs(near.d);
-  if (edge < margin) {
+  if (edge < margin && !onBr && !brain.br) {
     let k = side * (risky ? 1 : 0.7) * (1 - Math.max(0, edge) / margin) * (edge < 0 ? 1.5 : 1);
     if (track.map && !AI.off.edge) {
       // pistas de mapa: fora da estrada o alvo da linha ja manda de volta (empurrar para o lado contrario so anula o volante e o carro

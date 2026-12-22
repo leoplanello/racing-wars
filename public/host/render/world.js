@@ -120,6 +120,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const rng = makeRng(99);
   if (!track.scenery && !fast) track.scenery = buildScenery(track);
   const breakables = []; // trechos de cerca que quebram quando um carro passa
+  const onBranch = (x, z, m = 0) => (track.branches?.length ? !!track.branchAt(x, z, m) : false);
   const meshes = {};
   const { N, X, Z, TX: TXs, TZ: TZs, NX, NZ, ELEV, BRIDGE, SURFACE } = track;
   const HWa = track.HW, vg = track.verge;
@@ -220,6 +221,30 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (r.cls === 'dirt' || r.cls === 'gravel' || r.cls === 'steel' || r.cls === 'sand' || r.cls === 'ice' || ((desert || volcano) && (r.cls === 'wood' || r.cls === 'cobble'))) continue;
     add(strip(r.a, r.b, (k) => HWf(k) - 1.3, (k) => HWf(k) - 0.8, 0.06, 1, 1, 2), M.paint, { receive: false });
     add(strip(r.a, r.b, (k) => -HWf(k) + 0.8, (k) => -HWf(k) + 1.3, 0.06, 1, 1, 2), M.paint, { receive: false });
+  }
+  // atalhos (track.branches): faixa de terra sobre o chao, um pouco abaixo do asfalto (nos cruzamentos o asfalto aparece por cima)
+  for (const b of track.branches || []) {
+    const pos = [], uv = [], idx = [], P = b.pts, ter = track.terrain;
+    let v = 0;
+    for (let k = 0; k < P.length; k++) {
+      const p = P[k], q = P[Math.min(P.length - 1, k + 1)], o = P[Math.max(0, k - 1)];
+      const tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
+      if (k) v += Math.hypot(p.x - P[k - 1].x, p.z - P[k - 1].z);
+      for (const sg of [-1, 1]) {
+        const x = p.x + nx * sg * b.hw, z = p.z + nz * sg * b.hw;
+        pos.push(x, (ter && ter.contains(x, z) ? ter.heightAt(x, z) : 0) + 0.012, z);
+        uv.push(sg * b.hw / 12.8, v / 12.8);
+      }
+      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const nrm = g.getAttribute('normal');
+    for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
+    add(g, M.dirt);
   }
   // tracejado central (so asfalto/terra)
   {
@@ -636,7 +661,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
             flip = -flip;
           } else if (wst === 'jersey') {
             jersey.push(matrix((x0 + x1) / 2, y0 + 0.55, (z0 + z1) / 2, yaw, len + 0.1, 1.1, 0.7));
-          } else if (wst === 'fence' && track.RAILS[k0] && SURFACE[k0] !== 8 && !nearChasm(k0, sg)) { // sem cerca na praia
+          } else if (wst === 'fence' && track.RAILS[k0] && SURFACE[k0] !== 8 && !nearChasm(k0, sg) && !onBranch((x0 + x1) / 2, (z0 + z1) / 2, 2)) { // sem cerca na praia nem na boca do atalho
             const bk = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: y0, kind: 'iron', broken: false, parts: [['lposts', lposts.length], ['lrails', lrails.length], ['lrails', lrails.length + 1]] };
             lposts.push(matrix(x0, y0 + 1.8, z0, yaw, 0.38, 3.6, 0.38));
             lrails.push(matrix((x0 + x1) / 2, y0 + 3.0, (z0 + z1) / 2, yaw, len, 0.16, 0.16));
@@ -1166,6 +1191,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
         if (track.hasChasm && [6, 14, 24].some((q) => track.chasmContains(X[i] + NX[i] * sg * (edge + q), Z[i] + NZ[i] * sg * (edge + q)))) continue;
         const o = (edge + 6) * sg;
         const x0 = X[i] + NX[i] * o, z0 = Z[i] + NZ[i] * o, x1 = X[j] + NX[j] * o, z1 = Z[j] + NZ[j] * o;
+        if (track.branches?.length && track.branchAt((x0 + x1) / 2, (z0 + z1) / 2, 2)) continue; // passagem do atalho
         const yaw = Math.atan2(z1 - z0, x1 - x0), len = Math.hypot(x1 - x0, z1 - z0);
         breakables.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: 0, kind: track.theme?.kind === 'farm' ? 'rustic' : 'wood', broken: false, parts: [['wposts', posts.length], ['wposts', posts.length + 1], ['wrailsA', railsA.length], ['wrailsB', railsB.length]] });
         posts.push(matrix(x0, 0.85, z0, yaw, 0.28, 1.7, 0.16));

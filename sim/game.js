@@ -121,6 +121,7 @@ export class Game {
   offroadRatio(car) {
     const t = this.track;
     if (t.map || !car.near || t.hardWall(car.near.idx, car.near.d)) return 0; // mapas: o fora de pista e so lento; poco = queda
+    if (t.branches.length && t.branchAt(car.x, car.z, 6)) return 0; // no atalho ninguem se perde
     const out = Math.abs(car.near.d) - t.edgeAt(car.near.idx);
     return Math.max(0, out) / CAR.offroadMax;
   }
@@ -544,7 +545,7 @@ export class Game {
       const lead = this.leaderId(); // o lider nunca e cortado
       for (const c of this.cars) {
         if (!c.alive) continue;
-        if (!this.camera.isCut(c.x, c.z, c.y)) { this.cutClear(c); continue; }
+        if (!this.camera.isCut(c.x, c.z, c.y) || this.onBranch(c)) { this.cutClear(c); continue; }
         if (c.state === 'falling') this.kill(c, 'chasm'); // despencou e saiu do quadro
         else if (c.id !== lead) this.cutTick(c, dt);
       }
@@ -590,12 +591,15 @@ export class Game {
       const lead = this.leaderId();
       for (const c of this.cars) {
         if (!c.alive || c.finished || c.id === lead || c.state === 'falling') continue;
-        if (this.camera.isCut(c.x, c.z, c.y)) this.cutTick(c, dt); else this.cutClear(c);
+        if (this.camera.isCut(c.x, c.z, c.y) && !this.onBranch(c)) this.cutTick(c, dt); else this.cutClear(c);
       }
     }
     this.raceFinish();
     if (this.state === 'RACING' && this.regroupDue()) this.regroup();
   }
+
+  /** Dentro de um atalho (com folga): ninguem explode por sair do quadro ali. */
+  onBranch(c) { return this.track.branches.length > 0 && !!this.track.branchAt(c.x, c.z, 6); }
 
   /** Fora do quadro: avisa (evento cutWarn com os segundos restantes) e so explode depois de RULES.cutWarn. */
   cutTick(c, dt) {
@@ -757,7 +761,7 @@ export class Game {
       }
     }
     c.stuckT = c.speed < 2 && !c.finished ? (c.stuckT || 0) + dt : 0;
-    c.lostT = Math.abs(c.near.d) > hw + 30 ? (c.lostT || 0) + dt : 0;
+    c.lostT = Math.abs(c.near.d) > hw + 30 && !this.onBranch(c) ? (c.lostT || 0) + dt : 0;
     if (c.stuckT > RULES.stuckTime || c.lostT > RULES.lostTime) this.explodeStuck(c);
   }
 

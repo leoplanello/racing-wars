@@ -386,6 +386,44 @@ export function buildTrack(def, spacing = 1) {
     const pt = track.pointAt(p.at * track.length);
     return { x: pt.x + pt.nx * (p.d ?? 0), z: pt.z + pt.nz * (p.d ?? 0), r: p.r ?? 7, y: track.elevAt(p.at * track.length) };
   });
+  // ramos (atalhos): reta de terra que sai da linha central em `from` e volta em `to` (fracoes da volta), cortando as curvas.
+  // O progresso, a volta e o renascimento continuam medidos na pista principal; so as checagens laterais sabem do ramo.
+  track.branches = (def.branches || []).map((b) => {
+    const L = track.length, a = track.pointAt(b.from * L), c = track.pointAt(b.to * L);
+    const len = Math.hypot(c.x - a.x, c.z - a.z), n = Math.max(2, Math.ceil(len / 2));
+    const pts = [];
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, bow = Math.sin(Math.PI * f) * (b.bow || 0); // bow: curva leve para o lado (+ = direita da reta)
+      const ux = (c.x - a.x) / len, uz = (c.z - a.z) / len;
+      pts.push({ x: a.x + (c.x - a.x) * f - uz * bow, z: a.z + (c.z - a.z) * f + ux * bow });
+    }
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const q of pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+    const hw = b.hw ?? 5.5;
+    return { ...b, hw, pts, len, sFrom: b.from * L, sTo: b.to * L, x0: x0 - hw, x1: x1 + hw, z0: z0 - hw, z1: z1 + hw };
+  });
+  /** Ramo em (x,z) (dentro da largura `hw + extra`) ou null. Preenche `out` com { f (0-1 ao longo do ramo), d (lateral) }. */
+  track.branchAt = function (x, z, extra = 0, out = {}) {
+    for (const b of this.branches) {
+      if (x < b.x0 - extra || x > b.x1 + extra || z < b.z0 - extra || z > b.z1 + extra) continue;
+      const P = b.pts, m = P.length - 1;
+      for (let k = 0; k < m; k++) {
+        const p = P[k], q = P[k + 1], ex = q.x - p.x, ez = q.z - p.z, l2 = ex * ex + ez * ez || 1;
+        const t = Math.max(0, Math.min(1, ((x - p.x) * ex + (z - p.z) * ez) / l2));
+        const dx = x - (p.x + ex * t), dz = z - (p.z + ez * t), l = Math.sqrt(l2);
+        if (dx * dx + dz * dz <= (b.hw + extra) ** 2) { out.b = b; out.f = (k + t) / m; out.d = (dx * -ez + dz * ex) / l; return out; }
+      }
+    }
+    return null;
+  };
+  /** Ponto do ramo na fracao f (0-1), com a direcao. */
+  track.branchPoint = function (b, f, out = {}) {
+    const m = b.pts.length - 1, u = Math.max(0, Math.min(m - 1e-6, f * m)), k = Math.floor(u), t = u - k;
+    const p = b.pts[k], q = b.pts[k + 1];
+    const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    out.x = p.x + (q.x - p.x) * t; out.z = p.z + (q.z - p.z) * t; out.tx = (q.x - p.x) / l; out.tz = (q.z - p.z) / l;
+    return out;
+  };
   track.terrain = buildTerrain(track);
   return track;
 }

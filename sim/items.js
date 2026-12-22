@@ -539,6 +539,7 @@ export class Items {
   explode(game, x, z, kind, power, owner, direct) {
     const radius = kind === 'missile' ? MISSILE.blast : 2.6;
     this.blastWorld(game, x, z, radius + 0.5, kind);
+    game.traps?.blast(x, z, game, owner); // explosao perto de uma arvore derruba ela
     let any = false;
     for (const c of game.cars) {
       if (!c.alive || c.state === 'falling') continue;

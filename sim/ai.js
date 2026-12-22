@@ -46,6 +46,7 @@ export const AI = {
   off: {}, // experimentos: { plan, gov, edge, lane } = true desliga cada ajuste
   reverseTime: 1.3, // ...e fica em re por tanto tempo
   progWin: 1.2, // pistas de mapa: janela (s) em que o bot confere se avancou...
+  narrowSlow: 0.85, // 0.9.0: fracao da velocidade nos gargalos estreitos das pistas de spline
   progMin: 2.5, // ...pelo menos isso (u); senao da re e tenta outra faixa
 };
 
@@ -279,7 +280,8 @@ export function think(brain, car, game, dt) {
       if (tgt !== null) steer += clamp((tgt - near.d) * 0.09, -0.7, 0.7) * d.avoid;
     }
     for (const h of game.hazards.list) if (h.poolsActive || (h.bombs && h.phase === 'warn')) for (const p of h.pools) if (car.y <= p.y + 2) avoid(p.x, p.z, p.r + 1.2, 1.35);
-    for (const o of game.hazards.obstacles) if (o.active && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
+    for (const o of game.obstacleList ? game.obstacleList() : game.hazards.obstacles) if (o.active && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
+    if (game.traps) for (const t of game.traps.sites) if (t.state === 'warn') for (const o of t.circles) avoid(o.x, o.z, o.r + 1.5, 1.4); // arvore rangendo: sai de baixo
   }
   if (track.scenery) {
     const list = track.scenery.query(car.x + fx * 8, car.z + fz * 8, 12, buf);
@@ -383,6 +385,11 @@ export function think(brain, car, game, dt) {
     const vp = plan[(near.idx + Math.round(car.speed * AI.planLead / track.ds)) % N];
     const mu = SURF_MU[car.surf || 0] ?? 1; // terra/grama: menos aderencia lateral
     car.throttle = Math.min(car.throttle, clamp(vp * Math.sqrt(Math.min(1, mu)) / CAR.cruise, 0.2, 1));
+  }
+  // 0.9.0: gargalo estreito (meia largura < 8) logo a frente numa pista de spline: o bot volta a ~42 de 48 (a 48 passava reto no gelo)
+  if (!track.map && AI.narrowSlow < 1) {
+    const ahead = (near.idx + Math.round((10 + car.speed * 0.8) / track.ds)) % track.N;
+    if (track.HW[near.idx] < 8 || track.HW[ahead] < 8) car.throttle = Math.min(car.throttle, AI.narrowSlow);
   }
   if (track.map && AI.speedCap < 1) car.throttle = Math.min(car.throttle, AI.speedCap);
   if (track.map && clearBest < 1e8) car.throttle = Math.min(car.throttle, clamp(Math.sqrt(2 * AI.brakeDecel * Math.max(0, clearBest - 3)) / CAR.cruise, 0.25, 1));

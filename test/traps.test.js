@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTrack } from '../sim/track.js';
+import testCircuit from '../sim/tracks/testcircuit.js';
+import { Game } from '../sim/game.js';
+import { TRAP } from '../sim/traps.js';
+import { placeCar } from '../sim/car.js';
+
+const track = buildTrack(testCircuit);
+const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i }));
+const racing = (g) => { g.state = 'RACING'; for (const c of g.cars) { c.locked = false; c.state = 'run'; } g.time = 5; g.debug.noCut = true; };
+
+test('armadilhas: cada pista de spline tem arvores longe de ponte, atalho e largada', () => {
+  const g = new Game(players(1), { track, cup: 'fast', seed: 1 });
+  assert.ok(g.traps.sites.length >= 3, 'poucas arvores: ' + g.traps.sites.length);
+  const b = track.branches[0];
+  for (const t of g.traps.sites) {
+    assert.ok(!track.BRIDGE[t.idx], 'arvore na ponte');
+    assert.ok(!(t.s > b.sFrom - 30 && t.s < b.sTo + 30), 'arvore no atalho');
+  }
+});
+
+test('armadilhas: barra cheia aciona, avisa ~1 s, quem esta embaixo explode e o tronco deixa uma passagem', () => {
+  const g = new Game(players(2), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const t = g.traps.sites[0], a = g.cars[0], v = g.cars[1];
+  placeCar(a, track, t.s - 60, 0); a.bar = 1.2; a.item = null; a.vx = a.vz = 0;
+  placeCar(v, track, t.s, 0); v.vx = v.vz = 0; v.shield = 0;
+  // vitima embaixo do tronco: no meio do caminho do tronco
+  const mid = t.circles[Math.floor(t.circles.length / 2)];
+  v.x = mid.x; v.z = mid.z;
+  assert.ok(g.traps.canTrigger(a));
+  g.useAction(a);
+  const ev = g.drainEvents();
+  assert.ok(ev.some((e) => e.type === 'trapWarn' && e.id === t.id), 'aviso primeiro');
+  assert.ok(Math.abs(a.bar - 0.2) < 1e-6, 'gastou uma parte');
+  assert.ok(v.alive, 'durante o aviso ainda da para sair');
+  let fell = false;
+  for (let i = 0; i < Math.ceil((TRAP.warn + 0.05) * 120); i++) { v.x = mid.x; v.z = mid.z; v.vx = v.vz = 0; a.vx = a.vz = 0; g.traps.update(1 / 120, g); }
+  for (const e of g.drainEvents()) if (e.type === 'trapFall') fell = true;
+  assert.ok(fell, 'caiu');
+  assert.equal(v.alive, false, 'quem estava embaixo explodiu');
+  // passagem: o lado oposto ao da arvore fica livre
+  const p = track.pointAt(t.s), hw = track.hwAt(t.idx);
+  const freeD = -t.side * hw * 0.75;
+  const fx = p.x + p.nx * freeD, fz = p.z + p.nz * freeD;
+  assert.ok(g.traps.obstacles.every((o) => Math.hypot(o.x - fx, o.z - fz) > o.r + 1.6), 'sobra passagem do outro lado');
+  assert.ok(g.traps.obstacles.length > 3, 'tronco atravessado vira obstaculo');
+});
+
+test('armadilhas: derrapar, voar e raspar enchem a barra (ate 3); explosao de poder derruba sem gastar', () => {
+  const g = new Game(players(2), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const c = g.cars[0];
+  c.air = true; c.speed = 40;
+  for (let i = 0; i < 120 * 3; i++) g.traps.fillBars(g, 1 / 120);
+  assert.ok(c.bar > 1.5 && c.bar <= TRAP.barMax, 'voo encheu: ' + c.bar);
+  for (let i = 0; i < 120 * 10; i++) g.traps.fillBars(g, 1 / 120);
+  assert.equal(c.bar, TRAP.barMax);
+  const t = g.traps.sites[1];
+  g.cars[1].bar = 0;
+  g.items.explode(g, t.bx + 2, t.bz, 'mine', 1, 1, null);
+  assert.equal(t.state, 'warn', 'explosao perto derrubou');
+  assert.equal(g.cars[1].bar, 0);
+});
+
+test('armadilhas: depois de um tempo o tronco some e a arvore volta a poder cair', () => {
+  const g = new Game(players(1), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const t = g.traps.sites[0];
+  g.traps.start(t, g, 0);
+  for (let s = 0; s < TRAP.warn + TRAP.down + TRAP.rearm + 1; s += 0.05) g.traps.update(0.05, g);
+  assert.equal(t.state, 'idle');
+  assert.equal(g.traps.obstacles.length, 0);
+});

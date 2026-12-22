@@ -5,6 +5,7 @@ import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
 import { ChaseCamera } from './camera.js';
 import { Items } from './items.js';
 import { buildScenery, PUMP, PROPS } from './scenery.js';
+import { Traps } from './traps.js';
 import { makeRng } from './rng.js';
 import { Hazards } from './hazards.js';
 
@@ -91,6 +92,7 @@ export class Game {
     this.points = new Map(this.cars.map((c) => [c.id, this.mode === 'race' ? 0 : RULES.startPoints]));
     this.items = new Items(this.track, this.cup, this.rng);
     this.hazards = new Hazards(this.track, opts.seed ?? 1234); // onda, desmoronamento, lava (sim/hazards.js)
+    this.traps = new Traps(this.track); // arvores que caem (barra de acao ou poder)
     this.camera = new ChaseCamera(opts.aspect || 16 / 9);
     this.camera.track = this.track;
     this.events = [];
@@ -202,6 +204,8 @@ export class Game {
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
+    this.traps?.reset();
+    for (const c of this.cars) c.bar = 0;
     if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
@@ -461,7 +465,7 @@ export class Game {
 
   physics(car, dt) {
     if (car.state === 'dead') return;
-    stepCar(car, this.track, dt, this.events, this.hazards?.obstacles);
+    stepCar(car, this.track, dt, this.events, this.obstacleList());
     updateProgress(car, this.track);
   }
 
@@ -514,7 +518,7 @@ export class Game {
     for (const c of this.cars) {
       if (c.wantFire) {
         c.wantFire = false;
-        this.items.use(c, this);
+        this.useAction(c);
       }
       this.physics(c, dt);
       if (c.alive && c.near) {
@@ -537,6 +541,8 @@ export class Game {
     this.collideAll();
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
+    this.traps.update(dt, this);
+    this.botTraps(dt);
     this.updatePumps(dt);
 
     this.frameCamera();
@@ -576,7 +582,7 @@ export class Game {
     for (const c of this.cars) {
       if (c.wantFire) {
         c.wantFire = false;
-        if (c.alive) this.items.use(c, this);
+        if (c.alive) this.useAction(c);
       }
       this.physics(c, dt);
       this.raceKeep(c, dt);
@@ -584,6 +590,8 @@ export class Game {
     this.collideAll();
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
+    this.traps.update(dt, this);
+    this.botTraps(dt);
     this.frameCamera();
     this.sinceGo += dt;
     // sair da area da camera explode o carro (o lider nunca e cortado)
@@ -596,6 +604,28 @@ export class Game {
     }
     this.raceFinish();
     if (this.state === 'RACING' && this.regroupDue()) this.regroup();
+  }
+
+  /** Botao de acao: usa o poder; sem poder, derruba a arvore a frente se a barra deixar. */
+  useAction(c) {
+    if (c.item) this.items.use(c, this);
+    else if (this.traps.canTrigger(c)) this.traps.trigger(c, this);
+  }
+
+  /** Bots acionam armadilhas quando um rival a frente vai passar embaixo. */
+  botTraps(dt) {
+    this._botTrapT = (this._botTrapT || 0) + dt;
+    if (this._botTrapT < 0.25) return;
+    this._botTrapT = 0;
+    for (const c of this.cars) if (c.isBot && c.alive && !c.item && this.traps.botWants(c, this)) this.traps.trigger(c, this);
+  }
+
+  /** Obstaculos fisicos: pedregulhos dos perigos + troncos das armadilhas. */
+  obstacleList() {
+    const a = this.hazards?.obstacles || [], b = this.traps?.obstacles || [];
+    if (!b.length) return a;
+    if (!a.length) return b;
+    return a.concat(b);
   }
 
   /** Dentro de um atalho (com folga): ninguem explode por sair do quadro ali. */
@@ -693,7 +723,7 @@ export class Game {
         if (hit(o.x, o.z, o.r)) return true;
       }
     }
-    for (const o of this.hazards?.obstacles || []) if (o.active !== false && hit(o.x, o.z, o.r)) return true;
+    for (const o of this.obstacleList()) if (o.active !== false && hit(o.x, o.z, o.r)) return true;
     for (const g of this.hazards?.movers || []) if (g.effect !== 'none') for (const u of g.units) if (hit(u.x, u.z, g.r * u.size + 2)) return true;
     return false;
   }

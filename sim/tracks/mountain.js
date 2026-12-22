@@ -88,7 +88,7 @@ export default {
   living: {
     goats: [{ from: 0.32, to: 0.55, count: 14 }],
     people: [
-      { from: 0.0, to: 0.1, count: 24, outfit: 'tourist', d0: 2, d1: 8 }, // 0.6.7: ponte, praia e montanha B cheias
+      { crowd: true, from: 0.0, to: 0.1, count: 24, outfit: 'tourist', d0: 2, d1: 8 }, // 0.6.7: ponte, praia e montanha B cheias
       { from: 0.37, to: 0.425, count: 26, outfit: 'surfer', d0: 2, d1: 8 },
       { from: 0.85, to: 0.95, count: 18, outfit: 'camper', d0: 2, d1: 8 },
       { from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],

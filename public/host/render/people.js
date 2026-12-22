@@ -126,7 +126,7 @@ else if (rig.z > 0.5) vColor.rgb = instanceColor;`);
 material.customProgramCacheKey = () => 'people';
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const CROWD = 4; // multiplica as contagens de def.living.people
+const CROWD = 4; // multiplica as zonas com crowd: true (vila, praia, feira, pedagio); fora delas fica pouca gente e ninguem atravessa
 const CROSS = 0.3; // fracao extra que atravessa a pista
 
 /**
@@ -152,7 +152,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     return r;
   };
   for (const z of liv.people || []) {
-    const span = (z.to < z.from ? z.to + 1 : z.to) - z.from, n = Math.round((low ? 0.6 : 1) * (city ? 1 : CROWD) * (z.count || 10));
+    const span = (z.to < z.from ? z.to + 1 : z.to) - z.from, n = Math.round((low ? 0.6 : 1) * (city || !z.crowd ? 1 : CROWD) * (z.count || 10));
     const d0 = z.d0 ?? 1.5, d1 = z.d1 ?? 8;
     let f = 0, side = 1, d = 0, group = 0;
     for (let k = 0; k < n; k++) {
@@ -166,7 +166,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       r.ry = Math.atan2(-(p.z - Z[i]), p.x - X[i]) + Math.PI; // de frente para a pista
     }
     // quem atravessa: linha reta de um acostamento ao outro, sem precipicio, agua nem degrau no caminho
-    for (let k = Math.round(n * (z.cross ?? (city ? 0 : CROSS))), tries = k * 4; k > 0 && tries > 0; tries--) {
+    for (let k = Math.round(n * (z.cross ?? (city || !z.crowd ? 0 : CROSS))), tries = k * 4; k > 0 && tries > 0; tries--) {
       const fr = (z.from + rng() * span) % 1, i = ((Math.floor(fr * N) % N) + N) % N, w = HW[i] - 0.4, dir = rng() < 0.5 ? -1 : 1;
       if (track.inTunnel?.({ s: fr * track.length, idx: i, d: 0 })) continue;
       const pts = [];

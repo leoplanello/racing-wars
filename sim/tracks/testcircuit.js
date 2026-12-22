@@ -34,7 +34,7 @@ export default {
   living: {
     goats: [{ from: 0.32, to: 0.55, count: 14 }],
     people: [
-      { from: 0.94, to: 0.12, count: 30, outfit: 'tourist', d0: 2, d1: 8 }, // 0.6.7: mais gente na ponte e no zigue-zague
+      { crowd: true, from: 0.94, to: 0.12, count: 30, outfit: 'tourist', d0: 2, d1: 8 }, // 0.6.7: mais gente na ponte e no zigue-zague
       { from: 0.3, to: 0.45, count: 20, outfit: 'camper', d0: 2, d1: 9 },
       { from: 0.125, to: 0.18, count: 12, outfit: 'tourist' }, { from: 0.48, to: 0.63, count: 22, outfit: 'camper' }],
   },

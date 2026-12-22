@@ -110,13 +110,13 @@ export default {
     // fazendeiros e visitantes na beira da pista (pulam quando os carros passam)
     people: [
       { from: 0.3, to: 0.48, count: 16, outfit: 'farmer', d0: 2, d1: 9 }, // 0.6.7: mais gente na roca
-      { from: 0.7, to: 0.8, count: 16, outfit: 'tourist', d0: 2, d1: 8 },
-      { from: 0.02, to: 0.1, count: 16, outfit: 'townsfolk', d0: 2, d1: 8 },
+      { crowd: true, from: 0.7, to: 0.8, count: 16, outfit: 'tourist', d0: 2, d1: 8 },
+      { crowd: true, from: 0.02, to: 0.1, count: 16, outfit: 'townsfolk', d0: 2, d1: 8 },
       { from: 0.49, to: 0.54, count: 18, outfit: 'farmer' },
       { from: 0.96, to: 0.06, count: 14, outfit: 'farmer', d0: 2, d1: 9 },
       { from: 0.11, to: 0.19, count: 8, outfit: 'farmer', d0: 2, d1: 8 },
       { from: 0.205, to: 0.29, count: 8, outfit: 'farmer', d0: 3, d1: 10 },
-      { from: 0.635, to: 0.685, count: 10, outfit: 'tourist', d0: 2, d1: 8 },
+      { crowd: true, from: 0.635, to: 0.685, count: 10, outfit: 'tourist', d0: 2, d1: 8 },
       { from: 0.82, to: 0.93, count: 10, outfit: 'townsfolk', d0: 2, d1: 9 },
     ],
   },

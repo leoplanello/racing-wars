@@ -94,11 +94,11 @@ export default {
       { sp: 'moose', from: 0.39, to: 0.46, count: 5, d0: 7, d1: 18, walkR: 1.2 },
     ],
     people: [
-      { from: 0.3, to: 0.5, count: 20, outfit: 'skier', d0: 2, d1: 10 }, // 0.6.7: mais esquiadores e turistas
+      { crowd: true, from: 0.3, to: 0.5, count: 20, outfit: 'skier', d0: 2, d1: 10 }, // 0.6.7: mais esquiadores e turistas
       { from: 0.7, to: 0.8, count: 16, outfit: 'snowboarder', d0: 2, d1: 9 },
-      { from: 0.0, to: 0.05, count: 14, outfit: 'tourist', d0: 2, d1: 9 },
+      { crowd: true, from: 0.0, to: 0.05, count: 14, outfit: 'tourist', d0: 2, d1: 9 },
       { from: 0.045, to: 0.135, count: 18, outfit: 'skier', d0: 1.5, d1: 10 },
-      { from: 0.555, to: 0.63, count: 16, outfit: 'eskimo', d0: 1.5, d1: 9 },
+      { crowd: true, from: 0.555, to: 0.63, count: 16, outfit: 'eskimo', d0: 1.5, d1: 9 },
       { from: 0.225, to: 0.29, count: 10, outfit: 'tourist', d0: 3, d1: 12 },
       { from: 0.915, to: 0.96, count: 8, outfit: 'eskimo', d0: 2, d1: 9 },
       { from: 0.155, to: 0.205, count: 12, outfit: 'skater', d0: 1, d1: 7, walkR: 3 }, // patinadores no lago congelado

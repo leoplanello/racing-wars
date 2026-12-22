@@ -59,6 +59,7 @@ function connect() {
       case 'joined':
         S.joined = true; S.master = m.master; S.id = m.id;
         try { sessionStorage.setItem('rw-room', S.room); } catch {}
+        store('rw-last', S.room + '|' + Date.now()); // o icone da tela inicial abre sem ?room=: volta para a mesma sala por 2 h
         $('join').hidden = true; $('pad').hidden = false;
         document.body.classList.add('landscape');
         showMode('wait', { title: 'Conectado!' });
@@ -267,6 +268,7 @@ function fsHint() {
 $('fsok').addEventListener('click', () => { $('fshint').hidden = true; });
 function goFull() {
   const el = document.documentElement;
+  if (!(el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen || el.mozRequestFullScreen || el.msRequestFullscreen)) { fsHint(); return; } // iPhone
   let p = null;
   try {
     if (el.requestFullscreen) p = el.requestFullscreen({ navigationUI: 'hide' });
@@ -487,6 +489,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && SCA
 $('name').value = store('rw-name') || '';
 let saved = null;
 try { saved = sessionStorage.getItem('rw-room'); } catch {}
+if (!saved) { const [room, at] = (store('rw-last') || '').split('|'); if (room && Date.now() - Number(at) < 2 * 3600e3) saved = room; }
 const urlRoom = (params.get('room') || '').toUpperCase();
 $('code').value = urlRoom || saved || '';
 paintCode();

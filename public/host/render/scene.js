@@ -315,7 +315,7 @@ export function createScene(canvas, quality = 'high') {
       sx /= n; sy /= n; sz /= n;
       let spread = 0;
       for (const v of views) if (v.sunAt) spread = Math.max(spread, Math.hypot(v.sunAt.x - sx, v.sunAt.z - sz));
-      const ext = Math.min(170, (ultra ? 85 : 70) + spread);
+      const ext = Math.min(170, Math.ceil(((ultra ? 85 : 70) + spread) / 10) * 10); // degraus de 10 u: o texel muda pouco e a borda nao treme
       const scm = sun.shadow.camera;
       if (scm.right !== ext) { scm.left = -ext; scm.right = ext; scm.top = ext; scm.bottom = -ext; scm.updateProjectionMatrix(); }
       aimSun(sx, sy, sz, ext);

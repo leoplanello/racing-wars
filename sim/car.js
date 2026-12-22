@@ -3,6 +3,7 @@
 //
 // Convencoes: x para a direita, z para baixo; rumo h: frente = (cos h, sin h); h crescente = virar a direita;
 // direita do carro = (-sin h, cos h); velocidade lateral v > 0 = deslizando para a direita; w = dh/dt.
+import { noteBump } from './style.js';
 import { SURF_MU, SURF_SPEED } from './track.js';
 import { DRAFT } from './draft.js';
 import { PUMP } from './scenery.js';
@@ -772,6 +773,7 @@ export function collideCars(a, b, events) {
       const rax = px - a.x, raz = pz - a.z, rbx = px - b.x, rbz = pz - b.z;
       const vn0 = (b.vx - b.w * rbz - (a.vx - a.w * raz)) * nx + (b.vz + b.w * rbx - (a.vz + a.w * rax)) * nz;
       if (vn0 >= 0) continue;
+      noteBump(a, b, vn0); // pontos de estilo: quem empurrou quem
       const rna = rax * nz - raz * nx, rnb = rbx * nz - rbz * nx;
       const c = CONTACTS[n] || (CONTACTS[n] = {});
       n++;

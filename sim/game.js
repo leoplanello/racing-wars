@@ -1,4 +1,5 @@
 // Partida: rodadas por eliminacao, pontuacao, respawn coletivo, camera e itens.
+import { styleTick, creditKill } from './style.js';
 import { DRAFT } from './draft.js';
 import { makeCar, placeCar, stepCar, updateProgress, collideCars, startFall, impulseCar, hullPos, HULL, DT, CAR } from './car.js';
 import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
@@ -271,8 +272,9 @@ export class Game {
     if (trap && c.alive && this.state === 'RACING') this.traps.trigger(c, this); // botao proprio: nao depende do poder
   }
 
-  kill(car, cause) {
+  kill(car, cause, by = -1) {
     if (!car.alive) return;
+    const credit = creditKill(this, car, cause, by); // quem eliminou ganha ponto de estilo
     car.alive = false;
     car.item = null;
     if (car.freeze > 0) { this.events.push({ type: 'unfreeze', car: car.id, x: car.x, y: car.y, z: car.z, shatter: true }); car.freeze = 0; }
@@ -280,7 +282,7 @@ export class Game {
     // pontos provisorios da rodada (o placar so muda no fim): 1o a morrer -2, demais -1, penultimo +1
     const left = this.cars.filter((c) => c.alive).length;
     const pd = this.deaths.length === 1 ? -2 : left <= 1 ? 1 : -1;
-    this.events.push({ type: 'dead', car: car.id, cause, x: car.x, z: car.z, pd });
+    this.events.push({ type: 'dead', car: car.id, cause, x: car.x, z: car.z, pd, by: credit, own: by === car.id });
     if (car.state === 'falling') return; // cai na agua: some depois da animacao
     // qualquer outra morte deixa uma CARCACA na pista ate o proximo spawn. Ela mantem a velocidade (e o
     // motor "preso" ainda empurra um pouco): quem decide o giro e o capotamento e a fisica, nao um valor fixo.
@@ -332,7 +334,7 @@ export class Game {
   explodeCar(car, cause, by = -1, ex = car.x, ez = car.z) {
     if (!car.alive || car.state === 'falling' || car.god || car.shield > 0) return;
     this.events.push({ type: 'explode', kind: cause, x: car.x, z: car.z, owner: by, car: car.id });
-    this.kill(car, cause);
+    this.kill(car, cause, by);
     // a onda de choque empurra o carro para longe do epicentro, aplicada fora do centro de massa (gera giro)
     const dx = car.x - ex, dz = car.z - ez, d = Math.hypot(dx, dz);
     const nx = d > 0.05 ? dx / d : Math.cos(car.h), nz = d > 0.05 ? dz / d : Math.sin(car.h);
@@ -562,6 +564,7 @@ export class Game {
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
     this.traps.update(dt, this);
+    if (this.state === 'RACING') styleTick(this, dt);
     this.botTraps(dt);
     this.updatePumps(dt);
 
@@ -612,6 +615,7 @@ export class Game {
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
     this.traps.update(dt, this);
+    if (this.state === 'RACING') styleTick(this, dt);
     this.botTraps(dt);
     this.frameCamera();
     this.sinceGo += dt;

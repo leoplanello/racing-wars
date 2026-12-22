@@ -1,3 +1,4 @@
+import { styleTick } from '../sim/style.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
@@ -48,14 +49,14 @@ test('armadilhas: barra cheia aciona, avisa ~1 s, quem esta embaixo explode e o 
   assert.ok(g.traps.obstacles.length > 3, 'tronco atravessado vira obstaculo');
 });
 
-test('armadilhas: derrapar, voar e raspar enchem a barra (ate 3); explosao de poder derruba sem gastar', () => {
+test('estilo: voar enche os pontos (ate 3); explosao de poder derruba a arvore sem gastar', () => {
   const g = new Game(players(2), { track, cup: 'fast', seed: 1 });
   racing(g);
   const c = g.cars[0];
   c.air = true; c.speed = 40;
-  for (let i = 0; i < 120 * 3; i++) g.traps.fillBars(g, 1 / 120);
-  assert.ok(c.bar > 1.5 && c.bar <= TRAP.barMax, 'voo encheu: ' + c.bar);
-  for (let i = 0; i < 120 * 10; i++) g.traps.fillBars(g, 1 / 120);
+  for (let i = 0; i < 120 * 3; i++) styleTick(g, 1 / 120);
+  assert.ok(c.bar >= 1.45 && c.bar <= TRAP.barMax, 'voo encheu: ' + c.bar);
+  for (let i = 0; i < 120 * 10; i++) styleTick(g, 1 / 120);
   assert.equal(c.bar, TRAP.barMax);
   const t = g.traps.sites[1];
   g.cars[1].bar = 0;

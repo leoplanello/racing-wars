@@ -1,5 +1,5 @@
 // Armadilhas acionaveis (Fase 1): arvore a beira da pista que cai atravessada.
-// Aciona de dois jeitos: pela barra de acao do piloto (derrapar, voar, vacuo e passar raspando enchem 3 partes;
+// Aciona de dois jeitos: pelos pontos de estilo do piloto (sim/style.js: derrapar, voar e eliminar enchem 3;
 // a arvore gasta 1) ou por um poder que explode perto dela. Sempre ha ~1 s de aviso antes de cair.
 // Quem esta embaixo na hora da queda explode; depois o tronco fica deitado como obstaculo, com uma passagem do outro lado.
 
@@ -13,7 +13,6 @@ export const TRAP = {
   reachMin: 25, reachMax: 120, // a arvore precisa estar entre isso a frente de quem aciona (u)
   cost: 1, // partes da barra
   barMax: 3,
-  fill: { drift: 0.35, air: 0.55, draft: 0.25, near: 0.2 }, // partes por segundo (near: por raspada)
   blastR: 9, // explosao de poder a menos disso da arvore derruba ela
 };
 
@@ -73,36 +72,8 @@ export class Traps {
     game.events.push({ type: 'trapWarn', id: t.id, x: t.bx, z: t.bz, by });
   }
 
-  /** Barra de acao: soma por derrapar, voar, vacuo e raspar em outro carro. */
-  fillBars(game, dt) {
-    const F = TRAP.fill;
-    for (const c of game.cars) {
-      if (!c.alive || c.state !== 'run' || c.locked) continue;
-      let add = 0;
-      if (c.air) add += F.air * dt;
-      else if ((c.slip || 0) > 5 && c.speed > 24) add += F.drift * dt;
-      if ((c.draft || 0) > 0.3) add += F.draft * c.draft * dt;
-      c.nearT = Math.max(0, (c.nearT || 0) - dt);
-      if (c.nearT <= 0 && c.speed > 20) {
-        for (const o of game.cars) {
-          if (o === c || !o.alive || Math.abs(o.y - c.y) > 2) continue;
-          const dx = o.x - c.x, dz = o.z - c.z, d2 = dx * dx + dz * dz;
-          if (d2 > 3.6 * 3.6 || d2 < 2.2 * 2.2) continue; // perto sem encostar
-          const rel = Math.hypot(o.vx - c.vx, o.vz - c.vz);
-          if (rel > 5) { add += F.near; c.nearT = 1; break; }
-        }
-      }
-      if (add > 0) {
-        const before = Math.floor(c.bar || 0);
-        c.bar = Math.min(TRAP.barMax, (c.bar || 0) + add);
-        if (Math.floor(c.bar) > before) game.events.push({ type: 'barUp', car: c.id, bar: Math.floor(c.bar) });
-      }
-    }
-  }
-
   update(dt, game) {
     if (!this.sites.length) return;
-    if (game.state === 'RACING') this.fillBars(game, dt);
     const obs = this.obstacles;
     obs.length = 0;
     for (const t of this.sites) {
@@ -117,7 +88,7 @@ export class Traps {
         for (const car of game.cars) {
           if (!car.alive || car.state === 'falling') continue;
           if (car.y > t.y + 3.5) continue;
-          for (const c of t.circles) if (Math.hypot(car.x - c.x, car.z - c.z) < c.r + 1.3) { game.explodeCar(car, 'trap'); break; }
+          for (const c of t.circles) if (Math.hypot(car.x - c.x, car.z - c.z) < c.r + 1.3) { game.explodeCar(car, 'trap', t.by ?? -1); break; }
         }
       } else if (t.state === 'down' && t.t >= TRAP.down) {
         t.state = 'rearm'; t.t = 0;

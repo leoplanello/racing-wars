@@ -414,6 +414,9 @@ export function think(brain, car, game, dt) {
     if (brain.satT > 0.12) car.throttle = Math.min(car.throttle, clamp(1 - 0.5 * (brain.satT - 0.12), 0.35, 1));
   }
 
+  // virado para tras (batida na parede, rodou): tira o pe para conseguir dar a volta na largura da pista,
+  // senao o bot corre na contramao batendo de parede em parede ate ser dado como preso
+  if (!car.air && fx * near.tx + fz * near.tz < -0.25 && car.vx * near.tx + car.vz * near.tz < -8) car.throttle = Math.min(car.throttle, 0.4);
   steer = clamp(steer, -1, 1);
   // pistas de mapa: parado (encostado em parede/encaixado) engata re e sai virando o nariz para a linha
   let rev = false;

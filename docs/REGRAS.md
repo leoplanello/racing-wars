@@ -2,7 +2,7 @@
 
 ## Música
 
-Cada partida (cada pista de um campeonato conta como uma) sorteia uma faixa, diferente da anterior, que toca em loop sem emenda até o fim.
+Cada partida (cada pista de um campeonato conta como uma) sorteia uma faixa, diferente da anterior, que toca em loop sem emenda até o fim. No milharal da Farm Jump entra a faixa do milharal, e a sorteada volta na saída.
 
 ## Sala e largada
 

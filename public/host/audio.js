@@ -170,7 +170,7 @@ export class GameAudio {
       src.loopStart = 2.25 + track.start;
       src.loopEnd = src.loopStart + track.length;
       gain.gain.value = TRACK_GAIN;
-      src.connect(gain); gain.connect(this.music);
+      src.connect(gain); gain.connect(this.riffBus); // o milharal abaixa a faixa sorteada
       src.start(0);
       this.trackSrc = { src, gain, file: track.file };
     } catch (error) {
@@ -180,7 +180,7 @@ export class GameAudio {
 
   /** Algum carro no milharal: silencia totalmente a musica normal e toca a faixa do milharal; volta em fade ao sair. */
   setCornfield(on) {
-    if (!this.ctx || this.tracks.length || !!on === !!this.cornOn) return;
+    if (!this.ctx || !!on === !!this.cornOn) return;
     this.cornOn = !!on;
     const t = this.ctx.currentTime;
     this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.3 : 0.85);
@@ -259,7 +259,6 @@ export class GameAudio {
     if (!this.ctx) return;
     const ctx = this.ctx;
     if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); return; }
-    if (this.tracks.length) return; // tocando a faixa sorteada
     if (this.clubOn || this.clubUntil > ctx.currentTime) {
       const s16 = 60 / 124 / 4;
       while (this.clubNext < ctx.currentTime + 0.15) { this.clubPlay(this.clubStep, this.clubNext, s16); this.clubStep++; this.clubNext += s16; }
@@ -272,6 +271,7 @@ export class GameAudio {
         this.cornNext += s16;
       }
     }
+    if (this.tracks.length) return; // tocando a faixa sorteada, sem o riff
     const spb = 60 / 158 / 2; // colcheia
     while (this.nextT < ctx.currentTime + 0.12) {
       this.playStep(this.step, this.nextT, spb);

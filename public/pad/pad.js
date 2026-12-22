@@ -124,6 +124,8 @@ function applyState(m) {
       $('trapn').textContent = Math.floor(b) + '/3';
     }
     $('traphint').textContent = m.trap ? 'TOQUE!' : 'ESTILO';
+    const tk = m.trap === 'tree' ? 'tree' : 'blast'; // o que o botao vai acionar: arvore ou explosivo
+    if ($('trapico').dataset.k !== tk) { $('trapico').dataset.k = tk; $('trapico').innerHTML = icon(tk); }
     S.mode = 'drive';
     showPause();
   } else if (m.mode === 'menu') {

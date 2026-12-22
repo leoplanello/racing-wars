@@ -21,7 +21,7 @@ function shadowTexture() {
 }
 
 /** Icone sobre a arvore que da para derrubar: circulo ambar com a arvore. */
-function iconTexture() {
+function iconTexture(name = 'tree') {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const x = c.getContext('2d');
@@ -29,7 +29,7 @@ function iconTexture() {
   x.lineWidth = 8; x.strokeStyle = '#ffb000'; x.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  const img = iconImage('tree', '#ffb000'); // desenho SVG (sem emoji): entra quando a imagem carrega
+  const img = iconImage(name, '#ffb000'); // desenho SVG (sem emoji): entra quando a imagem carrega
   img.onload = () => { x.drawImage(img, 28, 26, 72, 72); t.needsUpdate = true; };
   return t;
 }
@@ -43,7 +43,7 @@ export function buildTraps(game, parent, hooks = {}) {
   const sites = game.traps?.sites || [];
   const track = game.track;
   const items = [];
-  if (!sites.length) return { update() {}, event() {} };
+  if (!sites.length && !track.scenery?.pumps?.length) return { update() {}, event() {}, arm() {} };
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d2f, roughness: 0.9, flatShading: true });
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTexture(), transparent: true, opacity: 0, depthWrite: false });
@@ -58,6 +58,8 @@ export function buildTraps(game, parent, hooks = {}) {
   const palmMat = new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.85, side: THREE.DoubleSide });
   if (kind === 'coast') barkMat.color.set(0x8a6a48);
   const iconMat = new THREE.SpriteMaterial({ map: iconTexture(), depthTest: false, transparent: true });
+  const blastMat = new THREE.SpriteMaterial({ map: iconTexture('blast'), depthTest: false, transparent: true });
+  const bombIcons = new Map();
   for (const t of sites) {
     const gy = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
     const H = Math.max(10, t.len + 1.5);
@@ -126,8 +128,18 @@ export function buildTraps(game, parent, hooks = {}) {
   return {
     update(dt, time) {
       // icone: aparece na arvore que algum piloto humano (ou bot) ja pode derrubar
-      const ready = new Set();
-      for (const c of game.cars) if (c.alive && (c.bar || 0) >= 1) { const s = game.traps.siteAhead(c); if (s) ready.add(s); }
+      const ready = new Set(), bombs = new Set();
+      for (const c of game.cars) if (c.alive && (c.bar || 0) >= 1) { const g = game.traps.targetAhead(c); if (g?.kind === 'tree') ready.add(g.t); else if (g) bombs.add(g.p); }
+      // explosivos (barril, bomba, dinamite) que alguem ja pode detonar: icone de explosao em cima; os armados piscam
+      for (const [p, sp] of bombIcons) if (!bombs.has(p) && !p.lit) { sp.visible = false; }
+      for (const p of bombs) {
+        let sp = bombIcons.get(p);
+        if (!sp) { sp = new THREE.Sprite(blastMat); sp.scale.setScalar(3.6); sp.renderOrder = 5; parent.add(sp); bombIcons.set(p, sp); }
+        sp.visible = true; sp.material = blastMat;
+        sp.position.set(p.x, p.y + 5 + Math.sin(time * 4) * 0.35, p.z);
+      }
+      for (const [p, sp] of bombIcons) if (p.lit) { sp.visible = Math.sin(time * 30) > 0; sp.material = blastMat; sp.scale.setScalar(4.4); sp.position.set(p.x, p.y + 4.2, p.z); }
+      else if (sp.scale.x !== 3.6) sp.scale.setScalar(3.6);
       for (const it of items) {
         it.icon.visible = ready.has(it.t);
         if (it.icon.visible) it.icon.position.y = it.pivot.position.y + it.icon.userData.h0 + Math.sin(time * 4) * 0.4;
@@ -167,5 +179,6 @@ export function buildTraps(game, parent, hooks = {}) {
       }
     },
     event() {},
+    arm() {}, // o pisca do explosivo armado vem do proprio update (p.lit)
   };
 }

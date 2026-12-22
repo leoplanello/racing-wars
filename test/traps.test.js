@@ -30,6 +30,7 @@ test('armadilhas: barra cheia aciona, avisa ~1 s, quem esta embaixo explode e o 
   // vitima embaixo do tronco: no meio do caminho do tronco
   const mid = t.circles[Math.floor(t.circles.length / 2)];
   v.x = mid.x; v.z = mid.z;
+  g.traps.bombAhead = () => null; // so a arvore (barris tem o proprio teste)
   assert.ok(g.traps.canTrigger(a));
   g.useAction(a);
   const ev = g.drainEvents();
@@ -86,4 +87,26 @@ test('armadilhas: a arvore em pe e solida (nao se atravessa o tronco)', async ()
   let minD = Infinity;
   for (let i = 0; i < 120; i++) { stepCar(c, track, 1 / 120, [], g.obstacleList()); minD = Math.min(minD, Math.hypot(c.x - t.bx, c.z - t.bz)); }
   assert.ok(minD > 1.2, 'atravessou o tronco: ' + minD.toFixed(2));
+});
+
+test('acao pequena: detona o explosivo a frente (pavio curto) e a explosao elimina contando para quem acionou', () => {
+  const g = new Game(players(2), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const sc = track.scenery, L = track.length;
+  const p = sc.pumps.find((q) => q.type === 'fuelbarrel');
+  assert.ok(p, 'a pista tem barris');
+  const nr = {}; track.nearest(p.x, p.z, -1, nr);
+  const a = g.cars[0], v = g.cars[1];
+  g.traps.siteAhead = () => null; // so o barril
+  placeCar(a, track, (nr.s - 60 + L) % L, 0); a.bar = 1; a.item = null;
+  v.x = p.x + 1.5; v.z = p.z; v.y = p.y; v.vx = v.vz = 0; v.shield = 0;
+  assert.equal(g.traps.targetAhead(a)?.kind, 'bomb');
+  g.useAction(a);
+  assert.ok(g.drainEvents().some((e) => e.type === 'bombArm' && e.by === a.id), 'armou o barril');
+  assert.ok(p.lit && v.alive, 'pavio aceso, ainda da para fugir');
+  for (let i = 0; i < 130; i++) { v.x = p.x + 1.5; v.z = p.z; v.vx = v.vz = 0; g.updatePumps(1 / 120); }
+  const dead = g.drainEvents().find((e) => e.type === 'dead' && e.car === v.id);
+  assert.equal(v.alive, false, 'quem estava do lado explodiu');
+  assert.equal(dead?.by, a.id, 'eliminacao conta para quem detonou');
+  p.burnt = p.dead = p.lit = false; for (const c of p.cols) c.dead = false; // a pista e compartilhada entre testes
 });

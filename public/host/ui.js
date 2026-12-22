@@ -7,6 +7,7 @@ import { icon, avatarSvg, ICONS } from '/shared/icons.js';
 const TIPS = [
   ['blast', 'Pontos de estilo', 'Derrapar, pular de rampa e eliminar rivais enche os 3 pontos do botão do meio do celular.'],
   ['tree', 'Ação pequena', 'Com 1 ponto, o botão do meio derruba a árvore marcada à frente. Ela explode no tronco e cai atravessada na pista.'],
+  ['blast', 'Barris e dinamite', 'O ícone de explosão sobre um barril, um posto ou uma caixa de dinamite quer dizer que dá para detonar. Gaste 1 ponto quando o rival passar do lado.'],
   ['star', 'Ação grande', 'Com 3 pontos dá para mudar a pista até o fim da partida, como explodir uma ponte e obrigar todo mundo a pegar o desvio.'],
   ['skull', 'Eliminar dá ponto', 'Explodir um rival com um poder ou empurrar ele para o rio, o precipício ou o mato também vale ponto de estilo.'],
   ['warning', 'Saiu da pista?', 'Você tem 3 segundos para voltar. O celular mostra a câmera do seu carro para você achar o caminho.'],

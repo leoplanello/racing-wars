@@ -333,7 +333,7 @@ function phoneView(id) {
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.traps.canTrigger(c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -990,6 +990,12 @@ function handleEvents(events) {
         const t = g.traps.sites[e.id];
         if (t && onScreen(t.bx, t.y + 4, t.bz, 14)) audio.play('creak');
         feed.trap(e);
+        break;
+      }
+      case 'bombArm': { // acao pequena: explosivo do cenario detonado a distancia (pavio curto com faisca)
+        if (onScreen(e.x, e.y + 2, e.z, 14)) audio.play('creak', 0.5);
+        trapsView?.arm?.(e);
+        feed.bomb(e);
         break;
       }
       case 'trapFall': {

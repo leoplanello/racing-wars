@@ -14,6 +14,7 @@ export const TRAP = {
   cost: 1, // partes da barra
   barMax: 3,
   blastR: 9, // explosao de poder a menos disso da arvore derruba ela
+  bombFuse: 0.9, // s entre o botao e a explosao do barril/bomba/dinamite detonado a distancia
 };
 
 const CIRCLE_R = 1.15, CIRCLE_GAP = 1.6;
@@ -48,14 +49,55 @@ export class Traps {
     return best;
   }
 
-  canTrigger(car) { return car.alive && (car.bar || 0) >= TRAP.cost && !!this.siteAhead(car); }
+  /**
+   * Explosivo do cenario (barril, bomba de combustivel, dinamite) a frente, dentro do alcance e perto da pista:
+   * a acao pequena detona ele a distancia. Mesma regua da arvore (distancia ao longo da pista).
+   */
+  bombAhead(car) {
+    const sc = this.track.scenery;
+    if (!car.near || !sc?.pumps?.length) return null;
+    const L = this.track.length, nr = {};
+    let best = null, bd = Infinity;
+    for (const p of sc.pumps) {
+      if (p.lit || p.burnt || p.dead) continue;
+      if (p._s === undefined) { this.track.nearest(p.x, p.z, -1, nr); p._s = nr.s; p._d = Math.abs(nr.d) - this.track.HW[nr.idx]; }
+      if (p._d > 14) continue; // longe demais da pista: ninguem passaria no raio
+      let ds = p._s - (((car.progress % L) + L) % L);
+      if (ds < 0) ds += L;
+      if (ds >= TRAP.reachMin && ds <= TRAP.reachMax && ds < bd) { bd = ds; best = p; }
+    }
+    return best ? { p: best, ds: bd } : null;
+  }
 
-  /** Piloto aciona pela barra. */
+  /** O que a acao pequena acionaria agora: a arvore ou o explosivo mais perto a frente. */
+  targetAhead(car) {
+    const t = this.siteAhead(car), b = this.bombAhead(car);
+    if (!t && !b) return null;
+    if (!b) return { kind: 'tree', t };
+    if (!t) return { kind: 'bomb', p: b.p };
+    const L = this.track.length;
+    let dt = t.s - (((car.progress % L) + L) % L);
+    if (dt < 0) dt += L;
+    return dt <= b.ds ? { kind: 'tree', t } : { kind: 'bomb', p: b.p };
+  }
+
+  canTrigger(car) { return car.alive && (car.bar || 0) >= TRAP.cost && !!this.targetAhead(car); }
+
+  /** Piloto aciona pela barra: derruba a arvore ou detona o explosivo a frente. */
   trigger(car, game) {
-    const t = this.siteAhead(car);
-    if (!t || (car.bar || 0) < TRAP.cost) return false;
+    const g = (car.bar || 0) >= TRAP.cost ? this.targetAhead(car) : null;
+    if (!g) return false;
     car.bar -= TRAP.cost;
-    this.start(t, game, car.id);
+    if (g.kind === 'tree') this.start(g.t, game, car.id);
+    else this.detonate(g.p, game, car.id);
+    return true;
+  }
+
+  /** Detona um explosivo do cenario (pavio curto); a explosao conta para quem acionou. */
+  detonate(p, game, by) {
+    if (!this.track.scenery.ignite(p, TRAP.bombFuse)) return false;
+    p.by = by;
+    game.events.push({ type: 'bombArm', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z, by });
     return true;
   }
 
@@ -102,8 +144,17 @@ export class Traps {
   /** Bots: acionam quando tem barra, um rival a frente esta chegando na arvore e ninguem do proprio lado embaixo. */
   botWants(car, game) {
     if ((car.bar || 0) < TRAP.cost) return false;
-    const t = this.siteAhead(car);
-    if (!t) return false;
+    const g = this.targetAhead(car);
+    if (!g) return false;
+    if (g.kind === 'bomb') { // rival chegando perto do explosivo na hora da explosao
+      for (const o of game.cars) {
+        if (o === car || !o.alive || o.progress <= car.progress) continue;
+        const d = Math.hypot(o.x - g.p.x, o.z - g.p.z), tArr = (d - 4) / Math.max(10, o.speed);
+        if (tArr > 0.5 && tArr < 1.1) return true;
+      }
+      return false;
+    }
+    const t = g.t;
     const L = this.track.length;
     for (const o of game.cars) {
       if (o === car || !o.alive || !o.near) continue;

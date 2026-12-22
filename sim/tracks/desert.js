@@ -112,6 +112,12 @@ objs.push(
   { type: 'dynamite', at: [0.833, -9.6] },
   { type: 'crate', at: [0.829, -10.5] },
 );
+// 1.0.0: explosivos na beira da trilha para a acao pequena (detonar a distancia): caixotes de dinamite do garimpo e
+// barris de combustivel dos ranchos, sempre na borda (fora da linha de pouso das rampas)
+for (const [f, side, type] of [[0.075, 'L', 'fuelbarrel'], [0.078, 'L', 'fuelbarrel'], [0.2, 'R', 'dynamite'], [0.285, 'L', 'fuelbarrel'], [0.288, 'L', 'fuelbarrel'],
+  [0.47, 'R', 'dynamite'], [0.62, 'L', 'fuelbarrel'], [0.623, 'L', 'fuelbarrel'], [0.705, 'R', 'dynamite'], [0.78, 'L', 'fuelbarrel'], [0.955, 'R', 'dynamite'], [0.958, 'R', 'fuelbarrel']]) {
+  objs.push({ type, at: [f, side], inset: 1.2 });
+}
 
 export default {
   traps: [], // 0.9.0: arvore que cai nao combina com o deserto nem com a cidade (outras armadilhas virao)

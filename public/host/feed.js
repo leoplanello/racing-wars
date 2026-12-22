@@ -101,6 +101,7 @@ export function createFeed({ post, nameOf, hexOf, game }) {
       else if (e.kind === 'drift' && e.t >= 2.5) say(['{k} derrapou {t} s sem soltar', '{k} desenhou a curva de lado ({t} s)'], e.car, { k, t: sec(e.t) });
     },
 
+    bomb(e) { if (e.by != null && e.by >= 0) say(e.kind === 'dynamite' ? ['{k} acendeu a dinamite', '{k} achou que era fogos de artificio'] : e.kind === 'pump' ? ['{k} explodiu o posto', '{k} não vai pagar a gasolina'] : ['{k} detonou um barril', '{k} chutou o barril errado', 'O barril não gostou do {k}'], e.by, { k: nameOf(e.by) }); },
     trap(e) { if (e.by != null && e.by >= 0) say(['{k} derrubou uma árvore', '{k} gritou madeira!', '{k} abriu caminho na marra'], e.by, { k: nameOf(e.by) }); },
 
     /** A cada quadro: lider que nao larga e quem saiu do ultimo para o primeiro. */

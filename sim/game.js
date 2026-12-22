@@ -319,6 +319,7 @@ export class Game {
       p.fuse -= dt;
       if (p.fuse > 0) continue;
       p.burnt = true; p.lit = false; p.dead = true;
+      const by = p.by; p.by = undefined;
       for (const c of p.cols) c.dead = true;
       const cause = p.type === 'dynamite' ? 'dynamite' : p.type === 'fuelbarrel' ? 'barrel' : 'pump';
       const radius = PROPS[p.type].radius ?? PUMP.radius;
@@ -326,7 +327,7 @@ export class Game {
       this.items.blastWorld(this, p.x, p.z, PUMP.chain, 'pump'); // derruba cenario leve e acende as bombas vizinhas
       for (const c of this.cars) {
         if (!c.alive || c.state === 'falling' || Math.abs(c.y - p.y) > 5) continue;
-        if (Math.hypot(c.x - p.x, c.z - p.z) < radius + 1) this.explodeCar(c, cause, -1, p.x, p.z);
+        if (Math.hypot(c.x - p.x, c.z - p.z) < radius + 1) this.explodeCar(c, cause, by ?? -1, p.x, p.z); // detonado pela acao: conta para quem acionou
       }
     }
   }

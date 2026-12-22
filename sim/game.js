@@ -124,7 +124,8 @@ export class Game {
     const t = this.track;
     if (t.map || !car.near || t.hardWall(car.near.idx, car.near.d)) return 0; // mapas: o fora de pista e so lento; poco = queda
     if (t.branches.length && t.branchAt(car.x, car.z, 6)) return 0; // no atalho ninguem se perde
-    const out = Math.abs(car.near.d) - t.edgeAt(car.near.idx);
+    const i = car.near.idx, ditch = t.DITCH && t.DITCH[i] && Math.sign(car.near.d) === t.DITCH[i] ? t.DITW[i] : 0;
+    const out = Math.abs(car.near.d) - t.edgeAt(i) - ditch; // a ravina rasa e caminho de volta: o limite conta depois dela
     return Math.max(0, out) / CAR.offroadMax;
   }
 
@@ -631,7 +632,8 @@ export class Game {
   }
 
   /** Dentro de um atalho (com folga): ninguem explode por sair do quadro ali. */
-  onBranch(c) { return this.track.branches.length > 0 && !!this.track.branchAt(c.x, c.z, 6); }
+  /** No atalho ou no caminho de volta (ravina rasa): ninguem explode por sair do quadro. */
+  onBranch(c) { return (this.track.branches.length > 0 && !!this.track.branchAt(c.x, c.z, 6)) || (this.track.hasDitch && this.track.ditchContains(c.x, c.z)); }
 
   /** Fora do quadro: avisa (evento cutWarn com os segundos restantes) e so explode depois de RULES.cutWarn. */
   cutTick(c, dt) {

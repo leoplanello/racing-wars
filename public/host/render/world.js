@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { buildScenery } from '/sim/scenery.js';
 import { gridSlot } from '/sim/game.js';
+import { ditchY } from '/sim/track.js';
 import * as TX from './textures.js';
 import { buildStartGantry } from './models.js';
 import { buildCity } from './city.js';
@@ -408,6 +409,22 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       flush();
     }
   }
+  // ravinas rasas (`ditches`): furo na grama + malha com o perfil do barranco (o mesmo da simulacao)
+  const ditchPolys = [], ditchRuns = [];
+  if (track.hasDitch) for (const sg of [-1, 1]) {
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) {
+        const pts = [];
+        for (const k of run) pts.push([X[k] + NX[k] * sg * (EDGEf(k) - 0.3), Z[k] + NZ[k] * sg * (EDGEf(k) - 0.3)]);
+        for (const k of run.slice().reverse()) pts.push([X[k] + NX[k] * sg * (EDGEf(k) + track.DITW[k] + 0.3), Z[k] + NZ[k] * sg * (EDGEf(k) + track.DITW[k] + 0.3)]);
+        ditchPolys.push(pts); ditchRuns.push({ run, sg });
+      }
+      run = [];
+    };
+    for (let i = 0; i < N; i++) if (track.DITCH[i] === sg) run.push(i); else flush();
+    flush();
+  }
   const riverMat = makeWaterMaterial({ depth: false, flat: 2.6 });
   const holes = [];
   const poly = [];
@@ -434,7 +451,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       shape.holes.push(h);
       holes.push(pts);
     }
-    for (const pts of [...chasmPolys, ...seaPolys]) {
+    for (const pts of [...chasmPolys, ...seaPolys, ...ditchPolys]) {
       const h = new THREE.Path();
       pts.forEach(([x, z], i) => (i ? h.lineTo(x, -z) : h.moveTo(x, -z)));
       h.closePath();
@@ -450,6 +467,31 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     ground.position.y = -0.02;
     ground.receiveShadow = true;
     group.add(ground);
+    // fundo das ravinas: grama nas bordas escurecendo para terra no fundo
+    for (const { run, sg } of ditchRuns) {
+      const COLS = 14, pos = [], col = [], uvs = [], idx = [];
+      const cG = new THREE.Color(0xffffff), cD = new THREE.Color(0x9a7650);
+      run.forEach((k, r) => {
+        for (let c = 0; c <= COLS; c++) {
+          const a = -0.3 + (track.DITW[k] + 0.6) * (c / COLS), off = sg * (EDGEf(k) + a);
+          const y = ditchY(a, track.DITW[k], track.DITD[k] * track.DITK[k]) - 0.02;
+          const x = X[k] + NX[k] * off, z = Z[k] + NZ[k] * off;
+          pos.push(x, y, z); uvs.push(x, -z);
+          const t = Math.min(1, -y / 3);
+          col.push(cG.r + (cD.r - cG.r) * t, cG.g + (cD.g - cG.g) * t, cG.b + (cD.b - cG.b) * t);
+          if (r && c) { const q = r * (COLS + 1) + c; idx.push(q - COLS - 2, q - 1, q - COLS - 1, q - 1, q, q - COLS - 1); }
+        }
+      });
+      const dg = new THREE.BufferGeometry();
+      dg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      dg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      dg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      dg.setIndex(sg > 0 ? idx : idx.map((_, j) => idx[j - (j % 3) + 2 - (j % 3)]));
+      dg.computeVertexNormals();
+      const dm = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: grassT, vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
+      dm.receiveShadow = true;
+      group.add(dm);
+    }
 
     // agua + barrancos inclinados suaves (rio da ponte e oceano)
     for (const pts of [...holes, ...seaPolys]) {
@@ -634,7 +676,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     // sem cerca na beira do precipicio: nem no trecho, nem nos ~12 u antes/depois dele
     const nearChasm = (k, sg) => {
       const m = Math.ceil(12 / ds);
-      for (let q = -m; q <= m; q++) { const c = track.CH[(k + q + N) % N]; if (c === sg || c === 2) return true; }
+      for (let q = -m; q <= m; q++) { const k2 = (k + q + N) % N, c = track.CH[k2]; if (c === sg || c === 2 || (track.DITCH && track.DITCH[k2] === sg)) return true; }
       return false;
     };
     for (const r of runs) {
@@ -1034,7 +1076,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       const d = dist(x, z);
       if (d < clear + minD || d > maxD) continue;
       if (bridgeRuns.length && dist(x, z, true) < W + 4) continue;
-      if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue;
+      if (track.chasmContains(x, z) || track.ditchContains?.(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue;
       if (track.scenery?.inField?.(x, z)) continue; // lavouras da fazenda
       if (track.branches?.length && track.branchAt(x, z, 6)) continue; // atalho de terra livre
       out.push([x, z]);
@@ -1166,7 +1208,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       const x = X[i] + NX[i] * o + (rng() - 0.5) * 6, z = Z[i] + NZ[i] * o + (rng() - 0.5) * 6;
       if (dist(x, z) < edge + 2.2) continue;
       if (bridgeRuns.length && dist(x, z, true) < W + 2) continue;
-      if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z)) || track.nearSurface(x, z, 8, 260)) continue;
+      if (track.chasmContains(x, z) || track.ditchContains?.(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z)) || track.nearSurface(x, z, 8, 260)) continue;
       if (track.scenery?.inField?.(x, z)) continue;
       tufts.push([x, z]);
     }
@@ -1193,6 +1235,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
         const o = (edge + 6) * sg;
         const x0 = X[i] + NX[i] * o, z0 = Z[i] + NZ[i] * o, x1 = X[j] + NX[j] * o, z1 = Z[j] + NZ[j] * o;
         if (track.branches?.length && track.branchAt((x0 + x1) / 2, (z0 + z1) / 2, 2)) continue; // passagem do atalho
+        if (track.hasDitch && (track.ditchContains(x0, z0) || track.ditchContains(x1, z1))) continue; // sem cerca sobre a ravina
         const yaw = Math.atan2(z1 - z0, x1 - x0), len = Math.hypot(x1 - x0, z1 - z0);
         breakables.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: 0, kind: track.theme?.kind === 'farm' ? 'rustic' : 'wood', broken: false, parts: [['wposts', posts.length], ['wposts', posts.length + 1], ['wrailsA', railsA.length], ['wrailsB', railsB.length]] });
         posts.push(matrix(x0, 0.85, z0, yaw, 0.28, 1.7, 0.16));

@@ -1008,8 +1008,12 @@ test('gelo: carro congelado desliza em linha reta, sem esterco nem tracao, e dep
 });
 
 test('precipicio: quem sai da pista para o fosso cai e e eliminado ("caiu no precipicio")', () => {
+  // a Ponte do Rio trocou o fosso por ravina rasa (0.9.0): o fosso fundo continua valendo onde existir
+  const track = buildTrack({ ...testCircuit, ditches: [], chasms: [{ from: 0.17, to: 0.29, side: -1, width: 55 }] });
   assert.ok(track.hasChasm);
-  const game = raceStart(3);
+  const game = new Game(players(3), { track, cup: 'fast', seed: 11 });
+  game.state = 'RACING'; game.time = 5; game.debug.noCut = true;
+  for (const c of game.cars) { c.locked = false; c.state = 'run'; }
   const [a] = game.cars;
   const s = 0.23 * track.length, edge = track.halfWidth + track.verge;
   const p = track.pointAt(s);
@@ -1123,7 +1127,7 @@ test('largada: nenhum carro nasce dentro de outro (grade e respawn do debug)', (
 
 test('bots (Facil): quem fica mais de 5 s na frente alivia o ritmo; Medio nao', () => {
   const run = (level) => {
-    const game = new Game(players(4), { track: buildTrack({ ...testCircuit, branches: [], traps: [] }), cup: 'fast', seed: 9 }); // sem atalho nem armadilha: mede so a regra do Facil
+    const game = new Game(players(4), { track: buildTrack({ ...testCircuit, branches: [], traps: [], ditches: [], chasms: [{ from: 0.17, to: 0.29, side: -1, width: 55 }] }), cup: 'fast', seed: 9 }); // sem atalho nem armadilha: mede so a regra do Facil
     game.debug.infinite = true; game.debug.noCut = true;
     const rng = makeRng(5);
     const brains = new Map(game.cars.map((c) => [c.id, makeBrain(rng, 0.9, level)]));

@@ -29,8 +29,8 @@ export default {
     { from: 0.64, to: 0.64, height: 3.4, rise: 20, fall: 0, rails: true },
     { from: 0.77, to: 0.84, height: 9, rise: 46, fall: 46, rails: false },
   ],
-  // precipicio na parte externa da curva grande do leste: fosso fundo sem cerca (quem cai morre)
-  chasms: [{ from: 0.17, to: 0.29, side: -1, width: 55 }],
+  // ravina na parte externa da curva grande do leste (sem cerca): cair nao mata, o barranco devolve o carro
+  ditches: [{ from: 0.17, to: 0.29, side: -1, width: 34, depth: 5 }], // 0.9.0: o precipicio virou ravina rasa: quem cai anda no fundo e sobe o barranco de volta
   boxGroups: [0.08, 0.2, 0.3, 0.45, 0.58, 0.7, 0.88],
   living: {
     goats: [{ from: 0.32, to: 0.55, count: 14 }],

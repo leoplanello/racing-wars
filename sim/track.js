@@ -4,6 +4,13 @@ import { buildTerrain } from './terrain.js';
 // Rumo h: frente = (cos h, sin h); aumentar h = virar para a direita. Normal "direita" = (-tz, tx).
 
 // OFF1..OFF3 = fora de pista do SRB2Kart (forca 1-3: velocidade x0,5 / x0,33 / x0,25); ICE = gelo (so pistas de mapa)
+/** Perfil da ravina: a = distancia a borda, w = largura, d = profundidade (0 nas bordas, -d no fundo). */
+export function ditchY(a, w, d) {
+  if (a <= 0 || a >= w) return 0;
+  const u = a / w, sm = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  return -d * sm(0, 0.42, u) * (1 - sm(0.58, 1, u)); // barrancos de ~30 graus: carro desce e sobe sem travar
+}
+
 export const SURF = { ASPHALT: 0, WOOD: 1, DIRT: 2, STONE: 3, OFF1: 4, OFF2: 5, OFF3: 6, ICE: 7, SAND: 8, SHALLOW: 9, GRAVEL: 10, SOFTSAND: 11 }; // SOFTSAND = manchas de areia fofa (def.sandPatches) // SHALLOW = agua rasa (mangue); GRAVEL = cascalho solto (deserto)
 // coeficiente de atrito por superficie (escala a aderencia dos pneus) e fator da velocidade de cruzeiro
 export const SURF_MU = [1.0, 0.85, 0.85, 0.95, 0.7, 0.55, 0.45, 0.25, 0.8, 0.72, 0.72, 0.7];
@@ -156,6 +163,15 @@ export function buildTrack(def, spacing = 1) {
     const sv = c.side === 0 ? 2 : c.side === 1 ? 1 : -1;
     mark(c.from, c.to, (i) => { CH[i] = CH[i] && CH[i] !== sv ? 2 : sv; CHW[i] = Math.max(CHW[i], c.width ?? 60); CHG[i] = c.gap ?? 0.3; if (c.water) CHWATER[i] = 1; });
   }
+  // ravinas rasas (`ditches`: {from,to,side,width,depth}): o carro cai, anda no fundo e sobe o barranco de volta (nao mata)
+  const DITCH = new Int8Array(N), DITW = new Float32Array(N), DITD = new Float32Array(N), DITK = new Float32Array(N);
+  for (const c of def.ditches || []) {
+    const a = Math.floor(c.from * N), b = Math.ceil(c.to * N), n = b - a;
+    mark(c.from, c.to, (i) => {
+      const k = ((i - a + N) % N) / Math.max(1, n); // 0..1 ao longo da ravina: entra e sai suave nas pontas
+      DITCH[i] = c.side; DITW[i] = c.width ?? 30; DITD[i] = c.depth ?? 6; DITK[i] = Math.min(1, Math.min(k, 1 - k) / 0.18);
+    });
+  }
   // paredes solidas por lado em terra aberta (`solidWalls`: {from,to,side}): ex.: a parede da montanha
   const SOLID = new Uint8Array(N);
   const WSLOPE = new Float32Array(N).fill(1.1); // inclinacao da parede de rocha (1,1 = encosta; 3+ = paredao de canion)
@@ -196,7 +212,7 @@ export function buildTrack(def, spacing = 1) {
   }
   const track = {
     def, name: def.name, N, ds, length: N * ds,
-    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, SOLID, WSLOPE, OPEN, WALL, HSKIN,
+    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, DITCH, DITW, DITD, DITK, SOLID, WSLOPE, OPEN, WALL, HSKIN,
     halfWidth, verge: def.verge ?? 0, boundary: def.boundary || 'wall',
     theme: def.theme || {},
     newNear: () => ({ idx: -1, s: 0, d: 0, nx: 0, nz: 1, tx: 1, tz: 0, cx: 0, cz: 0, dist: 0 }),
@@ -294,11 +310,26 @@ export function buildTrack(def, spacing = 1) {
         const e = this.slopeAt(nr.s);
         const l = Math.hypot(e, 1);
         out.nx = (-e * nr.tx) / l; out.nz = (-e * nr.tz) / l; out.ny = 1 / l;
+      } else if (DITCH[nr.idx] && Math.sign(nr.d) === DITCH[nr.idx]) {
+        // ravina rasa: barranco interno, fundo plano e barranco externo (perfil suave, da para subir de volta)
+        const i = nr.idx, a = Math.abs(nr.d) - HW[i] - this.verge, w = DITW[i];
+        const y = ditchY(a, w, DITD[i] * DITK[i]), dy = (ditchY(a + 0.5, w, DITD[i] * DITK[i]) - ditchY(a - 0.5, w, DITD[i] * DITK[i]));
+        const sg = nr.d > 0 ? 1 : -1, l = Math.hypot(dy, 1);
+        out.y = y; out.nx = (-dy * sg * nr.nx) / l; out.nz = (-dy * sg * nr.nz) / l; out.ny = 1 / l;
       } else {
         out.y = 0; out.nx = 0; out.ny = 1; out.nz = 0;
       }
       return out;
     },
+    /** (x,z) dentro de uma ravina rasa (so para cenario e render). */
+    ditchContains(x, z) {
+      if (!this.hasDitch) return false;
+      const nr = this.nearest(x, z, -1, this._dc || (this._dc = this.newNear()));
+      if (!DITCH[nr.idx] || Math.sign(nr.d) !== DITCH[nr.idx]) return false;
+      const a = Math.abs(nr.d) - HW[nr.idx] - this.verge;
+      return a > -1 && a < DITW[nr.idx] + 2;
+    },
+    hasDitch: DITCH.some((v) => v !== 0),
     /**
      * Falesia: um ponto (x,z) com altura y abaixo do tabuleiro e a menos de `R` da borda dele bate na lateral
      * da area alta. Devolve true e preenche out = {pen, nx, nz} (normal do ponto para o obstaculo).

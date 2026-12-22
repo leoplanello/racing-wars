@@ -135,7 +135,7 @@ export function buildScenery(track, seed = 99) {
       const d = dist(x, z);
       if (d < clear + minD || d > maxD) continue;
       if (hasBridge && dist(x, z, true) < river + 4) continue;
-      if (track.chasmContains(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue; // nada no precipicio, na encosta, na agua nem em encostas ingremes
+      if (track.chasmContains(x, z) || track.ditchContains?.(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue; // nada no precipicio, na encosta, na agua nem em encostas ingremes
       if (fields.length && inField(x, z)) continue;
       if (onBranch(x, z, 9)) continue; // atalho: nada de arvore, pedra ou casa em cima
       out.push([x, z]);

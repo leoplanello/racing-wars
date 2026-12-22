@@ -339,6 +339,8 @@ function verticalStep(car, track, dt, events, px, pz) {
     else {
       car.vy = car.vy * 0.2 + ((GP.y - car.y) / dt) * 0.8;
       if (track.map) car.vy = Math.max(-30, Math.min(30, car.vy));
+      // degrau subido de lado (entrar na rampa pela lateral): o salto do piso nao vira velocidade de decolagem
+      else car.vy = Math.min(car.vy, 4 + 0.6 * Math.hypot(car.vx, car.vz));
       car.gvy = car.vy; // velocidade vertical do chao: reaproveitada no pouso para nao quicar em descidas
       car.y = GP.y;
     }

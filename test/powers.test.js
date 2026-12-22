@@ -192,30 +192,6 @@ test('oleo: quem passa roda, o dono nao escorrega na propria poca ao largar, e a
   assert.equal(game.items.oils.length, 0);
 });
 
-test('gigante: esmaga quem encosta, nao e preso pela garra, aguenta uma mina e volta ao normal', () => {
-  const s = straightAt();
-  const game = rolling([s, s + 4.6, s - 30]);
-  const [a, b, c] = game.cars;
-  a.item = 'giant'; a.wantFire = true;
-  game.step(DT);
-  assert.ok(a.giant > 0);
-  for (let i = 0; i < 40; i++) game.step(DT);
-  assert.ok(game.events.some((e) => e.type === 'stomp' && e.target === b.id), 'esmagou o vizinho');
-  assert.ok(!b.alive && a.alive && game.events.some((e) => e.type === 'dead' && e.car === b.id && e.cause === 'giant'));
-  c.item = 'claw';
-  game.items.use(c, game);
-  for (let i = 0; i < 120; i++) { game.step(DT); assert.ok(!a.hooked, 'garra nao prende gigante'); }
-  game.explodeCar(a, 'mine'); game.explodeCar(a, 'mine');
-  assert.ok(a.alive && a.giant === 0, 'a mina so encolheu (e a mesma explosao nao conta duas vezes)');
-  game.time += 1;
-  game.explodeCar(a, 'mine');
-  assert.equal(a.alive, false, 'sem o tamanho, a mina mata');
-  const g2 = rolling([s]);
-  g2.cars[0].giant = 1;
-  g2.explodeCar(g2.cars[0], 'cut');
-  assert.equal(g2.cars[0].alive, false, 'gigante nao escapa do corte da camera');
-});
-
 test('barris explosivos: as pistas tem, ficam fora da largada, matam de perto e voltam na rodada nova', async () => {
   for (const id of ['testcircuit', 'mountain', 'ice', 'farm', 'water', 'city']) { // desert usa dinamite (barrels: false)
     const t = buildTrack((await import(`../sim/tracks/${id}.js`)).default);

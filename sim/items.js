@@ -25,14 +25,13 @@ export const LASER = { range: 140, speed: 190, width: 3, dy: 4, beam: 0.4 };
 // oleo: poca larga atras do carro; quem passa roda por `slip` s. `grace` = tempo em que o proprio dono nao escorrega
 export const OIL = { radius: 3.4, back: 4.5, life: 14, slip: 0.75, again: 0.9, grace: 1.5 };
 // gigante: por `time` s o carro cresce (so o desenho; o casco e o mesmo) e esmaga (explode) quem estiver a menos de `reach` u do casco
-export const GIANT = { time: 6, scale: 1.75, reach: 1.1, dy: 3 };
 
 export const CUP_BOX_DENSITY = { fast: 0, super: 1, war: 2 };
 
 const wrapDelta = (d, L) => (d > L / 2 ? d - L : d < -L / 2 ? d + L : d);
 const smooth = (k) => k * k * (3 - 2 * k);
 /** Carro que pode ser preso pela garra ou trocado pelo laser. */
-const grabbable = (c) => c.alive && !c.hooked && !(c.giant > 0) && (c.state === 'run' || c.state === 'stun' || c.state === 'grid') && !c.locked;
+const grabbable = (c) => c.alive && !c.hooked && (c.state === 'run' || c.state === 'stun' || c.state === 'grid') && !c.locked;
 
 /**
  * Move o carro para (x, y, z) com rumo h e mantem a volta coerente: o progresso anda pela distancia na pista (desenrolada,
@@ -285,7 +284,6 @@ export class Items {
     this.updateClaws(dt, game);
     this.updateLasers(dt, game);
     this.updateOil(dt, game);
-    this.updateGiants(dt, game);
     // rastro do nitro: quem aciona deixa fogo no chao; outros carros que cruzarem explodem
     for (const c of cars) {
       if (!c.alive || c.state === 'falling' || !(c.boost > 0)) continue;
@@ -465,29 +463,13 @@ export class Items {
       o.age += dt;
       if (o.age > OIL.life) { this.oils.splice(i, 1); continue; }
       for (const c of game.cars) {
-        if (!c.alive || c.state !== 'run' || c.air || c.hooked || c.giant > 0 || c.freeze > 0 || c.oil > -OIL.again) continue;
+        if (!c.alive || c.state !== 'run' || c.air || c.hooked || c.freeze > 0 || c.oil > -OIL.again) continue;
         if (c.id === o.owner && o.age < OIL.grace) continue;
         if (Math.abs(c.y - o.y) > 2 || Math.hypot(c.x - o.x, c.z - o.z) > OIL.radius) continue;
         c.oil = OIL.slip;
         c.boost = 0;
         c.oilDir = c.w < 0 || (c.w === 0 && c.id % 2) ? -1 : 1;
         game.events.push({ type: 'oilSlip', car: c.id, x: c.x, y: c.y, z: c.z });
-      }
-    }
-  }
-
-  /** Gigantes: esmagam quem estiver colado neles. */
-  updateGiants(dt, game) {
-    for (const g of game.cars) {
-      if (!(g.giant > 0)) continue;
-      g.giant = Math.max(0, g.giant - dt);
-      if (g.giant === 0) { game.events.push({ type: 'giantEnd', car: g.id, x: g.x, y: g.y, z: g.z }); continue; }
-      if (g.state !== 'run') continue;
-      for (const c of game.cars) {
-        if (c === g || !c.alive || c.state !== 'run' || c.hooked || c.giant > 0 || c.shield > 0 || Math.abs(c.y - g.y) > GIANT.dy) continue;
-        if (Math.hypot(c.x - g.x, c.z - g.z) > 8 || hullGap(g, c) > GIANT.reach) continue;
-        game.events.push({ type: 'stomp', car: g.id, target: c.id, x: c.x, y: c.y, z: c.z });
-        game.explodeCar(c, 'giant', g.id, g.x, g.z);
       }
     }
   }
@@ -629,8 +611,6 @@ export class Items {
       const x = car.x - fx * OIL.back, z = car.z - fz * OIL.back;
       const y = this.track.groundAt(x, z, car.near ? car.near.idx : -1, { y: 0, nx: 0, ny: 1, nz: 0 }).y;
       this.oils.push({ x, y, z, owner: car.id, age: 0 });
-    } else if (item === 'giant') {
-      car.giant = GIANT.time;
     }
     game.events.push({ type: 'use', car: car.id, item });
     return item;

@@ -777,18 +777,6 @@ function handleEvents(events) {
         for (let i = 0; i < 8; i++) fx.dust(e.x + (Math.random() - 0.5) * 2, e.z + (Math.random() - 0.5) * 2, [0.08, 0.07, 0.1], e.y);
         audio.play('slip');
         break;
-      case 'stomp': // gigante esmagou alguem
-        vib(e.target, [200]); vib(e.car, [40]);
-        if (!onScreen(e.x, e.y, e.z)) break;
-        fx.flash(e.x, e.z, 0.7, e.y + 1.4, 0x7dff8c);
-        fx.sparks(e.x, e.z, 12, 0, 0, e.y);
-        audio.play('stomp');
-        cam.shake = Math.max(cam.shake, 2);
-        break;
-      case 'giantEnd':
-        audio.play('shrink');
-        for (let i = 0; i < 8; i++) fx.dust(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, [0.6, 1, 0.65], e.y);
-        break;
       case 'explode': {
         combo(e);
         const big = e.kind === 'missile' ? 1.25 : 1;
@@ -939,7 +927,7 @@ function handleEvents(events) {
       }
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
-        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', giant: 'foi esmagado por um gigante', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
+        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');
@@ -1006,11 +994,20 @@ function showRaceResults(g) {
 /** Compila todos os shaders da cena (inclusive objetos escondidos, fora do quadro e de sombra) antes da largada:
  *  sem isso cada objeto novo na tela (efeito, destroco, perigo) compila na hora e trava o quadro por ~100 ms. */
 function warmShaders() {
-  const hidden = [], culled = [];
-  fx.warm?.(); debris.warm?.();
+  const hidden = [], culled = [], empty = [];
+  fx.warm?.();
+  // um de cada destroco (pedaco, cerca, gelo, carcaca de carro): os materiais e lotes deles so nasceriam no meio da corrida
+  for (const d of [debris, scrap]) {
+    d.piece({ x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, sx: 1, sy: 1, sz: 1, color: 0x888888, gy: -60 });
+    d.fence(0, 0, 1, 0, 1, -50, 'wood'); d.fence(0, 0, 1, 0, 1, -50, 'rustic');
+    d.iceShards(0, 0, 0, 0, -50);
+    d.carBlast(0, 0, 0xcc2222, 0, 0, -50, 1, 1, 0);
+  }
   sc.scene.traverse((o) => {
     if (!o.visible) { hidden.push(o); o.visible = true; }
     if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
+    // lote de instancias vazio (destrocos, gente que ainda nao apareceu) nao e desenhado e so compilaria no meio da corrida
+    if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) { empty.push(o); o.count = 1; }
   });
   const auto = sc.sun.shadow.autoUpdate;
   sc.sun.shadow.autoUpdate = true; sc.sun.shadow.needsUpdate = true;
@@ -1020,8 +1017,10 @@ function warmShaders() {
     sc.sun.shadow.autoUpdate = auto;
     for (const o of hidden) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
-    fx.unwarm?.(); debris.unwarm?.();
+    for (const o of empty) o.count = 0;
+    fx.unwarm?.(); debris.clear(); scrap.clear();
   }
+  sc.render(); // um quadro pelo caminho normal (corte de objetos, sombra so do que a luz enxerga): compila o que o aquecimento nao pega
 }
 
 // ---------------------------------------------------------------- laco principal

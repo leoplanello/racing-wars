@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Racing Wars">
+<link rel="manifest" href="/pad/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/host/logo.png">
 <meta name="theme-color" content="#0b0e16">
 <title>Racing Wars — Controle</title>
 <link rel="icon" href="/host/favicon.png" type="image/png">
@@ -52,6 +56,8 @@
   <div id="scanmsg" class="scanmsg" role="status"></div>
   <button id="scanclose" type="button">✕ Cancelar</button>
 </div>
+
+<div id="fshint" hidden><p id="fstext"></p><button id="fsok" type="button">Entendi</button></div>
 
 <div id="pad" class="view" hidden>
   <div id="hdr"><span id="me"></span><span id="who"></span><span id="pts"></span><span id="ping">● servidor</span><button id="pausebtn" type="button" aria-label="Pausar a partida" hidden>⏸ PAUSAR</button><button id="editp" aria-label="Editar perfil e cor do carro">✏️ Perfil</button><button id="fs" aria-label="Tela cheia">⛶</button></div>

@@ -441,19 +441,6 @@ export function buildTruck(hex, kind = 'pickup') {
     rack.position.set(-0.55, 3.08, 0);
     grp.add(spout, drop, rack);
   }
-  // gigante: cogumelo de setas verdes apontando para cima
-  {
-    const grp = holder('giant');
-    const green = new THREE.MeshStandardMaterial({ color: 0x4dff6a, emissive: 0x22d048, emissiveIntensity: 0.9, roughness: 0.3 });
-    for (const [y, s] of [[3.5, 1], [4.35, 0.72]]) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95 * s, 0.9 * s, 4).rotateY(Math.PI / 4), green);
-      cone.position.set(-0.45, y + 0.35, 0);
-      grp.add(cone);
-    }
-    const stem = new THREE.Mesh(rbox(0.6, 0.55, 0.6, 0.1), green);
-    stem.position.set(-0.45, 3.3, 0);
-    grp.add(stem);
-  }
   // arminha de laser no teto: suporte, corpo com aletas de dissipacao, cano com aneis que pulsam, lente e celula de energia
   const laserGlow = [];
   {

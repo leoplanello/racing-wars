@@ -99,7 +99,7 @@ function applyState(m) {
   if (m.mode === 'drive') {
     $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
     const [label, id] = (m.item || '').split('|');
-    if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️', giant: '🦖' }[id] || '';
+    if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️' }[id] || '';
     $('itl').textContent = label || '';
     $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM ITEM';
     $('act').style.opacity = m.item ? 1 : 0.6;
@@ -250,11 +250,41 @@ $('menu').addEventListener('click', (e) => {
   send({ t: 'menu', k: b.dataset.k });
 });
 
-// tela cheia
-$('fs').addEventListener('click', () => {
+// tela cheia: API padrao, variantes antigas (Xiaomi, Samsung, navegadores velhos) e, onde o navegador nao deixa (iPhone),
+// o controle instalado na tela inicial, que abre sem as barras (manifest com display fullscreen)
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement)
+  || navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+let installPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
+function fsHint() {
+  if (installPrompt) { installPrompt.prompt(); installPrompt = null; return; }
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('fstext').textContent = ios
+    ? 'O iPhone não deixa sites entrarem em tela cheia. Toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início". Abra o Racing Wars pelo ícone novo: ele abre em tela cheia.'
+    : 'Este navegador não deixou entrar em tela cheia. No menu do navegador (⋮), toque em "Adicionar à tela inicial" ou "Instalar app" e abra o Racing Wars pelo ícone: ele abre em tela cheia.';
+  $('fshint').hidden = false;
+}
+$('fsok').addEventListener('click', () => { $('fshint').hidden = true; });
+function goFull() {
   const el = document.documentElement;
-  (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
-});
+  let p = null;
+  try {
+    if (el.requestFullscreen) p = el.requestFullscreen({ navigationUI: 'hide' });
+    else if (el.webkitRequestFullscreen) p = el.webkitRequestFullscreen();
+    else if (el.webkitRequestFullScreen) p = el.webkitRequestFullScreen();
+    else if (el.mozRequestFullScreen) p = el.mozRequestFullScreen();
+    else if (el.msRequestFullscreen) p = el.msRequestFullscreen();
+  } catch { p = null; }
+  // alguns navegadores nao devolvem promessa ou ignoram o pedido em silencio: confere o resultado depois de um instante
+  Promise.resolve(p).catch(() => {}).then(() => setTimeout(() => {
+    if (isFull()) screen.orientation?.lock?.('landscape').catch(() => {});
+    else fsHint();
+  }, 450));
+}
+$('fs').addEventListener('click', goFull);
+const fsSync = () => { $('fs').hidden = isFull() && !document.fullscreenElement && !document.webkitFullscreenElement; };
+fsSync();
+matchMedia('(display-mode: fullscreen), (display-mode: standalone)').addEventListener?.('change', fsSync);
 
 // ------------------------------------------------------------------ P2P
 // A tela abre um canal direto (WebRTC) para o input; a sinalizacao passa pelo WebSocket. Sem canal, usa o WebSocket.

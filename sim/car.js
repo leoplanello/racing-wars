@@ -72,8 +72,6 @@ export const CAR = {
   iceDecel: 1.2, // quao rapido (1/s) ele chega nessa velocidade
   oilGrip: 0.3, // aderencia com oleo nos pneus
   oilSpin: 7, // rad/s do rodopio no oleo
-  giantSpeed: 1.08, // gigante: um pouco mais rapido
-  giantMass: 5, // ...e bem mais pesado na batida
   rearSpin: 1.2, // giro extra (x) quando se bate na roda traseira de um carro
 };
 
@@ -91,7 +89,7 @@ export function makeCar(id, opts = {}) {
     locked: true, fall: 0, item: null,
     near: null, nearC: null, progress: 0, prevS: 0, slip: 0, speed: 0, draft: 0, buried: 0, surf: 0, onVerge: false, drive: 0,
     lastBig: 0, catchup: 0, destab: 0,
-    oil: -1, oilDir: 1, giant: 0, proofT: 0, // oleo: segundos patinando; gigante: segundos restantes (sim/items.js)
+    oil: -1, oilDir: 1, // oleo: segundos patinando (sim/items.js)
     pitch: 0, roll: 0, q: [0, 0, 0, 1], ox: 0, oz: 0, air: false, upY: 1, grounded: true, asleep: false, thrust: 0, restT: 0,
   };
 }
@@ -115,7 +113,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.catchup = car.destab = 0;
   car.throttle = 1;
   car.steer = car.steerSm = 0;
-  car.boost = car.stun = car.freeze = car.giant = car.proofT = 0;
+  car.boost = car.stun = car.freeze = 0;
   car.oil = -1; // negativo = pode escorregar (items.js OIL.again)
   car.fall = 0;
   car.hooked = false;
@@ -461,7 +459,6 @@ function driveStep(car, surf, dt, boost) {
   else if (car.revIn) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (car.onVerge) target *= 0.8;
-  if (car.giant > 0 && target > 0) { target *= CAR.giantSpeed; cap *= CAR.giantSpeed; }
   if (car.buried > 0) { target *= 0.45; cap *= 0.6; }
   if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
@@ -738,7 +735,7 @@ export function updateProgress(car, track) {
 const CONTACTS = [];
 /** Massa na colisao: carcaca pesada; com nitro o carro e um aríete (empurra os outros para tras do quadro). */
 function collideMass(c) {
-  return (c.state === 'wreck' ? CAR.wreckMass : 1) * (c.boost > 0 ? CAR.boostMass : c.freeze > 0 ? 1.25 : 1) * (c.giant > 0 ? CAR.giantMass : 1);
+  return (c.state === 'wreck' ? CAR.wreckMass : 1) * (c.boost > 0 ? CAR.boostMass : c.freeze > 0 ? 1.25 : 1);
 }
 /**
  * Colisao carro x carro: casco de 6 circulos (corpo + rodas). Os contatos simultaneos (varios circulos de uma batida)

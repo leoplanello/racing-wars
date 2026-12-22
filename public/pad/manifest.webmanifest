@@ -1,0 +1,22 @@
+{
+  "name": "Racing Wars — Controle",
+  "short_name": "Racing Wars",
+  "start_url": "../../../pad/",
+  "scope": "../../../pad/",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#0b0e16",
+  "theme_color": "#0b0e16",
+  "icons": [
+    {
+      "src": "../host/logo.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

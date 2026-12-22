@@ -20,8 +20,8 @@ try {
   const near = (dist, alt, items, turn = 0.75) => page.evaluate(async (dist, alt, items, turn) => {
     const g = window.__rw.game, dbg = window.__dbg;
     const lead = g.ranking()[0];
-    if (items) g.cars.forEach((c, i) => { c.item = ['oil', 'giant', 'laser', 'ice', 'claw', 'missile', 'mine', 'whomp'][i % 8]; });
-    if (items) { lead.giant = 6; const o = g.ranking()[1]; g.items.oils.push({ x: o.x, y: g.track.groundAt(o.x, o.z, -1, {}).y, z: o.z, owner: o.id, age: 0.5 }); }
+    if (items) g.cars.forEach((c, i) => { c.item = ['oil', 'nitro', 'laser', 'ice', 'claw', 'missile', 'mine', 'whomp'][i % 8]; });
+    if (items) { const o = g.ranking()[1]; g.items.oils.push({ x: o.x, y: g.track.groundAt(o.x, o.z, -1, {}).y, z: o.z, owner: o.id, age: 0.5 }); }
     dbg.on = true; dbg.free = true;
     dbg.rig = (cam) => { const a = lead.h + turn; cam.position.set(lead.x + Math.cos(a) * dist, lead.y + alt, lead.z + Math.sin(a) * dist); cam.lookAt(lead.x, lead.y + 1, lead.z); };
     for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);

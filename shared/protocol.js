@@ -45,9 +45,9 @@ export const COLORS = [
   { name: 'Safira', hex: '#003e80' },
 ];
 
-export const ITEMS = ['nitro', 'mine', 'missile', 'whomp', 'ice', 'claw', 'laser', 'oil', 'giant'];
-export const ITEM_LABEL = { nitro: 'NITRO', mine: 'MINA', missile: 'MÍSSIL', whomp: 'WHOMP', ice: 'GELO', claw: 'GARRA', laser: 'LASER', oil: 'ÓLEO', giant: 'GIGANTE' };
-export const ITEM_ICON = { nitro: '🚀', mine: '💣', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️', giant: '🦖' };
+export const ITEMS = ['nitro', 'mine', 'missile', 'whomp', 'ice', 'claw', 'laser', 'oil'];
+export const ITEM_LABEL = { nitro: 'NITRO', mine: 'MINA', missile: 'MÍSSIL', whomp: 'WHOMP', ice: 'GELO', claw: 'GARRA', laser: 'LASER', oil: 'ÓLEO' };
+export const ITEM_ICON = { nitro: '🚀', mine: '💣', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️' };
 
 /** Codifica o input do celular em 4 bytes: [tipo, steer(int8), botoes, seq]. */
 export function encodeInput(steer, buttons, seq, out = new Uint8Array(4)) {

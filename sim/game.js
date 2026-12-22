@@ -8,7 +8,6 @@ import { buildScenery, PUMP, PROPS } from './scenery.js';
 import { makeRng } from './rng.js';
 import { Hazards } from './hazards.js';
 
-const GIANT_PROOF = new Set(['mine', 'missile', 'trail', 'pump', 'dynamite', 'barrel']); // explosoes que so encolhem o gigante
 const BOXCG = 1.1; // altura do centro de massa do carro (sim/body.js BOX.cg)
 // Destrocos: ficam ate o lider passar por eles uma volta depois (+ tail, para o pelotao inteiro passar); no maximo `max` carcacas e `wheels` pneus
 export const WRECKS = { max: 16, wheels: 64, tail: 90, clearAhead: 34 };
@@ -267,7 +266,7 @@ export class Game {
     car.asleep = false;
     car.restT = 0;
     car.thrust = Math.max(0, car.drive || 0) * 0.8;
-    car.boost = car.oil = car.giant = 0;
+    car.boost = car.oil = 0;
     car.stun = 0;
     car.ox = car.oz = 0;
     car.revIn = false;
@@ -307,12 +306,6 @@ export class Game {
 
   explodeCar(car, cause, by = -1, ex = car.x, ez = car.z) {
     if (!car.alive || car.state === 'falling' || car.god || car.shield > 0) return;
-    if (car.proofT > this.time && GIANT_PROOF.has(cause)) return;
-    if (car.giant > 0 && GIANT_PROOF.has(cause)) { // o gigante aguenta uma pancada: perde o tamanho e segue vivo
-      car.giant = 0; car.proofT = this.time + 0.4; // a mesma explosao (ou a cadeia de barris) nao acerta duas vezes
-      this.events.push({ type: 'explode', kind: cause, x: ex, z: ez, owner: by, car: -1 }, { type: 'giantEnd', car: car.id, x: car.x, y: car.y, z: car.z, broke: true });
-      return;
-    }
     this.events.push({ type: 'explode', kind: cause, x: car.x, z: car.z, owner: by, car: car.id });
     this.kill(car, cause);
     // a onda de choque empurra o carro para longe do epicentro, aplicada fora do centro de massa (gera giro)

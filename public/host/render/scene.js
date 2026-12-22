@@ -174,8 +174,20 @@ export function createScene(canvas, quality = 'high') {
     // sombra e luz seguem o pelotao
     const scm = sun.shadow.camera, ext0 = capture ? 120 : ultra ? 85 : 70;
     if (shadows && scm.right !== ext0) { scm.left = -ext0; scm.right = ext0; scm.top = ext0; scm.bottom = -ext0; scm.updateProjectionMatrix(); }
-    sun.target.position.set(cam.ax, cam.ay, cam.az);
-    sun.position.set(cam.ax + sunOff.x, cam.ay + sunOff.y, cam.az + sunOff.z);
+    aimSun(cam.ax, cam.ay, cam.az, ext0);
+  }
+  // Prende o centro da sombra a grade de texels do mapa no plano da luz: sem isso a borda da sombra treme quando a camera anda.
+  const lx = new THREE.Vector3(), ly = new THREE.Vector3(), lz = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  function aimSun(x, y, z, ext) {
+    lz.copy(sunOff).normalize();
+    lx.crossVectors(up, lz).normalize();
+    ly.crossVectors(lz, lx);
+    const texel = (2 * ext) / Math.max(1, sun.shadow.mapSize.x);
+    const a = Math.round((x * lx.x + y * lx.y + z * lx.z) / texel) * texel - (x * lx.x + y * lx.y + z * lx.z);
+    const b = Math.round((x * ly.x + y * ly.y + z * ly.z) / texel) * texel - (x * ly.x + y * ly.y + z * ly.z);
+    x += lx.x * a + ly.x * b; y += lx.y * a + ly.y * b; z += lx.z * a + ly.z * b;
+    sun.target.position.set(x, y, z);
+    sun.position.set(x + sunOff.x, y + sunOff.y, z + sunOff.z);
     sun.target.updateMatrixWorld();
   }
 
@@ -194,7 +206,7 @@ export function createScene(canvas, quality = 'high') {
     // Cancela o panorama pendente da pista anterior.
     setSkyImage.gen = (setSkyImage.gen || 0) + 1;
     scene.background?.dispose?.();
-    reuseShadow = false;
+
     const sk = theme.sky;
     scene.background = sk ? skyTexture(sk[0], sk[1], sk[2]) : skyTexture();
     const f = theme.fog || [0xcfeaff, 190, 820];
@@ -242,7 +254,7 @@ export function createScene(canvas, quality = 'high') {
   // ---- tela dividida: uma camera Three por celula, desenhada com viewport + scissor
   // Em GPUs sobrecarregadas, reutiliza a sombra por um quadro. A matriz da
   // luz e o mapa ficam juntos. Cada camera dividida precisa do seu proprio passe.
-  let reuseShadow = false, culler = null;
+  let culler = null;
   const sunCam = new THREE.OrthographicCamera();
   /** Atualiza as matrizes e entrega ao Culler as cameras do quadro; quem chama desenha com `matrixWorldAutoUpdate` desligado. */
   function cull(cams) {
@@ -257,19 +269,18 @@ export function createScene(canvas, quality = 'high') {
     }
     culler.update(cams, redraw ? sunCam : null);
   }
+  const DETAIL_MIN = 150; // alem disto a camera de cima ja nao enxerga o chao
   function limitDetails(x, z, factor) {
     for (const m of DETAIL) {
       const bs = m.boundingSphere;
       const dx = bs.center.x - x, dz = bs.center.z - z;
-      const reach = bs.radius + m.userData.detail * factor;
+      const reach = bs.radius + Math.max(DETAIL_MIN, m.userData.detail * factor); // perto da camera nada some
       m.visible = dx * dx + dz * dz < reach * reach;
     }
   }
   function render(crowded = false) {
     splitOn = false;
-    const reduced = shadows && !capture && (crowded || detailStep > 0 || renderer.getPixelRatio() < Math.min(1, window.devicePixelRatio || 1));
-    sun.shadow.autoUpdate = !shadowOff && (!reduced || !reuseShadow);
-    reuseShadow = reduced && sun.shadow.autoUpdate;
+    sun.shadow.autoUpdate = !shadowOff; // sombra redesenhada em todo quadro: reaproveitar um quadro fazia a imagem alternar
     const kd = detailStep ? detailSteps[detailStep] : crowded ? 1 : 0;
     if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
     cull([camera]);
@@ -294,7 +305,7 @@ export function createScene(canvas, quality = 'high') {
     // camera de kart: nevoa e plano de corte mais perto, para N celulas custarem perto de uma tela cheia
     const fog = scene.fog; let fogSave = null, kFar = 1400;
     splitOn = views.length > 1;
-    reuseShadow = false;
+
     sun.shadow.autoUpdate = !shadowOff;
     // uma unica sombra cobrindo todos os karts (centro e extensao ajustados ao grupo), reaproveitada em todas as celulas:
     // a tela dividida custa 1 passe de sombra, nao N, e por isso pode manter sombra e resolucao altas
@@ -307,9 +318,7 @@ export function createScene(canvas, quality = 'high') {
       const ext = Math.min(170, (ultra ? 85 : 70) + spread);
       const scm = sun.shadow.camera;
       if (scm.right !== ext) { scm.left = -ext; scm.right = ext; scm.top = ext; scm.bottom = -ext; scm.updateProjectionMatrix(); }
-      sun.target.position.set(sx, sy, sz);
-      sun.position.set(sx + sunOff.x, sy + sunOff.y, sz + sunOff.z);
-      sun.target.updateMatrixWorld();
+      aimSun(sx, sy, sz, ext);
     }
     const W = size.w, H = size.h;
     // setores de detalhe miudo que pertencem a cena atual (os de pistas anteriores saem da lista)

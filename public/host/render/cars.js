@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLORS } from '/shared/protocol.js';
 import { buildTruck, hulkGeometry, BODY_KINDS, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
-import { TRAIL, OIL, GIANT } from '/sim/items.js';
+import { TRAIL, OIL } from '/sim/items.js';
 import { WRECKS } from '/sim/game.js';
 
 import { crateTexture, oilTexture, beamTexture, softShadowTexture, glowTexture } from './textures.js';
@@ -184,7 +184,7 @@ export class Actors {
         truck.group.add(beam);
       }
       truck.group.traverse(sleepHidden);
-      this.cars.set(c.id, { truck, blob, cube, beam, size: 1, bounce: Math.random() * 6 });
+      this.cars.set(c.id, { truck, blob, cube, beam, bounce: Math.random() * 6 });
     }
     const warm = new THREE.Mesh(this.oilGeo, this.oilMat); // escondida: so para o shader do oleo compilar na carga (warmShaders)
     warm.visible = false;
@@ -224,10 +224,7 @@ export class Actors {
         g.rotation.z = c.fall * 1.8;
         g.scale.setScalar(CAR_SCALE * Math.max(0.25, 1 - c.fall * 0.45));
       } else {
-        // gigante: cresce com um tranco e pisca de tamanho no ultimo segundo
-        const want = !(c.giant > 0) ? 1 : c.giant < 1 && Math.floor(c.giant * 10) % 2 ? 1 + (GIANT.scale - 1) * 0.6 : GIANT.scale;
-        v.size += (want - v.size) * Math.min(1, dt * 12);
-        g.scale.setScalar(CAR_SCALE * v.size);
+        g.scale.setScalar(CAR_SCALE);
         g.quaternion.set(c.q[0], c.q[1], c.q[2], c.q[3]); // orientacao vem da simulacao (rumo, terreno, capotamento)
         if (c.state === 'run') {
           g.rotateX(c.steerSm * Math.min(1, c.speed / 24) * 0.07); // inclina nas curvas

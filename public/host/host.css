@@ -266,7 +266,6 @@ body.split #hud .kill { top: auto; bottom: 8px; }
   .joincard .code span { width: 30px; height: 34px; font-size: 20px; }
   .how div { padding: 4px 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .streaks i, .splash .logo img, .splash .btn.go, .joincard .qr, .pg-bg, #loader img { animation: none; } }
 
 /* Sala cheia. Os nomes seguem a ordem de classificação de cima para baixo. */
 .lobby .slots { gap: .52vh; width: min(640px, 54vw); }
@@ -317,4 +316,3 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 .tour-skip:hover, .tour-skip:focus-visible { background: #203e75; border-color: var(--accent); }
 @keyframes tour-in { from { opacity: 0; transform: translateX(-18px); } }
 @keyframes tour-next { from { opacity: 0; transform: translateX(-18px); } }
-@media (prefers-reduced-motion: reduce) { .tour-caption { animation: none; } }

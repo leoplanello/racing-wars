@@ -139,3 +139,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
   #carbody button { width: 66px; }
   #prof #pname { width: 190px; }
 }
+
+#cutwarn { position: fixed; left: 50%; top: 14%; transform: translateX(-50%); z-index: 40; padding: 10px 18px; border-radius: 12px; background: rgba(170, 0, 0, .88); color: #fff; font: 900 clamp(18px, 6vw, 34px)/1.1 system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; animation: cutpulse .5s infinite alternate; }
+@keyframes cutpulse { from { opacity: 1; } to { opacity: .65; } }

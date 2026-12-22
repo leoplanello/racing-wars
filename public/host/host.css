@@ -18,6 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e16; col
 
 .lbl { position: absolute; transform: translate(-50%, -100%); font-weight: 800; font-size: 13px; text-shadow: 0 2px 0 #000, 0 0 6px #000; white-space: nowrap; }
 .danger { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 4px solid; animation: pulse .35s infinite alternate; box-shadow: 0 0 14px currentColor; }
+.danger.count { width: 54px; height: 54px; margin: -27px 0 0 -27px; display: grid; place-items: center; font: 900 30px/1 system-ui, sans-serif; color: #fff; border-color: #ff3b30; background: rgba(160, 0, 0, .55); text-shadow: 0 2px 4px #000; }
 @keyframes pulse { from { transform: scale(.8); opacity: .6; } to { transform: scale(1.25); opacity: 1; } }
 
 /* HUD (estilo do original: cartoes pequenos no canto, placa LAP compacta no topo) */

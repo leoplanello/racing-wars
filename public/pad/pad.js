@@ -76,6 +76,9 @@ function connect() {
       case 'role': S.master = m.master; showPause(); break;
       case 'st': applyState(m); break;
       case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
+      case 'cutWarn': // ficou para tras: volte ao quadro em N s
+        { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = `VOLTE PARA A TELA! ${m.left}`; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
+        break;
       case 'pong': S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
       case 'rtc': onRtc(m); break;
       case 'hostgone': showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;

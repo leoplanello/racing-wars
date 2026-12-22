@@ -925,6 +925,10 @@ function handleEvents(events) {
         audio.play('twister');
         break;
       }
+      case 'cutWarn': // fora do quadro: aviso no celular a cada segundo
+        if (e.left > 0) { vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
+        else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
+        break;
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
         const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';

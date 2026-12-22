@@ -381,7 +381,10 @@ export class UI {
       if (!c.alive || c.hidden) { d.style.display = 'none'; continue; }
       // perigo: o carro esta perto de ficar para tras (borda de baixo) ou de sair pelos lados
       const r = game.state === 'RACING' ? Math.max(cam.edgeRatio(c.x, c.z, c.y), game.offroadRatio(c)) : 0;
-      if (r > 0.72) {
+      const left = c.cutT > 0 ? String(Math.max(1, Math.ceil(4 - c.cutT))) : ''; // fora do quadro: contagem ate explodir
+      if (d.textContent !== left) d.textContent = left;
+      d.classList.toggle('count', !!left);
+      if (r > 0.72 || left) {
         const q = project(c.x, c.y, c.z);
         const m = 30;
         d.style.display = 'block';

@@ -48,7 +48,11 @@ export class Actors {
     this.flameMat = new THREE.SpriteMaterial({ map: glowTexture('255,150,40'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 });
     this.blobMat = new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.boxGeo = new RoundedBoxGeometry(2.4, 2.4, 2.4, 2, 0.12);
-    this.boxMat = std(0xffffff, { map: crateTexture(), emissive: 0x2a6fb0, emissiveIntensity: 0.28, roughness: 0.7 });
+    this.boxMat = std(0xffffff, { map: crateTexture(), roughness: 0.82 }); // 0.9.0: caixote de madeira de verdade, sem brilho de brinquedo
+    this.caseGeo = new RoundedBoxGeometry(2.9, 1.45, 2.0, 2, 0.22); // estojo de equipamento militar
+    this.caseMat = std(0x3b4429, { roughness: 0.5, metalness: 0.25 });
+    this.caseBandGeo = new THREE.BoxGeometry(2.96, 0.22, 2.06);
+    this.caseBandMat = std(0xc98a12, { roughness: 0.6, emissive: 0x3a2400, emissiveIntensity: 0.5 });
     this.glowMat = new THREE.SpriteMaterial({ map: glowTexture('90,185,255'), transparent: true, depthWrite: false, opacity: 0.8 });
   }
 
@@ -192,13 +196,13 @@ export class Actors {
     if (game.cars.length >= 3) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();
-      const m = new THREE.Mesh(this.boxGeo, this.boxMat);
+      const isCase = this.boxes.length % 3 === 1; // um em cada tres e estojo de equipamento; o resto, caixote
+      const m = new THREE.Mesh(isCase ? this.caseGeo : this.boxGeo, isCase ? this.caseMat : this.boxMat);
       m.castShadow = true;
-      const glow = new THREE.Sprite(this.glowMat);
-      glow.scale.setScalar(5.5);
-      g.add(m, glow);
+      g.add(m);
+      if (isCase) { const band = new THREE.Mesh(this.caseBandGeo, this.caseBandMat); band.position.y = 0.1; g.add(band); }
       this.root.add(g);
-      this.boxes.push({ g, m, y: b.y ?? game.track.elevAt(b.s) + (b.h || 0) });
+      this.boxes.push({ g, m, isCase, yaw: (this.boxes.length * 2.39) % (Math.PI * 2), y: b.y ?? game.track.elevAt(b.s) + (b.h || 0) });
     }
   }
 
@@ -279,8 +283,8 @@ export class Actors {
       const v = this.boxes[i];
       if (!v) return;
       v.g.visible = b.active;
-      v.g.position.set(b.x, v.y + 2.4 + Math.sin(time * 2.4 + i) * 0.3, b.z);
-      v.m.rotation.y = time * 1.2 + i;
+      v.g.position.set(b.x, v.y + (v.isCase ? 0.72 : 1.2), b.z); // no chao, parado (nada de girar no ar)
+      v.g.rotation.y = v.yaw;
     });
     // minas
     sync(this.mines, game.items.mines, () => {

@@ -333,9 +333,9 @@ export class GameAudio {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     switch (name) {
-      case 'count': this.tone(440, 440, 0.22, 'triangle', 0.32); this.tone(880, 880, 0.12, 'sine', 0.08); break;
-      case 'go': this.tone(880, 880, 0.6, 'triangle', 0.38); this.tone(1320, 1320, 0.45, 'sine', 0.12); break;
-      case 'pickup': [660, 880, 1320].forEach((f, i) => this.tone(f, f, 0.09, 'triangle', 0.3, i * 0.06)); break;
+      case 'count': this.tone(78, 38, 0.5, 'sine', 0.75); this.noise(t, 0.35, 700, 60, 0.55); this.noise(t, 0.05, 3800, 1500, 0.12, 'highpass'); break; // golpe surdo
+      case 'go': this.tone(60, 30, 0.9, 'sine', 0.85); this.noise(t, 0.9, 2600, 70, 0.7); [523, 1131, 1873].forEach((f) => this.tone(f, f * 0.995, 0.8, 'triangle', 0.07)); this.noise(t + 0.05, 0.8, 900, 6000, 0.2, 'bandpass'); break; // impacto + metal soando
+      case 'pickup': this.noise(t, 0.06, 4200, 1800, 0.35, 'highpass'); this.tone(1240, 1180, 0.08, 'square', 0.06); this.tone(2310, 2250, 0.06, 'triangle', 0.05, 0.05); this.noise(t + 0.05, 0.08, 2500, 900, 0.22, 'bandpass'); break; // trava metalica do estojo
       case 'nitro': this.tone(200, 900, 0.6, 'sawtooth', 0.25); this.noise(t, 0.6, 1200, 4000, 0.3, 'bandpass'); break;
       case 'mine': this.tone(140, 70, 0.15, 'square', 0.35); break;
       case 'missile': this.noise(t, 0.5, 3000, 600, 0.45, 'bandpass'); this.tone(500, 220, 0.4, 'sawtooth', 0.15); break;
@@ -361,12 +361,12 @@ export class GameAudio {
       }
       case 'wall': this.crash(t, arg || 0.4); break;
       case 'bump': this.crash(t, 0.25 + 0.5 * (arg || 0), true); break;
-      case 'alarm': this.tone(1500, 1500, 0.07, 'square', 0.3); this.tone(1500, 1500, 0.07, 'square', 0.3, 0.12); break;
+      case 'alarm': this.tone(620, 1080, 0.32, 'sawtooth', 0.12); this.tone(1080, 620, 0.32, 'sawtooth', 0.12, 0.32); break; // sirene
       case 'fall': this.tone(700, 70, 0.9, 'sine', 0.3); this.noise(t + 0.8, 0.4, 1800, 200, 0.4); break;
       case 'cut': this.tone(400, 60, 0.4, 'sawtooth', 0.3); this.noise(t, 0.5, 2500, 100, 0.6); break;
-      case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.22, 'square', 0.22, i * 0.11)); break;
-      case 'lose': [400, 330, 262].forEach((f, i) => this.tone(f, f * 0.98, 0.25, 'sawtooth', 0.2, i * 0.13)); break;
-      case 'fanfare': [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.3, 'square', 0.22, i * 0.14)); break;
+      case 'win': this.tone(55, 28, 1.2, 'sine', 0.8); this.noise(t, 1.4, 3000, 80, 0.6); this.noise(t + 0.1, 1.6, 7000, 2500, 0.18, 'highpass'); this.tone(110, 110, 1.2, 'sawtooth', 0.08, 0.05); break; // impacto grave com prato
+      case 'lose': this.tone(90, 25, 1.4, 'sine', 0.7); this.noise(t, 1.2, 500, 40, 0.5); break; // estrondo que cai
+      case 'fanfare': [0, 0.42, 0.84].forEach((d, i) => { this.tone(62 - i * 6, 30, 0.7, 'sine', 0.7, d); this.noise(t + d, 0.6, 2200, 70, 0.55); }); this.noise(t + 0.84, 2.2, 8000, 3000, 0.2, 'highpass'); break; // tres impactos e prato
       // perigos (sim/hazards.js): aviso e evento de cada tipo
       case 'waveWarn': this.noise(t, 1.6, 300, 1400, 0.35); this.tone(220, 180, 0.3, 'triangle', 0.12, 0.2); this.tone(220, 180, 0.3, 'triangle', 0.12, 0.8); break;
       case 'wave': this.noise(t, 2.2, 2200, 250, 0.75); this.noise(t + 0.15, 1.6, 600, 120, 0.5); break;

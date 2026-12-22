@@ -6,7 +6,7 @@
 //   escala y / escala x   pose (POSE): parado, andando, bracos para cima, correndo assustado, voando
 //   posicao               fase do passo: a perna anda junto com o chao percorrido
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colored } from './colored.js';
 
 // ---- pessoas (todas as pistas): corpo low-poly ~2,1 u de altura, eixo +X = frente; roupa por tipo e variante de cor
@@ -48,7 +48,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
     }
     parts.push(g);
   };
-  const cyl = (top, bottom, h, seg = 7) => new THREE.CylinderGeometry(top, bottom, h, seg);
+  const cyl = (top, bottom, h, seg = 6) => new THREE.CylinderGeometry(top, bottom, h, seg, 1, seg < 9); // membros sem tampa: as pontas ficam escondidas
   const ball = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
   const skirt = woman && hat !== 'helmet' && hat !== 'hood';
   const longSleeve = hat === 'hood' || hat === 'helmet';
@@ -56,15 +56,15 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
     // perna: coxa, canela e tenis com sola
     add(cyl(0.125, 0.1, 0.46).translate(0, 0.71, sg * 0.13), skirt ? skin : pants, skirt ? 3 : 2, sg);
     add(cyl(0.1, 0.075, 0.42).translate(-0.01, 0.31, sg * 0.13), skirt ? skin : pants, skirt ? 3 : 2, sg);
-    add(ball(0.12, 7, 5).scale(1.45, 0.68, 0.8).translate(0.06, 0.09, sg * 0.13), 0x2b2320, 0, sg);
+    add(ball(0.12, 6, 4).scale(1.45, 0.68, 0.8).translate(0.06, 0.09, sg * 0.13), 0x2b2320, 0, sg);
     add(new THREE.BoxGeometry(0.33, 0.04, 0.17).translate(0.06, 0.02, sg * 0.13), 0xe9e6de, 0, sg);
     // braco: manga, antebraco e mao
     const arm = (g) => g.rotateX(rig ? -sg * 0.13 : -sg * 2.5).translate(0, SHOULDER, sg * (woman ? 0.27 : 0.31));
     add(arm(cyl(0.085, 0.075, 0.32).translate(0, -0.14, 0)), shirt, 1, sg * 2);
     add(arm(cyl(0.065, 0.05, 0.32).translate(0.01, -0.44, 0)), longSleeve ? shirt : skin, longSleeve ? 1 : 3, sg * 2);
-    add(arm(ball(0.07, 6, 5).scale(0.9, 1.25, 0.7).translate(0.02, -0.65, 0)), skin, 3, sg * 2);
-    add(ball(0.045, 5, 4).translate(0.01, 1.91, sg * 0.19), skin, 3); // orelha
-    add(ball(0.032, 6, 4).scale(0.5, 1.15, 1).translate(0.187, 1.945, sg * 0.075), 0x16120f); // olho
+    add(arm(ball(0.07, 5, 4).scale(0.9, 1.25, 0.7).translate(0.02, -0.65, 0)), skin, 3, sg * 2);
+    add(ball(0.045, 4, 3).translate(0.01, 1.91, sg * 0.19), skin, 3); // orelha
+    add(new THREE.BoxGeometry(0.03, 0.065, 0.055).translate(0.187, 1.945, sg * 0.075), 0x16120f); // olho
     add(new THREE.BoxGeometry(0.03, 0.022, 0.09).translate(0.188, 2.0, sg * 0.075), HAIR, 4); // sobrancelha
   }
   // quadril, cinto e tronco afinado na cintura
@@ -72,22 +72,23 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   else add(cyl(0.2, 0.2, 0.22, 8).scale(0.78, 1, 1.12).translate(0, 0.98, 0), pants, 2);
   add(cyl(0.205, 0.205, 0.05, 8).scale(0.8, 1, woman ? 0.95 : 1.12).translate(0, 1.08, 0), 0x2a211b);
   add(cyl(woman ? 0.235 : 0.29, woman ? 0.18 : 0.215, 0.46, 9).scale(0.7, 1, 1).translate(0, 1.32, 0), shirt, 1);
-  add(new THREE.SphereGeometry(woman ? 0.235 : 0.29, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.7, 0.42, 1).translate(0, 1.55, 0), shirt, 1);
+  add(new THREE.SphereGeometry(woman ? 0.235 : 0.29, 9, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.7, 0.42, 1).translate(0, 1.55, 0), shirt, 1);
   add(cyl(0.075, 0.085, 0.16).translate(0.01, 1.7, 0), skin, 3);
-  add(ball(0.2, 10, 8).scale(0.96, 1.14, 0.9).translate(0.01, 1.92, 0), skin, 3);
-  add(ball(0.035, 5, 4).scale(1.2, 1, 0.8).translate(0.205, 1.89, 0), skin, 3); // nariz
+  add(ball(0.2, 9, 7).scale(0.96, 1.14, 0.9).translate(0.01, 1.92, 0), skin, 3);
+  add(ball(0.035, 4, 3).scale(1.2, 1, 0.8).translate(0.205, 1.89, 0), skin, 3); // nariz
   add(new THREE.BoxGeometry(0.02, 0.02, 0.09).translate(0.178, 1.815, 0), 0x8c3b34); // boca
   if (bag) add(new THREE.BoxGeometry(0.2, 0.46, 0.36).translate(-0.27, 1.36, 0), bag);
   // cabelo de tras em todos (menos capuz) e comprido nas mulheres
-  if (hat !== 'hood') add(ball(0.208, 9, 6).scale(0.8, 1.05, 0.98).translate(-0.055, 1.95, 0), HAIR, 4);
-  if (woman && hat !== 'hood') add(ball(0.17, 8, 6).scale(0.55, 1.5, 1.05).translate(-0.13, 1.76, 0), HAIR, 4);
-  const dome = (r) => new THREE.SphereGeometry(r, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  if (hat !== 'hood') add(ball(0.208, 8, 5).scale(0.8, 1.05, 0.98).translate(-0.055, 1.95, 0), HAIR, 4);
+  if (woman && hat !== 'hood') add(ball(0.17, 7, 5).scale(0.55, 1.5, 1.05).translate(-0.13, 1.76, 0), HAIR, 4);
+  const dome = (r) => new THREE.SphereGeometry(r, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2);
   if (hat === 'brim') { add(cyl(0.42, 0.44, 0.04, 14).translate(0, 2.05, 0), hatC); add(cyl(0.17, 0.22, 0.22, 10).translate(0, 2.16, 0), hatC); add(cyl(0.223, 0.223, 0.05, 10).translate(0, 2.09, 0), 0x3a2416); }
   else if (hat === 'cap') { add(dome(0.222).scale(1, 0.95, 0.95).translate(0, 1.99, 0), hatC); add(cyl(0.17, 0.17, 0.03, 10).scale(1.1, 1, 0.95).translate(0.19, 2.0, 0), hatC); }
   else if (hat === 'hood') { add(ball(0.27, 10, 7).scale(0.95, 1.1, 1).translate(-0.06, 1.93, 0), hatC); add(new THREE.TorusGeometry(0.19, 0.055, 5, 12).scale(1, 1.15, 1).rotateY(Math.PI / 2).translate(0.1, 1.92, 0), 0xb59a78); }
   else if (hat === 'helmet') { add(dome(0.25).translate(0, 1.96, 0), hatC); add(new THREE.BoxGeometry(0.06, 0.1, 0.32).translate(0.185, 1.95, 0), 0x223344); }
   else add(dome(0.222).scale(1, 1.05, 0.95).rotateZ(0.22).translate(-0.02, 1.97, 0), HAIR, 4);
-  return mergeGeometries(parts);
+  const body = mergeGeometries(parts);
+  return rig ? mergeVertices(body) : body; // indexada: ~1/4 dos vertices; a sem `rig` ainda e juntada a outras pecas
 }
 
 const uTime = { value: 0 };

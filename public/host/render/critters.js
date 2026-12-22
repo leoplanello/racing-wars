@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { bounce } from './collide.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
+import { flowerSquares } from '/sim/farm.js';
 import { sunflowerHeadTexture, cowGeometry } from './farm.js';
 import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
 import { buildSections } from './sections.js';
@@ -613,32 +614,28 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       }
     }
 
-    // ---- Plantio de flores: fileiras densas de uma cor so, plantadas em camalhoes de terra molhada (sem irrigacao)
+    // ---- Plantio de flores (1.0.0): canteiro QUADRADO e cercado (sim/farm.js flowerSquares) com fileiras retas de uma cor
+    // so em camalhoes de terra molhada; a estrada atravessa e os carros invadem quebrando a cerca
     {
       const palette = [0xff3b5c, 0xffd21f, 0x9b55ff, 0xff7a1f, 0xfff4e6, 0xff5fb0, 0xd9182f, 0x5f8dff];
       const ROW = 2.0; // u entre fileiras (largura de um camalhao + sulco)
       const spots = [];
-      for (const z of liv.flowerFarm || []) {
-        const a = Math.floor(z.from * N), b = Math.ceil(z.to * N);
-        const along = z.along ?? 0.9; // u entre touceiras na mesma fileira
-        const step = Math.max(1, Math.round((low ? along * 1.8 : along) / track.ds));
-        const W = Math.max(...Array.from({ length: Math.max(1, b - a) }, (_, q) => HW[(a + q) % N])) + (z.extra ?? 6);
-        const rows = Math.floor((W * 2) / ROW);
-        // canteiro de terra molhada embaixo das fileiras (malha que segue o terreno)
+      const zones = liv.flowerFarm || [];
+      const nr = {};
+      const hAt = (x, z0) => { track.nearest(x, z0, -1, nr); return Math.abs(nr.d) <= HW[nr.idx] + track.verge ? Math.max(ELEV[nr.idx], gy(x, z0)) : gy(x, z0); };
+      flowerSquares(track).forEach((q, zi) => {
+        const along = zones[zi]?.along ?? 0.55; // u entre touceiras na mesma fileira
+        const stepU = low ? along * 1.8 : along;
+        const H2 = q.half * 2;
+        // terra molhada embaixo das fileiras: grade no quadrado, seguindo o chao
         {
-          const cols = Math.ceil((W * 2) / 3) + 1, idxs = [];
-          const pos = [], uv = [];
-          let nk = 0;
-          for (let i = a; i <= b; i += step * 2, nk++) {
-            const k = i % N;
-            for (let c = 0; c < cols; c++) {
-              const lat = -W + (c / (cols - 1)) * W * 2;
-              const x = X[k] + NX[k] * lat, z0 = Z[k] + NZ[k] * lat;
-              const y = (Math.abs(lat) <= HW[k] + track.verge ? Math.max(ELEV[k], gy(x, z0)) : gy(x, z0)) + 0.3;
-              pos.push(x, y, z0); uv.push((lat + W) / ROW, (i * track.ds) / 6);
-            }
+          const cols = Math.ceil(H2 / 3) + 1, pos = [], uv = [], idxs = [];
+          for (let r = 0; r < cols; r++) for (let c = 0; c < cols; c++) {
+            const u = -q.half + (r / (cols - 1)) * H2, v = -q.half + (c / (cols - 1)) * H2;
+            const x = q.cx + q.ux * u + q.vx * v, z0 = q.cz + q.uz * u + q.vz * v;
+            pos.push(x, hAt(x, z0) + 0.3, z0); uv.push((v + q.half) / ROW, (u + q.half) / 6);
           }
-          for (let r = 1; r < nk; r++) for (let c = 1; c < cols; c++) {
+          for (let r = 1; r < cols; r++) for (let c = 1; c < cols; c++) {
             const p0 = (r - 1) * cols + c - 1, p1 = r * cols + c - 1;
             idxs.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1);
           }
@@ -651,16 +648,18 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           soil.receiveShadow = !low;
           group.add(soil);
         }
-        for (let i = a; i < b; i += step) {
-          const k = i % N;
-          for (let r = 0; r < rows; r++) {
-            const lat = -W + (r + 0.5) * ROW;
-            const x = X[k] + NX[k] * lat + TX[k] * (rng() - 0.5) * 0.25, z0 = Z[k] + NZ[k] * lat + TZ[k] * (rng() - 0.5) * 0.25;
-            const y = Math.abs(lat) <= HW[k] + track.verge ? Math.max(ELEV[k], gy(x, z0)) : gy(x, z0);
+        // fileiras retas ao longo do quadrado (paralelas a estrada no meio do canteiro), cada uma de uma cor
+        const rows = Math.floor(H2 / ROW);
+        for (let r = 0; r < rows; r++) {
+          const v = -q.half + (r + 0.5) * ROW;
+          for (let u = -q.half + 1; u < q.half - 1; u += stepU) {
+            const uu = u + (rng() - 0.5) * 0.25;
+            const x = q.cx + q.ux * uu + q.vx * v, z0 = q.cz + q.uz * uu + q.vz * v;
+            const y = hAt(x, z0);
             if (y >= -0.3 && !(T && T.waterAt(x, z0))) spots.push({ x, y: y + 0.28, z: z0, yaw: rng() * 6.28, s: 1.05 + rng() * 0.3, color: palette[r % palette.length] });
           }
         }
-      }
+      });
       if (spots.length) {
         const leaves = new THREE.InstancedMesh(rowLeafGeo(), flatMat, spots.length);
         const im = new THREE.InstancedMesh(rowFlowerGeo(), flatMat, spots.length);

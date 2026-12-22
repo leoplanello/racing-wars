@@ -1,7 +1,7 @@
 // Cenario solido determinístico: arvores, pedras e casas viram colisores circulares.
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
-import { farmFields, inCornfield } from './farm.js';
+import { farmFields, inCornfield, flowerSquares, inFlowerSquare } from './farm.js';
 
 const CELL = 24;
 
@@ -126,7 +126,7 @@ export function buildScenery(track, seed = 99) {
   const onBranch = (x, z, m) => track.branches?.length > 0 && !!track.branchAt(x, z, m);
   // lavouras da fazenda: sem arvores nem pedras dentro (o render planta as lavouras)
   const fields = track.def.farm ? (track.fields ||= farmFields(track, dist)) : [];
-  const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 4 && Math.abs(z - f.z) < f.d / 2 + 4) || inCornfield(track, x, z);
+  const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 4 && Math.abs(z - f.z) < f.d / 2 + 4) || inCornfield(track, x, z) || inFlowerSquare(track, x, z, 5);
   const spots = (n, minD, maxD = Infinity) => {
     const out = [];
     let guard = n * 60;
@@ -220,6 +220,20 @@ export function buildScenery(track, seed = 99) {
       addProp(o.type, px, pz, Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? baseY, text: o.text, h: o.h, render: o.render });
     } else {
       addProp(o.type, o.x * (track.def.scale || 1), o.z * (track.def.scale || 1), o.yaw ?? 0, { y: o.y ?? 0, text: o.text, h: o.h, render: o.render });
+    }
+  }
+  // cerca de madeira em volta do canteiro de flores: inteira, a estrada passa por cima dela (os carros invadem quebrando)
+  for (const q of flowerSquares(track)) {
+    const SEG = 4.2, n = Math.max(2, Math.round((q.half * 2) / SEG));
+    for (const [ex, ez, dx, dz] of [[q.vx, q.vz, q.ux, q.uz], [-q.vx, -q.vz, q.ux, q.uz], [q.ux, q.uz, q.vx, q.vz], [-q.ux, -q.uz, q.vx, q.vz]]) {
+      for (let k = 0; k < n; k++) {
+        const t = -q.half + ((k + 0.5) * q.half * 2) / n;
+        const x = q.cx + ex * q.half + dx * t, z = q.cz + ez * q.half + dz * t;
+        if (track.terrain?.waterAt?.(x, z)) continue;
+        const near = track.nearest(x, z, -1, {});
+        const y = Math.abs(near.d) <= edgeAt(near.idx) ? track.elevAt(near.s) : (track.terrain ? track.terrain.heightAt(x, z) : 0);
+        addProp('woodfence', x, z, Math.atan2(dz, dx), { y, breakable: true });
+      }
     }
   }
   // objetos colocados a mao no editor de mapa: def.objects = [{type:'tree'|'rock'|'house', x, z, yaw?, s?}]

@@ -57,3 +57,28 @@ export function farmFields(track, dist) {
   }
   return out;
 }
+
+/**
+ * Plantio de flores (1.0.0): canteiro QUADRADO e cercado que a estrada atravessa (os carros arrebentam a cerca e
+ * invadem as fileiras). Um quadrado por zona de `living.flowerFarm`, centrado no meio da zona e alinhado com a estrada
+ * ali. Mesma conta na simulacao (cerca e exclusao de arvores) e no render (terra molhada e fileiras).
+ */
+export function flowerSquares(track) {
+  if (track._flowerSq) return track._flowerSq;
+  const L = track.length, out = [];
+  for (const z of track.def.living?.flowerFarm || []) {
+    const pt = track.pointAt(((z.from + z.to) / 2) * L);
+    const half = z.half ?? Math.min(50, ((z.to - z.from) * L) / 2);
+    out.push({ cx: pt.x, cz: pt.z, ux: pt.tx, uz: pt.tz, vx: pt.nx, vz: pt.nz, half, yaw: Math.atan2(pt.tz, pt.tx) });
+  }
+  return (track._flowerSq = out);
+}
+
+/** (x, z) dentro de algum canteiro de flores (com folga `m`)? */
+export function inFlowerSquare(track, x, z, m = 0) {
+  for (const q of flowerSquares(track)) {
+    const dx = x - q.cx, dz = z - q.cz;
+    if (Math.abs(dx * q.ux + dz * q.uz) < q.half + m && Math.abs(dx * q.vx + dz * q.vz) < q.half + m) return true;
+  }
+  return false;
+}

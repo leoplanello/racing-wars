@@ -2,6 +2,7 @@ import { flight, frameTour, DURATION, hasTour } from './intro.js';
 import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
+import { buildTraps } from './render/traps.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
@@ -191,6 +192,7 @@ function ensureEngine() {
   return engPromise;
 }
 let world = null;
+let trapsView = null; // arvores-armadilha (render/traps.js)
 
 const S = {
   phase: 'splash',
@@ -317,7 +319,7 @@ function phoneView(id) {
   const base = { t: 'st', color: COLORS[id].hex, cname: COLORS[id].name, name: phoneName(d), master: isMaster };
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: !c.item && S.game.traps.canTrigger(c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -617,6 +619,7 @@ async function prepareGame(entry, opts, stage) {
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
   world.matClones = sc.splitSharedMaterials(world.group);
+  trapsView = buildTraps(game, world.group);
   sc.scene.add(world.group);
   sc.setWorld(world.group);
   actors.setup(game);
@@ -925,13 +928,25 @@ function handleEvents(events) {
         audio.play('twister');
         break;
       }
+      case 'trapWarn': { // arvore rangendo: 1 s para sair de baixo
+        const t = g.traps.sites[e.id];
+        if (t && onScreen(t.bx, t.y + 4, t.bz, 14)) audio.play('creak');
+        if (e.by != null && S.kinds.get(e.by) !== 'bot') ui.killfeed(`${nameOf(e.by)} derrubou uma árvore`, hexOf(e.by));
+        break;
+      }
+      case 'trapFall': {
+        const t = g.traps.sites[e.id];
+        if (t && onScreen(t.bx, t.y + 2, t.bz, 16)) { audio.play('treeFall'); cam.shake = Math.max(cam.shake, 2.2); for (const m of t.circles) if (Math.random() < 0.6) fx.dust(m.x, m.z, [0.55, 0.45, 0.32], t.y); }
+        break;
+      }
+      case 'barUp': if (S.kinds.get(e.car) !== 'bot') vib(e.car, [25, 30, 25]); break;
       case 'cutWarn': // fora do quadro: aviso no celular a cada segundo
         if (e.left > 0) { vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         break;
       case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
-        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras' }[e.cause] || 'explodiu';
+        const why = { fall: g.track.theme?.kind === 'coast' ? 'caiu no mar' : 'caiu no rio', chasm: 'caiu no precipício', cut: 'ficou para trás', mine: 'pisou numa mina', barrel: 'explodiu num barril', missile: 'levou um míssil', trail: 'passou no rastro do nitro', offroad: 'se perdeu no mato', pump: 'explodiu no posto', dynamite: 'explodiu na dinamite', stuck: 'ficou preso', wave: 'foi levado pela onda', lava: 'derreteu na lava', rock: 'foi esmagado pelas pedras', trap: 'foi esmagado por uma árvore' }[e.cause] || 'explodiu';
         ui.killfeed(`${nameOf(e.car)} ${why}`, hexOf(e.car));
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
         if (e.cause === 'cut') audio.play('cut');
@@ -1112,6 +1127,7 @@ function tick(dt, now, runAi = true) {
     if (!S.paused) for (const c of g.cars) if (c.alive && c.draft > 0.25 && Math.random() < c.draft * 0.9) fx.draftWind(c, c.draft); // vacuo
     g.track.hzLive = g.hazards; // render dos set-pieces (ponte bamba, cowboys, tunel) le o estado vivo do sim
     g.track.kartView = !!split; // camera de kart: teto do tunel fica opaco (o carro entra no escuro)
+    trapsView?.update(S.paused ? 0 : dt, now / 1000);
     if (world) {
       const broke = world.update(now / 1000, g.cars);
       for (const h of broke.hits || []) ranOver(h);

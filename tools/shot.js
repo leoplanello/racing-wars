@@ -1,6 +1,6 @@
 // node tools/shot.js <pista> <saida-prefixo> x,z[,dist[,alt[,rumo]]] ...  -- fotos de pontos do mapa (Chrome headless, ultra).
 // Camera do debug (rig) olhando para (x, chao, z) de `dist` u de distancia, `alt` u acima, vindo do rumo `rumo` (graus).
-// env FRAC: largada dos bots (fracao da volta); env T: segundos de corrida antes da foto; env W/H: tamanho.
+// env FRAC: largada dos bots (fracao da volta); env T: segundos de corrida antes da foto; env W/H: tamanho; env TRAP: derruba a arvore-armadilha <id>.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -17,7 +17,7 @@ try {
   page.on('pageerror', (e) => console.error(e));
   await page.goto('http://127.0.0.1:' + app.port + '/?track=' + track + '&q=ultra');
   await page.waitForFunction(() => window.__rw && window.__start);
-  await page.evaluate(async (frac, t) => {
+  await page.evaluate(async (frac, t, trap, trapWait) => {
     const state = window.__rw;
     for (let c = 0; c < 8; c++) state.bots.set(c, { color: c });
     await window.__start();
@@ -28,7 +28,12 @@ try {
     while (g.state === 'COUNTDOWN') await frame();
     const t0 = performance.now();
     while (performance.now() - t0 < t * 1000) await frame();
-  }, Number(process.env.FRAC || 0), Number(process.env.T || 1));
+    if (trap !== '') { // env TRAP=<id>: derruba essa arvore-armadilha antes das fotos (TRAPWAIT s depois; 0,5 = no meio do aviso)
+      g.traps.start(g.traps.sites[Number(trap)], g, null);
+      const t1 = performance.now();
+      while (performance.now() - t1 < trapWait * 1000) await frame();
+    }
+  }, Number(process.env.FRAC || 0), Number(process.env.T || 1), process.env.TRAP ?? '', Number(process.env.TRAPWAIT ?? 2));
   let n = 0;
   for (const p of pts) {
     const [x, z, dist = 40, alt = 25, hdg = 210] = p.split(',').map(Number);

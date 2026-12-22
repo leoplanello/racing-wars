@@ -104,9 +104,14 @@ function applyState(m) {
     $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
     const [label, id] = (m.item || '').split('|');
     if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️' }[id] || '';
-    $('itl').textContent = label || '';
-    $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM ITEM';
-    $('act').style.opacity = m.item ? 1 : 0.6;
+    const trap = !m.item && m.trap; // sem poder e com barra: o botao derruba a arvore a frente
+    if (trap) $('ico').textContent = '🌲';
+    $('itl').textContent = label || (trap ? 'DERRUBAR ÁRVORE' : '');
+    $('firehint').textContent = m.item || trap ? 'TOQUE PARA USAR' : 'SEM ITEM';
+    $('act').style.opacity = m.item || trap ? 1 : 0.6;
+    $('act').classList.toggle('trap', !!trap);
+    const bar = $('bar'), b = m.bar || 0;
+    for (let k = 0; k < 3; k++) bar.children[k].style.setProperty('--f', Math.max(0, Math.min(1, b - k)));
     S.mode = 'drive';
     showPause();
   } else if (m.mode === 'menu') {

@@ -372,6 +372,8 @@ export class GameAudio {
       case 'wave': this.noise(t, 2.2, 2200, 250, 0.75); this.noise(t + 0.15, 1.6, 600, 120, 0.5); break;
       case 'geyserWarn': this.noise(t, 1.3, 180, 700, 0.3); this.tone(70, 110, 1.2, 'sine', 0.18); break;
       case 'geyser': this.noise(t, 1.6, 900, 4200, 0.6); this.noise(t + 0.1, 1.2, 3000, 1200, 0.35, 'highpass'); break;
+      case 'creak': this.noise(t, 0.9, 260, 140, 0.35); this.tone(110, 70, 0.9, 'sawtooth', 0.12); this.tone(160, 95, 0.7, 'triangle', 0.1); break; // tronco rangendo
+      case 'treeFall': this.noise(t, 0.7, 1800, 80, 0.85); this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t + 0.05, 0.25, 5000, 1800, 0.3, 'highpass'); break; // arvore batendo no chao
       case 'rockWarn': this.noise(t, 1.2, 180, 90, 0.5); this.tone(60, 45, 1.2, 'sine', 0.4); break;
       case 'rock': this.noise(t, 1.4, 900, 60, 0.8); this.tone(70, 30, 0.9, 'sine', 0.6); break;
       case 'lavaWarn': this.tone(45, 70, 1.4, 'sawtooth', 0.25); this.noise(t, 1.4, 120, 400, 0.45); break;

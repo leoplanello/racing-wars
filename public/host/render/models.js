@@ -15,6 +15,8 @@ function mats() {
   shared.tire = std(0xffffff, { vertexColors: true, roughness: 0.7 });
   shared.glass = std(0xffffff, { vertexColors: true, roughness: 0.14, metalness: 0.22, envMap: shared.env ?? null, envMapIntensity: 0.9 });
   shared.hubMat = std(0xffd23a, { roughness: 0.4 });
+  shared.trim = std(0x2a2d33, { roughness: 0.55, metalness: 0.35 }); // frisos, molduras e detalhes (no lugar das faixas brancas de brinquedo)
+  shared.seat = std(0x3b2a20, { roughness: 0.8 });
   shared.chrome = std(0xe6ebf2, { roughness: 0.22, metalness: 0.75, envMap: shared.env ?? null, envMapIntensity: 1 });
   shared.head = std(0xfff4b8, { emissive: 0xfff0a0, emissiveIntensity: 1.3 });
   shared.tail = std(0xff2a2a, { emissive: 0xff1010, emissiveIntensity: 0.9 });
@@ -57,22 +59,39 @@ function paint(geo, colorAt) {
   return geo;
 }
 
-// Uma unica malha por roda, inclusive quando ela se solta.
+// Uma unica malha por roda, inclusive quando ela se solta. Pneu off-road (1.0.0): lateral arredondada (torno), cravos
+// alternados na banda, aro grafite com raios, anel beadlock com parafusos e cubo escuro com porcas.
 function tireGeometry(G) {
   const parts = [];
   const part = (geo, hex) => {
     const color = new THREE.Color(hex);
-    parts.push(paint(geo.toNonIndexed(), () => color));
+    parts.push(paint(geo.index ? geo.toNonIndexed() : geo, () => color));
   };
-  part(G.wheel, 0x181929);
-  part(G.rim, 0xd4e8ff);
-  part(G.hub, 0xffb623);
-  for (let i = 0; i < 10; i++) {
-    const a = i * Math.PI / 5;
-    part(G.lug.clone().translate(0, 0.85, 0).rotateZ(a), 0x292a38);
-    if (i % 2 === 0) part(new THREE.BoxGeometry(0.085, 0.14, 0.84).translate(0, 0.35, 0).rotateZ(a), 0x243247);
+  const R = 0.82, W = 0.78;
+  // perfil do pneu: do aro (r 0.5) subindo pela lateral abaulada ate a banda
+  const side = [];
+  for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + (k / 10) * Math.PI; side.push(new THREE.Vector2(R - 0.1 + Math.cos(a) * 0.1, Math.sin(a) * (W / 2))); }
+  const shape = [new THREE.Vector2(0.5, -W / 2 + 0.02), ...side, new THREE.Vector2(0.5, W / 2 - 0.02)];
+  part(new THREE.LatheGeometry(shape, 28).rotateX(Math.PI / 2), 0x16171c);
+  // cravos: blocos em duas fileiras desencontradas + ombro
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    for (const [z, w] of [[0.17, 0.3], [-0.17, 0.3]]) {
+      const off = z > 0 ? 0 : Math.PI / 16;
+      part(new THREE.BoxGeometry(0.2, 0.09, w).translate(0, R + 0.02, z).rotateZ(a + off), 0x1b1c22);
+    }
+    part(new THREE.BoxGeometry(0.16, 0.12, 0.08).translate(0, R - 0.08, (i % 2 ? 1 : -1) * (W / 2 + 0.01)).rotateZ(a), 0x1b1c22); // ombro
   }
-  return mergeGeometries(parts);
+  // aro: disco fundo grafite, anel beadlock com parafusos, 6 raios e cubo
+  part(new THREE.CylinderGeometry(0.5, 0.5, W * 0.9, 20).rotateX(Math.PI / 2), 0x3a3d44);
+  for (const sz of [1, -1]) {
+    part(new THREE.TorusGeometry(0.47, 0.045, 6, 22).translate(0, 0, sz * W * 0.46), 0x9aa1ab);
+    for (let i = 0; i < 12; i++) part(new THREE.CylinderGeometry(0.025, 0.025, 0.05, 5).rotateX(Math.PI / 2).translate(0, 0.47, sz * (W * 0.46 + 0.03)).rotateZ((i / 12) * Math.PI * 2), 0xd8dde4);
+    for (let i = 0; i < 6; i++) part(new THREE.BoxGeometry(0.1, 0.4, 0.06).translate(0, 0.24, sz * W * 0.43).rotateZ((i / 6) * Math.PI * 2), 0x50545c);
+    part(new THREE.CylinderGeometry(0.15, 0.17, 0.1, 12).rotateX(Math.PI / 2).translate(0, 0, sz * W * 0.45), 0x26282d);
+    for (let i = 0; i < 5; i++) part(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 6).rotateX(Math.PI / 2).translate(0, 0.1, sz * W * 0.49).rotateZ((i / 5) * Math.PI * 2), 0xb8bec6);
+  }
+  return mergeGeometries(parts.map((q) => { q.deleteAttribute('uv'); return q; }));
 }
 
 function makeTire() {
@@ -142,15 +161,11 @@ function wedge(w, h, d, fx, bx, z) {
 const BODIES = {
   pickup({ add, m, G, body }) {
     add(G.chassis, body, 0, 1.3, 0);
-    add(G.stripe, m.white, 0, 1.0, 0, false);
+    add(G.stripe, m.trim, 0, 1.0, 0, false);
     add(G.hood, body, 1.45, 1.95, 0);
     add(wedge(2.15, 1.2, 2.05, 0.45, 0.12, 0.12), m.glass, -0.45, 2.3, 0);
     add(rbox(1.62, 0.2, 1.86, 0.09), body, -0.6, 2.93, 0);
     for (const z of [0.93, -0.93]) add(rbox(0.16, 1.0, 0.14, 0.05), body, -0.95, 2.35, z, false);
-    for (const z of [0.3, -0.3]) {
-      add(box(1.75, 0.03, 0.26), m.white, 1.45, 2.27, z, false);
-      add(box(1.55, 0.03, 0.26), m.white, -0.6, 3.05, z, false);
-    }
     // barra de farois no teto, santantonio e estepe na cacamba
     add(box(0.3, 0.2, 1.5), m.dark, -0.05, 3.12, 0, false);
     for (const z of [-0.55, -0.18, 0.18, 0.55]) add(box(0.1, 0.16, 0.26), m.head, 0.13, 3.14, z, false);
@@ -164,16 +179,11 @@ const BODIES = {
   },
   muscle({ add, m, G, body }) {
     add(rbox(4.75, 0.85, 2.3, 0.32), body, 0, 1.3, 0);
-    add(G.stripe, m.dark, 0, 0.98, 0, false);
+    add(G.stripe, m.trim, 0, 0.98, 0, false);
     add(wedge(2.3, 0.45, 2.1, 0.3, 0, 0.1), body, 1.3, 1.85, 0);
     add(wedge(2.5, 0.95, 1.95, 0.75, 0.95, 0.18), m.glass, -0.6, 2.12, 0);
     add(rbox(1.15, 0.16, 1.6, 0.07), body, -0.72, 2.6, 0);
     add(wedge(1.2, 0.35, 2.1, 0, 0.1, 0.06), body, -1.95, 1.82, 0);
-    for (const z of [0.34, -0.34]) {
-      add(box(2.0, 0.03, 0.34), m.white, 1.35, 2.09, z, false);
-      add(box(1.1, 0.03, 0.34), m.white, -0.72, 2.69, z, false);
-      add(box(0.9, 0.03, 0.34), m.white, -1.98, 2.0, z, false);
-    }
     // motor com compressor saindo do capo e escapes laterais
     add(rbox(0.85, 0.42, 0.8, 0.08), m.chrome, 1.25, 2.24, 0);
     add(rbox(0.5, 0.26, 0.95, 0.08), m.dark, 1.35, 2.55, 0);
@@ -191,8 +201,8 @@ const BODIES = {
     add(rbox(1.5, 0.6, 1.75, 0.2), body, -1.6, 1.6, 0);
     add(rbox(1.7, 0.35, 1.5, 0.1), m.dark, -0.2, 1.5, 0, false);
     for (const z of [0.38, -0.38]) { // bancos
-      add(rbox(0.6, 0.2, 0.55, 0.08), m.white, -0.25, 1.78, z, false);
-      add(rbox(0.2, 0.8, 0.55, 0.08), m.white, -0.62, 2.1, z, false);
+      add(rbox(0.6, 0.2, 0.55, 0.08), m.seat, -0.25, 1.78, z, false);
+      add(rbox(0.2, 0.8, 0.55, 0.08), m.seat, -0.62, 2.1, z, false);
     }
     // gaiola: arcos e travessas
     for (const z of [0.85, -0.85]) {
@@ -207,18 +217,17 @@ const BODIES = {
     add(rbox(0.8, 0.55, 1.0, 0.08), m.dark, -1.75, 2.1, 0);
     for (const z of [0.3, -0.3]) add(tube(0.12, 0.8).rotateZ(0.5), m.chrome, -2.25, 2.4, z);
     for (const z of [0.5, -0.5]) add(new THREE.CylinderGeometry(0.24, 0.24, 0.2, 12).rotateZ(Math.PI / 2), m.head, 0.95, 2.2, z, false);
-    for (const z of [0.3, -0.3]) add(box(1.35, 0.03, 0.2), m.white, 1.25, 1.99, z, false);
     return 3.05;
   },
   van({ add, m, G, body }) {
     add(rbox(4.6, 1.0, 2.35, 0.34), body, 0, 1.35, 0);
-    add(G.stripe, m.white, 0, 1.0, 0, false);
+    add(G.stripe, m.trim, 0, 1.0, 0, false);
     add(wedge(4.1, 1.35, 2.2, 0.75, 0.1, 0.1), body, -0.25, 2.35, 0);
     // vidros por fora da cabine: para-brisa, laterais e traseiro
     add(box(0.08, 0.72, 1.75).rotateZ(0.5), m.glass, 1.52, 2.5, 0, false);
     for (const z of [1.05, -1.05]) {
       for (const [x, w] of [[0.75, 0.8], [-0.35, 1.0], [-1.5, 0.95]]) add(box(w, 0.55, 0.08).rotateX(-Math.sign(z) * 0.1), m.glass, x, 2.52, z, false);
-      add(box(3.9, 0.14, 0.05), m.white, -0.2, 2.02, z * 1.09, false);
+      add(box(3.9, 0.14, 0.05), m.trim, -0.2, 2.02, z * 1.09, false);
     }
     add(box(0.08, 0.5, 1.5), m.glass, -2.27, 2.55, 0, false);
     // bagageiro com prancha
@@ -243,7 +252,7 @@ export function hulkGeometry(kind) {
 /** Carro com uma das carrocerias. Frente = +x. Retorna {group, wheels:[{pivot,tire,front}], setSteer, spin}. */
 export function buildTruck(hex, kind = 'pickup') {
   const m = mats(), G = m.geo;
-  const body = std(hex, { roughness: 0.26, metalness: 0.12, emissive: hex, emissiveIntensity: 0.1, envMap: shared.env ?? null, envMapIntensity: 0.55 });
+  const body = std(hex, { roughness: 0.3, metalness: 0.4, emissive: hex, emissiveIntensity: 0.05, envMap: shared.env ?? null, envMapIntensity: 0.75 }); // pintura metalica
   const g = new THREE.Group();
   const add = (geo, mat, x, y, z, cast = true) => {
     if (mat === m.glass) geo = tintGlass(geo);
@@ -265,6 +274,23 @@ export function buildTruck(hex, kind = 'pickup') {
     add(G.lamp, m.head, 2.33, nose, z, false);
     add(G.lamp, m.tail, -2.36, 1.5, z, false);
   }
+  // detalhes de carro de verdade: frisos de porta, soleira, placa, para-barros, escape, ganchos de reboque e antena
+  if (kind !== 'buggy') for (const z of [1.17, -1.17]) {
+    add(box(0.04, 0.62, 0.03), m.trim, kind === 'van' ? 0.35 : 0.15, 1.55, z, false); // linha da porta
+    add(box(0.04, 0.62, 0.03), m.trim, kind === 'van' ? -1.1 : -1.05, 1.55, z, false);
+    add(box(0.34, 0.06, 0.04), m.chrome, -0.3, 1.72, z * 1.005, false); // macaneta
+  }
+  for (const z of [1.16, -1.16]) add(box(2.0, 0.16, 0.12), m.trim, 0, 0.92, z, false); // soleira
+  add(box(0.04, 0.32, 0.72), m.white, -2.6, 1.15, 0, false); // placa
+  add(box(0.03, 0.06, 0.6), m.dark, -2.625, 1.18, 0, false);
+  for (const z of [0.95, -0.95]) add(box(0.06, 0.5, 0.42), m.dark, -1.05, 0.72, z, false); // para-barros atras da roda dianteira... e traseira
+  for (const z of [0.95, -0.95]) add(box(0.06, 0.5, 0.42), m.dark, -2.3, 0.72, z, false);
+  add(tube(0.09, 0.5, 'x'), m.chrome, -2.62, 0.82, 0.62, false); // ponteira do escape
+  for (const z of [0.6, -0.6]) add(new THREE.TorusGeometry(0.1, 0.035, 5, 10).rotateY(Math.PI / 2), m.tail, 2.66, 0.75, z, false); // ganchos de reboque
+  add(tube(0.015, 0.8), m.dark, -1.2, roof - 0.1, 1.0, false); // antena
+  // para-choque de impulsao na frente (tubos)
+  add(tube(0.07, 2.2, 'z'), m.trim, 2.72, 1.25, 0, false);
+  for (const z of [0.55, -0.55]) add(tube(0.07, 0.7), m.trim, 2.72, 1.0, z, false);
   // caixas de roda
   const wheels = [];
   for (const [x, z] of [[1.6, 1.38], [1.6, -1.38], [-1.6, 1.38], [-1.6, -1.38]]) {

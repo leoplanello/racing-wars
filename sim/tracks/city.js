@@ -83,6 +83,7 @@ for (let f = 0.01; f < 1; f += 0.037) if (f < CLUB[0] - 0.01 || f > CLUB[1] + 0.
 for (let q = 0; q < 10; q++) objects.push({ type: 'cone', at: [Math.round((AVE[0] + 0.12 + q * 0.0022) * 10000) / 10000, q % 2 ? 4 : -4] });
 
 export default {
+  traps: [], // 0.9.0: arvore que cai nao combina com o deserto nem com a cidade (outras armadilhas virao)
   id: 'city',
   name: 'Cidade Neon',
   scale: 1,

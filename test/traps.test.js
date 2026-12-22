@@ -71,5 +71,18 @@ test('armadilhas: depois de um tempo o tronco some e a arvore volta a poder cair
   g.traps.start(t, g, 0);
   for (let s = 0; s < TRAP.warn + TRAP.down + TRAP.rearm + 1; s += 0.05) g.traps.update(0.05, g);
   assert.equal(t.state, 'idle');
-  assert.equal(g.traps.obstacles.length, 0);
+  assert.equal(g.traps.obstacles.length, g.traps.sites.length, 'so os troncos em pe (solidos) continuam'); // deitado sumiu
+  assert.ok(g.traps.obstacles.every((o) => o === g.traps.sites[g.traps.obstacles.indexOf(o)].trunk));
+});
+
+test('armadilhas: a arvore em pe e solida (nao se atravessa o tronco)', async () => {
+  const { stepCar } = await import('../sim/car.js');
+  const g = new Game(players(1), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const t = g.traps.sites[0], c = g.cars[0];
+  c.x = t.bx - 6; c.z = t.bz; c.h = 0; c.vx = 20; c.vz = 0; c.y = t.y;
+  track.nearest(c.x, c.z, -1, c.near);
+  let minD = Infinity;
+  for (let i = 0; i < 120; i++) { stepCar(c, track, 1 / 120, [], g.obstacleList()); minD = Math.min(minD, Math.hypot(c.x - t.bx, c.z - t.bz)); }
+  assert.ok(minD > 1.2, 'atravessou o tronco: ' + minD.toFixed(2));
 });

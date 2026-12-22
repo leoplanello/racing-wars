@@ -114,6 +114,7 @@ objs.push(
 );
 
 export default {
+  traps: [], // 0.9.0: arvore que cai nao combina com o deserto nem com a cidade (outras armadilhas virao)
   id: 'desert',
   name: 'Death Mountain',
   barrels: false, // ja tem dinamite; nos canions o barril ficaria na linha de pouso das rampas

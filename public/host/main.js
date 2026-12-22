@@ -4,7 +4,7 @@ import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
 // Host: orquestra menus, rede, simulacao e render.
-import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
+import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
@@ -298,6 +298,9 @@ const net = new HostNet({
     const fire = !!(r.buttons & BTN_FIRE);
     if (fire && !d.fireHeld) d.fireQueued = true;
     d.fireHeld = fire;
+    const trap = !!(r.buttons & BTN_TRAP);
+    if (trap && !d.trapHeld) d.trapQueued = true;
+    d.trapHeld = trap;
     d.away = !!(r.buttons & BTN_AWAY);
     d.rev = !!(r.buttons & BTN_REV);
   },
@@ -319,7 +322,7 @@ function phoneView(id) {
   const base = { t: 'st', color: COLORS[id].hex, cname: COLORS[id].name, name: phoneName(d), master: isMaster };
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: !c.item && S.game.traps.canTrigger(c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.traps.canTrigger(c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -1099,11 +1102,12 @@ function tick(dt, now, runAi = true) {
           }
           if (kind === 'kbd') kbd.takeFire(); else { const d = S.devices.get(c.id); if (d) d.fireQueued = false; }
         } else if (kind === 'kbd') {
-          g.setInput(c.id, kbd.steer, kbd.takeFire(), kbd.rev);
+          g.setInput(c.id, kbd.steer, kbd.takeFire(), kbd.rev, kbd.takeTrap());
         } else {
           const d = S.devices.get(c.id);
           if (d) {
-            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev);
+            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued);
+            d.trapQueued = false;
             d.fireQueued = false;
           }
         }

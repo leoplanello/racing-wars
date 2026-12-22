@@ -1,5 +1,5 @@
 // Controle do celular: direcao cega (metade esquerda) + item (metade direita).
-import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanBody, CARS, carSvg, COLORS, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
+import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, carSvg, COLORS, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
 import { wsUrl } from '/shared/wsurl.js';
 
 const $ = (id) => document.getElementById(id);
@@ -104,12 +104,10 @@ function applyState(m) {
     $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
     const [label, id] = (m.item || '').split('|');
     if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️' }[id] || '';
-    const trap = !m.item && m.trap; // sem poder e com barra: o botao derruba a arvore a frente
-    if (trap) $('ico').textContent = '🌲';
-    $('itl').textContent = label || (trap ? 'DERRUBAR ÁRVORE' : '');
-    $('firehint').textContent = m.item || trap ? 'TOQUE PARA USAR' : 'SEM ITEM';
-    $('act').style.opacity = m.item || trap ? 1 : 0.6;
-    $('act').classList.toggle('trap', !!trap);
+    $('itl').textContent = label || '';
+    $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM ITEM';
+    $('act').style.opacity = m.item ? 1 : 0.6;
+    $('trapbtn').classList.toggle('ready', !!m.trap); // arvore ao alcance e barra cheia: botao aceso
     const bar = $('bar'), b = m.bar || 0;
     for (let k = 0; k < 3; k++) bar.children[k].style.setProperty('--f', Math.max(0, Math.min(1, b - k)));
     S.mode = 'drive';
@@ -139,7 +137,7 @@ function showMode(kind, m) {
   if (kind === 'drive' || kind === 'dead') closeProfile();
   S.mode = kind;
   showPause();
-  S.steer = 0; S.fire = false; S.rev = false; S.held = { L: false, R: false }; touches.clear();
+  S.steer = 0; S.fire = false; S.rev = false; S.trap = false; S.held = { L: false, R: false }; touches.clear();
   if (kind === 'menu') {
     $('mtitle').textContent = m.title || '';
     const info = m.info;
@@ -164,13 +162,17 @@ let lastFire = false;
 function zoneAt(x, y) {
   const r = $('drive').getBoundingClientRect();
   const actBottom = $('act').getBoundingClientRect().bottom;
+  const tb = $('trapbtn').getBoundingClientRect();
+  if (x >= tb.left - 4 && x <= tb.right + 4 && y >= tb.top - 4 && y <= tb.bottom + 4) return 'T';
   if (y < actBottom + 4) return 'A';
   return x < r.left + r.width / 2 ? 'L' : 'R';
 }
 
 function readTouches() {
-  let L = false, R = false, A = false;
-  for (const z of touches.values()) { if (z === 'L') L = true; else if (z === 'R') R = true; else A = true; }
+  let L = false, R = false, A = false, T = false;
+  for (const z of touches.values()) { if (z === 'L') L = true; else if (z === 'R') R = true; else if (z === 'T') T = true; else A = true; }
+  S.trap = T;
+  $('trapbtn').classList.toggle('pressed', T);
   S.held = { L, R };
   S.rev = L && R;
   // direcao direta: a suavizacao fica so na simulacao (CAR.steerRate); rampa aqui so atrasava
@@ -185,7 +187,7 @@ function readTouches() {
 
 function sendInput() {
   if (!S.ws || S.ws.readyState !== 1 || !S.joined) return;
-  const buttons = (S.fire ? BTN_FIRE : 0) | (document.hidden ? BTN_AWAY : 0) | (S.rev ? BTN_REV : 0);
+  const buttons = (S.fire ? BTN_FIRE : 0) | (document.hidden ? BTN_AWAY : 0) | (S.rev ? BTN_REV : 0) | (S.trap ? BTN_TRAP : 0);
   const pkt = encodeInput(S.rev ? 0 : S.steer, buttons, S.seq++, buf);
   if (S.dc?.readyState === 'open') S.dc.send(pkt);
   else S.ws.send(pkt);

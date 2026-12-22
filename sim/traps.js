@@ -21,10 +21,13 @@ export class Traps {
   constructor(track) {
     this.track = track;
     this.sites = track.map ? [] : buildSites(track);
+    this.reset();
   }
 
   reset() {
     for (const t of this.sites) { t.state = 'idle'; t.t = 0; for (const c of t.circles) c.active = false; }
+    const obs = this.obstacles; obs.length = 0;
+    for (const t of this.sites) obs.push(t.trunk);
   }
 
   /** Circulos ativos (troncos deitados) para a colisao do carro. */
@@ -101,6 +104,7 @@ export class Traps {
     const obs = this.obstacles;
     obs.length = 0;
     for (const t of this.sites) {
+      if (t.state !== 'down') obs.push(t.trunk); // em pe (ou rangendo): tronco solido na beira
       if (t.state === 'idle') continue;
       t.t += dt;
       if (t.state === 'warn' && t.t >= TRAP.warn) {
@@ -158,7 +162,8 @@ function buildSites(track) {
       const d = d0 + (d1 - d0) * (k / n2);
       circles.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, r: CIRCLE_R, y, active: false, trap: true });
     }
-    sites.push({ id: sites.length, s, idx: i, side, bx, bz, y, yaw: Math.atan2(-p.nz * side, -p.nx * side), len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 });
+    const trunk = { x: bx, z: bz, r: 1.0, y, active: true, trap: true }; // arvore em pe: o tronco e solido
+    sites.push({ id: sites.length, s, idx: i, side, bx, bz, y, trunk, yaw: Math.atan2(-p.nz * side, -p.nx * side), len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 });
     void N;
   });
   return sites;

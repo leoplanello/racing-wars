@@ -205,7 +205,7 @@ export class Game {
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
     this.traps?.reset();
-    for (const c of this.cars) c.bar = 0;
+    for (const c of this.cars) { c.bar = 0; c.cutT = 0; }
     if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
@@ -244,12 +244,13 @@ export class Game {
     return best ? best.id : -1;
   }
 
-  setInput(id, steer, fire, rev = false) {
+  setInput(id, steer, fire, rev = false, trap = false) {
     const c = this.carById(id);
     if (!c) return;
     c.revIn = !!rev;
     c.steer = Math.max(-1, Math.min(1, steer));
     if (fire) c.wantFire = true;
+    if (trap && c.alive && this.state === 'RACING') this.traps.trigger(c, this); // botao proprio: nao depende do poder
   }
 
   kill(car, cause) {
@@ -554,6 +555,7 @@ export class Game {
         if (!this.camera.isCut(c.x, c.z, c.y) || this.onBranch(c)) { this.cutClear(c); continue; }
         if (c.state === 'falling') this.kill(c, 'chasm'); // despencou e saiu do quadro
         else if (c.id !== lead) this.cutTick(c, dt);
+        else this.cutClear(c); // virou lider fora do quadro: o aviso some
       }
     }
 
@@ -598,7 +600,7 @@ export class Game {
     if (this.sinceGo > RULES.cutGrace && !this.debug.noCut) {
       const lead = this.leaderId();
       for (const c of this.cars) {
-        if (!c.alive || c.finished || c.id === lead || c.state === 'falling') continue;
+        if (!c.alive || c.finished || c.id === lead || c.state === 'falling') { if (c.cutT) this.cutClear(c); continue; }
         if (this.camera.isCut(c.x, c.z, c.y) && !this.onBranch(c)) this.cutTick(c, dt); else this.cutClear(c);
       }
     }
@@ -617,7 +619,7 @@ export class Game {
     this._botTrapT = (this._botTrapT || 0) + dt;
     if (this._botTrapT < 0.25) return;
     this._botTrapT = 0;
-    for (const c of this.cars) if (c.isBot && c.alive && !c.item && this.traps.botWants(c, this)) this.traps.trigger(c, this);
+    for (const c of this.cars) if (c.isBot && c.alive && this.traps.botWants(c, this)) this.traps.trigger(c, this);
   }
 
   /** Obstaculos fisicos: pedregulhos dos perigos + troncos das armadilhas. */
@@ -687,7 +689,7 @@ export class Game {
       c.hidden = false;
       c.wantFire = false;
       c.shield = RULES.shieldTime;
-      c.deadT = c.stuckT = c.lostT = c.safeT = 0;
+      c.deadT = c.stuckT = c.lostT = c.safeT = c.cutT = 0;
       c.watchT = 0; c.watchP = c.progress;
       c.safes = [];
       c.respawns = (c.respawns || 0) + 1;
@@ -848,7 +850,7 @@ export class Game {
     c.state = 'run';
     c.vx = Math.cos(c.h) * 12; c.vz = Math.sin(c.h) * 12;
     c.shield = RULES.shieldTime;
-    c.deadT = c.stuckT = c.lostT = c.safeT = 0;
+    c.deadT = c.stuckT = c.lostT = c.safeT = c.cutT = 0;
     c.watchT = 0; c.watchP = c.progress;
     c.respawns = (c.respawns || 0) + 1;
     c.wantFire = false;

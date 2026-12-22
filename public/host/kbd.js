@@ -14,6 +14,7 @@ export class Keyboard {
     this.left = false;
     this.right = false;
     this.fireQueued = false;
+    this.trapQueued = false;
     this.onNav = null; // (k) => void
     this.onKey = null; // (letra) => void
     addEventListener('keydown', (e) => {
@@ -39,6 +40,7 @@ export class Keyboard {
       else if (k === 'ArrowDown' || k === 's' || k === 'S') this.onNav?.('down');
       else if (k === 'Enter') this.onNav?.('ok');
       else if (k === ' ') { this.fireQueued = true; this.onNav?.('ok'); e.preventDefault(); }
+      else if (k === 'Shift' || k === 'e' || k === 'E') this.trapQueued = true; // armadilha
       else if (k.length === 1) this.onKey?.(k.toLowerCase());
     }, { capture: true });
     addEventListener('keyup', (e) => {
@@ -52,4 +54,5 @@ export class Keyboard {
   get rev() { return this.left && this.right; } // as duas setas juntas = re
   get steer() { return this.rev ? 0 : (this.right ? 1 : 0) - (this.left ? 1 : 0); }
   takeFire() { const f = this.fireQueued; this.fireQueued = false; return f; }
+  takeTrap() { const f = this.trapQueued; this.trapQueued = false; return f; }
 }

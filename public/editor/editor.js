@@ -120,7 +120,7 @@ function summary() {
   const warn = [];
   if (def.points.length < 4) warn.push('poucos pontos (mín. 4)');
   if (mr < track.halfWidth + track.verge) warn.push(`curva muito fechada (raio ${mr.toFixed(0)} < largura ${(track.halfWidth + track.verge).toFixed(0)})`);
-  return `${def.name || def.id} — ${def.points.length} pontos, volta de ${track.length.toFixed(0)} u, raio mínimo ${mr.toFixed(0)}${warn.length ? ' ⚠ ' + warn.join('; ') : ''}${dirty ? ' • não salvo' : ''}`;
+  return `${def.name || def.id} — ${def.points.length} pontos, volta de ${track.length.toFixed(0)} u, raio mínimo ${mr.toFixed(0)}${warn.length ? ' ' + warn.join('; ') : ''}${dirty ? ' • não salvo' : ''}`;
 }
 function status(msg, err = false) { $status.textContent = msg; $status.className = err ? 'err' : ''; }
 
@@ -382,9 +382,9 @@ function removeSel() {
 
 // ------------------------------------------------------------------ barra de ferramentas
 const TOOLS = [
-  ['select', '↖ Mover (1)'], ['addPoint', '＋ Ponto (2)'], ['delPoint', '－ Ponto (3)'], ['|'],
-  ['tree', '🌲 Árvore (4)'], ['rock', '🪨 Pedra (5)'], ['house', '🏠 Casa (6)'], ['box', '📦 Caixa (7)'], ['delObj', '🗑 Apagar obj (8)'], ['|'],
-  ['ramp', '⛰ Rampa (9)'], ['bridge', '🌉 Ponte (0)'], ['chasm', '🕳 Precipício (C)'], ['surface', '🎨 Piso (P)'], ['|'],
+  ['select', 'Mover (1)'], ['addPoint', '+ Ponto (2)'], ['delPoint', '− Ponto (3)'], ['|'],
+  ['tree', 'Árvore (4)'], ['rock', 'Pedra (5)'], ['house', 'Casa (6)'], ['box', 'Caixa (7)'], ['delObj', 'Apagar obj (8)'], ['|'],
+  ['ramp', 'Rampa (9)'], ['bridge', 'Ponte (0)'], ['chasm', 'Precipício (C)'], ['surface', 'Piso (P)'], ['|'],
   ['fit', '⤢ Enquadrar (F)'],
 ];
 function renderTools() {
@@ -424,9 +424,9 @@ function renderSide() {
   const k = def.scale || 1;
   let h = `<h3>Arquivo</h3>
     ${field('name', 'nome', 'text')}
-    <div class="row"><button data-a="save">💾 Salvar</button><button data-a="test">▶ Testar no jogo</button></div>
-    <div class="row"><button data-a="export">⬇ Exportar JSON</button><button data-a="import">⬆ Importar</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
-    <div class="row"><button data-a="reset">↺ Original</button><button data-a="oval">○ Nova (oval)</button></div>
+    <div class="row"><button data-a="save">Salvar</button><button data-a="test">Testar no jogo</button></div>
+    <div class="row"><button data-a="export">Exportar JSON</button><button data-a="import">Importar</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
+    <div class="row"><button data-a="reset">Original</button><button data-a="oval">○ Nova (oval)</button></div>
     <p class="small">Botão esquerdo: usar a ferramenta. Botão direito: girar. Shift/botão do meio/arrastar o fundo: mover. Roda: zoom. Delete: remover seleção. <b>Rampa/ponte/precipício/piso (9, 0, C, P)</b>: clique no início e no fim sobre a pista; depois arraste as bolinhas (verde = início, vermelha = fim, amarela = <b>altura</b>, laranja = subida/descida) e veja a pista mudar ao vivo. Clicar num trecho da pista o seleciona. O jogo usa a pista salva ao abrir com <b>?debug</b>.</p>
     <h3>Pista</h3>
     ${field('scale', 'escala', 'num', { step: 0.1 })}${field('halfWidth', 'meia largura')}${field('verge', 'acostamento', 'num', { step: 0.5 })}
@@ -440,12 +440,12 @@ function renderSide() {
     <div class="row"><label>x</label><input type="number" data-pt="0" value="${def.points[sel.i][0]}"></div><div class="row"><label>z</label><input type="number" data-pt="1" value="${def.points[sel.i][1]}"></div>`;
   if (sel && sel.kind === 'obj') { const p = 'objects.' + sel.i; h += `<h3>Objeto: ${OBJ_TYPES[def.objects[sel.i].type]?.label} <button data-a="del">remover</button></h3>${field(p + '.x', 'x', 'num', { step: 0.5 })}${field(p + '.z', 'z', 'num', { step: 0.5 })}${field(p + '.yaw', 'rotação (rad)', 'num', { step: 0.1 })}${field(p + '.s', 'tamanho', 'num', { step: 0.1, def: 1 })}`; }
   for (const [kind, L] of Object.entries(LISTS)) {
-    h += `<h3>${L.title} <button data-a="add" data-k="${kind}">＋</button></h3>`;
+    h += `<h3>${L.title} <button data-a="add" data-k="${kind}"></button></h3>`;
     (def[kind] || []).forEach((it, i) => {
       h += `<div class="card ${sel && sel.kind === kind && sel.i === i ? 'sel' : ''}" data-sel="${kind}:${i}"><div class="hd"><span>#${i + 1}</span><button data-a="rm" data-k="${kind}" data-i="${i}">remover</button></div>${L.f(`${kind}.${i}`)}</div>`;
     });
   }
-  h += `<h3>Caixas de item (${(def.boxGroups || []).length})</h3><p class="small">Ferramenta 📦: clique na pista. Cada grupo vira 3–5 caixas conforme a copa.</p>`;
+  h += `<h3>Caixas de item (${(def.boxGroups || []).length})</h3><p class="small">Ferramenta : clique na pista. Cada grupo vira 3–5 caixas conforme a copa.</p>`;
   (def.boxGroups || []).forEach((f, i) => { h += `<div class="row"><label>grupo ${i + 1}</label><input type="number" step="0.005" data-p="boxGroups.${i}" data-t="n" value="${f}"><button data-a="rm" data-k="boxGroups" data-i="${i}">×</button></div>`; });
   h += `<h3>Objetos (${def.objects.length})</h3>`;
   def.objects.forEach((o, i) => { h += `<div class="row"><button data-sel="obj:${i}" style="flex:1;text-align:left">${OBJ_TYPES[o.type]?.label || o.type} ${i + 1} (${o.x ?? 's=' + o.at?.[0]}, ${o.z ?? o.at?.[1]})</button></div>`; });

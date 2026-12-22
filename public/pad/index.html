@@ -44,7 +44,7 @@
       <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Código da sala">
     </label>
     <input id="name" maxlength="14" autocomplete="off" placeholder="Seu nome (opcional)" aria-label="Seu nome">
-    <button id="go" type="button">ENTRAR <span aria-hidden="true">▶</span></button>
+    <button id="go" type="button">ENTRAR <span class="i" data-i="right"></span></button>
     <div id="err" role="alert"></div>
   </div>
 </div>
@@ -54,19 +54,20 @@
   <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><div class="beam"></div></div>
   <div class="scantop">Aponte para o <b>QR Code</b> na tela do jogo</div>
   <div id="scanmsg" class="scanmsg" role="status"></div>
-  <button id="scanclose" type="button">✕ Cancelar</button>
+  <button id="scanclose" type="button"><span class="i" data-i="close"></span> Cancelar</button>
 </div>
 
 <div id="fshint" hidden><p id="fstext"></p><button id="fsok" type="button">Entendi</button></div>
 
 <canvas id="v3d" hidden></canvas>
 <div id="pad" class="view" hidden>
-  <div id="hdr"><span id="me"></span><span id="who"></span><span id="pts"></span><span id="ping">● servidor</span><button id="pausebtn" type="button" aria-label="Pausar a partida" hidden>⏸ PAUSAR</button><button id="editp" aria-label="Editar perfil e cor do carro">✏️ Perfil</button><button id="fs" aria-label="Tela cheia">⛶</button></div>
+  <div id="hdr"><span id="me"></span><span id="who"></span><span id="pts"></span><span id="ping"><i class="pdot"></i> servidor</span><button id="pausebtn" type="button" aria-label="Pausar a partida" hidden>PAUSAR</button><button id="editp" aria-label="Editar perfil e cor do carro"><span class="i" data-i="edit"></span> Perfil</button><button id="fs" aria-label="Tela cheia"><span class="i" data-i="fullscreen"></span></button></div>
   <div id="drive" hidden>
-    <div id="act"><div id="ico"></div><div id="itl"></div><div class="hint" id="firehint">AÇÃO</div><div id="trapbtn" aria-label="Derrubar árvore"><span id="trapico">🌲</span><div id="bar" title="Barra de ação: derrapar, saltar, vácuo e passar raspando"><i></i><i></i><i></i></div></div></div>
+    <div id="act"><div id="ico"></div><div class="atx"><div id="itl"></div><div class="hint" id="firehint">PODER</div></div></div>
     <div id="arrows">
-      <div class="arrow" id="btnL">◀</div>
-      <div class="arrow" id="btnR">▶</div>
+      <div class="arrow" id="btnL"><span class="i" data-i="left"></span></div>
+      <div id="trapbtn" aria-label="Ação especial"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="rb" data-k="0" cx="50" cy="50" r="42" stroke-dasharray="81.0 999" transform="rotate(-86.5 50 50)"/><circle class="rb" data-k="1" cx="50" cy="50" r="42" stroke-dasharray="81.0 999" transform="rotate(33.5 50 50)"/><circle class="rb" data-k="2" cx="50" cy="50" r="42" stroke-dasharray="81.0 999" transform="rotate(153.5 50 50)"/><circle class="rf" data-k="0" cx="50" cy="50" r="42" stroke-dasharray="81.0 999" transform="rotate(-86.5 50 50)"/><circle class="rf" data-k="1" cx="50" cy="50" r="42" stroke-dasharray="81.0 999" transform="rotate(33.5 50 50)"/><circle class="rf" data-k="2" cx="50" cy="50" r="42" stroke-dasharray="81.0 999" transform="rotate(153.5 50 50)"/></svg><span id="trapico" class="i" data-i="blast"></span><b id="trapn">0/3</b><small id="traphint">ESTILO</small></div>
+      <div class="arrow" id="btnR"><span class="i" data-i="right"></span></div>
     </div>
     <div id="revhint">as duas setas juntas = RÉ</div>
   </div>
@@ -75,10 +76,10 @@
     <div id="minfo" hidden><img id="mthumb" alt=""><div class="mtx"><b id="mname"></b><small id="msub"></small><small id="mextra"></small></div></div>
     <div id="mctl">
       <div class="dpad">
-        <button data-k="up" class="u" aria-label="Cima">▲</button>
-        <button data-k="left" class="l" aria-label="Esquerda">◀</button>
-        <button data-k="down" class="d" aria-label="Baixo">▼</button>
-        <button data-k="right" class="r" aria-label="Direita">▶</button>
+        <button data-k="up" class="u" aria-label="Cima"><span class="i" data-i="up"></span></button>
+        <button data-k="left" class="l" aria-label="Esquerda"><span class="i" data-i="left"></span></button>
+        <button data-k="down" class="d" aria-label="Baixo"><span class="i" data-i="down"></span></button>
+        <button data-k="right" class="r" aria-label="Direita"><span class="i" data-i="right"></span></button>
       </div>
       <div class="acts">
         <button data-k="ok" class="ok" id="mok">OK</button>
@@ -88,16 +89,16 @@
   </div>
   <div id="msg" hidden></div>
   <div id="cutwarn" hidden></div>
-  <div id="skull" hidden>💀</div>
+  <div id="skull" hidden><span class="i" data-i="skull"></span></div>
   <div id="prof" hidden>
     <div class="prow"><span id="pav" class="pav"></span><input id="pname" maxlength="14" autocomplete="off" placeholder="Seu nome"></div>
     <div class="carpick"><span>Modelo do carro</span><div id="carbody"></div></div>
     <label class="carpaint">Cor do carro <span id="sample"></span><select id="carpaint"><option value="">Do piloto</option></select></label>
     <div id="emojis"></div>
-    <div class="prow"><label class="pbtn">📷 Foto<input id="pfile" type="file" accept="image/*" capture="user" hidden></label><button class="pbtn" id="pclear">Sem foto</button><button class="pbtn ok" id="pdone">PRONTO</button></div>
+    <div class="prow"><label class="pbtn"><span class="i" data-i="photo"></span> Foto<input id="pfile" type="file" accept="image/*" capture="user" hidden></label><button class="pbtn" id="pclear">Sem foto</button><button class="pbtn ok" id="pdone">PRONTO</button></div>
   </div>
 </div>
-<div id="rotate"><div class="ph">📱</div>Gire o celular<br>para o modo paisagem</div>
+<div id="rotate"><div class="ph"><span class="i" data-i="phone"></span></div>Gire o celular<br>para o modo paisagem</div>
 <script id="rw-pad" type="text/plain" src="/pad/pad.js"></script>
 <script>
   // Versao moderna (modulo + importmap) ou compativel (legacy.js de tools/legacy.js) para celulares antigos

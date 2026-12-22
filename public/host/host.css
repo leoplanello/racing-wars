@@ -333,3 +333,9 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 #hud .lap small { font: 500 10px var(--hudfont); color: #aab2bb; text-transform: uppercase; letter-spacing: .1em; }
 #hud .kill span { background: rgba(8, 10, 12, .72); border-radius: 2px; font: 600 14px var(--hudfont); letter-spacing: .02em; text-shadow: none; }
 
+
+/* 1.0.0: icones SVG no lugar dos emojis, sempre do tamanho da fonte da caixa */
+.ic { width: 1em; height: 1em; display: inline-block; vertical-align: -.14em; flex: 0 0 auto; }
+#mute-music .ic, #mute-sfx .ic { width: 1.2em; height: 1.2em; }
+.slot .tag .ic { width: 1.1em; height: 1.1em; }
+.avatar .ic { width: 80%; height: 80%; display: block; margin: 10%; }

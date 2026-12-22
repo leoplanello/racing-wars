@@ -1,6 +1,7 @@
 // Interface DOM do host: menus, HUD, banners, rotulos e marcadores de perigo.
 import qrcode from 'qrcode';
 import { COLORS, ITEM_ICON, cleanAvatar, CARS, carSvg } from '/shared/protocol.js';
+import { icon, avatarSvg, ICONS } from '/shared/icons.js';
 
 const LOGO = new URL('./logo.png', import.meta.url).href;
 const $ = (id) => document.getElementById(id);
@@ -8,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** Foto (data URL) ou emoji do perfil do celular; '' sem avatar. Revalida porque vem da rede. */
 const avatarHtml = (av) => {
   const a = cleanAvatar(av);
-  return !a ? '' : a.startsWith('data:') ? `<img class="avatar" src="${a}" alt="">` : `<span class="avatar">${esc(a)}</span>`;
+  return !a ? '' : a.startsWith('data:') ? `<img class="avatar" src="${a}" alt="">` : `<span class="avatar">${avatarSvg(a)}</span>`;
 };
 
 export function qrSvg(text) {
@@ -61,7 +62,7 @@ export class UI {
     this.screen.innerHTML = `<div class="tour">
       <div class="tour-caption"><strong>${esc(name)}</strong>
       <div><span class="tour-count"></span><span class="tour-place"></span></div></div>
-      <button class="tour-skip" data-nav="ok">Pular <span aria-hidden="true">▶▶</span></button>
+      <button class="tour-skip" data-nav="ok">Pular ${icon('next')}</button>
     </div>`;
   }
 
@@ -145,9 +146,9 @@ export class UI {
     this.screen.innerHTML = `<div class="scr splash" data-nav="ok">
       <div class="streaks" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="logo"><img src="${LOGO}" alt="" width="256" height="256">RACING<br>WARS<small>ATÉ 30 JOGADORES · CELULAR É O CONTROLE</small></div>
-      <button class="btn go" data-nav="ok">▶ CLIQUE PARA COMEÇAR</button>
-      ${this.debug ? '<a class="btn btn2" href="editor/" onclick="event.stopPropagation()">🗺 EDITOR DE MAPA</a>' : ''}
-      <div class="how"><div><i>🖥️</i>Esta tela mostra a corrida</div><div><i>📱</i>Escaneie o QR Code com o celular</div><div><i>🏁</i>Celular vira volante</div></div>
+      <button class="btn go" data-nav="ok">${icon('play')} CLIQUE PARA COMEÇAR</button>
+      ${this.debug ? '<a class="btn btn2" href="editor/" onclick="event.stopPropagation()">EDITOR DE MAPA</a>' : ''}
+      <div class="how"><div><i>${icon('monitor')}</i>Esta tela mostra a corrida</div><div><i>${icon('phone')}</i>Escaneie o QR Code com o celular</div><div><i>${icon('gamepad')}</i>Celular vira volante</div></div>
       <div class="hint">O clique libera o som do jogo.</div></div>`;
   }
 
@@ -162,7 +163,7 @@ export class UI {
     this.setTeaser(true, { captions: false });
     const slots = o.slots.map((s, i) => {
       if (!s) return `<div class="slot" style="--c:${COLORS[i].hex}"><span class="dot" style="opacity:.25"></span><span style="opacity:.4">livre</span></div>`;
-      const tag = s.kind === 'phone' ? (s.master ? '👑' : '📱') : s.kind === 'bot' ? '🤖' : '⌨';
+      const tag = icon(s.kind === 'phone' ? (s.master ? 'crown' : 'phone') : s.kind === 'bot' ? 'bot' : 'keyboard');
       return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}<span class="sname">${esc(s.name)}</span><span class="scar" title="${CARS[s.body ?? i % CARS.length].name} · ${COLORS[s.paint ?? i].name}">${carSvg(s.body ?? i % CARS.length, COLORS[s.paint ?? i].hex)}</span><span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
     }).join('');
     const cells = [...String(o.code)].map((ch) => `<span>${esc(ch)}</span>`).join('');
@@ -170,7 +171,7 @@ export class UI {
       <div class="ltitle"><img src="${LOGO}" alt="" width="256" height="256">RACING WARS</div>
       <div class="lobby">
         <div class="joincard">
-          <div class="jhead"><i>📱</i>APONTE A CÂMERA DO CELULAR</div>
+          <div class="jhead"><i>${icon('phone')}</i>APONTE A CÂMERA DO CELULAR</div>
           <div class="qr">${o.qr}</div>
           <div class="or">ou digite o código</div>
           <div class="code" aria-label="Código da sala">${cells}</div>
@@ -183,9 +184,9 @@ export class UI {
             <span class="hint">Bots: <b>${o.bots}</b> <button class="btn sm" data-nav="left">−</button> <button class="btn sm" data-nav="right">+</button></span>
             <span class="hint">Teclado (<b>K</b>): <b>${o.kbd ? 'ligado · V cor · X modelo' : 'off'}</b></span>
             <span class="hint">IA (<b>G</b>): <button class="btn sm" data-nav="up">${o.difficulty} ▸</button></span>
-            <span class="hint">Câmera (<b>C</b>): <button class="btn sm" data-nav="cam">${o.cam === 'split' ? '🎮 Dividida ▸' : '🎥 Atual ▸'}</button></span>
+            <span class="hint">Câmera (<b>C</b>): <button class="btn sm" data-nav="cam">${o.cam === 'split' ? icon('gamepad') + ' Dividida ▸' : icon('video') + ' Atual ▸'}</button></span>
           </div>
-          <button class="btn go-lobby" data-nav="ok">ESCOLHER COPA ▶</button>
+          <button class="btn go-lobby" data-nav="ok">ESCOLHER COPA ${icon('right')}</button>
           <div class="hint">${o.masterName ? `<b>${esc(o.masterName)}</b> (Master) controla os menus pelo celular.` : 'Conecte um celular para ser o Master, ou aperte Enter.'}</div>
         </div>
       </div></div>`;
@@ -194,8 +195,8 @@ export class UI {
   cups(list, sel) {
     this.setTeaser(true, { captions: false });
     this.screen.innerHTML = `<div class="scr cups"><h2>Escolha a copa</h2>
-      <div class="cards">${list.map((c, i) => `<div class="card ${i === sel ? 'sel' : ''}" data-nav="pick" data-i="${i}"><h3>${c.icon} ${c.name}</h3><p>${c.desc}</p></div>`).join('')}</div>
-      <div class="hint"><b>◀ ▶</b> escolher · <b>OK</b> confirmar · <b>VOLTAR</b> lobby</div>
+      <div class="cards">${list.map((c, i) => `<div class="card ${i === sel ? 'sel' : ''}" data-nav="pick" data-i="${i}"><h3>${icon(c.icon)} ${c.name}</h3><p>${c.desc}</p></div>`).join('')}</div>
+      <div class="hint"><b>${icon('left')} ${icon('right')}</b> escolher · <b>OK</b> confirmar · <b>VOLTAR</b> lobby</div>
       <button class="btn" data-nav="ok">CONFIRMAR</button></div>`;
   }
 
@@ -203,23 +204,23 @@ export class UI {
   tracks(list, sel, champLen = 1, folder = null) {
     this.setTeaser(true, { captions: false });
     const cur = list[sel];
-    const fallback = (icon) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><text x="100" y="76" font-size="52" text-anchor="middle">${icon || '?'}</text></svg>`);
-    const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">📁 PASTA</span>' : c.locked ? '<span class="tl tl-lock">🔒 BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${c.icon} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
+    const fallback = (icon) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="200" height="120" fill="#20262d"/><g transform="translate(70 30) scale(2.5)" fill="#f0b429">${ICONS[icon] || ''}</g></svg>`);
+    const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">' + icon('folder') + ' PASTA</span>' : c.locked ? '<span class="tl tl-lock">' + icon('lock') + ' BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${icon(c.icon)} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
     this.screen.innerHTML = `<div class="scr tracks">
       <div class="thead">
-        <button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">◀ VOLTAR</button>
+        <button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button>
         <h2>${folder ? 'Circuitos › Sonic' : 'Escolha o circuito'}</h2>
         <div class="tnav">
-          <button class="btn sm tnav-btn" data-nav="up" title="Subir na lista (▲)">▲</button>
-          <button class="btn sm tnav-btn" data-nav="down" title="Descer na lista (▼)">▼</button>
+          <button class="btn sm tnav-btn" data-nav="up" title="Subir na lista">${icon('up')}</button>
+          <button class="btn sm tnav-btn" data-nav="down" title="Descer na lista">${icon('down')}</button>
         </div>
       </div>
       <div class="tgrid">${list.map((c, i) => (c.locked && !list[i - 1]?.locked ? '<div class="tbreak"></div>' : '') + card(c, i)).join('')}</div>
-      <div class="tinfo"><b>${cur.icon} ${esc(cur.name)}</b> — ${esc(cur.locked ? 'Mapa temporariamente bloqueado.' : cur.desc)}</div>
+      <div class="tinfo"><b>${icon(cur.icon)} ${esc(cur.name)}</b> — ${esc(cur.locked ? 'Mapa temporariamente bloqueado.' : cur.desc)}</div>
       <div class="tfoot">
         ${cur.race ? `<span class="hint">Campeonato: <button class="btn sm" data-nav="champ">${champLen} ${champLen > 1 ? 'pistas' : 'pista'} ▸</button></span>` : ''}
-        <span class="hint"><b>▲ ▼ ◀ ▶</b> escolher · <b>OK</b> largar · <b>ESC</b> ${folder ? 'sai da pasta' : 'copas'}</span>
-        <button class="btn ${cur.locked ? 'btn-lock' : ''}" data-nav="ok" ${cur.locked ? 'disabled' : ''}>${cur.locked ? '🔒 BLOQUEADO' : cur.folder ? 'ABRIR ▸' : 'LARGAR!'}</button>
+        <span class="hint"><b>${icon('up')}${icon('down')}${icon('left')}${icon('right')}</b> escolher · <b>OK</b> largar · <b>ESC</b> ${folder ? 'sai da pasta' : 'copas'}</span>
+        <button class="btn ${cur.locked ? 'btn-lock' : ''}" data-nav="ok" ${cur.locked ? 'disabled' : ''}>${cur.locked ? icon('lock') + ' BLOQUEADO' : cur.folder ? 'ABRIR ▸' : 'LARGAR!'}</button>
       </div></div>`;
     this.screen.querySelector('.tcard.sel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
@@ -231,23 +232,23 @@ export class UI {
   /** Fim de uma corrida: colocacao, tempo e pontos; com campeonato, a classificacao acumulada e o botao da proxima pista. */
   raceResults({ race, total, trackName, round, rounds, last }) {
     this.setTeaser(false);
-    const medal = (p) => (p === 1 ? '🏆' : p + 'º');
+    const medal = (p) => (p === 1 ? icon('trophy') : p + 'º');
     const raceRows = race.map((r) => `<tr class="${r.place === 1 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${medal(r.place)}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${esc(r.time)}</td><td>+${r.points}</td></tr>`).join('');
     const totRows = total ? total.map((r) => `<tr class="${r.place === 1 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${medal(r.place)}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${r.points} pts</td></tr>`).join('') : '';
     const champion = total && last ? total[0] : null;
-    const title = champion ? `🏆 ${champion.name} é o campeão!` : esc(trackName || 'Fim da corrida');
+    const title = champion ? `${icon('trophy')} ${esc(champion.name)} é o campeão!` : esc(trackName || 'Fim da corrida');
     const sub = rounds > 1 ? `Pista ${round} de ${rounds}${last ? ' — fim do campeonato' : ''}` : 'Fim da corrida';
     this.screen.innerHTML = `<div class="scr"><div class="logo" style="font-size:min(7vw,11vh,64px)">${title}</div>
       <div class="hint">${sub}</div>
       <div class="tables${race.length > 10 ? ' many' : ''}"><div><h3>${esc(trackName)}</h3><table class="table">${raceRows}</table></div>
       ${total ? `<div><h3>Classificação geral</h3><table class="table">${totRows}</table></div>` : ''}</div>
-      <button class="btn" data-nav="ok">${last ? 'VOLTAR AO LOBBY' : 'PRÓXIMA PISTA ▶'}</button>
+      <button class="btn" data-nav="ok">${last ? 'VOLTAR AO LOBBY' : 'PRÓXIMA PISTA ' + icon('right')}</button>
       ${last ? '' : '<button class="btn btn2" data-nav="back" style="margin:0">SAIR PARA O LOBBY</button>'}</div>`;
   }
 
   results(rows, title, reason) {
     this.setTeaser(false);
-    const body = rows.map((r, i) => `<tr class="${i === 0 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${i === 0 ? '🏆' : i + 1 + 'º'}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${r.points} pts</td></tr>`).join('');
+    const body = rows.map((r, i) => `<tr class="${i === 0 ? 'first' : ''}" style="--c:${COLORS[r.color].hex}"><td>${i === 0 ? icon('trophy') : i + 1 + 'º'}</td><td><span class="dot"></span>${esc(r.name)}</td><td>${r.points} pts</td></tr>`).join('');
     this.screen.innerHTML = `<div class="scr"><div class="logo" style="font-size:min(9vw,84px)">${esc(title)}</div>
       <div class="hint">${reason === 'points' ? 'Chegou ao máximo de pontos!' : 'Fim da corrida — vence quem tem mais pontos.'}</div>
       <table class="table${rows.length > 10 ? ' many' : ''}">${body}</table><button class="btn" data-nav="ok">VOLTAR AO LOBBY</button></div>`;
@@ -263,7 +264,7 @@ export class UI {
     this.chips.clear();
     const top = this.hud.querySelector('.cards');
     top.classList.toggle('crowded', game.cars.length > 16);
-    const GLYPH = ['▲', '●', '■', '◆', '★', '✚', '⬢', '♥'];
+    const GLYPH = ['▲', '●', '■', '◆', '★', '✚', '⬢', '✦'];
     for (const c of game.cars) {
       const el = document.createElement('div');
       el.className = 'card-p';
@@ -349,7 +350,7 @@ export class UI {
         ch.rk.textContent = pos < 0 ? '' : (pos + 1) + 'º';
       }
       const ic = c.alive && c.item ? c.item : '';
-      if (ch.itKind !== ic) { ch.itKind = ic; if (ic === 'mine') ch.it.innerHTML = '<span class="mine-ico"></span>'; else ch.it.textContent = ic ? ITEM_ICON[ic] : ''; }
+      if (ch.itKind !== ic) { ch.itKind = ic; ch.it.innerHTML = ic ? icon(ITEM_ICON[ic]) : ''; }
     }
     const lead = this.race ? game.raceOrder()[0] : game.ranking()[0];
     const lap = lead ? Math.min(game.lapOf(lead), this.laps) : 1;
@@ -427,7 +428,7 @@ export class UI {
         const el = document.createElement('div');
         el.className = 'vp';
         el.style.cssText = `left:${c.rect.x}px;top:${c.rect.y}px;width:${c.rect.w}px;height:${c.rect.h}px;--c:${COLORS[car ? car.color : c.id].hex}`;
-        el.innerHTML = '<div class="vp-top"><span class="vp-name"></span><span class="vp-lap"></span></div><div class="vp-rank"></div><div class="vp-item"></div><div class="vp-pts"></div><div class="vp-warn">⚠ VOLTE PARA O PELOTÃO!</div>';
+        el.innerHTML = '<div class="vp-top"><span class="vp-name"></span><span class="vp-lap"></span></div><div class="vp-rank"></div><div class="vp-item"></div><div class="vp-pts"></div><div class="vp-warn">' + icon('warning') + ' VOLTE PARA O PELOTÃO!</div>';
         this.vpRoot.appendChild(el);
         this.vpEls.set(c.id, { el, name: el.querySelector('.vp-name'), lap: el.querySelector('.vp-lap'), rank: el.querySelector('.vp-rank'), item: el.querySelector('.vp-item'), pts: el.querySelector('.vp-pts'), warn: el.querySelector('.vp-warn') });
       }
@@ -440,11 +441,11 @@ export class UI {
       if (e.name.textContent !== nm) e.name.textContent = nm;
       const lap = Math.min(game.lapOf(car), this.laps);
       if (e.lapV !== lap) { e.lapV = lap; e.lap.textContent = `LAP ${lap}/${this.laps}`; }
-      const rank = car.alive ? (order.indexOf(c.id) + 1) + 'º' : '✖';
+      const rank = car.alive ? (order.indexOf(c.id) + 1) + 'º' : '×';
       if (e.rankV !== rank) { e.rankV = rank; e.rank.textContent = rank; }
       e.rank.classList.toggle('dead', !car.alive);
       const ic = car.alive && car.item ? car.item : '';
-      if (e.itemKind !== ic) { e.itemKind = ic; if (ic === 'mine') e.item.innerHTML = '<span class="mine-ico"></span>'; else e.item.textContent = ic ? ITEM_ICON[ic] : ''; e.item.classList.toggle('on', !!ic); }
+      if (e.itemKind !== ic) { e.itemKind = ic; e.item.innerHTML = ic ? icon(ITEM_ICON[ic]) : ''; e.item.classList.toggle('on', !!ic); }
       const pts = game.points.get(c.id) ?? 0;
       if (e.ptsV !== pts) { e.ptsV = pts; e.pts.textContent = '●'.repeat(pts) + '○'.repeat(Math.max(0, 20 - pts)); }
       e.warn.style.display = c.warn ? 'block' : 'none';

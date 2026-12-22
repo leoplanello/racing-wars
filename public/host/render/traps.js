@@ -1,5 +1,6 @@
 // Arvores-armadilha (sim/traps.js): em pe na beira da pista, tremem com sombra no chao durante o aviso,
 // caem atravessadas na pista e voltam a ficar em pe quando o tronco some.
+import { iconImage } from '/shared/icons.js';
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -25,10 +26,10 @@ function iconTexture() {
   const x = c.getContext('2d');
   x.fillStyle = 'rgba(12,12,12,.78)'; x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fill();
   x.lineWidth = 8; x.strokeStyle = '#ffb000'; x.stroke();
-  x.font = '64px "Segoe UI Emoji", "Noto Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('🌲', 64, 68);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  const img = iconImage('tree', '#ffb000'); // desenho SVG (sem emoji): entra quando a imagem carrega
+  img.onload = () => { x.drawImage(img, 28, 26, 72, 72); t.needsUpdate = true; };
   return t;
 }
 

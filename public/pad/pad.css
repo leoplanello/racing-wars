@@ -143,14 +143,35 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #cutwarn { position: fixed; left: 50%; top: 4px; transform: translateX(-50%); z-index: 40; padding: 6px 16px; border-radius: 10px; background: rgba(170, 0, 0, .9); color: #fff; white-space: nowrap; font: 900 clamp(15px, 4.2vw, 26px)/1.1 system-ui, sans-serif; letter-spacing: .02em; pointer-events: none; animation: cutpulse .5s infinite alternate; }
 @keyframes cutpulse { from { opacity: 1; } to { opacity: .65; } }
 
-#bar { display: flex; gap: 3px; justify-content: center; margin-top: 4px; pointer-events: none; }
-#bar i { --f: 0; width: 34px; height: 8px; border-radius: 3px; background: linear-gradient(90deg, #ffb000 calc(var(--f) * 100%), rgba(255, 255, 255, .18) 0); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .35); }
-#trapbtn { position: absolute; right: 8px; top: 8px; bottom: 8px; width: 26%; min-width: 96px; border-radius: 16px; border: 3px solid #ffffff40; background: #00000033; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: .55; }
-#trapbtn #trapico { font-size: clamp(22px, 7vw, 40px); line-height: 1; filter: grayscale(1); }
-#trapbtn #bar i { width: 22%; min-width: 16px; }
-#trapbtn.ready { opacity: 1; border-color: #ffb000; background: #ffb00033; }
-#trapbtn.ready #trapico { filter: none; }
-#trapbtn.pressed { transform: scale(.96); background: #ffb00066; }
+/* 1.0.0: botao especial no meio, entre as setas. Anel de 3 tercos = 3 pontos de estilo */
+#trapbtn { flex: 0 0 auto; align-self: stretch; height: auto; aspect-ratio: 1; max-width: 38vw; position: relative; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2a2f38, #12151a 70%); box-shadow: 0 6px 0 #0007, inset 0 0 0 3px #ffffff1c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #ffffffaa; transition: transform .08s; }
+@supports not (aspect-ratio: 1) { #trapbtn { width: 28vw; } }
+#arrows { min-height: 0; }
+#trapbtn .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#trapbtn .ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
+#trapbtn .ring .rb { stroke: #ffffff22; }
+#trapbtn .ring .rf { stroke: #ffb000; transition: stroke-dasharray .25s; filter: drop-shadow(0 0 3px #ffb000aa); }
+#trapico { width: 36%; height: 36%; display: block; }
+#trapico .ic { width: 100%; height: 100%; display: block; }
+#trapn { font: 900 clamp(14px, 4vw, 22px)/1 system-ui, sans-serif; color: #fff; }
+#traphint { font: 800 clamp(9px, 2.4vw, 12px)/1 system-ui, sans-serif; letter-spacing: .12em; opacity: .8; }
+#trapbtn.ready { color: #ffb000; background: radial-gradient(circle at 50% 40%, #5a3d00, #1d1400 70%); animation: special 0.7s ease-in-out infinite alternate; }
+#trapbtn.ready #traphint { color: #ffd34d; opacity: 1; }
+@keyframes special { from { box-shadow: 0 6px 0 #0007, 0 0 0 0 #ffb00088; } to { box-shadow: 0 6px 0 #0007, 0 0 22px 6px #ffb00088; } }
+#trapbtn.pressed { transform: scale(.94); }
+/* icones SVG: sempre do tamanho da caixa, nunca vazam do botao */
+.ic { width: 1em; height: 1em; display: inline-block; vertical-align: -.14em; flex: 0 0 auto; }
+#ico { width: min(70px, 16vh); height: min(70px, 16vh); color: #fff; filter: drop-shadow(0 4px 0 #0005); }
+#ico .ic { width: 100%; height: 100%; display: block; }
+#act { flex-direction: row; gap: 16px; }
+#act .atx { display: flex; flex-direction: column; align-items: flex-start; }
+.arrow .ic { width: 42%; height: auto; max-height: 60%; aspect-ratio: 1; }
+#skull .ic { width: min(60vh, 40vw); height: min(60vh, 40vw); }
+#rotate .ph .ic { width: 70px; height: 70px; }
+#emojis button { display: grid; place-items: center; color: #fff; }
+#emojis button .ic { width: clamp(22px, 7vh, 32px); height: clamp(22px, 7vh, 32px); }
+.pav .ic { width: 70%; height: 70%; }
+.pdot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: currentColor; }
 
 /* camera de kart no celular (0.9.0): o jogo atras, os botoes transparentes por cima, centro livre */
 #v3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: none; }
@@ -160,5 +181,5 @@ body.v3d #pad { z-index: 1; }
 body.v3d #act { flex: 0 0 22%; background: #0000001f; border-color: #ffffff30; }
 body.v3d #act #itl, body.v3d #act .hint { text-shadow: 0 1px 3px #000; }
 body.v3d #arrows { justify-content: space-between; }
-body.v3d .arrow { flex: 0 0 30%; background: #00000018; border-color: #ffffff38; font-size: 48px; color: #ffffffaa; }
+body.v3d .arrow { flex: 0 0 28%; background: #00000018; border-color: #ffffff38; font-size: 48px; color: #ffffffaa; }
 body.v3d #revhint { text-shadow: 0 1px 3px #000; }

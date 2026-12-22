@@ -48,7 +48,7 @@ export const COLORS = [
 
 export const ITEMS = ['nitro', 'mine', 'missile', 'whomp', 'ice', 'claw', 'laser', 'oil'];
 export const ITEM_LABEL = { nitro: 'NITRO', mine: 'MINA', missile: 'MÍSSIL', whomp: 'WHOMP', ice: 'GELO', claw: 'GARRA', laser: 'LASER', oil: 'ÓLEO' };
-export const ITEM_ICON = { nitro: '🚀', mine: '💣', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️' };
+export const ITEM_ICON = { nitro: 'nitro', mine: 'mine', missile: 'missile', whomp: 'whomp', ice: 'ice', claw: 'claw', laser: 'laser', oil: 'oil' }; // nome do icone SVG em shared/icons.js
 
 /** Codifica o input do celular em 4 bytes: [tipo, steer(int8), botoes, seq]. */
 export function encodeInput(steer, buttons, seq, out = new Uint8Array(4)) {
@@ -76,6 +76,7 @@ export const AVATAR_MAX = 12000;
 export function cleanAvatar(a) {
   if (typeof a !== 'string') return '';
   if (a.startsWith('data:')) return a.length <= AVATAR_MAX && AVATAR_RE.test(a) ? a : '';
+  if (/^av:[a-z]{2,12}$/.test(a)) return a; // avatar desenhado (shared/icons.js)
   return [...a].length <= 8 && !/[<>&"'\s]/.test(a) ? a : '';
 }
 

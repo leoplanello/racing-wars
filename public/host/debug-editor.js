@@ -129,7 +129,7 @@ export class DebugEditor {
     return `<div class="row"><label class="${modded}" title="${esc(describe(path))}\n(${esc(path)})">${esc(label)}</label>` +
       (sl ? `<input type="range" data-f="${idx}" min="${sl[0]}" max="${sl[1]}" step="${sl[2]}" value="${+shown.toFixed(4)}">` : '') +
       `<input type="number" data-f="${idx}" step="${sl ? sl[2] : stepFor(v)}" value="${+shown.toFixed(4)}">` +
-      `<button class="rv${modded ? ' on' : ''}" data-a="rv" data-f="${idx}" title="Voltar ao valor original">↺</button></div>`;
+      `<button class="rv${modded ? ' on' : ''}" data-a="rv" data-f="${idx}" title="Voltar ao valor original"></button></div>`;
   }
 
   /** Reconstroi o painel inteiro. */
@@ -381,7 +381,7 @@ export class DebugEditor {
     return `[Área do mapa selecionada no debug]\n${JSON.stringify(info, null, 2)}${note ? `\n\nPedido: ${note}` : ''}`;
   }
   selectionHtml() {
-    let h = `<details open><summary>Seleção de área (mapa)</summary><div><button data-a="selmode">${this.dbg.selecting ? '■ sair da seleção' : '▢ selecionar área (E)'}</button>`;
+    let h = `<details open><summary>Seleção de área (mapa)</summary><div><button data-a="selmode">${this.dbg.selecting ? '■ sair da seleção' : 'selecionar área (E)'}</button>`;
     if (this.sel) h += `<button data-a="selclear">limpar</button><button data-a="selcopy">Copiar descrição</button>`;
     h += `</div>`;
     if (this.sel) {

@@ -1,6 +1,9 @@
 // Controle do celular: direcao cega (metade esquerda) + item (metade direita).
 import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, carSvg, COLORS, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
 import { wsUrl } from '/shared/wsurl.js';
+import { icon, avatarSvg, AVATARS } from '/shared/icons.js';
+// icones SVG fixos da pagina (<span class="i" data-i="nome">): nada de emoji
+for (const el of document.querySelectorAll('.i[data-i]')) el.innerHTML = icon(el.dataset.i);
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -104,13 +107,20 @@ function applyState(m) {
   if (m.mode === 'drive') {
     $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
     const [label, id] = (m.item || '').split('|');
-    if (id === 'mine') $('ico').innerHTML = '<span class="mine-ico"></span>'; else $('ico').textContent = { nitro: '🚀', missile: '🎯', whomp: '🧲', ice: '❄️', claw: '🦾', laser: '🔫', oil: '🛢️' }[id] || '';
+    if ($('ico').dataset.k !== (id || '')) { $('ico').dataset.k = id || ''; $('ico').innerHTML = id ? icon(id) : ''; }
     $('itl').textContent = label || '';
-    $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM ITEM';
+    $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM PODER';
     $('act').style.opacity = m.item ? 1 : 0.6;
     $('trapbtn').classList.toggle('ready', !!m.trap); // arvore ao alcance e barra cheia: botao aceso
-    const bar = $('bar'), b = m.bar || 0;
-    for (let k = 0; k < 3; k++) bar.children[k].style.setProperty('--f', Math.max(0, Math.min(1, b - k)));
+    // anel do botao especial: 3 pontos de estilo, cada terco enche aos poucos
+    const b = Math.max(0, Math.min(3, m.bar || 0));
+    if (S.ringB !== b) {
+      S.ringB = b;
+      const L = (2 * Math.PI * 42) / 3 - 7;
+      for (const c of $('trapbtn').querySelectorAll('.rf')) { const f = Math.max(0, Math.min(1, b - +c.dataset.k)); c.setAttribute('stroke-dasharray', `${(L * f).toFixed(1)} 999`); c.style.opacity = f > 0.02 ? 1 : 0; }
+      $('trapn').textContent = Math.floor(b) + '/3';
+    }
+    $('traphint').textContent = m.trap ? 'TOQUE!' : 'ESTILO';
     S.mode = 'drive';
     showPause();
   } else if (m.mode === 'menu') {
@@ -272,7 +282,7 @@ function fsHint() {
   if (installPrompt) { installPrompt.prompt(); installPrompt = null; return; }
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('fstext').textContent = ios
-    ? 'O iPhone não deixa sites entrarem em tela cheia. Toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início". Abra o Racing Wars pelo ícone novo: ele abre em tela cheia.'
+    ? 'O iPhone não deixa sites entrarem em tela cheia. Toque em Compartilhar (o quadrado com a seta para cima) e depois em "Adicionar à Tela de Início". Abra o Racing Wars pelo ícone novo: ele abre em tela cheia.'
     : 'Este navegador não deixou entrar em tela cheia. No menu do navegador (⋮), toque em "Adicionar à tela inicial" ou "Instalar app" e abra o Racing Wars pelo ícone: ele abre em tela cheia.';
   $('fshint').hidden = false;
 }
@@ -313,7 +323,7 @@ function onRtc(m) {
       pc.onicecandidate = (e) => e.candidate && send({ t: 'rtc', cand: e.candidate.toJSON() });
       pc.ondatachannel = (e) => {
         const dc = e.channel;
-        const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; $('ping').textContent = S.dc ? '● P2P' : '● servidor'; } };
+        const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; $('ping').lastChild.textContent = S.dc ? ' P2P' : ' servidor'; } };
         dc.onopen = dc.onclose = mark;
         dc.binaryType = 'arraybuffer';
         dc.onmessage = (ev) => { // estado da corrida (camera de kart): carros em binario, poderes/carcacas/arvores em JSON
@@ -330,13 +340,12 @@ function onRtc(m) {
 }
 
 // ------------------------------------------------------------------ perfil (nome + foto/emoji), editavel fora da corrida
-const EMOJIS = ['😎', '🤠', '👽', '🤖', '👻', '🐱', '🐶', '🦊', '🐸', '🐵', '🦄', '🐙', '🔥', '⚡', '🍕', '👑'];
-const avatarHtml = (a) => (!a ? '🙂' : a.startsWith('data:') ? `<img src="${a}" alt="">` : a.replace(/[<>&"]/g, ''));
+const avatarHtml = (a) => (a && a.startsWith('data:') ? `<img src="${a}" alt="">` : avatarSvg(a));
 function showAvatar() {
   const a = store('rw-avatar') || '';
   $('pav').innerHTML = avatarHtml(a);
   $('me').innerHTML = a ? `<span class="pav">${avatarHtml(a)}</span>` : '';
-  for (const b of $('emojis').children) b.classList.toggle('sel', b.textContent === a);
+  for (const b of $('emojis').children) b.classList.toggle('sel', b.dataset.av === a);
 }
 let profTimer = 0;
 function sendProfile() {
@@ -352,8 +361,8 @@ function setAvatar(a) {
   pushProfile();
 }
 function closeProfile() { $('prof').hidden = true; }
-$('emojis').innerHTML = EMOJIS.map((e) => `<button type="button">${e}</button>`).join('');
-$('emojis').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setAvatar(b.textContent); });
+$('emojis').innerHTML = AVATARS.map((a) => `<button type="button" data-av="${a}" aria-label="${a.slice(3)}">${icon(a)}</button>`).join('');
+$('emojis').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setAvatar(b.dataset.av); });
 $('editp').addEventListener('click', () => { $('pname').value = store('rw-name') || ''; showAvatar(); previewPaint(); $('prof').hidden = false; });
 $('pdone').addEventListener('click', closeProfile);
 $('pclear').addEventListener('click', () => setAvatar(''));

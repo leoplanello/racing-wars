@@ -1,3 +1,4 @@
+import { icon } from '/shared/icons.js';
 import { flight, frameTour, DURATION, hasTour } from './intro.js';
 import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
@@ -46,17 +47,17 @@ if (qs.has('seed')) { reseed(qs.get('seed')); window.__reseed = reseed; window._
 if (capture) document.head.insertAdjacentHTML('beforeend', '<style>#debug,#hud,#labels,#mutes,#banner{display:none!important}</style>');
 
 const CUPS = [
-  { id: 'fast', icon: '🏁', name: 'Fast Cup', desc: 'Condução limpa e precisão. Sem armas: só você, a pista e a câmera.' },
-  { id: 'super', icon: '⚡', name: 'Super Cup', desc: 'Corrida arcade clássica com itens táticos espaçados na pista.' },
-  { id: 'war', icon: '💥', name: 'War Cup', desc: 'Caos total: caixas de item por toda parte. Sobreviva.' },
+  { id: 'fast', icon: 'flag', name: 'Fast Cup', desc: 'Condução limpa e precisão. Sem armas: só você, a pista e a câmera.' },
+  { id: 'super', icon: 'bolt', name: 'Super Cup', desc: 'Corrida arcade clássica com itens táticos espaçados na pista.' },
+  { id: 'war', icon: 'blast', name: 'War Cup', desc: 'Caos total: caixas de item por toda parte. Sobreviva.' },
 ];
 const TRACKS = [
-  { id: 'test', icon: '🧪', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
-  { id: 'mountain', icon: '⛰️', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
-  { id: 'farm', icon: '🌽', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
-  { id: 'ice', icon: '❄️', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
-  { id: 'water', icon: '🌊', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'desert', icon: '🏜️', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
+  { id: 'test', icon: 'bridge', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
+  { id: 'mountain', icon: 'mountain', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
+  { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
+  { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
+  { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
+  { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
 
 for (const t of TRACKS) if (t.def) { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
@@ -75,14 +76,14 @@ async function loadRemoteTracks() {
     const want = qs.get('track');
     // so as pistas que os bots completam (playable); com ?track=<id> a pista pedida entra mesmo assim (teste)
     const list = idx.tracks.filter((t) => t.ok && (t.playable || t.id === want)).map((t) => ({
-      id: t.id, icon: '🦔', group: 'sonic', name: t.name, race: true, laps: t.laps, subtitle: t.subtitle || 'SRB2Kart',
+      id: t.id, icon: 'ring', group: 'sonic', name: t.name, race: true, laps: t.laps, subtitle: t.subtitle || 'SRB2Kart',
       desc: `${t.subtitle || 'SRB2Kart'} · ${t.laps} voltas · ~${Math.round(t.length / 34 / 60 * 10) / 10} min`,
       remote: REMOTE_BASE + t.file,
       thumb: t.thumb ? REMOTE_BASE + t.thumb : '', padThumb: t.thumb ? '../tracks/srb2kart/' + t.thumb : '', // relativo a /pad/ (o servidor redireciona /pad para /pad/)
     }));
     if (list.length) {
       // as pistas do Sonic ficam numa pasta: na raiz do menu aparece so o item-pasta
-      const folder = { id: 'folder:sonic', folder: 'sonic', icon: '🦔', name: 'Pistas Sonic', subtitle: `${list.length} pistas`, desc: `Pasta com ${list.length} pistas do SRB2Kart (campeonatos de 1, 3 ou 5 pistas). OK abre a pasta, VOLTAR sai dela.`, thumb: list[0].thumb, padThumb: list[0].padThumb };
+      const folder = { id: 'folder:sonic', folder: 'sonic', icon: 'ring', name: 'Pistas Sonic', subtitle: `${list.length} pistas`, desc: `Pasta com ${list.length} pistas do SRB2Kart (campeonatos de 1, 3 ou 5 pistas). OK abre a pasta, VOLTAR sai dela.`, thumb: list[0].thumb, padThumb: list[0].padThumb };
       TRACKS.splice(2, 0, folder, ...list);
     }
     if (want) selectTrack(want);
@@ -138,7 +139,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) audio
 // O navegador so libera o som depois de um clique, toque ou tecla NESTA tela. Quem comeca pelo celular nunca clicou aqui:
 // qualquer gesto destrava, e enquanto o som estiver preso um aviso pede o clique.
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (S.phase !== 'splash' || audio.ctx) audio.init(); }, { capture: true, passive: true });
-const soundHint = Object.assign(document.createElement('div'), { id: 'soundhint', textContent: '🔇 Clique ou toque nesta tela para ligar o som' });
+const soundHint = Object.assign(document.createElement('div'), { id: 'soundhint', textContent: 'Clique ou toque nesta tela para ligar o som' });
+soundHint.insertAdjacentHTML('afterbegin', icon('soundOff') + ' ');
 soundHint.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:12px;background:rgba(10,14,30,.88);color:#ffd23a;font:700 18px system-ui,sans-serif;display:none;pointer-events:none';
 document.body.appendChild(soundHint);
 setInterval(() => { soundHint.style.display = S.phase !== 'splash' && (!audio.ctx || audio.ctx.state !== 'running') ? 'block' : 'none'; }, 500);
@@ -147,9 +149,9 @@ const kbd = new Keyboard();
 const mutesEl = document.getElementById('mutes');
 /** Mostra os botoes de musica/som apenas quando ha musica ou som tocando (durante a corrida). */
 const syncMutes = () => { if (mutesEl) mutesEl.hidden = capture || S.phase !== 'game'; };
-for (const [id, kind, on, off] of [['mute-music', 'music', '🎵', '🔇'], ['mute-sfx', 'sfx', '🔊', '🔈']]) {
+for (const [id, kind, on, off] of [['mute-music', 'music', 'music', 'musicOff'], ['mute-sfx', 'sfx', 'sound', 'soundOff']]) {
   const b = document.getElementById(id);
-  const sync = () => { const m = audio.mute[kind]; b.classList.toggle('off', m); b.textContent = m ? off : on; b.setAttribute('aria-pressed', m); };
+  const sync = () => { const m = audio.mute[kind]; b.classList.toggle('off', m); b.innerHTML = icon(m ? off : on); b.setAttribute('aria-pressed', m); };
   b.addEventListener('click', () => { audio.setMuted(kind, !audio.mute[kind]); sync(); b.blur(); });
   sync();
 }
@@ -227,7 +229,7 @@ function loadCamMode() {
 function toggleCam() {
   S.camMode = S.camMode === 'split' ? 'classic' : 'split';
   try { localStorage.setItem('rw-camera-mode', S.camMode); } catch {}
-  ui.toast(S.camMode === 'split' ? '🎮 Câmera: tela dividida (kart)' : '🎥 Câmera: estilo atual');
+  ui.toast(S.camMode === 'split' ? 'Câmera: tela dividida (kart)' : 'Câmera: estilo atual');
   if (S.phase === 'lobby') refresh();
 }
 
@@ -336,20 +338,20 @@ function phoneView(id) {
   if (S.phase === 'loading' || S.phase === 'intro') {
     const intro = S.phase === 'intro';
     return { ...base, mode: intro && isMaster ? 'menu' : 'wait',
-      title: (intro ? 'Sobrevoo · ' : 'Carregando · ') + TRACKS[S.trackIdx].name, ok: 'PULAR ▶' };
+      title: (intro ? 'Sobrevoo · ' : 'Carregando · ') + TRACKS[S.trackIdx].name, ok: 'PULAR ▸' };
   }
-  const titles = { splash: 'Clique na tela principal', lobby: 'Lobby: ◀ ▶ bots · ▲▼ dificuldade · OK escolher copa', cups: 'Escolha a copa', tracks: 'Escolha o circuito', results: 'Fim de jogo: OK volta ao lobby' };
+  const titles = { splash: 'Clique na tela principal', lobby: 'Lobby: ◂ ▸ bots · ▴▾ dificuldade · OK escolher copa', cups: 'Escolha a copa', tracks: 'Escolha o circuito', results: 'Fim de jogo: OK volta ao lobby' };
   const v = { ...base, mode: isMaster ? 'menu' : 'wait', title: titles[S.phase] || '' };
-  if (S.phase === 'cups') v.info = { name: `${CUPS[S.cupIdx].icon} ${CUPS[S.cupIdx].name}`, sub: CUPS[S.cupIdx].desc };
+  if (S.phase === 'cups') v.info = { name: CUPS[S.cupIdx].name, sub: CUPS[S.cupIdx].desc };
   else if (S.phase === 'tracks') {
     const t = TRACKS[S.trackIdx], vis = visibleTracks();
-    v.title = `${S.folder ? 'Pasta Sonic · ' : ''}Circuito ${vis.indexOf(t) + 1}/${vis.length} · ◀ ▶ trocar`;
-    v.info = { name: `${t.icon} ${t.name}`, sub: t.locked ? 'Em breve' : t.subtitle || '', thumb: t.padThumb || '', extra: t.race ? `${t.laps} voltas · campeonato: ${S.champLen} ${S.champLen > 1 ? 'pistas' : 'pista'} (▲▼)` : '' };
+    v.title = `${S.folder ? 'Pasta Sonic · ' : ''}Circuito ${vis.indexOf(t) + 1}/${vis.length} · ◂ ▸ trocar`;
+    v.info = { name: t.name, sub: t.locked ? 'Em breve' : t.subtitle || '', thumb: t.padThumb || '', extra: t.race ? `${t.laps} voltas · campeonato: ${S.champLen} ${S.champLen > 1 ? 'pistas' : 'pista'} (▴▾)` : '' };
     v.ok = t.locked ? 'EM BREVE' : t.folder ? 'ABRIR ▸' : 'COMEÇAR';
   } else if (S.phase === 'results' && S.champ) {
     v.title = S.champ.isLast ? 'Fim do campeonato' : `Pista ${S.champ.round}/${S.champ.tracks.length} concluída`;
-    v.ok = S.champ.isLast ? 'LOBBY' : 'PRÓXIMA ▶';
-  } else if (S.phase === 'lobby') v.ok = 'COPAS ▶';
+    v.ok = S.champ.isLast ? 'LOBBY' : 'PRÓXIMA ▸';
+  } else if (S.phase === 'lobby') v.ok = 'COPAS ▸';
   return v;
 }
 function syncPhones() {
@@ -1023,7 +1025,7 @@ function handleEvents(events) {
       case 'matchEnd': {
         audio.setMusic(false);
         audio.play('fanfare');
-        ui.banner(`<div class="mid" style="color:${hexOf(e.winner)}">🏆 ${nameOf(e.winner)} venceu!</div>`, 0);
+        ui.banner(`<div class="mid" style="color:${hexOf(e.winner)}">${icon('trophy')} ${nameOf(e.winner)} venceu!</div>`, 0);
         if (g.mode === 'race' && S.champ) S.champ.addRace(e.results);
         S.resultsTimer = setTimeout(showResults, 2600);
         vib(e.winner, [100, 60, 100, 60, 400]);

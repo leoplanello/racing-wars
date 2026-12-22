@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
 
-const track = process.argv[2] || 'test';
+const track = process.argv[2] || 'farm';
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
 const app = await start(0);
@@ -46,6 +46,10 @@ try {
   const a = await pad.evaluate(() => ({ on: window.__v3d.on, shown: window.__v3d.shown }));
   console.log('  na pista:', JSON.stringify(a));
   ok(a.on && !a.shown, 'na pista: camera carregada e escondida');
+  fs.mkdirSync('tmp', { recursive: true });
+  await host.evaluate((i) => { const c = window.__rw.game.carById(i); c.item = 'missile'; c.bar = 1.6; }, id);
+  await new Promise((r) => setTimeout(r, 500));
+  await pad.screenshot({ path: `tmp/pad-${track}.png` }); await host.screenshot({ path: `tmp/tvhud-${track}.png` });
   // joga o carro do piloto para fora da pista (30 u alem da borda) e segura la
   const t0 = Date.now();
   await host.evaluate((i) => { window.__offHold = setInterval(() => { const g = window.__rw.game, c = g.carById(i); if (!c?.alive || !c.near) return; const p = g.track.pointAt(c.near.s); const w = g.track.edgeAt(c.near.idx) + 30; c.x = p.x + p.nx * w; c.z = p.z + p.nz * w; c.vx = c.vz = 0; if (c.offT > 0 && !window.__offAt) window.__offAt = Date.now(); window.__offDbg = { d: c.near.d, r: g.offroadRatio(c), off: g.isOff(c), offT: c.offT, cutT: c.cutT }; }, 30); }, id);

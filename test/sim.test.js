@@ -318,8 +318,8 @@ test('partida: carencia de 1 s depois do GO sem corte', () => {
   game.step(DT);
   assert.equal(game.cars[1].alive, true, 'dentro da carencia');
   game.time = 1.5;
-  game.step(DT);
-  assert.equal(game.cars[1].alive, false, 'depois da carencia e cortado');
+  for (let t = 0; t < 4.2 && game.cars[1].alive; t += DT) game.step(DT);
+  assert.equal(game.cars[1].alive, false, 'depois da carencia e dos 4 s de aviso e cortado');
   assert.equal(game.cars[0].alive, true, 'quem lidera nao e cortado');
 });
 
@@ -1210,7 +1210,7 @@ function driftRun(after, { boost = false, hold = 5, T = 9 } = {}) {
 test('drift: volante total mantido nao vira giro descontrolado (deslize limitado e velocidade mantida)', () => {
   const m = driftRun(0);
   assert.ok(m.maxBeta < 0.32, 'deslize maximo ' + (m.maxBeta * 57.3).toFixed(0) + ' graus');
-  assert.ok(m.wEnd < 1.6, 'giro em regime ' + m.wEnd);
+  assert.ok(m.wEnd < 1.85, 'giro em regime ' + m.wEnd); // 0.9.0: 1,6 x 1,15 (mesma curva 15% mais rapida)
 });
 
 test('direcao em velocidade: volante total a 42 u/s fecha a curva (raio < 25) e responde em 0,25 s', () => {
@@ -1238,7 +1238,7 @@ test('drift: soltar o volante endireita o carro rapido (sem ficar escorregando)'
 test('drift: inverter o volante responde logo para o outro lado e nao roda', () => {
   const m = driftRun(-1);
   assert.ok(m.flip !== null && m.flip < 0.35, 'inversao do giro em ' + m.flip);
-  assert.ok(m.wMax < 1.8, 'giro maximo apos inverter ' + m.wMax);
+  assert.ok(m.wMax < 2.07, 'giro maximo apos inverter ' + m.wMax); // 0.9.0: 1,8 x 1,15
 });
 
 test('drift: com nitro continua firme (sem regressao)', () => {

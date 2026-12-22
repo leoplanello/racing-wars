@@ -33,12 +33,12 @@ export const CAR = {
   a: 1.28, // CG -> eixo dianteiro
   b: 0.92, // CG -> eixo traseiro
   inertia: 1.45, // momento de inercia (massa = 1)
-  g: 75, // escala das aderencias (aceleracao lateral maxima = mu * g)
-  cruise: 42,
+  g: 99, // escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
+  cruise: 48, // 0.9.0: 15% mais rapido (era 42)
   reverseSpeed: 16,
-  boostSpeed: 62,
-  engineCap: 42, // aceleracao maxima do motor
-  boostCap: 88,
+  boostSpeed: 71,
+  engineCap: 48, // aceleracao maxima do motor
+  boostCap: 100,
   brakeCap: 26,
   kp: 6, // ganho do controle de cruzeiro
   steerMax: 0.68, // rad no volante, em baixa velocidade
@@ -332,7 +332,7 @@ function verticalStep(car, track, dt, events, px, pz) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
     // pistas de mapa: degraus pequenos para baixo (rampas feitas de pisos 3D empilhados) nao fazem o carro decolar
     const tol = track.map ? step * 0.6 : 0.03; // folga: descidas suaves colam no chao em vez de quicar
-    if (GP.y < yFree - tol && car.y - GP.y > tol) { // o chao fugiu: voo balistico com a velocidade da rampa
+    if (GP.y < yFree - tol && (car.y - GP.y > tol || car.vy > 3)) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
       car.air = true;
       car.rampJump = car.vy > 3; // saiu subindo (lábio de rampa): pouso tolerante; queda de plateau continua capotando
     }

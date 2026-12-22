@@ -23,6 +23,7 @@ export const RULES = {
   laps: 3,
   countdown: 3,
   cutGrace: 1.0, // segundos apos o GO sem corte de camera
+  cutWarn: 4, // fora do quadro: aviso e esse tempo para voltar antes de explodir
   chasmFallMax: 3, // queda no precipicio: elimina ao sair do quadro ou, no maximo, apos esse tempo (s)
   zoomIn: 0.3, // zoom rapido no sobrevivente
   hold: 0.5, // tempo mostrando o sobrevivente
@@ -542,9 +543,10 @@ export class Game {
     if (this.time > RULES.cutGrace && !this.debug.noCut) {
       const lead = this.leaderId(); // o lider nunca e cortado
       for (const c of this.cars) {
-        if (!c.alive || !this.camera.isCut(c.x, c.z, c.y)) continue;
+        if (!c.alive) continue;
+        if (!this.camera.isCut(c.x, c.z, c.y)) { this.cutClear(c); continue; }
         if (c.state === 'falling') this.kill(c, 'chasm'); // despencou e saiu do quadro
-        else if (c.id !== lead) this.explodeCar(c, 'cut');
+        else if (c.id !== lead) this.cutTick(c, dt);
       }
     }
 
@@ -587,12 +589,24 @@ export class Game {
     if (this.sinceGo > RULES.cutGrace && !this.debug.noCut) {
       const lead = this.leaderId();
       for (const c of this.cars) {
-        if (!c.alive || c.finished || c.id === lead || c.state === 'falling' || !this.camera.isCut(c.x, c.z, c.y)) continue;
-        this.explodeCar(c, 'cut');
+        if (!c.alive || c.finished || c.id === lead || c.state === 'falling') continue;
+        if (this.camera.isCut(c.x, c.z, c.y)) this.cutTick(c, dt); else this.cutClear(c);
       }
     }
     this.raceFinish();
     if (this.state === 'RACING' && this.regroupDue()) this.regroup();
+  }
+
+  /** Fora do quadro: avisa (evento cutWarn com os segundos restantes) e so explode depois de RULES.cutWarn. */
+  cutTick(c, dt) {
+    const before = c.cutT || 0;
+    c.cutT = before + dt;
+    if (!before || Math.ceil(RULES.cutWarn - c.cutT) !== Math.ceil(RULES.cutWarn - before)) this.events.push({ type: 'cutWarn', car: c.id, left: Math.max(0, Math.ceil(RULES.cutWarn - c.cutT)) });
+    if (c.cutT >= RULES.cutWarn) { c.cutT = 0; this.explodeCar(c, 'cut'); }
+  }
+  cutClear(c) {
+    if (c.cutT) this.events.push({ type: 'cutWarn', car: c.id, left: -1 }); // voltou ao quadro
+    c.cutT = 0;
   }
 
   /** Corrida: carro preso/perdido explode (e fica de fora ate o reinicio geral). */

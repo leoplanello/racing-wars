@@ -42,8 +42,8 @@ export default {
   ],
   bridges: [{ from: 0.512, to: 0.537 }], // ponte estreita sobre o desfiladeiro
   hills: [
-    { from: 0.306, to: 0.306, height: 3.4, rise: 18, fall: 0, rails: true }, // rampa 1
-    { from: 0.906, to: 0.906, height: 3.4, rise: 18, fall: 0, rails: true, add: true }, // rampa 2
+    { from: 0.306, to: 0.306, height: 2.9, rise: 18, fall: 0, rails: true }, // rampa 1 (0.9.0: 3,4 -> 2,9, salto do mesmo tamanho a 48 u/s)
+    { from: 0.906, to: 0.906, height: 2.9, rise: 18, fall: 0, rails: true, add: true }, // rampa 2
   ],
   chasms: [
     { from: 0.395, to: 0.43, side: -1, gap: 8, width: 45 },

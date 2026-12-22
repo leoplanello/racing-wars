@@ -32,7 +32,7 @@ export const AI = {
   narrowHw: 3.2, // pistas de mapa: meia largura abaixo disso = corredor estreito (segue a linha central, sem variar de faixa)
   wallPush: 0.9, // pistas de mapa: forca do afastamento da parede (0 desliga)
   wallRange: 3.5, // pistas de mapa: distancia da parede em que o bot comeca a se afastar (u)
-  latAccel: 40, // pistas de mapa: aceleracao lateral que o bot considera segura em curva (u/s^2; o carro faz ~47 no asfalto)
+  latAccel: 53, // pistas de mapa: aceleracao lateral que o bot considera segura em curva (u/s^2; o carro faz ~62 no asfalto desde a 0.9.0)
   brakeDecel: 17, // pistas de mapa: desaceleracao que o bot supoe ao planejar a frenagem (u/s^2; o carro freia ate 26)
   vMin: 13, // pistas de mapa: velocidade minima planejada numa curva (u/s)
   planLead: 0.12, // pistas de mapa: s de antecipacao da velocidade planejada (reacao da frenagem)

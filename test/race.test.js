@@ -52,7 +52,8 @@ test('corrida: quem fica para tras (sai do quadro) e cortado', () => {
     game.update(1 / 60);
     events.push(...game.drainEvents());
   }
-  assert.ok(events.some((e) => e.type === 'dead' && e.cause === 'cut'), 'ninguem foi cortado pela camera');
+  assert.ok(events.some((e) => e.type === 'cutWarn' && e.car === 0), 'quem ficou para tras recebeu o aviso');
+  assert.ok(events.some((e) => e.type === 'dead' && (e.cause === 'cut' || e.cause === 'stuck') && e.car === 0), 'quem ficou parado para tras saiu da corrida');
 });
 
 test('corrida: com varios carros juntos a camera enquadra todos dentro da tela (nao so o lider)', () => {
@@ -109,7 +110,12 @@ test('corrida: carro que sai do quadro da camera explode (exceto o lider)', () =
   const bot = game.cars[2];
   bot.shield = 0;
   game.camera.isCut = (x) => x === bot.x; // so o bot esta fora do quadro
+  bot.input = { steer: 0, fire: false, rev: false }; bot.isBot = false; // parado, para seguir fora do quadro
   game.update(1 / 60);
   events.push(...game.drainEvents());
-  assert.ok(events.some((e) => e.type === 'dead' && e.cause === 'cut' && e.car === 2));
+  assert.ok(bot.alive && events.some((e) => e.type === 'cutWarn' && e.car === 2 && e.left === 4), 'primeiro vem o aviso');
+  for (let t = 0; t < 3.8 && bot.alive; t += 1 / 60) { const x = bot.x; game.update(1 / 60); game.camera.isCut = (q) => q === bot.x || q === x; events.push(...game.drainEvents()); }
+  assert.ok(bot.alive, 'ainda tem tempo para voltar');
+  for (let t = 0; t < 0.5 && bot.alive; t += 1 / 60) { game.camera.isCut = () => true; game.update(1 / 60); events.push(...game.drainEvents()); }
+  assert.ok(events.some((e) => e.type === 'dead' && e.cause === 'cut' && e.car === 2), 'depois de 4 s fora do quadro explode');
 });

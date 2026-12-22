@@ -183,7 +183,7 @@ function makeSite(track, s, side, id) {
   const n2 = Math.max(2, Math.ceil(Math.abs(d1 - d0) / CIRCLE_GAP));
   for (let k = 0; k <= n2; k++) {
     const d = d0 + (d1 - d0) * (k / n2);
-    circles.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, r: CIRCLE_R, y, active: false, trap: true });
+    circles.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, r: CIRCLE_R, y, active: false, trap: true, log: true });
   }
   const trunk = { x: bx, z: bz, r: 1.0, y, active: true, trap: true }; // arvore em pe: o tronco e solido
   return { id, s, idx: i, side, bx, bz, y, trunk, len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 };

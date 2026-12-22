@@ -10,7 +10,7 @@ export default {
   boundary: 'wall',
   baseSurface: 2, // terra
   openLand: true,
-  branches: [{ from: 0.45, to: 0.585, hw: 5.5, name: 'atalho do pasto' }], // 0.9.0: reta de terra que corta as curvas em S (~1,2 s mais curta, estreita para 2 carros) // em terra da para sair da estrada (so a ponte tem muros solidos)
+  branches: [{ from: 0.405, to: 0.6, bow: 10, hw: 5.5, name: 'atalho do pasto' }], // 0.9.0: trilha de terra por um lado so das curvas em S, sem cruzar o asfalto (~1,4 s mais curta, estreita para 2 carros)
   // reta de largada no topo (z negativo = parte de cima da tela), sentido horario na tela
   points: [
     [0, -100], [90, -100], [175, -95], // ponte e reta de largada

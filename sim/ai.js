@@ -5,6 +5,7 @@
 import { CAR } from './car.js';
 import { ICE, CLAW, LASER } from './items.js';
 import { SURF_MU } from './track.js';
+import { TRAP } from './traps.js';
 
 export const DIFFICULTY_LABEL = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
 export const DIFFICULTY_ORDER = ['easy', 'medium', 'hard'];
@@ -280,8 +281,21 @@ export function think(brain, car, game, dt) {
       if (tgt !== null) steer += clamp((tgt - near.d) * 0.09, -0.7, 0.7) * d.avoid;
     }
     for (const h of game.hazards.list) if (h.poolsActive || (h.bombs && h.phase === 'warn')) for (const p of h.pools) if (car.y <= p.y + 2) avoid(p.x, p.z, p.r + 1.2, 1.35);
-    for (const o of game.obstacleList ? game.obstacleList() : game.hazards.obstacles) if (o.active && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
-    if (game.traps) for (const t of game.traps.sites) if (t.state === 'warn') for (const o of t.circles) avoid(o.x, o.z, o.r + 1.5, 1.4); // arvore rangendo: sai de baixo
+    for (const o of game.obstacleList ? game.obstacleList() : game.hazards.obstacles) if (o.active && !o.log && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
+    if (game.traps) for (const t of game.traps.sites) {
+      if (t.state === 'idle') continue;
+      if (t.state === 'warn') for (const o of t.circles) avoid(o.x, o.z, o.r + 1.5, 1.4); // arvore rangendo: sai de baixo
+      // rangendo ou deitada a frente: mira a brecha do outro lado (desviar circulo a circulo se anula e bate no tronco)
+      let ds = t.s - near.s;
+      if (ds < -track.length / 2) ds += track.length;
+      if (ds > -4 && ds < range * 1.6) {
+        const hwT = track.HW[t.idx];
+        const tip = 2 * hwT * TRAP.cover - hwT - track.verge; // ponta do tronco, ja do outro lado do eixo
+        const tgt = -t.side * (hwT + tip + 2) / 2; // meio da brecha
+        const k = ds < range * 0.8 ? 0.3 : 0.14; // perto do tronco manda o volante
+        steer += clamp((tgt - near.d) * k, -1.2, 1.2);
+      }
+    }
   }
   if (track.scenery) {
     const list = track.scenery.query(car.x + fx * 8, car.z + fz * 8, 12, buf);

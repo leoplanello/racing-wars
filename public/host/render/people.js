@@ -133,8 +133,9 @@ const CROSS = 0.3; // fracao extra que atravessa a pista
  * liv.people: [{ from, to, count, outfit, d0?, d1?, side?, walkR?, cross? }]. Cada zona ganha torcida na beira, gente passeando
  * (walkR) e pedestres que atravessam de um lado a outro (`cross: 0` desliga). ctx = utilitarios de critters.js.
  */
-export function buildPeople(track, { liv, gy, groundAt, atFrac, rng, low, mkRag, registerSpecies, targets }) {
+export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerSpecies, targets }) {
   const { N, X, Z, HW, ELEV, terrain: T } = track;
+  const gnd = { y: 0, nx: 0, ny: 1, nz: 0 };
   const all = [], crossers = [], byKey = new Map();
   const city = track.theme?.kind === 'city';
   const wet = (p) => track.chasmContains(p.x, p.z) || (T && T.waterAt(p.x, p.z));
@@ -159,8 +160,9 @@ export function buildPeople(track, { liv, gy, groundAt, atFrac, rng, low, mkRag,
       else { f = z.from + rng() * span; side = z.side ?? (rng() < 0.5 ? -1 : 1); d = d0 + rng() * (d1 - d0); group = rng() < 0.45 ? 1 + Math.floor(rng() * 3) : 0; }
       const i = ((Math.floor(f * N) % N) + N) % N;
       const p = atFrac(f % 1, side * (HW[i] + track.verge + d));
-      if (wet(p) || Math.abs(gy(p.x, p.z) - ELEV[i]) > 2.5) continue; // nada de gente em barranco, na agua ou no ar
+      if (wet(p) || track.inWater?.({ idx: i, d: HW[i] + track.verge + d }) || Math.abs(gy(p.x, p.z) - ELEV[i]) > 2.5) continue; // nada de gente em barranco, na agua ou no ar
       const r = add(z, p, { walkR: z.walkR ?? (rng() < 0.3 ? 1.5 + rng() * 2 : 0) });
+      r.road = i; // indice da pista: acha o piso certo onde ela passa por cima dela mesma
       r.ry = Math.atan2(-(p.z - Z[i]), p.x - X[i]) + Math.PI; // de frente para a pista
     }
     // quem atravessa: linha reta de um acostamento ao outro, sem precipicio, agua nem degrau no caminho
@@ -168,9 +170,10 @@ export function buildPeople(track, { liv, gy, groundAt, atFrac, rng, low, mkRag,
       const fr = (z.from + rng() * span) % 1, i = ((Math.floor(fr * N) % N) + N) % N, w = HW[i] - 0.4, dir = rng() < 0.5 ? -1 : 1;
       if (track.inTunnel?.({ s: fr * track.length, idx: i, d: 0 })) continue;
       const pts = [];
-      for (let q = 0; q <= 8; q++) { const p = atFrac(fr, dir * w * (q / 4 - 1)); p.y = groundAt(p.x, p.z); pts.push(p); }
+      for (let q = 0; q <= 8; q++) { const p = atFrac(fr, dir * w * (q / 4 - 1)); p.y = track.groundAt(p.x, p.z, i, gnd).y; pts.push(p); }
       if (pts.some((p, q) => wet(p) || (q && Math.abs(p.y - pts[q - 1].y) > 1.2))) continue;
       const r = add(z, pts[0], {});
+      r.road = i; r.y = pts[0].y;
       Object.assign(r, { pts, len: w * 2, u: 0, dir: 1, wait: rng() * 5, pace: 2.6 + rng() * 2.2, brave: rng() < 0.3 });
       crossers.push(r);
       k--;

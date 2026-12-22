@@ -821,11 +821,11 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
 
   // ==================================================================== PESSOAS (todas as pistas): render/people.js
-  const people = buildPeople(track, { liv, gy, groundAt, atFrac, rng, low, mkRag, registerSpecies, targets });
+  const people = buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerSpecies, targets });
   const hits = []; // atropelamentos desde a ultima leitura: { car, x, y, z }
   const knock = (r, c) => {
     const dx = r.x - c.x, dz = r.z - c.z;
-    if (r.state !== 'idle' || (c.air && c.y > r.y + 3) || dx * dx + dz * dz >= (r.heavy ? 11 : 7.5)) return;
+    if (r.state !== 'idle' || (r.person && Math.abs(c.y - r.y) > 3) || (c.air && c.y > r.y + 3) || dx * dx + dz * dz >= (r.heavy ? 11 : 7.5)) return;
     const sp = Math.max(18, Math.hypot(c.vx, c.vz));
     const len = Math.hypot(dx, dz) || 1;
     const spread = (rng() - 0.5) * 14;
@@ -911,9 +911,10 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
         if (bounce(track, r, px, py, pz, groundAt, r.heavy ? 1.2 : 0.5)) { r.wy = -r.wy; }
         r.rx += r.wx * dt; r.ry += r.wy * dt; r.rz += r.wz * dt;
-        const g = gy(r.x, r.z);
+        const g = r.person ? track.groundAt(r.x, r.z, r.road, gtmp).y : gy(r.x, r.z); // pessoa cai no piso da pista (pontes, viadutos)
         if (r.y <= g + 0.25) {
           r.y = g + 0.25;
+          if (r.person) { r.rx = r.wx = r.wz = 0; r.rz = Math.PI / 2; } // cai deitada e desliza, sem enterrar o tronco
           r.vy = Math.abs(r.vy) * 0.45;
           r.vx *= 0.68; r.vz *= 0.68; r.wx *= 0.65; r.wy *= 0.65; r.wz *= 0.65;
           if (r.vy < 2.2 && Math.hypot(r.vx, r.vz) < 2.5) { r.state = 'down'; r.t = 0; }

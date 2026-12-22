@@ -8,10 +8,10 @@ import { buildPeople, POSE } from '../public/host/render/people.js';
 // pista reta ao longo de x, meia-largura 10
 function scene(zone) {
   const N = 100, rng = makeRng(5), fill = (f) => Float32Array.from({ length: N }, (_, i) => f(i));
-  const track = { N, X: fill((i) => i * 4), Z: fill(() => 0), HW: fill(() => 10), ELEV: fill(() => 0), verge: 1, length: 400, chasmContains: () => false };
+  const track = { N, X: fill((i) => i * 4), Z: fill(() => 0), HW: fill(() => 10), ELEV: fill(() => 0), verge: 1, length: 400, chasmContains: () => false, groundAt: (x, z, i, out) => { out.y = 0; return out; } };
   const items = [];
   const people = buildPeople(track, {
-    liv: { people: [{ from: 0, to: 1, count: 20, outfit: 'tourist', ...zone }] }, rng, gy: () => 0, groundAt: () => 0, targets: {},
+    liv: { people: [{ from: 0, to: 1, count: 20, outfit: 'tourist', ...zone }] }, rng, gy: () => 0, targets: {},
     atFrac: (f, lat) => ({ x: Math.floor(f * N) * 4, z: lat, y: 0, i: Math.floor(f * N) }),
     mkRag: ({ x, z, scale, walkR }) => ({ homeX: x, homeZ: z, x, y: 0, z, s: scale, walkR, walkSp: 1, ry: 0, yaw: 0, ph: rng() * 6, state: 'idle' }),
     registerSpecies: (geo, mat, list) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((r, idx) => { r.sp = { im }; r.idx = idx; items.push(r); }); },

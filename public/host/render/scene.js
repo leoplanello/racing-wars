@@ -375,5 +375,7 @@ export function createScene(canvas, quality = 'high') {
   function forgetWorld(root) { culler = null; root.traverse((o) => DETAIL.delete(o)); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
   function setWorld(root) { culler = new Culler(root); }
-  return { THREE, renderer, scene, camera, sun, size, forgetWorld, setWorld, get culler() { return culler; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
+  function setMaxDpr(v) { maxDpr = v; resize(); }
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

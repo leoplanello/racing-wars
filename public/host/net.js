@@ -64,10 +64,11 @@ export class HostNet {
     if (typeof RTCPeerConnection === 'undefined') return;
     this.rtcClose(id);
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const peer = { pc, chain: Promise.resolve() };
+    const peer = { pc, chain: Promise.resolve(), dc: null };
     this.peers.set(id, peer);
     const dc = pc.createDataChannel('input', { ordered: false, maxRetransmits: 0 });
     dc.binaryType = 'arraybuffer';
+    peer.dc = dc;
     const pkt = new Uint8Array(5);
     pkt[0] = HOST_INPUT;
     pkt[1] = id;
@@ -92,6 +93,15 @@ export class HostNet {
   rtcClose(id) {
     this.peers.get(id)?.pc.close();
     this.peers.delete(id);
+  }
+
+  /** Canal direto aberto com este celular? (a camera de kart do celular so usa o canal direto, nunca o servidor) */
+  hasDirect(id) { return this.peers.get(id)?.dc?.readyState === 'open'; }
+  /** Binario pelo canal direto (estado da corrida para a camera do celular); descarta se o canal estiver cheio. */
+  sendDirect(id, buf) {
+    const dc = this.peers.get(id)?.dc;
+    if (!dc || dc.readyState !== 'open' || dc.bufferedAmount > 64 * 1024) return false;
+    try { dc.send(buf); return true; } catch { return false; }
   }
 
   sendTo(id, data) {

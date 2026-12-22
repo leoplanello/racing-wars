@@ -93,3 +93,44 @@ export const CARS = [
 ];
 export const cleanBody = (value) => (Number.isInteger(value) && value >= 0 && value < CARS.length ? value : null);
 export const carSvg = (i, hex) => `<svg viewBox="0 0 48 22" aria-hidden="true"><path d="${CARS[i].path}" fill="${hex}" fill-rule="evenodd" stroke="#fff" stroke-opacity=".6" stroke-linejoin="round"/><g fill="#15161b" stroke="#c9ced8" stroke-width="1.6"><circle cx="12" cy="16" r="4.4"/><circle cx="37" cy="16" r="4.4"/></g></svg>`;
+
+// ------------------------------------------------------------------ estado da corrida para a camera do celular
+// Tela -> celular pelo canal direto (sem ordem nem retransmissao), ~20x/s: [0x91, n, tempo f32, n x carro].
+// Carro (24 bytes): id u8, flags u8, x f32, z f32, y f32, q 4 x i16 (x32767), velocidade u8 (x2), volante i8 (x127).
+export const VIEW_STATE = 0x91;
+export const VIEW_CAR_BYTES = 24;
+const VSTATES = ['run', 'wreck', 'falling', 'dead', 'stun', 'grid'];
+export function encodeViewState(cars, time, out) {
+  const n = Math.min(255, cars.length), size = 6 + n * VIEW_CAR_BYTES;
+  const buf = out && out.byteLength === size ? out : new ArrayBuffer(size);
+  const v = new DataView(buf);
+  v.setUint8(0, VIEW_STATE); v.setUint8(1, n); v.setFloat32(2, time, true);
+  for (let i = 0; i < n; i++) {
+    const c = cars[i], o = 6 + i * VIEW_CAR_BYTES, st = Math.max(0, VSTATES.indexOf(c.state));
+    v.setUint8(o, c.id);
+    v.setUint8(o + 1, (c.alive ? 1 : 0) | (c.air ? 2 : 0) | (c.boost > 0 ? 4 : 0) | (c.hidden ? 8 : 0) | (st << 4));
+    v.setFloat32(o + 2, c.x, true); v.setFloat32(o + 6, c.z, true); v.setFloat32(o + 10, c.y || 0, true);
+    const q = c.q || [0, 0, 0, 1];
+    for (let k = 0; k < 4; k++) v.setInt16(o + 14 + k * 2, Math.round(Math.max(-1, Math.min(1, q[k])) * 32767), true);
+    v.setUint8(o + 22, Math.min(255, Math.round((c.speed || 0) * 2)));
+    v.setInt8(o + 23, Math.round(Math.max(-1, Math.min(1, c.steerSm || 0)) * 127));
+  }
+  return buf;
+}
+/** Decodifica em `into` (Map id -> carro): devolve o tempo da tela, ou -1 se o pacote nao e de estado. */
+export function decodeViewState(buf, into) {
+  const v = new DataView(buf);
+  if (buf.byteLength < 6 || v.getUint8(0) !== VIEW_STATE) return -1;
+  const n = v.getUint8(1);
+  if (buf.byteLength < 6 + n * VIEW_CAR_BYTES) return -1;
+  for (let i = 0; i < n; i++) {
+    const o = 6 + i * VIEW_CAR_BYTES, id = v.getUint8(o), f = v.getUint8(o + 1);
+    let c = into.get(id);
+    if (!c) into.set(id, (c = { id, q: [0, 0, 0, 1] }));
+    c.alive = !!(f & 1); c.air = !!(f & 2); c.boost = f & 4 ? 1 : 0; c.hidden = !!(f & 8); c.state = VSTATES[(f >> 4) & 7] || 'run';
+    c.x = v.getFloat32(o + 2, true); c.z = v.getFloat32(o + 6, true); c.y = v.getFloat32(o + 10, true);
+    for (let k = 0; k < 4; k++) c.q[k] = v.getInt16(o + 14 + k * 2, true) / 32767;
+    c.speed = v.getUint8(o + 22) / 2; c.steerSm = v.getInt8(o + 23) / 127;
+  }
+  return v.getFloat32(2, true);
+}

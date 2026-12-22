@@ -96,6 +96,7 @@ const send = (o) => { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringif
 // ------------------------------------------------------------------ estados
 function applyState(m) {
   S.master = m.master;
+  view3d(m);
   document.body.style.background = m.color;
   document.documentElement.style.setProperty('--bg', m.color);
   $('who').textContent = m.name;
@@ -314,6 +315,8 @@ function onRtc(m) {
         const dc = e.channel;
         const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; $('ping').textContent = S.dc ? '● P2P' : '● servidor'; } };
         dc.onopen = dc.onclose = mark;
+        dc.binaryType = 'arraybuffer';
+        dc.onmessage = (ev) => { if (V.view && typeof ev.data !== 'string') V.view.push(ev.data); }; // estado da corrida (camera de kart)
       };
       await pc.setRemoteDescription(m.sdp);
       await pc.setLocalDescription(await pc.createAnswer());
@@ -512,3 +515,60 @@ setInterval(() => { if (S.joined && S.mode === 'drive') sendInput(); }, 33);
 setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(); }, 500);
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
 document.addEventListener('visibilitychange', () => sendInput());
+
+// ------------------------------------------------------------------ camera de kart no celular (0.9.0)
+// Ligada por padrao: quando a corrida comeca o celular carrega o motor 3D (import dinamico, nunca quebra o controle),
+// recebe o estado pelo canal direto e desenha a camera atras do proprio carro. Um teste curto escolhe a resolucao;
+// se nem a mais leve passa de 30 FPS, ou qualquer coisa falhar, volta sozinho a ser so controle.
+const V = { view: null, loading: false, failed: store('rw-3d') === 'off' || /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0 };
+function view3dOff(reason) {
+  if (V.view) { try { V.view.dispose(); } catch {} }
+  V.view = null; V.on = false; V.key = '';
+  document.body.classList.remove('v3d');
+  $('v3d').hidden = true;
+  send({ t: 'view3d', on: false });
+  if (reason) { V.failed = true; console.warn('camera de kart desligada:', reason); }
+}
+function view3d(m) {
+  const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
+  if (!want) { if (V.view || V.on) view3dOff(); return; }
+  if (!S.dc) return; // so com canal direto: o estado nunca passa pelo servidor
+  if (!V.view) {
+    if (V.loading) return;
+    V.loading = true;
+    const src = '/host/render/phone.js'; // caminho em variavel: a versao compativel (legacy.js) nao embute o motor 3D
+    import(src).then((mod) => {
+      V.loading = false;
+      if (V.failed) return;
+      const cv = $('v3d');
+      cv.hidden = false;
+      cv.addEventListener('webglcontextlost', () => { if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
+      V.view = mod.createPhoneView(cv);
+      V.scale = 1; V.test = 0;
+      view3d(m);
+    }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
+    return;
+  }
+  const key = JSON.stringify(m.v3d);
+  if (key !== V.key) {
+    try { V.view.setRace(m.v3d); } catch (e) { view3dOff('pista: ' + e.message); return; }
+    V.key = key;
+    V.view.start();
+    if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); }
+    document.body.classList.add('v3d');
+    if (!V.test) { V.test = 1; V.t0 = performance.now(); setTimeout(qualityTest, 2500); }
+  }
+}
+// teste de FPS antes da largada: resolucao cheia -> 75% -> 55%, depois menos detalhe e sombra (escada da TV);
+// abaixo de 30 FPS no degrau mais leve, desliga. Escolhido aqui e fixo na corrida (nao muda no meio, nao pisca).
+function qualityTest() {
+  if (!V.view) return;
+  const fps = V.view.fps(1500), fresh = performance.now() - V.view.lastPacket < 1000;
+  if (!fresh) { setTimeout(qualityTest, 1000); return; } // ainda sem estado: espera
+  if (fps >= 30) { V.test = 2; console.info('camera de kart: ' + fps.toFixed(0) + ' FPS, escala ' + V.scale + ', degraus ' + (V.steps || 0)); return; }
+  if (V.scale > 0.55) { V.scale = V.scale > 0.8 ? 0.75 : 0.55; V.view.setScale(V.scale); setTimeout(qualityTest, 2000); return; }
+  if (V.view.lighter()) { V.view.lighter(); V.steps = (V.steps || 0) + 2; setTimeout(qualityTest, 2000); return; } // dois degraus por vez
+  view3dOff('celular lento (' + fps.toFixed(0) + ' FPS)');
+}
+window.__v3d = V; // testes (tools/check-phone3d.js)
+window.__rwPad = S;

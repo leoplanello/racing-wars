@@ -4,6 +4,7 @@ import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
 // Host: orquestra menus, rede, simulacao e render.
+import { encodeViewState } from '/shared/protocol.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
@@ -309,6 +310,7 @@ const net = new HostNet({
     if (!d) return;
     if (m.t === 'menu' && id === S.masterId) nav(m.k, m.i, true);
     else if (m.t === 'rtt') d.rtt = m.ms;
+    else if (m.t === 'view3d') d.view3d = !!m.on; // o celular ligou/desligou a camera de kart
     else if (m.t === 'profile') { d.name = String(m.name || '').slice(0, 14); d.paint = cleanPaint(m.paint); d.body = cleanBody(m.body); d.avatar = cleanAvatar(m.avatar); refresh(); }
   },
 });
@@ -320,6 +322,11 @@ function phoneView(id) {
   const d = S.devices.get(id);
   const isMaster = id === S.masterId;
   const base = { t: 'st', color: COLORS[id].hex, cname: COLORS[id].name, name: phoneName(d), master: isMaster };
+  // camera de kart no celular: pista e carros da corrida (so pistas de curva; o celular decide se aguenta)
+  const g = S.game;
+  if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+  }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
     if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.traps.canTrigger(c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
@@ -353,6 +360,18 @@ function syncPhones() {
   }
 }
 setInterval(syncPhones, 120);
+// estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
+let viewBuf = null;
+setInterval(() => {
+  const g = S.game;
+  if (!g || g.track.map || (S.phase !== 'game' && S.phase !== 'intro')) return;
+  let built = false;
+  for (const d of S.devices.values()) {
+    if (!d.connected || !d.view3d || !net.hasDirect(d.id)) continue;
+    if (!built) { viewBuf = encodeViewState(g.cars, g.time || 0, viewBuf); built = true; }
+    net.sendDirect(d.id, viewBuf);
+  }
+}, 50);
 
 // ---------------------------------------------------------------- menus
 async function loadIps() {
@@ -1332,6 +1351,7 @@ window.__tracks = TRACKS;
 if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
 window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
+window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
 const boot3d = capture || qs.has('debug') || qs.has('autostart')
   ? ensureEngine()

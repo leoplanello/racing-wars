@@ -1,0 +1,72 @@
+// node tools/check-phone3d.js [pista]  -- camera de kart no celular, no Chrome headless:
+//  1) celular emulado (CPU 3x mais lenta, densidade 2,6, paisagem) entra na sala; o host corre com bots
+//  2) o celular liga a camera (canal direto aberto, estado chegando) e mede o FPS depois do teste de qualidade
+//  3) o comando continua saindo a cada ~33 ms mesmo com o celular desenhando (o host recebe o volante)
+//  4) foto do celular em tmp/phone3d-<pista>.png
+// Tudo emulado: a GPU e a deste computador. Celular de verdade so o Leonardo pode testar.
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { start } from '../server/app.js';
+
+const track = process.argv[2] || 'test';
+const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
+const app = await start(0);
+let browser, fail = 0;
+const ok = (c, msg) => { console.log((c ? 'OK   ' : 'FALHA ') + msg); if (!c) fail++; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+try {
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  const origin = 'http://127.0.0.1:' + app.port;
+  const host = await browser.newPage();
+  await host.setViewport({ width: 1280, height: 720 });
+  host.on('pageerror', (e) => { console.error('host:', e.message); fail++; });
+  await host.goto(origin + '/?track=' + track + '&q=high');
+  await host.waitForFunction(() => window.__rw && window.__rw.code && window.__start, { timeout: 60000 });
+  const code = await host.evaluate(() => window.__rw.code);
+
+  const pad = await browser.newPage();
+  await pad.setViewport({ width: 915, height: 412, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
+  pad.on('pageerror', (e) => { console.error('pad:', e.message); fail++; });
+  pad.on('console', (m) => { if (/camera de kart/.test(m.text())) console.log('  [pad] ' + m.text()); });
+  const cdp = await pad.target().createCDPSession();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 3) });
+  await pad.goto(origin + '/pad/?room=' + code);
+  await host.waitForFunction(() => window.__rw.devices.size === 1, { timeout: 30000 });
+  await pad.waitForFunction(() => /P2P/.test(document.getElementById('ping').textContent), { timeout: 30000 });
+  ok(true, 'canal direto aberto');
+  // bots para encher a pista e larga
+  await host.evaluate(() => { for (let i = 0; i < 5; i++) window.__addBot?.(); });
+  await host.evaluate(() => window.__start());
+  await pad.waitForFunction(() => window.__v3d && window.__v3d.on, { timeout: 60000 }).catch(() => {});
+  const on = await pad.evaluate(() => !!window.__v3d?.on);
+  ok(on, 'camera de kart ligada no celular');
+  // espera o teste de qualidade terminar (ou desligar)
+  await pad.waitForFunction(() => !window.__v3d.on || window.__v3d.test === 2, { timeout: 30000 }).catch(() => {});
+  await sleep(3000);
+  const st = await pad.evaluate(() => ({ on: window.__v3d.on, scale: window.__v3d.scale, fps: window.__v3d.view ? window.__v3d.view.fps(2000) : 0, failed: window.__v3d.failed }));
+  console.log('  celular:', JSON.stringify(st));
+  ok(st.on && st.fps >= 30, 'camera >= 30 FPS no celular fraco emulado (' + st.fps.toFixed(1) + ' FPS, escala ' + st.scale + ')');
+  // comando independente do desenho: o host recebe o volante novo em pouco tempo
+  const id = await host.evaluate(() => [...window.__rw.devices.keys()][0]);
+  const lat = [];
+  for (const steer of [-1, 1, -1, 1]) {
+    const t0 = Date.now();
+    await pad.evaluate((s) => { window.__rwPad.steer = s; }, steer);
+    await host.waitForFunction((i, s) => Math.abs((window.__rw.devices.get(i)?.steer ?? 0) - s) < 0.05, { timeout: 3000, polling: 20 }, id, steer).catch(() => {});
+    lat.push(Date.now() - t0);
+    if (lat[lat.length - 1] > 400) console.log('  sem volante:', JSON.stringify(await host.evaluate((i) => { const d = window.__rw.devices.get(i), c = window.__rw.game?.carById(i); return { steer: d?.steer, phase: window.__rw.phase, state: window.__rw.game?.state, alive: c?.alive }; }, id)), 'pad', JSON.stringify(await pad.evaluate(() => ({ steer: window.__rwPad.steer, mode: window.__rwPad.mode }))));
+  }
+  console.log('  latencia do volante (ms):', lat.join(', '));
+  ok(lat.every((l) => l < 400), 'volante chega no host com a camera ligada');
+  fs.mkdirSync('tmp', { recursive: true });
+  await pad.screenshot({ path: `tmp/phone3d-${track}.png` });
+  console.log('  foto: tmp/phone3d-' + track + '.png');
+} catch (e) {
+  console.error(e); fail++;
+} finally {
+  await browser?.close();
+  app.close?.();
+  console.log(fail ? `${fail} falha(s)` : 'tudo certo');
+  process.exit(fail ? 1 : 0);
+}

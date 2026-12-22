@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { buildMovers, groundY } from '/sim/movers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { colored, penguinGeo, personGeo, OUTFITS, SKINS } from './critters.js';
+import { colored, penguinGeo } from './critters.js';
+import { personGeo, OUTFITS, SKINS } from './people.js';
 
 const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3();

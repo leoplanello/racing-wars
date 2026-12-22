@@ -949,6 +949,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       cityView?.update(t, cars, !!clubView?.occupied);
       living?.update(t, cars);
       const broke = [];
+      broke.hits = living ? living.hits.splice(0) : []; // pessoas atropeladas
       for (const c of cars) {
         if (!(c.alive || c.state === 'wreck') || c.speed < 4) continue;
         const cx = Math.floor(c.x / BK_CELL), cz = Math.floor(c.z / BK_CELL);

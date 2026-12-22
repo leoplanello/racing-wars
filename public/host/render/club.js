@@ -5,7 +5,8 @@
 // A multidao dança no shader (tempo uniforme + numero da instancia): nenhum trabalho por pessoa na CPU.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { colored, SKINS } from './critters.js';
+import { colored } from './critters.js';
+import { SKINS } from './people.js';
 import { tileInstances } from './tiles.js';
 import * as TX from './textures.js';
 

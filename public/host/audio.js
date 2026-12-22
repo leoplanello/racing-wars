@@ -395,6 +395,14 @@ export class GameAudio {
       case 'bell': this.tone(1320, 1320, 0.18, 'triangle', 0.16); this.tone(1980, 1980, 0.12, 'sine', 0.06); break; // sino da passagem de nivel
       case 'whistle': this.tone(560, 600, 1.1, 'square', 0.05); this.tone(700, 740, 1.1, 'sawtooth', 0.035); this.noise(t, 1.1, 2500, 2500, 0.05, 'bandpass'); break; // apito do trem
       case 'gallop': for (let k = 0; k < 4; k++) this.noise(t + k * 0.09, 0.05, 520, 140, 0.13 * (arg || 1)); break; // tropel de passagem
+      case 'scream': { // atropelamento: baque e um gritinho de desenho animado, cada vez num tom
+        if (t - (this.lastScream || 0) < 0.12) break;
+        this.lastScream = t;
+        const f = 420 + Math.random() * 520;
+        this.noise(t, 0.09, 420, 110, 0.35);
+        this.tone(f, f * 1.7, 0.12, 'triangle', 0.13); this.tone(f * 1.7, f * 0.7, 0.38, 'triangle', 0.12, 0.12);
+        break;
+      }
       case 'penguin': this.tone(900, 1300, 0.09, 'square', 0.05); this.tone(1300, 800, 0.1, 'square', 0.04, 0.1); break;
       case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;

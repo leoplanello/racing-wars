@@ -6,7 +6,7 @@ import { tileInstances } from './tiles.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
-import { personGeo, OUTFITS, SKINS } from './critters.js';
+import { personGeo, OUTFITS, SKINS } from './people.js';
 
 const NL = String.fromCharCode(10);
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 1))); return t * t * (3 - 2 * t); };

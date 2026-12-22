@@ -12,15 +12,10 @@ import { buildSections } from './sections.js';
 import { buildBoats, buildCoastSetPieces } from './coast.js';
 import { buildDesertSetPieces } from './desert.js';
 import { buildVolcanoSetPieces } from './volcano.js';
+import { buildPeople, POSE } from './people.js';
+import { colored } from './colored.js';
 
-export function colored(geo, hex) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
-  const c = new THREE.Color(hex), n = g.getAttribute('position').count, arr = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  g.deleteAttribute('uv');
-  return g;
-}
+export { colored };
 
 const smoothMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
 const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, flatShading: true });
@@ -58,48 +53,6 @@ function chickenGeo(brown = false) {
     colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, 0.09), 0xf0a020),
     colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, -0.09), 0xf0a020),
   ]);
-}
-
-// ---- pessoas (todas as pistas): corpo low-poly ~2,1 u de altura, eixo +X = frente; roupa por tipo e variante de cor
-export const OUTFITS = {
-  // [camisa, calca, chapeu/capuz, tipo de chapeu]
-  cowboy: [[0xb33a2b, 0x3c4f7a, 0x7a4a24, 'brim'], [0x3f6fb0, 0x2f3a52, 0x5c3a1e, 'brim'], [0xc9a46a, 0x384a6e, 0x3b2a1c, 'brim']],
-  eskimo: [[0xf0ece4, 0x3a3230, 0xf0ece4, 'hood'], [0x8a5a36, 0x2b2522, 0x8a5a36, 'hood'], [0x3f78c0, 0x2b2b33, 0x3f78c0, 'hood']],
-  townsfolk: [[0xe8c64a, 0x3a5f8f, 0x3a2414, 'hair'], [0x59a86a, 0x4a3b30, 0x1d1712, 'hair'], [0xd9568b, 0x2f3a52, 0x9a6a3c, 'hair']],
-  camper: [[0xc0392b, 0x445566, 0x2e6f3a, 'cap'], [0x2e7d5b, 0x5a4a3a, 0xe8c64a, 'cap'], [0x8e44ad, 0x3a3f4a, 0xff8a00, 'cap']],
-  tourist: [[0xff6fa3, 0xe9e2cf, 0xf3e3a1, 'brim'], [0x30c0c8, 0xf1f1f1, 0xf3e3a1, 'brim'], [0xffd23a, 0x5a87c8, 0xffffff, 'cap']],
-  scientist: [[0xff7a1a, 0xff7a1a, 0xffffff, 'helmet'], [0xffd23a, 0x3b3f4a, 0xffd23a, 'helmet'], [0xd8dde4, 0xd8dde4, 0xff7a1a, 'helmet']],
-  skier: [[0xff3b6b, 0x1d1f24, 0x2f80ed, 'helmet'], [0x2fd27a, 0x2b2e36, 0xffffff, 'helmet'], [0xffa31a, 0x2f3a52, 0x111111, 'helmet']],
-  miner: [[0x8a6a3a, 0x3d4a66, 0xffd23a, 'helmet'], [0xb04a2a, 0x4a3b30, 0xe8e8e8, 'helmet'], [0x5a6b7a, 0x2f2a26, 0xffd23a, 'helmet']],
-  farmer: [[0xc0392b, 0x3e5f9a, 0xe7c66a, 'brim'], [0xf1f1f1, 0x3e5f9a, 0xe7c66a, 'brim'], [0x6b8e3a, 0x6b4a2e, 0x7a4a24, 'cap']],
-  surfer: [[0x2fb8d8, 0xff8a3a, 0xe8c64a, 'hair'], [0xffd23a, 0x2f6fd0, 0x3a2414, 'hair'], [0xf1c7a0, 0x1fa36a, 0x1d1712, 'hair']],
-  fisher: [[0xffc21a, 0x3a3f4a, 0xffc21a, 'hood'], [0x2f6f4a, 0x4a3b30, 0x2f6f4a, 'cap'], [0xd9483a, 0x2b2522, 0x3a3f4a, 'hood']],
-  snowboarder: [[0x7a3fd0, 0x1d1f24, 0x1fc04a, 'helmet'], [0xff6a1a, 0x2b2e36, 0x111111, 'helmet'], [0x1fb0c8, 0x3a2f52, 0xffffff, 'cap']],
-  skater: [[0xd9568b, 0x2b2e36, 0xf0ece4, 'hood'], [0x3f78c0, 0x1d1f24, 0xd9483a, 'cap'], [0xf0ece4, 0x5a3a8a, 0xf0ece4, 'hood']],
-  vendor: [[0xffffff, 0x3a5f8f, 0xffffff, 'cap'], [0xff8a3a, 0x4a3b30, 0x3a2414, 'hair'], [0x1fa36a, 0x2f3a52, 0xe8c64a, 'brim']],
-  clubber: [[0x16161c, 0x1a1a22, 0x111111, 'hair'], [0xff2bd6, 0x111114, 0x1d1712, 'hair'], [0x22e0ff, 0x18181f, 0x3a2414, 'cap'], [0xf4f4f4, 0x111111, 0x111111, 'hair'], [0x8a2be2, 0x222228, 0xd9b44a, 'hair'], [0xc8ff2e, 0x15151a, 0x1d1712, 'hood']],
-  cyclist: [[0xffd23a, 0x111111, 0xd9483a, 'helmet'], [0x2f80ed, 0x111111, 0xffffff, 'helmet'], [0xd9483a, 0x2b2e36, 0x2fd27a, 'helmet']],
-};
-export const SKINS = [0xf1c7a0, 0xd9a476, 0xa86f48, 0x7a4b2e];
-export function personGeo(shirt, pants, hatC, hat, skin) {
-  const parts = [
-    colored(new THREE.BoxGeometry(0.22, 0.85, 0.22).translate(0, 0.43, 0.15), pants), // pernas
-    colored(new THREE.BoxGeometry(0.22, 0.85, 0.22).translate(0, 0.43, -0.15), pants),
-    colored(new THREE.BoxGeometry(0.3, 0.12, 0.24).translate(0.06, 0.06, 0.15), 0x2b2320), // botas
-    colored(new THREE.BoxGeometry(0.3, 0.12, 0.24).translate(0.06, 0.06, -0.15), 0x2b2320),
-    colored(new THREE.BoxGeometry(0.34, 0.78, 0.62).translate(0, 1.22, 0), shirt), // tronco
-    colored(new THREE.BoxGeometry(0.18, 0.7, 0.18).rotateX(0.5).translate(0, 1.3, 0.44), shirt), // bracos (abertos: comemorando)
-    colored(new THREE.BoxGeometry(0.18, 0.7, 0.18).rotateX(-0.5).translate(0, 1.3, -0.44), shirt),
-    colored(new THREE.SphereGeometry(0.11, 6, 4).translate(0, 1.6, 0.62), skin), // maos
-    colored(new THREE.SphereGeometry(0.11, 6, 4).translate(0, 1.6, -0.62), skin),
-    colored(new THREE.SphereGeometry(0.24, 9, 7).translate(0.02, 1.86, 0), skin), // cabeca
-  ];
-  if (hat === 'brim') parts.push(colored(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 12).translate(0, 2.03, 0), hatC), colored(new THREE.CylinderGeometry(0.2, 0.24, 0.24, 10).translate(0, 2.16, 0), hatC));
-  else if (hat === 'cap') parts.push(colored(new THREE.SphereGeometry(0.26, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.95, 0), hatC), colored(new THREE.BoxGeometry(0.28, 0.04, 0.3).translate(0.24, 1.97, 0), hatC));
-  else if (hat === 'hood') parts.push(colored(new THREE.SphereGeometry(0.33, 9, 7).scale(1, 1.05, 1).translate(-0.04, 1.88, 0), hatC), colored(new THREE.TorusGeometry(0.24, 0.07, 5, 12).rotateY(Math.PI / 2).translate(0.13, 1.86, 0), 0xf8f4ec));
-  else if (hat === 'helmet') parts.push(colored(new THREE.SphereGeometry(0.28, 9, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.92, 0), hatC), colored(new THREE.BoxGeometry(0.06, 0.1, 0.36).translate(0.22, 1.88, 0), 0x223344));
-  else parts.push(colored(new THREE.SphereGeometry(0.255, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2.2).translate(-0.02, 1.9, 0), hatC)); // cabelo
-  return mergeGeometries(parts);
 }
 
 /** Porco rosa rechonchudo com focinho, orelhas e rabinho enrolado (eixo +X = frente). */
@@ -867,38 +820,23 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     for (const [sp, list] of bySp) registerSpecies(EXTRA_GEO[sp](), flatMat, list);
   }
 
-  // ==================================================================== PESSOAS (todas as pistas)
-  // liv.people: [{ from, to, count, outfit, d0?, d1?, side?, walkR? }]: na beira da pista, de frente para ela; pulam e
-  // comemoram quando um carro passa perto e voam como ragdoll se forem atropeladas
-  const people = [];
-  {
-    const byKey = new Map();
-    for (const z of liv.people || []) {
-      const n = Math.round((low ? 0.6 : 1) * (z.count || 10));
-      const outfit = OUTFITS[z.outfit] || OUTFITS.townsfolk;
-      for (let k = 0; k < n; k++) {
-        const f = z.from + rng() * (((z.to < z.from ? z.to + 1 : z.to)) - z.from);
-        const i = ((Math.floor(f * N) % N) + N) % N;
-        const sg = z.side ?? (rng() < 0.5 ? -1 : 1);
-        const lat = sg * (HW[i] + track.verge + (z.d0 ?? 1.5) + rng() * ((z.d1 ?? 8) - (z.d0 ?? 1.5)));
-        const p = atFrac(f % 1, lat);
-        if (track.chasmContains(p.x, p.z) || (T && T.waterAt(p.x, p.z))) continue;
-        if (Math.abs(gy(p.x, p.z) - ELEV[i]) > 2.5) continue; // nada de gente em barranco ou no ar
-        const v = Math.floor(rng() * outfit.length), sk = (v * 3 + (z.outfit || '').length) % SKINS.length; // 1 malha por variante (poucas draw calls)
-        const key = (z.outfit || 'townsfolk') + v;
-        let list = byKey.get(key);
-        if (!list) byKey.set(key, (list = { geo: [outfit[v], SKINS[sk]], items: [] }));
-        const r = mkRag({ x: p.x, z: p.z, scale: 0.95 + rng() * 0.15, walkR: z.walkR ?? (rng() < 0.3 ? 1.5 : 0) });
-        r.person = true;
-        r.ry = Math.atan2(-(p.z - track.Z[i]), p.x - track.X[i]) + Math.PI; // de frente para a pista
-        r.yaw = -r.ry;
-        list.items.push(r);
-        people.push(r);
-        (targets[z.outfit] ||= []).push(r);
-      }
-    }
-    for (const { geo: [[shirt, pants, hatC, hat], skin], items } of byKey.values()) registerSpecies(personGeo(shirt, pants, hatC, hat, skin), flatMat, items);
-  }
+  // ==================================================================== PESSOAS (todas as pistas): render/people.js
+  const people = buildPeople(track, { liv, gy, groundAt, atFrac, rng, low, mkRag, registerSpecies, targets });
+  const hits = []; // atropelamentos desde a ultima leitura: { car, x, y, z }
+  const knock = (r, c) => {
+    const dx = r.x - c.x, dz = r.z - c.z;
+    if (r.state !== 'idle' || (c.air && c.y > r.y + 3) || dx * dx + dz * dz >= (r.heavy ? 11 : 7.5)) return;
+    const sp = Math.max(18, Math.hypot(c.vx, c.vz));
+    const len = Math.hypot(dx, dz) || 1;
+    const spread = (rng() - 0.5) * 14;
+    const mult = r.heavy ? 0.9 : 1.45;
+    r.vx = c.vx * mult + (dx / len) * 14 + spread;
+    r.vz = c.vz * mult + (dz / len) * 14 - spread;
+    r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
+    r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
+    r.state = 'fly'; r.t = 0;
+    if (r.person) hits.push({ car: c.id, x: r.x, y: r.y, z: r.z });
+  };
 
   let prevT = 0;
   function update(time, cars) {
@@ -912,22 +850,9 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const bucket = ragGrid.get(cellKey(cx + a, cz + b));
         if (!bucket) continue;
-        for (const r of bucket) {
-          if (r.state !== 'idle' || (c.air && c.y > r.y + 3)) continue;
-          const dx = r.x - c.x, dz = r.z - c.z;
-          if (dx * dx + dz * dz < (r.heavy ? 11 : 7.5)) {
-            const sp = Math.max(18, Math.hypot(c.vx, c.vz));
-            const len = Math.hypot(dx, dz) || 1;
-            const spread = (rng() - 0.5) * 14;
-            const mult = r.heavy ? 0.9 : 1.45;
-            r.vx = c.vx * mult + (dx / len) * 14 + spread;
-            r.vz = c.vz * mult + (dz / len) * 14 - spread;
-            r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
-            r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
-            r.state = 'fly'; r.t = 0;
-          }
-        }
+        for (const r of bucket) knock(r, c);
       }
+      for (const r of people.crossers) knock(r, c); // saem da celula onde nasceram
       // 2. Plantas tombam NA HORA em que o para-choque dianteiro encosta: testa o segmento do centro ate a frente do carro
       //    (mais o que ele anda neste quadro), para nada ficar de pe na frente e cair so depois de o carro passar
       const hx = Math.cos(c.h), hz = Math.sin(c.h);
@@ -957,20 +882,6 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
 
     // 3. Atualiza matrizes das especies (so marca needsUpdate se moveu)
-    // pessoas paradas comemoram (pulando) quando um carro passa perto
-    if (people.length && cars) {
-      for (const r of people) {
-        if (r.state !== 'idle' || r.walkR > 0) continue;
-        let near = false;
-        for (const c of cars) if (c.alive && Math.abs(c.x - r.x) < 26 && Math.abs(c.z - r.z) < 26) { near = true; break; }
-        if (!near && !r.jumping) continue;
-        r.jumping = near;
-        const hop = near ? Math.max(0, Math.sin(time * 9 + r.ph)) * 0.5 : 0;
-        E.set(0, r.ry, 0); Q.setFromEuler(E);
-        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y + hop, r.z), Q, SC.set(r.s, r.s, r.s)));
-        r.sp.dirty = true;
-      }
-    }
     // so anda quem esta perto do pelotao (a camera segue os carros): longe dali o bicho fica parado e nao custa CPU
     let bx0 = -Infinity, bx1 = Infinity, bz0 = -Infinity, bz1 = Infinity;
     if (cars && cars.some((c) => c.alive)) {
@@ -978,8 +889,10 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       for (const c of cars) if (c.alive) { bx0 = Math.min(bx0, c.x); bx1 = Math.max(bx1, c.x); bz0 = Math.min(bz0, c.z); bz1 = Math.max(bz1, c.z); }
       bx0 -= 170; bx1 += 170; bz0 -= 170; bz1 += 170;
     }
+    people.update(time, dt, cars, bx0, bx1, bz0, bz1);
     for (const r of allRagdolls) {
       if (r.state === 'idle') {
+        if (r.person) continue;
         if (r.walkR > 0 && r.homeX > bx0 && r.homeX < bx1 && r.homeZ > bz0 && r.homeZ < bz1) {
           const a = time * r.walkSp + r.ph;
           const nx = r.homeX + Math.cos(a) * r.walkR, nz = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7;
@@ -1005,15 +918,17 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           r.vx *= 0.68; r.vz *= 0.68; r.wx *= 0.65; r.wy *= 0.65; r.wz *= 0.65;
           if (r.vy < 2.2 && Math.hypot(r.vx, r.vz) < 2.5) { r.state = 'down'; r.t = 0; }
         }
-        E.set(r.rx, r.ry, r.rz); Q.setFromEuler(E);
-        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
-        r.sp.dirty = true;
         if (r.t > 7) { r.state = 'down'; r.t = 0; }
+        if (r.person && r.state === 'down') E.set(0, r.ry, Math.PI / 2); else E.set(r.rx, r.ry, r.rz); // pessoa termina deitada
+        Q.setFromEuler(E);
+        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s * (r.person && r.state === 'fly' ? POSE.fly : 1), r.s)));
+        r.sp.dirty = true;
       } else {
         r.t += dt;
-        if (r.t > 7) {
+        if (r.t > (r.person ? 25 : 7)) {
           r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
           r.rx = 0; r.rz = 0; r.state = 'idle'; r.t = 0;
+          if (r.person) people.reset(r);
           E.set(0, r.ry, 0); Q.setFromEuler(E);
           r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
           r.sp.dirty = true;
@@ -1058,5 +973,5 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
   }
 
-  return { group, update, blast };
+  return { group, update, blast, hits };
 }

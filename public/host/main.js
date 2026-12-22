@@ -620,6 +620,7 @@ async function prepareGame(entry, opts, stage) {
   sc.scene.add(world.group);
   sc.setWorld(world.group);
   actors.setup(game);
+  S.ranOver = new Map();
   debris.clear(); scrap.clear();
   fx.clearScorch();
   // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
@@ -720,6 +721,17 @@ function debrisProbe(x, z, out, hint = -1) {
   out.y = t.groundAt(x, z, hint, ptmp).y;
   const nr = t._gn;
   out.pit = !!nr && out.y <= 0.3 && (t.inWater(nr) || (t.hasChasm && t.chasmAt(nr)));
+}
+
+/** Pessoa atropelada: grito, poeira, tranco no celular e aviso a cada 5 do mesmo piloto. */
+function ranOver(h) {
+  const n = (S.ranOver.get(h.car) || 0) + 1;
+  S.ranOver.set(h.car, n);
+  vib(h.car, [45]);
+  if (n % 5 === 0) ui.killfeed(`${nameOf(h.car)} já atropelou ${n} pessoas`, hexOf(h.car));
+  if (!onScreen(h.x, h.y, h.z)) return;
+  fx.dust(h.x, h.z, [0.8, 0.74, 0.64], h.y + 0.6);
+  audio.play('scream');
 }
 
 /** Explosoes do mesmo piloto em ate 3 s viram aviso de combo. */
@@ -1098,7 +1110,9 @@ function tick(dt, now, runAi = true) {
     g.track.hzLive = g.hazards; // render dos set-pieces (ponte bamba, cowboys, tunel) le o estado vivo do sim
     g.track.kartView = !!split; // camera de kart: teto do tunel fica opaco (o carro entra no escuro)
     if (world) {
-      for (const b of world.update(now / 1000, g.cars)) {
+      const broke = world.update(now / 1000, g.cars);
+      for (const h of broke.hits || []) ranOver(h);
+      for (const b of broke) {
         if (!onScreen(b.x, b.y, b.z, 6)) continue; // cerca quebrada longe da tela: sem pedacos nem som
         debris.fence(b.x, b.z, b.dx, b.dz, b.speed, b.y, b.kind);
         if (b.kind === 'iron') fx.sparks(b.x, b.z, 8); else fx.woodChips(b.x, b.z, b.dx, b.dz, b.speed, b.y + 1);

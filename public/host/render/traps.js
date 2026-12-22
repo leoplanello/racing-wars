@@ -2,6 +2,7 @@
 // caem atravessadas na pista e voltam a ficar em pe quando o tronco some.
 import { iconImage } from '/shared/icons.js';
 import * as THREE from 'three';
+import { leafyCrownGeometry } from './world.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -47,6 +48,8 @@ export function buildTraps(game, parent, hooks = {}) {
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d2f, roughness: 0.9, flatShading: true });
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTexture(), transparent: true, opacity: 0, depthWrite: false });
   const crownGeo = new THREE.IcosahedronGeometry(1, 1);
+  let leafyGeo = null;
+  const leafyMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x4f9638, roughness: 0.88 });
   const kind = track.theme?.kind;
   const pineGeo = new THREE.ConeGeometry(1, 1, 8);
   const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f4a33, roughness: 0.9, flatShading: true });
@@ -89,11 +92,10 @@ export function buildTraps(game, parent, hooks = {}) {
       }
       const nut = new THREE.Mesh(crownGeo, barkMat); nut.position.y = H - BREAK - 0.4; nut.scale.setScalar(0.9); pivot.add(nut);
     } else {
-      for (const [y, s, ox] of [[H * 0.78, 3.4, 0], [H * 0.92, 2.6, 0.9], [H * 0.66, 2.4, -1.1], [H * 1.02, 2, -0.4]]) {
-        const c = new THREE.Mesh(crownGeo, leafMat);
-        c.position.set(ox, y - BREAK, ox * 0.6); c.scale.setScalar(s); c.castShadow = true;
-        pivot.add(c);
-      }
+      // mesma copa em tufos das arvores do cenario (world.js), na escala desta arvore (a copa de la vai de y 4 a 15)
+      const c = new THREE.Mesh(leafyGeo ||= leafyCrownGeometry(), leafyMat);
+      c.scale.setScalar(0.95); c.position.y = H + 0.8 - 14.4 * 0.95 - BREAK; c.castShadow = true; // topo da copa logo acima da ponta do tronco
+      pivot.add(c);
     }
     parent.add(pivot);
     // sombra no chao onde o tronco vai cair

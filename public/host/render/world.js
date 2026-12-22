@@ -96,6 +96,81 @@ function tintObstacle(item, color) {
   mesh.instanceColor.needsUpdate = true;
 }
 
+// ---- Arvores (1.0.0): copa de folhagem em tufos irregulares com normais suaves para fora (luz macia de folhagem),
+// tronco afinando com galhos e pinheiros em camadas recortadas. Cor por vertice: sombra azulada embaixo, sol no topo.
+function jitterGeo(geo, amt, seed) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position;
+  const key = (x, y, z) => `${Math.round(x * 100)},${Math.round(y * 100)},${Math.round(z * 100)}`;
+  const off = new Map();
+  let r = seed * 9301 + 49297;
+  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (!off.has(k)) off.set(k, [(rnd() - 0.5) * amt, (rnd() - 0.5) * amt, (rnd() - 0.5) * amt]);
+    const o = off.get(k);
+    pos.setXYZ(i, pos.getX(i) + o[0], pos.getY(i) + o[1], pos.getZ(i) + o[2]);
+  }
+  return g;
+}
+function foliageShade(geo, cx, cy, cz, y0, y1, soft = 0.75) {
+  geo.computeVertexNormals();
+  const pos = geo.attributes.position, nor = geo.attributes.normal, col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    let ox = x - cx, oy = (y - cy) * 0.8, oz = z - cz;
+    const l = Math.hypot(ox, oy, oz) || 1;
+    ox /= l; oy /= l; oz /= l;
+    let nx = nor.getX(i) * (1 - soft) + ox * soft, ny = nor.getY(i) * (1 - soft) + oy * soft, nz = nor.getZ(i) * (1 - soft) + oz * soft;
+    const m = Math.hypot(nx, ny, nz) || 1;
+    nor.setXYZ(i, nx / m, ny / m, nz / m);
+    const h = THREE.MathUtils.clamp((y - y0) / (y1 - y0), 0, 1);
+    const n = 0.88 + 0.24 * (Math.sin(x * 2.1 + z * 1.7) * 0.5 + 0.5); // manchas de luz entre os tufos
+    col[i * 3] = (0.42 + h * 0.98) * n; col[i * 3 + 1] = (0.6 + h * 0.62) * n; col[i * 3 + 2] = (0.92 - h * 0.4) * n;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.deleteAttribute('uv');
+  return geo;
+}
+export function leafyCrownGeometry() {
+  // tufos (centro, raio) em volta de um nucleo: silhueta irregular de copa de verdade, nao tres bolas
+  const lumps = [[0, 8.6, 0, 4.4], [2.9, 10.2, 1.1, 3.3], [-2.7, 9.9, -1.3, 3.2], [0.6, 11.9, -0.4, 3.0], [-1.2, 8.0, 2.8, 2.9], [1.8, 7.9, -2.6, 2.8], [-3.4, 8.2, 1.4, 2.4], [3.6, 8.4, -0.9, 2.3], [0.2, 13.3, 0.6, 2.0]];
+  const parts = lumps.map(([x, y, z, r], k) => jitterGeo(new THREE.IcosahedronGeometry(r, 1), r * 0.2, k + 1).translate(x, y, z));
+  return foliageShade(mergeGeometries(parts), 0, 9.6, 0, 5, 14.5, 0.9);
+}
+export function pineCrownGeometry() {
+  // camadas de galhos caidos, recortadas (pontas desencontradas) e afinando ate a ponta
+  const parts = [];
+  const layers = [[4.9, 3.6, 4.6], [4.3, 3.4, 7.0], [3.6, 3.2, 9.3], [2.9, 3.0, 11.4], [2.1, 2.8, 13.3], [1.3, 2.6, 15.0]];
+  layers.forEach(([r, h, y], k) => {
+    const g = new THREE.ConeGeometry(r, h, 14, 2, true).toNonIndexed();
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+      const a = Math.atan2(pz, px), base = py < 0;
+      const tooth = base ? 1 + 0.16 * Math.sin(a * 7 + k * 1.3) : 1; // pontas dos galhos
+      pos.setXYZ(i, px * tooth, py - (base ? 0.35 * (Math.sin(a * 7 + k * 1.3) * 0.5 + 0.5) : 0), pz * tooth);
+    }
+    parts.push(g.translate(0, y, 0));
+    parts.push(new THREE.CircleGeometry(r * 0.96, 14).rotateX(Math.PI / 2).translate(0, y - h / 2 + 0.05, 0).toNonIndexed()); // fundo da camada (sem buraco)
+  });
+  return foliageShade(mergeGeometries(parts), 0, 9.5, 0, 3, 16.5, 0.55);
+}
+export function treeTrunkGeometry(pine) {
+  const bark = 0x6b4426;
+  const trunk = jitterGeo(new THREE.CylinderGeometry(pine ? 0.55 : 0.62, pine ? 1.05 : 1.2, pine ? 7 : 8.5, 9, 4), 0.12, 3).translate(0, pine ? 3.5 : 4.25, 0);
+  const parts = [colored(trunk, bark)];
+  if (!pine) for (const [ang, y, len, tilt] of [[0.4, 5.6, 3.2, 0.9], [2.5, 6.4, 2.8, 0.85], [4.3, 5.9, 3.0, 0.95]]) { // galhos subindo para a copa
+    const br = new THREE.CylinderGeometry(0.18, 0.36, len, 6).translate(0, len / 2, 0).rotateZ(-tilt).rotateY(ang).translate(0, y, 0);
+    parts.push(colored(br, bark));
+  }
+  // raizes aparentes na base
+  for (let k = 0; k < 4; k++) parts.push(colored(new THREE.ConeGeometry(0.55, 1.6, 5).rotateZ(Math.PI / 2 - 0.35).translate(0.9, 0.35, 0).rotateY((k / 4) * Math.PI * 2 + 0.3), 0x5a381f));
+  const g = mergeGeometries(parts);
+  g.computeVertexNormals();
+  return g;
+}
+
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   const c = new THREE.Color(hex);
@@ -1093,23 +1168,9 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
 
   if (!fast && !city) {
   // arvores redondas (copa dupla + tronco) e pinheiros
-  const trunkG = colored(new THREE.CylinderGeometry(0.85, 1.25, 6, 7).translate(0, 3, 0), 0x7a4e2b);
-  const crownG = mtn ? mergeGeometries([ // pinheiro: tres cones empilhados
-    colored(new THREE.ConeGeometry(4.6, 6, 8).translate(0, 7, 0), 0xffffff),
-    colored(new THREE.ConeGeometry(3.6, 5.5, 8).translate(0, 10.5, 0), 0xffffff),
-    colored(new THREE.ConeGeometry(2.4, 5, 8).translate(0, 14, 0), 0xffffff),
-  ]) : mergeGeometries([
-    colored(new THREE.IcosahedronGeometry(4.6, 1).translate(0, 8.4, 0), 0xffffff),
-    colored(new THREE.IcosahedronGeometry(3.4, 1).translate(3.2, 10.4, 1), 0xffffff),
-    colored(new THREE.IcosahedronGeometry(3.2, 1).translate(-2.8, 10.0, -1.4), 0xffffff),
-  ]);
-  // Topo ensolarado e base azulada, sem luz extra.
-  const leaves = crownG.attributes.color, verts = crownG.attributes.position;
-  for (let i = 0; i < leaves.count; i++) {
-    const h = THREE.MathUtils.clamp((verts.getY(i) - 4) / 10, 0, 1);
-    leaves.setXYZ(i, 0.46 + h * 0.92, 0.63 + h * 0.58, 0.96 - h * 0.38);
-  }
-  const treeM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true });
+  const trunkG = treeTrunkGeometry(mtn);
+  const crownG = mtn ? pineCrownGeometry() : leafyCrownGeometry();
+  const treeM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }); // sombreamento suave: copa com normais para fora (folhagem macia)
   const trees = sc0.trees;
   const crown = new THREE.InstancedMesh(crownG, treeM, trees.length);
   const trunk = new THREE.InstancedMesh(trunkG, treeM, trees.length);

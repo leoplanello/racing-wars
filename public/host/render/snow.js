@@ -451,8 +451,9 @@ export function snowScenery(scn, bush) {
   const t = new THREE.Color();
   // arvores: a copa (cor por instancia) fica verde-escura; a neve vai na geometria do tronco (some junto quando a arvore cai)
   const trunk = mergeGeometries([
-    flat(new THREE.CylinderGeometry(0.85, 1.25, 6, 7).translate(0, 3, 0), 0x5a3b22),
-    snowCap(4.6, 6, 7), snowCap(3.6, 5.5, 10.5), snowCap(2.4, 5, 14, 0.7),
+    flat(new THREE.CylinderGeometry(0.55, 1.05, 7, 9).translate(0, 3.5, 0), 0x5a3b22),
+    // mesmas camadas do pinheiro de world.js (pineCrownGeometry): uma capa de neve por andar
+    ...[[4.9, 3.6, 4.6], [4.3, 3.4, 7.0], [3.6, 3.2, 9.3], [2.9, 3.0, 11.4], [2.1, 2.8, 13.3], [1.3, 2.6, 15.0]].map(([r, h, y], k) => snowCap(r, h, y, k === 5 ? 0.75 : 0.5)),
   ]);
   scn.trunk.geometry.dispose();
   scn.trunk.geometry = trunk;

@@ -833,7 +833,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     r.vz = c.vz * mult + (dz / len) * 14 - spread;
     r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
     r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
-    r.state = 'fly'; r.t = 0;
+    r.state = 'fly'; r.t = 0; r.landed = false;
     hits.push({ car: c.id, x: r.x, y: r.y, z: r.z, person: !!r.person }); // pessoa ou bicho: o mural conta os dois
   };
 
@@ -913,21 +913,21 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         const g = r.person ? track.groundAt(r.x, r.z, r.road, gtmp).y : gy(r.x, r.z); // pessoa cai no piso da pista (pontes, viadutos)
         if (r.y <= g + 0.25) {
           r.y = g + 0.25;
-          if (r.person) { r.rx = r.wx = r.wz = 0; r.rz = Math.PI / 2; } // cai deitada e desliza, sem enterrar o tronco
+          if (r.person) { r.rx = r.wx = r.wz = 0; r.rz = Math.PI / 2; r.landed = true; } // cai deitada e desliza, sem enterrar o tronco (e para de se debater)
           r.vy = Math.abs(r.vy) * 0.45;
           r.vx *= 0.68; r.vz *= 0.68; r.wx *= 0.65; r.wy *= 0.65; r.wz *= 0.65;
           if (r.vy < 2.2 && Math.hypot(r.vx, r.vz) < 2.5) { r.state = 'down'; r.t = 0; }
         }
-        if (r.t > 7) { r.state = 'down'; r.t = 0; }
+        if (r.t > (r.person ? 3.5 : 7)) { r.state = 'down'; r.t = 0; } // preso quicando numa parede: assenta em vez de se debater
         if (r.person && r.state === 'down') E.set(0, r.ry, Math.PI / 2); else E.set(r.rx, r.ry, r.rz); // pessoa termina deitada
         Q.setFromEuler(E);
-        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s * (r.person && r.state === 'fly' ? POSE.fly : 1), r.s)));
+        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s * (r.person && r.state === 'fly' && !r.landed ? POSE.fly : 1), r.s)));
         r.sp.dirty = true;
       } else {
         r.t += dt;
         if (r.t > (r.person ? 25 : 7)) {
           r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
-          r.rx = 0; r.rz = 0; r.state = 'idle'; r.t = 0;
+          r.rx = 0; r.rz = 0; r.state = 'idle'; r.t = 0; r.landed = false;
           if (r.person) people.reset(r);
           E.set(0, r.ry, 0); Q.setFromEuler(E);
           r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));

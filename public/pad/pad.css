@@ -123,11 +123,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 
 #prof { overflow-y: auto; justify-content: safe center; padding-top: max(12px, env(safe-area-inset-top)); }
 #prof > * { flex-shrink: 0; }
+.carpick { display: grid; gap: 6px; font-weight: 800; text-align: center; }
+#carbody { display: flex; gap: 8px; }
+#carbody button { width: 74px; padding: 7px 5px 5px; border: 2px solid #ffffff40; border-radius: 12px; background: #25314b; color: #fff; font: 800 12px var(--font); }
+#carbody button.sel { border-color: #ffd60a; background: #3a4a70; }
+#carbody svg { display: block; width: 100%; }
 .carpaint { display: flex; align-items: center; gap: 10px; font-weight: 800; }
 #sample { width: 34px; height: 21px; border: 2px solid #fff9; border-radius: 7px; }
 #carpaint { font: 700 16px var(--font); color: white; background: #25314b; padding: 9px; border: 1px solid #ffffff52; border-radius: 10px; }
 @media (max-height: 450px) and (min-width: 660px) {
   #prof { display: grid; grid-template-columns: auto auto; align-content: safe center; gap: 12px 24px; justify-items: center; }
-  #emojis { grid-column: 2; grid-row: 1 / 4; }
+  #emojis { grid-column: 2; grid-row: 1 / 5; grid-template-columns: repeat(6, 1fr); }
+  #carbody button { width: 66px; }
   #prof #pname { width: 190px; }
 }

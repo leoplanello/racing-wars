@@ -314,7 +314,7 @@ export class Items {
       s.r += WHOMP.speed * POWER.speedScale * dt;
       // a onda derruba arvores/pedras e quebra cercas ate WHOMP.sceneryRadius
       if (s.r <= WHOMP.sceneryRadius) this.blastWorld(game, s.x, s.z, s.r, 'whomp');
-      for (const c of cars) {
+      for (const c of game.solids) { // carros e carcacas, inclusive as de rodadas passadas
         if (!(c.alive || c.state === 'wreck') || c.state === 'falling' || c.id === s.owner || s.hit.has(c.id)) continue;
         const dx = c.x - s.x, dz = c.z - s.z;
         const d = Math.hypot(dx, dz);

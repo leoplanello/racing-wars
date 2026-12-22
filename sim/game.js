@@ -10,6 +10,8 @@ import { Hazards } from './hazards.js';
 
 const GIANT_PROOF = new Set(['mine', 'missile', 'trail', 'pump', 'dynamite', 'barrel']); // explosoes que so encolhem o gigante
 const BOXCG = 1.1; // altura do centro de massa do carro (sim/body.js BOX.cg)
+// Destrocos: ficam ate o lider passar por eles uma volta depois (+ tail, para o pelotao inteiro passar); no maximo `max` carcacas e `wheels` pneus
+export const WRECKS = { max: 16, wheels: 64, tail: 90, clearAhead: 34 };
 const CLW = { pen: 0, nx: 0, nz: 0 };
 const HPW = { x: 0, z: 0 };
 
@@ -93,7 +95,10 @@ export class Game {
     this.camera.track = this.track;
     this.events = [];
     this.nextWheel = 0;
-    this.wheels = []; // pneus soltos pelas explosoes (corpos fisicos ate o proximo spawn)
+    this.wheels = []; // pneus soltos pelas explosoes (corpos fisicos)
+    this.hulks = []; // carcacas de rodadas passadas: ficam na pista, solidas, ate o lider completar uma volta (WRECKS)
+    this.nextHulk = 1000;
+    this.solids = this.cars; // carros + carcacas antigas
     this.state = 'COUNTDOWN';
     this.timer = 0;
     this.time = 0; // tempo dentro da rodada racing
@@ -125,22 +130,87 @@ export class Game {
   get ids() { return this.cars.map((c) => c.id); }
   lapOf(car) { return Math.max(1, Math.floor(car.progress / this.track.length) + 1); }
 
+  /** Antes de um spawn: os carros explodidos deixam a carcaca na pista (o piloto recebe um carro novo). */
+  leaveWrecks(cars = this.cars) {
+    for (const c of cars) {
+      if (c.state !== 'wreck') continue;
+      this.hulks.push({
+        ...c, id: this.nextHulk++, from: c.id, born: c.progress, q: c.q.slice(), near: { ...c.near }, nearC: c.nearC.map((n) => ({ ...n })),
+        safes: [], thrust: 0, item: null,
+      });
+    }
+    if (this.hulks.length > WRECKS.max) this.hulks.splice(0, this.hulks.length - WRECKS.max);
+    this.solids = this.cars.concat(this.hulks);
+  }
+
+  /** Tira do caminho o que ficou parado onde a grade vai nascer: carcacas e pneus vao para a beira da pista. */
+  clearGrid(front, n) {
+    const t = this.track, back = gridSlot(n - 1, n).back + 7, near = this._gn || (this._gn = t.newNear());
+    const shove = (o, idx, r) => {
+      t.nearest(o.x, o.z, idx, near);
+      const s = near.s - front, ds = s - Math.round(s / t.length) * t.length; // a frente (+) ou atras (-) da grade
+      const edge = t.hwAt(near.idx), keep = edge * 0.36 + 3.2;
+      if (ds < -back || ds > WRECKS.clearAhead || Math.abs(near.d) > keep || Math.abs(o.y - t.elevAt(near.s)) > 4) return false;
+      const p = t.pointAt(near.s), d = (near.d < 0 ? -1 : 1) * Math.max(keep, edge - r);
+      o.x = p.x + p.nx * d; o.z = p.z + p.nz * d; o.y = t.elevAt(near.s) + (r > 1 ? 0.3 : 0.7);
+      o.asleep = false; o.rest = o.restT = 0;
+      return true;
+    };
+    for (const h of this.hulks) if (shove(h, h.near.idx, 1.7)) { h.vx = h.vy = h.vz = h.w = 0; t.nearest(h.x, h.z, h.near.idx, h.near); }
+    for (const w of this.wheels) if (!w.dead) shove(w, w.hint, 0.7);
+  }
+
+  /** Carcacas antigas: seguem na fisica (dormem quando param) e somem depois que o pelotao passa por elas uma volta depois. */
+  stepHulks(dt) {
+    if (!this.hulks.length && !this.wheels.length) return;
+    let lead = -1e9;
+    for (const c of this.cars) if (c.alive && c.progress > lead) lead = c.progress;
+    const over = (o) => lead > o.born + this.track.length + WRECKS.tail;
+    const n = this.hulks.length;
+    for (const h of this.hulks) {
+      if (h.state === 'wreck' && h.asleep && Math.hypot(h.vx, h.vz) < 0.4 && Math.abs(h.w) < 0.4 && h.vy <= 0.5) continue;
+      this.physics(h, dt);
+      this.sinkWreck(h);
+    }
+    this.hulks = this.hulks.filter((h) => !over(h) && !(h.state === 'falling' && h.fall > 2));
+    if (this.hulks.length !== n) this.solids = this.cars.concat(this.hulks);
+    if (this.wheels.some(over)) this.wheels = this.wheels.filter((w) => !over(w));
+  }
+
+  /** Carcaca jogada no rio/precipicio/lava tambem cai (nao fica flutuando). */
+  sinkWreck(c) {
+    if (c.state !== 'wreck' || !c.near || c.y > 0.3) return;
+    const wCause = this.track.bridgeDeathCause || 'fall';
+    if (this.track.inWater(c.near)) startFall(c, this.events, wCause === 'lava' ? 'fall' : wCause);
+    else if (this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
+    else if (this.track.terrain && this.track.terrain.waterAt(c.x, c.z) && !this.track.inTunnel?.(c.near)) startFall(c, this.events, 'fall');
+  }
+
+  /** Colisao entre tudo que e carro: vivos, carcacas da rodada e carcacas antigas (duas paradas nao se testam). */
+  collideAll() {
+    const live = this.solids.filter((c) => c.alive || c.state === 'wreck');
+    for (let i = 0; i < live.length; i++) {
+      for (let j = i + 1; j < live.length; j++) if (!(live[i].asleep && live[j].asleep)) collideCars(live[i], live[j], this.events);
+    }
+  }
+
   /** Posiciona todos os carros ao mesmo tempo na grade, com frente em `frontProgress`. */
   startRound(frontProgress, order = null) {
     this.round++;
+    this.leaveWrecks();
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
     if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
+    this.clearGrid(front, cars.length);
     cars.forEach((car, i) => {
       const slot = gridSlot(i, cars.length);
       car.hidden = false;
       car.wantFire = false;
       placeCar(car, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
     });
-    this.wheels.length = 0;
     this.deaths = [];
     this.survivorId = -1;
     this.time = 0;
@@ -256,7 +326,7 @@ export class Game {
 
   /** Os 4 pneus saem do carro como corpos fisicos: herdam velocidade e giro e ganham o empurrao da explosao. */
   spawnWheels(car, nx, nz) {
-    if (this.wheels.length > 40) this.wheels.splice(0, this.wheels.length - 36); // limite (modo debug nao reinicia a rodada)
+    if (this.wheels.length + 4 > WRECKS.wheels) this.wheels.splice(0, this.wheels.length + 4 - WRECKS.wheels); // limite: saem os mais antigos
     const m = qmat(car.q);
     const w = [car.ox, -car.w, car.oz];
     const cgx = BOXCG * m[1], cgy = BOXCG * m[4], cgz = BOXCG * m[7];
@@ -273,6 +343,7 @@ export class Game {
       const spin = -vf / WHEEL.r;
       const ww = [w[0] + ax[0] * spin, w[1] + ax[1] * spin, w[2] + ax[2] * spin];
       this.wheels.push(makeWheel(this.nextWheel++, car.x + ox, car.y + oy, car.z + oz, v, ww, car.q, car.near ? car.near.idx : -1));
+      this.wheels[this.wheels.length - 1].born = car.progress;
     }
   }
 
@@ -291,7 +362,7 @@ export class Game {
   wheelHit(w, rw, full) {
     let hit = false;
     const tr = this.track;
-    for (const c of this.cars) {
+    for (const c of this.solids) {
       if (c.state === 'falling' || c.state === 'dead' || w.y > c.y + 2.4 || w.y < c.y - 0.5) continue;
       // Raio do casco até o centro mais distante (1,25) + dois raios.
       const dx0 = w.x - c.x, dz0 = w.z - c.z, reach = 1.25 + CAR.circleR + rw;
@@ -376,6 +447,8 @@ export class Game {
       this.events.push({ type: 'countdown', n });
     }
     for (const c of this.cars) this.physics(c, dt);
+    this.stepWheels(dt);
+    this.stepHulks(dt);
     // separa qualquer sobreposicao antes do GO (nada de impulso explosivo na largada)
     for (let i = 0; i < this.cars.length; i++) {
       for (let j = i + 1; j < this.cars.length; j++) collideCars(this.cars[i], this.cars[j], this.events);
@@ -441,6 +514,7 @@ export class Game {
     this.updateCatchup(dt);
     this.updateDraft(dt);
     this.stepWheels(dt);
+    this.stepHulks(dt);
     const wCause = this.track.bridgeDeathCause || 'fall';
     for (const c of this.cars) {
       if (c.wantFire) {
@@ -461,19 +535,11 @@ export class Game {
         }
         if (c.state !== 'falling' && !this.debug.noCut && this.offroadRatio(c) > 1) this.explodeCar(c, 'offroad');
       }
-      if (c.state === 'wreck' && c.near && c.y <= 0.3) {
-        // carcaca jogada no rio/precipicio/lava tambem cai (nao fica flutuando)
-        if (this.track.inWater(c.near)) startFall(c, this.events, wCause === 'lava' ? 'fall' : wCause);
-        else if (this.track.hasChasm && this.track.chasmAt(c.near)) startFall(c, this.events, 'chasm');
-        else if (this.track.terrain && this.track.terrain.waterAt(c.x, c.z) && !this.track.inTunnel?.(c.near)) startFall(c, this.events, 'fall');
-      }
+      this.sinkWreck(c);
       // agua: some ao fim da animacao; precipicio: despenca ate sair do enquadramento (corte da camera), com limite de seguranca
       if (c.alive && c.state === 'falling' && (c.fallCause !== 'chasm' || c.fall > RULES.chasmFallMax)) this.kill(c, c.fallCause === 'chasm' ? 'chasm' : 'fall');
     }
-    const live = this.cars.filter((c) => c.alive || c.state === 'wreck');
-    for (let i = 0; i < live.length; i++) {
-      for (let j = i + 1; j < live.length; j++) collideCars(live[i], live[j], this.events);
-    }
+    this.collideAll();
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
     this.updatePumps(dt);
@@ -510,6 +576,7 @@ export class Game {
     this.time += dt;
     this.updateCatchup(dt);
     this.stepWheels(dt);
+    this.stepHulks(dt);
     for (const c of this.cars) {
       if (c.wantFire) {
         c.wantFire = false;
@@ -518,10 +585,7 @@ export class Game {
       this.physics(c, dt);
       this.raceKeep(c, dt);
     }
-    const live = this.cars.filter((c) => c.alive || c.state === 'wreck');
-    for (let i = 0; i < live.length; i++) {
-      for (let j = i + 1; j < live.length; j++) collideCars(live[i], live[j], this.events);
-    }
+    this.collideAll();
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
     this.frameCamera();
@@ -574,6 +638,8 @@ export class Game {
     }
     const order = racers.slice().sort((a, b) => b.progress - a.progress);
     front = this.clearFront(front, order.length);
+    this.leaveWrecks();
+    this.clearGrid(front, order.length);
     order.forEach((c, i) => {
       const slot = gridSlot(i, order.length);
       placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));
@@ -586,7 +652,6 @@ export class Game {
       c.respawns = (c.respawns || 0) + 1;
       this.events.push({ type: 'respawn', car: c.id, x: c.x, z: c.z, cause: 'regroup' });
     });
-    this.wheels.length = 0;
     this.state = 'COUNTDOWN';
     this.regrouping = true;
     this.timer = RULES.countdown;
@@ -798,6 +863,7 @@ export class Game {
     for (const c of this.cars) {
       const gone = c.state === 'dead' || (c.state === 'wreck' && c.wreckT > 2.2);
       if (c.alive || !gone) continue;
+      this.leaveWrecks([c]);
       // renasce junto do pelotao (se renascesse onde morreu, a camera o cortaria de novo)
       const alive = this.cars.filter((o) => o.alive);
       const front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { renderPage } from '../tools/page.js';
 import { createNotifier } from './notify.js';
-import { MAX_PLAYERS, ROOM_CODE_LEN, ROOM_ALPHABET, PAD_INPUT, HOST_INPUT, cleanPaint, cleanAvatar } from '../shared/protocol.js';
+import { MAX_PLAYERS, ROOM_CODE_LEN, ROOM_ALPHABET, PAD_INPUT, HOST_INPUT, cleanPaint, cleanBody, cleanAvatar } from '../shared/protocol.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = {
@@ -262,7 +262,7 @@ export function start(port = 3000, opts = {}) {
         isHost = true;
         send(ws, { t: 'room', code: r.code });
         for (const d of r.devices.values()) {
-          if (d.ws) send(ws, { t: 'connect', id: d.id, name: d.name, avatar: d.avatar, paint: d.paint, clientId: d.clientId });
+          if (d.ws) send(ws, { t: 'connect', id: d.id, name: d.name, avatar: d.avatar, paint: d.paint, body: d.body, clientId: d.clientId });
         }
         pickMaster(r);
         send(ws, { t: 'master', id: r.masterId });
@@ -296,6 +296,7 @@ export function start(port = 3000, opts = {}) {
         }
         if (name) d.name = name;
         d.paint = cleanPaint(m.paint);
+        d.body = cleanBody(m.body);
         if (m.avatar !== undefined) d.avatar = cleanAvatar(m.avatar);
         clearTimeout(d.saida);
         // aviso so para quem entra de novo; reconexao dentro do prazo nao avisa
@@ -306,7 +307,7 @@ export function start(port = 3000, opts = {}) {
         if (r.masterId < 0 || !r.devices.get(r.masterId)?.ws) r.masterId = -1;
         pickMaster(r);
         send(ws, { t: 'joined', id: d.id, master: d.id === r.masterId, room: r.code });
-        send(r.host, { t: 'connect', id: d.id, name: d.name, avatar: d.avatar, paint: d.paint, clientId: d.clientId });
+        send(r.host, { t: 'connect', id: d.id, name: d.name, avatar: d.avatar, paint: d.paint, body: d.body, clientId: d.clientId });
         send(r.host, { t: 'master', id: r.masterId });
         return;
       }
@@ -326,7 +327,8 @@ export function start(port = 3000, opts = {}) {
           dev.name = String(m.name || '').slice(0, 14);
           dev.avatar = cleanAvatar(m.avatar);
           if (m.paint !== undefined) dev.paint = cleanPaint(m.paint);
-          return send(room.host, { t: 'from', id: dev.id, data: { t: 'profile', name: dev.name, avatar: dev.avatar, paint: dev.paint } });
+          if (m.body !== undefined) dev.body = cleanBody(m.body);
+          return send(room.host, { t: 'from', id: dev.id, data: { t: 'profile', name: dev.name, avatar: dev.avatar, paint: dev.paint, body: dev.body } });
         }
         send(room.host, { t: 'from', id: dev.id, data: m });
       }

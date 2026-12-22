@@ -3,9 +3,9 @@ import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 // Host: orquestra menus, rede, simulacao e render.
-import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanAvatar } from '/shared/protocol.js';
+import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
-import { Game } from '/sim/game.js';
+import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
 import { thumbUri } from '/shared/thumb.js';
@@ -155,7 +155,7 @@ for (const [id, kind, on, off] of [['mute-music', 'music', '🎵', '🔇'], ['mu
 }
 
 // Motor 3D (Three.js + render/*) carregado em segundo plano depois que a tela inicial aparece, para abrir o site rapido
-let sc = null, fx = null, actors = null, debris = null, dbg = null, editor = null;
+let sc = null, fx = null, actors = null, debris = null, scrap = null, dbg = null, editor = null;
 let buildWorld = null, buildMapWorld = null, preloadMapAssets = null;
 let engPromise = null;
 function ensureEngine() {
@@ -168,9 +168,9 @@ function ensureEngine() {
         baseDef: (id) => TRACKS.find((t) => t.id === id).def,
         applyTrack: () => { if (S.game) startGame({ skipIntro: true }); },
       });
-      ({ sc, fx, actors, debris, dbg, editor, buildWorld, buildMapWorld, preloadMapAssets } = e);
-      debris.probe = debrisProbe;
-      debris.collide = (p, px, py, pz) => bounce(S.game?.track, p, px, py, pz, groundY);
+      ({ sc, fx, actors, debris, scrap, dbg, editor, buildWorld, buildMapWorld, preloadMapAssets } = e);
+      debris.probe = scrap.probe = debrisProbe;
+      debris.collide = scrap.collide = (p, px, py, pz) => bounce(S.game?.track, p, px, py, pz, groundY);
       dbg.onToggle = (on) => {
         ui.setDebug(on);
         if (!on) {
@@ -197,7 +197,7 @@ const S = {
   code: '',
   devices: new Map(), // id -> { id, name, connected, steer, fireHeld, fireQueued, away, rtt, sent }
   bots: new Map(), // color -> { color }
-  kbd: null, kbdPaint: null,
+  kbd: null, kbdPaint: null, kbdBody: null,
   masterId: -1,
   cupIdx: 1,
   geysers: [],
@@ -253,9 +253,9 @@ function removeBot() {
 }
 function slots() {
   const out = Array(MAX_PLAYERS).fill(null);
-  for (const d of S.devices.values()) out[d.id] = { kind: 'phone', paint: d.paint, name: phoneName(d), avatar: d.avatar, master: d.id === S.masterId, connected: d.connected };
+  for (const d of S.devices.values()) out[d.id] = { kind: 'phone', paint: d.paint, body: d.body, name: phoneName(d), avatar: d.avatar, master: d.id === S.masterId, connected: d.connected };
   for (const c of S.bots.keys()) out[c] = { kind: 'bot', name: 'Bot ' + COLORS[c].name };
-  if (S.kbd !== null) out[S.kbd] = { kind: 'kbd', paint: S.kbdPaint, name: 'Teclado' };
+  if (S.kbd !== null) out[S.kbd] = { kind: 'kbd', paint: S.kbdPaint, body: S.kbdBody, name: 'Teclado' };
   return out;
 }
 function participants() {
@@ -263,7 +263,7 @@ function participants() {
   slots().forEach((s, i) => {
     if (!s) return;
     if (s.kind === 'phone' && !s.connected) return;
-    list.push({ id: i, color: i, paint: s.paint ?? i, name: s.name, isBot: s.kind === 'bot', kind: s.kind });
+    list.push({ id: i, color: i, paint: s.paint ?? i, body: s.body ?? null, name: s.name, isBot: s.kind === 'bot', kind: s.kind });
   });
   return list;
 }
@@ -275,7 +275,7 @@ const net = new HostNet({
   onConnect: (m) => {
     let d = S.devices.get(m.id);
     if (!d) { d = { id: m.id, name: '', connected: true, steer: 0, fireHeld: false, fireQueued: false, away: false, rev: false, rtt: 0, sent: '' }; S.devices.set(m.id, d); }
-    d.connected = true; d.name = m.name || d.name; d.paint = cleanPaint(m.paint); d.avatar = cleanAvatar(m.avatar ?? d.avatar); d.sent = '';
+    d.connected = true; d.name = m.name || d.name; d.paint = cleanPaint(m.paint); d.body = cleanBody(m.body); d.avatar = cleanAvatar(m.avatar ?? d.avatar); d.sent = '';
     if (S.bots.has(m.id)) { S.bots.delete(m.id); addBot(); }
     if (S.kbd === m.id) { S.kbd = null; const c = freeColor(); if (c >= 0) S.kbd = c; }
     audio.play('join');
@@ -304,7 +304,7 @@ const net = new HostNet({
     if (!d) return;
     if (m.t === 'menu' && id === S.masterId) nav(m.k, m.i, true);
     else if (m.t === 'rtt') d.rtt = m.ms;
-    else if (m.t === 'profile') { d.name = String(m.name || '').slice(0, 14); d.paint = cleanPaint(m.paint); d.avatar = cleanAvatar(m.avatar); refresh(); }
+    else if (m.t === 'profile') { d.name = String(m.name || '').slice(0, 14); d.paint = cleanPaint(m.paint); d.body = cleanBody(m.body); d.avatar = cleanAvatar(m.avatar); refresh(); }
   },
 });
 net.connect();
@@ -487,6 +487,7 @@ kbd.onKey = (ch) => {
       S.kbdPaint = ((S.kbdPaint ?? S.kbd) + 1) % COLORS.length;
       refresh();
     }
+    else if (ch === 'x' && S.kbd !== null) { S.kbdBody = ((S.kbdBody ?? S.kbd % CARS.length) + 1) % CARS.length; refresh(); }
     else if (ch === 'g') cycleDifficulty(1);
     else if (ch === 'i') { S.ipIdx = (S.ipIdx + 1) % Math.max(1, S.ips.length); refresh(); }
   }
@@ -591,7 +592,7 @@ async function prepareGame(entry, opts, stage) {
   }
   if (!await stage('Montando o cenário…')) return;
   const game = new Game(list, { track, cup, seed: (Math.random() * 1e9) | 0, aspect: sc.size.aspect, mode });
-  for (const c of game.cars) c.paint = list.find(p => p.id === c.id)?.paint ?? c.color;
+  for (const c of game.cars) { const p = list.find((q) => q.id === c.id); c.paint = p?.paint ?? c.color; c.body = p?.body ?? null; }
   S.game = game;
   S.geysers = [];
   S.paused = false;
@@ -619,7 +620,7 @@ async function prepareGame(entry, opts, stage) {
   sc.scene.add(world.group);
   sc.setWorld(world.group);
   actors.setup(game);
-  debris.clear();
+  debris.clear(); scrap.clear();
   fx.clearScorch();
   // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
   if (!await stage('Preparando luzes e sombras…')) return;
@@ -682,7 +683,7 @@ function quitToLobby(destination = 'lobby') {
   ui.bannerClear();
   ui.clearHud();
   actors?.clear();
-  debris?.clear();
+  debris?.clear(); scrap?.clear();
   fx?.clearScorch();
   S.game = null;
   S.champ = null;
@@ -734,11 +735,11 @@ function handleEvents(events) {
   const cam = g.camera;
   /** altura do chao em (x,z) e do carro `id` (para posicionar efeitos no plateau/rampas) */
   const gnd = (x, z) => g.track.groundAt(x, z, -1, gtmp).y;
-  const yOf = (id) => { const c = g.carById(id); return c ? c.y : 0; };
+  const yOf = (id) => { const c = g.solids.find((o) => o.id === id); return c ? c.y : 0; };
   for (const e of events) {
     switch (e.type) {
       case 'countdown':
-        if (e.n === 3) { debris.clear(); fx.clearScorch(); ui.fadeDeltas(); }
+        if (e.n === 3) { debris.clear(); ui.fadeDeltas(); }
         world?.gantry.countdown(e.n);
         ui.banner(trafficLight(e.n), 1100);
         audio.play('count');
@@ -787,7 +788,8 @@ function handleEvents(events) {
         fx.explosion(e.x, e.z, big, y0);
         if (c) {
           const sp = Math.hypot(c.vx, c.vz) || 1;
-          debris.carBlast(e.x, e.z, parseInt(COLORS[c.paint ?? c.color].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
+          scrap.born = c.progress;
+          scrap.carBlast(e.x, e.z, parseInt(COLORS[c.paint ?? c.color].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
         }
         audio.play('explode', e.kind === 'missile' ? 2 : 1);
         cam.shake = Math.max(cam.shake, e.kind === 'cut' ? 1.6 : 3.4);
@@ -1123,6 +1125,7 @@ function tick(dt, now, runAi = true) {
       ui.updateLabels(g, (x, y, z) => sc.toScreen(x, y, z, scr), g.camera);
     }
     debris.update(S.paused ? 0 : dt * dbg.timeScale);
+    scrap.update(S.paused ? 0 : dt * dbg.timeScale, S.game?.cars, S.game ? Math.max(...S.game.cars.map((c) => (c.alive ? c.progress : -1e9))) - S.game.track.length - WRECKS.tail : undefined);
     fx.update(S.paused ? 0 : dt * dbg.timeScale, (sc.renderer.domElement.height * hFrac) / (2 * Math.tan((fovV * Math.PI) / 360)));
     if (split) { sc.renderViews(split.views); drawn = true; }
     hazardSounds(g, split);

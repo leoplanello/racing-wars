@@ -230,6 +230,16 @@ const BODIES = {
 };
 export const BODY_KINDS = Object.keys(BODIES);
 
+/** Carcaca queimada numa malha so (pintura por instancia), para as que ficam na pista: ver Cars.syncHulks. */
+export function hulkGeometry(kind) {
+  return mergeGeometries(buildTruck('#888888', kind).panels.map(({ geometry }) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', geometry.attributes.position);
+    g.setAttribute('normal', geometry.attributes.normal);
+    return g;
+  }));
+}
+
 /** Carro com uma das carrocerias. Frente = +x. Retorna {group, wheels:[{pivot,tire,front}], setSteer, spin}. */
 export function buildTruck(hex, kind = 'pickup') {
   const m = mats(), G = m.geo;

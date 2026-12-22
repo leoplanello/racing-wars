@@ -82,3 +82,13 @@ export function cleanAvatar(a) {
 export function cleanPaint(value) {
   return Number.isInteger(value) && value >= 0 && value < COLORS.length ? value : null;
 }
+
+// Modelos de carro, na mesma ordem de BODIES (render/models.js): nome e silhueta de lado (viewBox 0 0 48 22, frente a direita).
+export const CARS = [
+  { name: 'Picape', path: 'M3 15V9h15l3-6h10l4 6 9 1 1 5Z' },
+  { name: 'Muscle', path: 'M3 15V5h5v3l6-4h9l7 4 12 1 3 6Z' },
+  { name: 'Buggy', path: 'M5 15V9h8l4-6h12l5 6 10 3v3ZM19 6l-2 4h12l-3-4Z' },
+  { name: 'Van', path: 'M3 15V6l3-4h28l6 7 4 1 1 5Z' },
+];
+export const cleanBody = (value) => (Number.isInteger(value) && value >= 0 && value < CARS.length ? value : null);
+export const carSvg = (i, hex) => `<svg viewBox="0 0 48 22" aria-hidden="true"><path d="${CARS[i].path}" fill="${hex}" fill-rule="evenodd" stroke="#fff" stroke-opacity=".6" stroke-linejoin="round"/><g fill="#15161b" stroke="#c9ced8" stroke-width="1.6"><circle cx="12" cy="16" r="4.4"/><circle cx="37" cy="16" r="4.4"/></g></svg>`;

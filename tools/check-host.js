@@ -158,10 +158,11 @@ try {
     await pad.tap('#editp');
     await pad.waitForSelector('#carpaint', { visible: true });
     await pad.select('#carpaint', '12');
+    await pad.tap('#carbody [data-b="3"]');
     await pad.tap('#pdone');
-    await host.waitForFunction(() => window.__rw.devices.get(0)?.paint === 12, { timeout: 5000 });
+    await host.waitForFunction(() => window.__rw.devices.get(0)?.paint === 12 && window.__rw.devices.get(0).body === 3, { timeout: 5000 });
     await host.evaluate(async () => { await window.__start({ skipIntro: false }); });
-    ok(await host.evaluate(() => window.__rw.game.cars.some(c => c.id === 0 && c.paint === 12 && c.color === 0)), 'pintura do celular preserva a cor do piloto');
+    ok(await host.evaluate(() => window.__rw.game.cars.some(c => c.id === 0 && c.paint === 12 && c.color === 0 && c.body === 3)), 'pintura e modelo do celular chegam ao carro e preservam a cor do piloto');
     await host.bringToFront();
     await pad.waitForFunction(() => document.getElementById('mok').textContent.includes('PULAR'), { polling: 100 });
     ok(await host.evaluate(() => window.__rw.phase === 'intro' && window.__rw.game.time === 0), 'Master recebe PULAR antes da largada');

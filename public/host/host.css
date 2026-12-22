@@ -71,6 +71,8 @@ h2 { margin: 0; font-size: clamp(20px, 5vh, 34px); }
 .url { font-family: Consolas, monospace; font-size: clamp(11px, 2.6vh, 20px); background: #0006; padding: 6px 14px; border-radius: 8px; max-width: 90vw; overflow-wrap: anywhere; }
 .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(4px, .8vh, 8px); width: min(560px, 52vw); }
 .slot { display: flex; align-items: center; gap: 6px; padding: clamp(4px, .7vh, 7px) 10px; border-radius: 10px; background: #ffffff10; border: 2px dashed #ffffff30; min-height: clamp(26px, 4.2vh, 38px); font-weight: 800; font-size: clamp(11px, 1.8vh, 14px); min-width: 0; }
+.slot .scar { flex: none; width: 2.7em; }
+.slot .scar svg { display: block; width: 100%; }
 .slot .sname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slot.on { border: 2px solid var(--c); background: var(--panel); }
 .slot .dot { width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--c); }

@@ -177,6 +177,11 @@ export function think(brain, car, game, dt) {
         if (ds < -10 || ds > 26) continue;
         cost += Math.max(0, 1 - Math.abs(o.near.d / hw - cl) * hw / 4.6) * (o.alive ? 1 : 1.6);
       }
+      for (const o of game.hulks) { // carcacas de voltas passadas: o progresso delas ficou para tras, vale a posicao na pista
+        if (o.state !== 'wreck' || Math.abs(o.y - car.y) > 2.2) continue;
+        const s = o.near.s - car.near.s, ds = s - Math.round(s / track.length) * track.length;
+        if (ds > -6 && ds < 34) cost += Math.max(0, 1 - Math.abs(o.near.d / hw - cl) * hw / 4.6) * 1.6;
+      }
       if (cost < bestCost) { bestCost = cost; best = off; }
     }
     brain.laneOff = best;
@@ -239,6 +244,7 @@ export function think(brain, car, game, dt) {
     // carros vivos pesam mais na largada (a fila ainda esta junta); carcacas e cubos de gelo sao obstaculos parados
     avoid(o.x, o.z, 1.6, o.alive && o.freeze <= 0 ? 1 : 1.2, o.vx, o.vz, true);
   }
+  for (const o of game.hulks) if (o.state === 'wreck' && Math.abs(o.y - car.y) < 2.2) avoid(o.x, o.z, 1.6, 1.2, o.vx, o.vz, true);
   for (const w of game.wheels) if (!w.dead) avoid(w.x, w.z, 0.7, 0.8);
   for (const m of game.items.mines) avoid(m.x, m.z, 2.1, 1.1);
   if (!(car.giant > 0)) for (const o of game.items.oils) if (Math.abs(o.y - car.y) < 3) avoid(o.x, o.z, 3, 0.9);

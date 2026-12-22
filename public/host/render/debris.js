@@ -6,7 +6,10 @@ const MAX = 480;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Debris {
-  constructor(scene) {
+  /** `keep`: pecas de carro que ficam no chao ate o lider passar por elas uma volta depois (ver update). */
+  constructor(scene, keep = false) {
+    this.keep = keep;
+    this.born = 0; // progresso na pista de quem explodiu, anotado nas proximas pecas
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.1 }), MAX);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -35,7 +38,8 @@ export class Debris {
     const slot = this.next, p = this.p[slot];
     p._ti = -1;
     this.next = (this.next + 1) % MAX;
-    p.life = p.max = o.life ?? rnd(2.2, 3.2);
+    p.life = p.max = this.keep ? Infinity : o.life ?? rnd(2.2, 3.2);
+    p.born = this.born; p.still = 0;
     p.x = o.x; p.y = o.y; p.z = o.z;
     p.vx = o.vx; p.vy = o.vy; p.vz = o.vz;
     p.rx = o.rx ?? rnd(0, 6); p.ry = o.ry ?? rnd(0, 6); p.rz = o.rz ?? rnd(0, 6);
@@ -108,8 +112,25 @@ export class Debris {
     }
   }
 
-  update(dt) {
+  /** Peca parada que um carro atropela volta a voar. */
+  kick(cars) {
+    for (const c of cars) {
+      if (c.speed < 5 || c.air) continue;
+      for (const p of this.p) {
+        if (!(p.life > 0) || p.still < 0.4) continue;
+        const dx = p.x - c.x, dz = p.z - c.z;
+        if (dx * dx + dz * dz > 4.4 || Math.abs(p.y - c.y) > 1.6) continue;
+        p.still = 0;
+        p.vx = c.vx * rnd(0.5, 1.1) + rnd(-4, 4); p.vz = c.vz * rnd(0.5, 1.1) + rnd(-4, 4); p.vy = rnd(3, 8);
+        p.wx = rnd(-9, 9); p.wy = rnd(-9, 9); p.wz = rnd(-9, 9);
+      }
+    }
+  }
+
+  /** `passed`: pecas nascidas antes deste progresso ja foram vistas de novo pelo pelotao e somem. */
+  update(dt, cars = null, passed = -Infinity) {
     const { m, q, e, v, s } = this;
+    if (this.keep && cars) this.kick(cars);
     this.frame++;
     for (let i = 0; i < MAX; i++) {
       const p = this.p[i];
@@ -117,6 +138,8 @@ export class Debris {
         if (p.drawn) { m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, m); p.drawn = false; }
         continue;
       }
+      if (p.born < passed) p.life = Math.min(p.life, 0.5);
+      if (p.still >= 0.4 && p.life === Infinity) continue; // assentada: a matriz ja esta escrita
       p.life -= dt;
       p.vy -= 28 * dt;
       const px = p.x, py = p.y, pz = p.z;
@@ -135,6 +158,12 @@ export class Debris {
         if (p.vy < -1.5) p.vy = -p.vy * 0.32; else p.vy = 0;
         const f = Math.exp(-5 * dt);
         p.vx *= f; p.vz *= f; p.wx *= 0.82; p.wy *= 0.9; p.wz *= 0.82;
+        if (this.keep && p.vx * p.vx + p.vz * p.vz < 1.5 && p.vy === 0) { // assenta deitada, sem ficar de quina
+          const k = Math.min(1, dt * 14), flat = (a) => a + (Math.round(a / Math.PI) * Math.PI - a) * k;
+          p.rx = flat(p.rx); p.rz = flat(p.rz);
+          p.y += (p.sy - Math.min(p.sx, p.sy, p.sz)) * 0.5;
+          p.still += dt;
+        } else p.still = 0;
       }
       const fade = Math.min(1, Math.max(0, p.life / 0.5));
       e.set(p.rx, p.ry, p.rz);

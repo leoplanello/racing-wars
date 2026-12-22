@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLORS } from '/shared/protocol.js';
-import { buildTruck, BODY_KINDS, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
+import { buildTruck, hulkGeometry, BODY_KINDS, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
 import { TRAIL, OIL, GIANT } from '/sim/items.js';
+import { WRECKS } from '/sim/game.js';
 
 import { crateTexture, oilTexture, beamTexture, softShadowTexture, glowTexture } from './textures.js';
 
@@ -11,6 +12,9 @@ const WHOMP_R = 16;
 const CAR_SCALE = 0.72; // o modelo e desenhado em escala maior; o carro do jogo e ~30% menor
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...o });
+
+/** Carroceria escolhida pelo piloto; sem escolha, uma por numero de piloto. */
+const kindOf = (c) => BODY_KINDS[c.body ?? (c.from ?? c.id) % BODY_KINDS.length];
 
 const updateWorld = THREE.Object3D.prototype.updateMatrixWorld;
 /** Peca escondida (modelos dos poderes no teto, gelo, paineis que ja estao no lote) nao recalcula matrizes a cada quadro. */
@@ -33,6 +37,10 @@ export class Actors {
     this.clawViews = [];
     this.laserViews = [];
     this.oilViews = [];
+    this.hulkLots = new Map();
+    this.hulkMat = std(0xffffff, { roughness: 0.95, metalness: 0.1 });
+    this.hulkPose = new THREE.Object3D();
+    this.hulkColor = new THREE.Color();
     this.oilMat = std(0xffffff, { map: oilTexture(), transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -5 });
     this.oilGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.beamMat = new THREE.MeshBasicMaterial({ map: beamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -5 });
@@ -50,6 +58,8 @@ export class Actors {
       this.paint.dispose();
       this.fleet = null;
     }
+    for (const lot of this.hulkLots.values()) { lot.geometry.dispose(); lot.dispose(); }
+    this.hulkLots.clear();
     this.root.clear();
     this.cars.clear();
     this.boxes.length = this.mines.length = this.missiles.length = this.shocks.length = this.trails.length = this.wheelViews.length = this.mortarViews.length = this.clawViews.length = this.laserViews.length = this.oilViews.length = 0;
@@ -86,10 +96,45 @@ export class Actors {
       t.lot = lots.get(t.kind);
     }
     this.fleet = [...lots.values()].flat();
-    this.fleet.push(batch(trucks[0], trucks[0].wheels[0].tire, 4 * n));
+    this.fleet.push(batch(trucks[0], trucks[0].wheels[0].tire, 4 * n + WRECKS.wheels));
     this.wheelMatrix = new THREE.Matrix4();
     this.wheelPose = new THREE.Object3D();
     this.wheelPose.scale.setScalar(CAR_SCALE);
+  }
+
+  /** Um lote de carcacas por carroceria em uso, criado com a frota para nao travar no primeiro spawn. */
+  buildHulks(game) {
+    for (const kind of new Set(game.cars.map(kindOf))) {
+      const lot = new THREE.InstancedMesh(hulkGeometry(kind), this.hulkMat, WRECKS.max);
+      lot.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      lot.setColorAt(0, this.hulkColor);
+      lot.castShadow = lot.receiveShadow = true;
+      lot.count = 0;
+      this.hulkLots.set(kind, lot);
+      this.root.add(lot);
+    }
+  }
+
+  /** Carcacas de rodadas passadas (game.hulks): um lote por carroceria, escuras com um resto da pintura. */
+  syncHulks(game) {
+    const lots = this.hulkLots, pose = this.hulkPose;
+    for (const lot of lots.values()) lot.count = 0;
+    for (const h of game.hulks) {
+      const kind = kindOf(h);
+      const lot = lots.get(kind);
+      pose.position.set(h.x, h.y, h.z);
+      pose.quaternion.set(h.q[0], h.q[1], h.q[2], h.q[3]);
+      pose.scale.setScalar(CAR_SCALE * (h.state === 'falling' ? Math.max(0.05, 1 - h.fall * 0.5) : 1));
+      pose.updateMatrix();
+      lot.setColorAt(lot.count, this.hulkColor.set(COLORS[h.paint ?? h.color].hex).multiplyScalar(0.06).addScalar(0.01));
+      lot.setMatrixAt(lot.count++, pose.matrix);
+    }
+    for (const lot of lots.values()) {
+      lot.visible = lot.count > 0;
+      if (!lot.count) continue;
+      lot.instanceMatrix.needsUpdate = lot.instanceColor.needsUpdate = true;
+      lot.computeBoundingSphere();
+    }
   }
 
   writeTruck(truck, wreck) {
@@ -115,8 +160,9 @@ export class Actors {
   setup(game) {
     this.clear();
     this.track = game.track;
+    this.buildHulks(game);
     for (const c of game.cars) {
-      const truck = buildTruck(COLORS[c.paint ?? c.color].hex, BODY_KINDS[c.id % BODY_KINDS.length]);
+      const truck = buildTruck(COLORS[c.paint ?? c.color].hex, kindOf(c));
       truck.group.scale.setScalar(CAR_SCALE);
       this.root.add(truck.group);
       let blob = null;
@@ -211,6 +257,7 @@ export class Actors {
     // Reaproveita as vagas dos pneus dos carros que explodiram.
     // No modo com respawn pode haver mais pneus que vagas. O excedente
     // usa os modelos individuais, sem descartar nenhum corpo da simulação.
+    this.syncHulks(game);
     let loose = game.wheels;
     if (this.fleet && loose.length) {
       const tires = this.fleet[this.fleet.length - 1], pose = this.wheelPose;

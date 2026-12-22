@@ -1,5 +1,5 @@
 // Controle do celular: direcao cega (metade esquerda) + item (metade direita).
-import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, COLORS, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
+import { encodeInput, BTN_FIRE, BTN_AWAY, BTN_REV, cleanPaint, cleanBody, CARS, carSvg, COLORS, cleanAvatar, MAX_PLAYERS } from '/shared/protocol.js';
 import { wsUrl } from '/shared/wsurl.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,11 +7,24 @@ const params = new URLSearchParams(location.search);
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
 
 let paint = cleanPaint(Number(store('rw-paint') || -1));
+let body = cleanBody(Number(store('rw-body') || -1));
 for (const [i, color] of COLORS.entries()) $('carpaint').add(new Option(color.name, i));
 $('carpaint').value = paint ?? '';
 function previewPaint() {
   $('sample').style.backgroundColor = COLORS[paint]?.hex || document.body.style.backgroundColor || '#888';
+  // modelos na cor escolhida; sem escolha, marca o que o piloto ja recebe pelo numero
+  const hex = COLORS[paint ?? S.id]?.hex || '#c9ced8', cur = body ?? (S.id >= 0 ? S.id % CARS.length : -1);
+  $('carbody').innerHTML = CARS.map((c, i) => `<button type="button" data-b="${i}" class="${i === cur ? 'sel' : ''}" aria-pressed="${i === cur}">${carSvg(i, hex)}${c.name}</button>`).join('');
 }
+$('carbody').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  body = cleanBody(Number(b.dataset.b));
+  store('rw-body', body);
+  previewPaint();
+  clearTimeout(profTimer);
+  sendProfile();
+});
 $('carpaint').addEventListener('change', () => {
   paint = cleanPaint(Number($('carpaint').value || -1));
   store('rw-paint', paint ?? '');
@@ -38,13 +51,13 @@ function connect() {
   S.ws = ws;
   ws.onopen = () => {
     S.retry = 0;
-    ws.send(JSON.stringify({ t: 'join', room: S.room, clientId, name: store('rw-name') || '', avatar: store('rw-avatar') || '', paint }));
+    ws.send(JSON.stringify({ t: 'join', room: S.room, clientId, name: store('rw-name') || '', avatar: store('rw-avatar') || '', paint, body }));
   };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     switch (m.t) {
       case 'joined':
-        S.joined = true; S.master = m.master;
+        S.joined = true; S.master = m.master; S.id = m.id;
         try { sessionStorage.setItem('rw-room', S.room); } catch {}
         $('join').hidden = true; $('pad').hidden = false;
         document.body.classList.add('landscape');
@@ -278,7 +291,7 @@ function showAvatar() {
 }
 let profTimer = 0;
 function sendProfile() {
-  send({ t: 'profile', name: store('rw-name') || '', avatar: store('rw-avatar') || '', paint });
+  send({ t: 'profile', name: store('rw-name') || '', avatar: store('rw-avatar') || '', paint, body });
 }
 function pushProfile() {
   clearTimeout(profTimer);

@@ -1,5 +1,9 @@
 # Regras do jogo
 
+## Música
+
+Cada partida (cada pista de um campeonato conta como uma) sorteia uma faixa, diferente da anterior, que toca em loop sem emenda até o fim.
+
 ## Sala e largada
 
 - **Modelo do carro**. Cada piloto escolhe entre picape, muscle, buggy e van em **Perfil**, no celular, ou com **X** no lobby, quando joga pelo teclado. Os quatro têm o mesmo tamanho, peso e velocidade: muda só a aparência. Quem não escolhe recebe um modelo conforme o número de piloto. A escolha fica salva no aparelho.

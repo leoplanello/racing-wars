@@ -16,3 +16,15 @@ sfx-siren.mp3 ("Police siren US", 1643), sfx-creak.mp3 ("Creaky wooden scrap", 3
 sfx-snap.mp3 ("Tree branch brake", 2943)
   Origem: Mixkit (https://mixkit.co/free-sound-effects/), arquivos de previa (assets.mixkit.co/active_storage/sfx/<id>/<id>-preview.mp3)
   Licenca: Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree); baixados em 22-12-2026
+
+Músicas de partida (../music/, fora do git; uso privado). Baixadas do YouTube em 22-12-2026, playlist PLL5XrMdGWz80:
+01 Bad Piggies Theme (EgAOqt8I5ac)
+02 Zombie Tsunami OST, In Game (numdhp5JCbk)
+03 Jetpack Joyride OST, Main Theme (MiUjLJJligs)
+04 Banjo's Theme, Banjo-Tooie (ECloHgn3EYw)
+05 Floral Fury (2clUY-OsCpY)
+06 Undertale, Death by Glamour (qeDIZCc6Cyo)
+07 Undertale, Megalovania (KK3KXAECte4)
+08 Le Castle Vania, John Wick Medley (IBvf7KUEZ78)
+09 Le Castle Vania, Blood Code (qQEoevHhhbU)
+10 Shots Fired (JpwTx4G2EAM)

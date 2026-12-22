@@ -2,6 +2,9 @@ import { Motors, SampleVoices, LOOPS } from './motors.js';
 const SOUND_URL = (name) => new URL(`./sounds/${name}.wav`, import.meta.url).href;
 // Audio procedural (WebAudio): motor, pneus, efeitos, riff de rock em loop e faixa do milharal (Farm Jump: cornfield.mp3 com fallback de orgao).
 const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
+// musicas de partida (tools/musicas.js; fora do git). Sem a pasta, ficam o riff, o milharal e a balada
+const MUSIC_URL = (f) => new URL(`./music/${f}`, import.meta.url).href;
+const TRACK_GAIN = 2.0; // as faixas saem em -15 LUFS; isto as deixa abaixo dos motores e efeitos
 const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16)
 const CORN_GAIN = 3.0; // faixa do milharal sobre a musica (antes 1.8): bem presente sem clipar (pico ~0.6 no master)
 
@@ -80,6 +83,11 @@ export class GameAudio {
     // balada da Cidade Neon: techno de 124 bpm composto aqui (nenhum arquivo), entra quando um carro passa pela porta
     this.clubBus = ctx.createGain(); this.clubBus.gain.value = 0; this.clubBus.connect(this.music);
     this.clubOn = false; this.clubUntil = 0; this.clubNext = 0; this.clubStep = 0;
+    this.tracks = []; this.trackSrc = null; this.trackToken = 0; this.lastTrack = null;
+    fetch(MUSIC_URL('index.json')).then((r) => (r.ok ? r.json() : [])).then((list) => {
+      this.tracks = list;
+      if (this.musicOn) this.startTrack(); // a partida comecou antes de a lista chegar
+    }).catch(() => {});
     this.applyMute();
     this.timer = setInterval(() => this.tick(), 25);
   }
@@ -125,10 +133,54 @@ export class GameAudio {
     this.cornTrackBus.gain.setTargetAtTime(CORN_GAIN, t, 0.4);
   }
 
-  setMusic(on) { this.musicOn = on; }
+  /** Liga no comeco de cada partida (sorteia a faixa) e desliga no fim. */
+  setMusic(on) {
+    this.musicOn = on;
+    this.stopTrack();
+    if (on) this.startTrack();
+  }
+
+  stopTrack() {
+    this.trackToken = (this.trackToken || 0) + 1; // cancela o carregamento em andamento
+    if (!this.trackSrc) return;
+    const { src, gain } = this.trackSrc, t = this.ctx.currentTime;
+    this.trackSrc = null;
+    gain.gain.setTargetAtTime(0, t, 0.1);
+    src.stop(t + 0.5);
+  }
+
+  /** Uma faixa sorteada (nunca a mesma da partida anterior), em loop sem emenda ate o fim da partida. */
+  async startTrack() {
+    if (!this.ctx || !this.tracks?.length) return;
+    const options = this.tracks.filter((x) => x.file !== this.lastTrack);
+    const track = options[Math.floor(Math.random() * options.length)] || this.tracks[0];
+    this.lastTrack = track.file;
+    const token = ++this.trackToken;
+    try {
+      const data = await (await fetch(MUSIC_URL(track.file))).arrayBuffer();
+      // faixa longa decodificada a 32 kHz para gastar menos memoria na TV
+      const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const decoder = track.start + track.length > 300 && Off ? new Off(2, 1, 32000) : this.ctx;
+      const buffer = await decoder.decodeAudioData(data);
+      if (token !== this.trackToken) return;
+      const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+      src.buffer = buffer;
+      src.loop = true;
+      // o arquivo comeca limpo; a emenda (2 s) fica depois do periodo, entao so entra a partir da segunda volta
+      src.loopStart = 2.25 + track.start;
+      src.loopEnd = src.loopStart + track.length;
+      gain.gain.value = TRACK_GAIN;
+      src.connect(gain); gain.connect(this.music);
+      src.start(0);
+      this.trackSrc = { src, gain, file: track.file };
+    } catch (error) {
+      console.warn('musica', track.file, error);
+    }
+  }
+
   /** Algum carro no milharal: silencia totalmente a musica normal e toca a faixa do milharal; volta em fade ao sair. */
   setCornfield(on) {
-    if (!this.ctx || !!on === !!this.cornOn) return;
+    if (!this.ctx || this.tracks.length || !!on === !!this.cornOn) return;
     this.cornOn = !!on;
     const t = this.ctx.currentTime;
     this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.3 : 0.85);
@@ -161,7 +213,7 @@ export class GameAudio {
 
   /** Algum carro na balada: o riff abaixa e o DJ assume; ao sair, o som da balada some em fade atras da porta. */
   setClub(on) {
-    if (!this.ctx || !!on === this.clubOn) return;
+    if (!this.ctx || this.tracks.length || !!on === this.clubOn) return;
     this.clubOn = !!on;
     const t = this.ctx.currentTime;
     this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.25 : 0.9);
@@ -207,6 +259,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const ctx = this.ctx;
     if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); return; }
+    if (this.tracks.length) return; // tocando a faixa sorteada
     if (this.clubOn || this.clubUntil > ctx.currentTime) {
       const s16 = 60 / 124 / 4;
       while (this.clubNext < ctx.currentTime + 0.15) { this.clubPlay(this.clubStep, this.clubNext, s16); this.clubStep++; this.clubNext += s16; }

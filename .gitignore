@@ -12,3 +12,6 @@ roms/
 public/host/legacy.*
 public/pad/legacy.*
 tmp/
+
+# musicas de partida: o repositorio e publico (tools/musicas.js gera; o deploy copia)
+public/host/music/

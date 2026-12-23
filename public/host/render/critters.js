@@ -13,7 +13,7 @@ import { buildSections } from './sections.js';
 import { buildBoats, buildCoastSetPieces } from './coast.js';
 import { buildDesertSetPieces } from './desert.js';
 import { buildVolcanoSetPieces } from './volcano.js';
-import { buildPeople, POSE } from './people.js';
+import { buildPeople } from './people.js';
 import { colored } from './colored.js';
 
 export { colored };
@@ -841,7 +841,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
 
   // ==================================================================== PESSOAS (todas as pistas): render/people.js
-  const people = buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerSpecies, targets });
+  const people = buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerSpecies, targets, groundAt });
   const hits = []; // atropelamentos desde a ultima leitura: { car, x, y, z }
   const knock = (r, c) => {
     const dx = r.x - c.x, dz = r.z - c.z;
@@ -911,9 +911,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
     people.update(time, dt, cars, bx0, bx1, bz0, bz1);
     for (const r of allRagdolls) {
-      if (r.state === 'held') continue; // na garra: quem move e hold() (1.1.2)
+      if (r.state === 'held' || r.person) continue; // na garra: quem move e hold() (1.1.2); pessoa: people.update cuida de tudo
       if (r.state === 'idle') {
-        if (r.person) continue;
         if (r.walkR > 0 && r.homeX > bx0 && r.homeX < bx1 && r.homeZ > bz0 && r.homeZ < bz1) {
           const a = time * r.walkSp + r.ph;
           const nx = r.homeX + Math.cos(a) * r.walkR, nz = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7;
@@ -932,25 +931,23 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
         if (bounce(track, r, px, py, pz, groundAt, r.heavy ? 1.2 : 0.5)) { r.wy = -r.wy; }
         r.rx += r.wx * dt; r.ry += r.wy * dt; r.rz += r.wz * dt;
-        const g = r.person ? track.groundAt(r.x, r.z, r.road, gtmp).y : gy(r.x, r.z); // pessoa cai no piso da pista (pontes, viadutos)
+        const g = gy(r.x, r.z);
         if (r.y <= g + 0.25) {
           r.y = g + 0.25;
-          if (r.person) { r.rx = r.wx = r.wz = 0; r.rz = Math.PI / 2; r.landed = true; } // cai deitada e desliza, sem enterrar o tronco (e para de se debater)
           r.vy = Math.abs(r.vy) * 0.45;
           r.vx *= 0.68; r.vz *= 0.68; r.wx *= 0.65; r.wy *= 0.65; r.wz *= 0.65;
           if (r.vy < 2.2 && Math.hypot(r.vx, r.vz) < 2.5) { r.state = 'down'; r.t = 0; }
         }
-        if (r.t > (r.person ? 3.5 : 7)) { r.state = 'down'; r.t = 0; } // preso quicando numa parede: assenta em vez de se debater
-        if (r.person && r.state === 'down') E.set(0, r.ry, Math.PI / 2); else E.set(r.rx, r.ry, r.rz); // pessoa termina deitada
+        if (r.t > 7) { r.state = 'down'; r.t = 0; } // preso quicando numa parede: assenta em vez de se debater
+        E.set(r.rx, r.ry, r.rz);
         Q.setFromEuler(E);
-        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s * (r.person && r.state === 'fly' && !r.landed ? POSE.fly : 1), r.s)));
+        r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
         r.sp.dirty = true;
       } else {
         r.t += dt;
-        if (r.t > (r.person ? 25 : 7)) {
+        if (r.t > 7) {
           r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
           r.rx = 0; r.rz = 0; r.state = 'idle'; r.t = 0; r.landed = false;
-          if (r.person) people.reset(r);
           E.set(0, r.ry, 0); Q.setFromEuler(E);
           r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
           r.sp.dirty = true;
@@ -983,6 +980,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
 
   function blast(x, z, r) {
     for (const d of allRagdolls) {
+      if (d.state === 'held') continue; // na garra: hold() segue mandando nele
       const dx = d.x - x, dz = d.z - z, dist = Math.hypot(dx, dz);
       if (dist > r + 4) continue;
       const k = Math.max(0.35, 1 - dist / (r + 4));

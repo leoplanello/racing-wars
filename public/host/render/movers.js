@@ -24,8 +24,8 @@ const COATS = [[0xf4efe6, 0xd8cdb8], [0x261710, 0x111111], [0xe6b86a, 0xfff4dc],
 
 function riderGeo(v) {
   const [shirt, pants, hatC, hat] = OUTFITS.cowboy[v % 3];
-  const person = personGeo(shirt, pants, hatC, hat, SKINS[v % SKINS.length]);
-  person.rotateY(0).translate(-0.1, 1.15, 0); // sentado no lombo (pernas pendem dos lados)
+  const person = personGeo(shirt, pants, hatC, hat, SKINS[v % SKINS.length], { style: 'cowboy', pose: { arm: [0.75, 0.12, 0.95], leg: [0.55, 0.5, 1.25] } });
+  person.translate(-0.1, 1.15, 0); // sentado no lombo, pernas abertas dos lados e maos na redea
   // 1.1.2: braco estendido com o revolver para o lado da pista (+z) e rifle atravessado nas costas
   const arm = colored(new THREE.BoxGeometry(0.14, 0.14, 0.55).translate(-0.05, 2.62, 0.42), shirt);
   const gun = colored(new THREE.BoxGeometry(0.1, 0.1, 0.5).translate(-0.05, 2.66, 0.86), 0x26262a);
@@ -72,7 +72,7 @@ function dogGeo() {
 }
 function sledGeo() {
   const [shirt, pants, hatC, hat] = OUTFITS.eskimo[0];
-  const musher = personGeo(shirt, pants, hatC, hat, SKINS[1]).translate(-0.9, 0.35, 0);
+  const musher = personGeo(shirt, pants, hatC, hat, SKINS[1], { style: 'eskimo', pose: { arm: [0.95, 0.1, 0.55], leg: [0.15, 0.08, 0.3] } }).translate(-0.9, 0.35, 0); // segurando a alca do treno
   return mergeGeometries([
     colored(new THREE.BoxGeometry(2.2, 0.12, 0.9).translate(0, 0.35, 0), 0x8a5a2b),
     colored(new THREE.BoxGeometry(2.6, 0.08, 0.08).translate(0.1, 0.08, 0.42), 0x3a2a1c),

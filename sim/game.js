@@ -18,7 +18,7 @@ const CLW = { pen: 0, nx: 0, nz: 0 };
 const HPW = { x: 0, z: 0 };
 
 /** Rampa do retardatario: a partir de `from` (ny na tela) comeca a acelerar, ate o maximo em `to`. */
-export const CATCHUP = { from: -0.3, to: -0.8 };
+export const CATCHUP = { from: -0.35, to: -0.85 }; // 1.1.4: calibrado para a camera mais perto (medido com 3 sementes no branch.test e na Geleira)
 
 export const RULES = {
   startPoints: 5,

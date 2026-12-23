@@ -361,6 +361,7 @@ function salamanderGeo() {
 
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
+  const lab = !!track.def.lab; // Campo de Provas: liga os blocos de todos os biomas (cada zona de `living` diz onde)
   if (!track.def.living && kind !== 'snow' && kind !== 'farm' && kind !== 'coast' && kind !== 'desert' && kind !== 'volcano') return null;
   const rng = makeRng(kind === 'snow' ? 7711 : kind === 'coast' ? 9933 : kind === 'desert' ? 6644 : kind === 'volcano' ? 5533 : 8822);
   const group = new THREE.Group();
@@ -449,7 +450,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
 
   // ==================================================================== GELEIRA
-  if (kind === 'snow') {
+  if (kind === 'snow' || lab) {
     const pens = [];
     for (const z of liv.penguins || []) {
       const n = Math.round((low ? 0.55 : 1) * (z.count || 24));
@@ -494,7 +495,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
 
   // ==================================================================== FARM JUMP
-  if (kind === 'farm') {
+  if (kind === 'farm' || lab) {
     // galinhas ragdoll
     const chW = [], chB = [];
     for (const z of liv.chickens || []) {
@@ -680,7 +681,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
 
   // ==================================================================== WATER HILL (e a praia da ilha do Vulcao)
-  if (kind === 'coast' || (kind === 'volcano' && (liv.crabs || liv.turtles || liv.gulls))) {
+  if (kind === 'coast' || lab || (kind === 'volcano' && (liv.crabs || liv.turtles || liv.gulls))) {
     const scatter = (zones, def, spread, fn) => {
       const out = [];
       for (const z of zones || []) {
@@ -706,7 +707,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
 
   // ==================================================================== DEATH MOUNTAIN
-  if (kind === 'desert') {
+  if (kind === 'desert' || lab) {
     const spots = [];
     for (const z of liv.cacti || []) {
       const n = Math.round((low ? 0.6 : 1) * (z.count || 32));

@@ -26,7 +26,7 @@ try {
   page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load')) console.warn(m.text().slice(0,220)); });
   await page.goto(origin + '/?q=ultra');
   await page.waitForFunction(() => window.__rw && window.__start);
-  const ids = await page.evaluate(() => window.__tracks.filter(t => t.def).map(t => t.id));
+  const ids = await page.evaluate(() => window.__tracks.filter(t => t.def && !t.group).map(t => t.id));
   assert.deepEqual(ids, ['test','mountain','farm','ice','water','desert']);
   const key = k => page.keyboard.press(k);
   for (let i = 0; i < 3; i++) await key('Enter');

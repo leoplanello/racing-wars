@@ -879,7 +879,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const clubView = !fast && track.def.club ? buildClub(track, group, { low }) : null; // balada da Cidade Neon (render/club.js)
   if (!fast) buildStructures(track, decor, { low });
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
-  const farmView = !fast && theme.kind === 'farm' ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
+  const farmView = !fast && (theme.kind === 'farm' || track.def.lab) ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
   if (!fast && !city) {
   // montanhas rochosas laranja ao fundo
   {

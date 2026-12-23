@@ -217,7 +217,7 @@ export function buildScenery(track, seed = 99) {
       if (o.at[1] === 'R' || o.at[1] === 'L') o = { ...o, at: [o.at[0], (o.at[1] === 'R' ? 1 : -1) * (edgeAt(pt.idx) - (o.inset ?? 0.8))] };
       const px = pt.x + pt.nx * o.at[1], pz = pt.z + pt.nz * o.at[1];
       const baseY = Math.abs(o.at[1]) <= edgeAt(pt.idx) ? track.elevAt(o.at[0] * L) : (track.terrain ? track.terrain.heightAt(px, pz) : 0);
-      addProp(o.type, px, pz, Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? baseY, text: o.text, h: o.h, render: o.render });
+      addProp(o.type, px, pz, Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? baseY, text: o.text, h: o.h, render: o.render, label: o.label });
     } else {
       addProp(o.type, o.x * (track.def.scale || 1), o.z * (track.def.scale || 1), o.yaw ?? 0, { y: o.y ?? 0, text: o.text, h: o.h, render: o.render });
     }

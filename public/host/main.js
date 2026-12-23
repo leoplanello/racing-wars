@@ -5,6 +5,7 @@ import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
+import { buildLabSigns } from './render/lab.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
@@ -23,6 +24,7 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import lab from '/sim/tracks/lab.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
@@ -58,6 +60,8 @@ const TRACKS = [
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
+  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Campo de Provas', desc: 'Pasta de testes (aparece com o debug ligado, F3). OK abre a pasta, VOLTAR sai dela.' },
+  { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
 
@@ -667,6 +671,7 @@ async function prepareGame(entry, opts, stage) {
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
   world.matClones = sc.splitSharedMaterials(world.group);
+  if (track.def.lab) buildLabSigns(track, world.group); // Campo de Provas: nomes no chao
   trapsView = buildTraps(game, world.group, {
     land: (t) => { // o tronco bateu no chao: tremor, poeira ao longo dele e o estalo
       if (!onScreen(t.bx, t.y + 2, t.bz, 16)) return;
@@ -1193,8 +1198,9 @@ function tick(dt, now, runAi = true) {
         }
       }
       const gd = dbg.flags;
-      g.debug.infinite = gd.infinite;
-      g.debug.noCut = gd.noCut;
+      const isLab = !!g.track.def.lab; // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
+      g.debug.infinite = gd.infinite || isLab;
+      g.debug.noCut = gd.noCut || isLab;
       for (const c of g.cars) c.god = dbg.on && dbg.god && S.kinds.get(c.id) !== 'bot';
       debugActions(g);
       g.update(dt * dbg.timeScale);

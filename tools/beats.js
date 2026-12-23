@@ -295,7 +295,7 @@ export function fineLag(x, a, b, span = 0.4, maxLag = 0.015) {
  * sem salto (volume do compasso que sai contra o que entra ate 1 dB, timbre do que viria depois do corte perto do
  * que toca no lugar), fica o loop mais longo. `go` e o "1" de mais impacto (entrada de secao) que cai no VAI.
  */
-export function chooseLoop(a, x, { usable, bodyHint = 0, xf = 0.2, lead = 3.6, maxJump = 1 } = {}) {
+export function chooseLoop(a, x, { usable, bodyHint = 0, xf = 0.2, lead = 3.6, maxJump = 0.7 } = {}) {
   const D = a.downbeats.filter((d) => d + 0.05 < usable);
   if (D.length < 9) throw new Error('faixa curta demais para um loop de 8 compassos');
   const bar = (D.at(-1) - D[0]) / (D.length - 1);
@@ -304,11 +304,14 @@ export function chooseLoop(a, x, { usable, bodyHint = 0, xf = 0.2, lead = 3.6, m
   const full = (i) => lv[i] > med - 3 && (lv[i + 1] ?? lv[i]) > med - 3;
   const feat = D.map((d) => bands(x, d, Math.min(usable, d + 2 * bar))); // timbre dos 2 compassos a partir de cada "1"
   const dist = (p, q) => Math.hypot(...p.map((v, k) => v - q[k]));
+  // volume percebido (aprox. da curva K do ebur128: grave -3 dB, agudo +2 dB) nos 2 s antes do corte e depois do loopStart
+  const kdb = (b) => 10 * Math.log10(0.5 * 10 ** (b[0] / 10) + 10 ** (b[1] / 10) + 1.6 * 10 ** (b[2] / 10));
+  const before = D.map((d) => kdb(bands(x, d - 2, d - 0.2))), after = D.map((d) => kdb(bands(x, d + 0.2, Math.min(usable, d + 2))));
   const cands = [];
   for (const limit of [0.4, 1]) for (let i = 0; i < D.length && !(limit === 1 && cands.length); i++) { // faixa curta: o inicio pode ir alem de 40%
     if (D[i] < Math.max(xf + 0.05, bodyHint - bar / 2) || D[i] > limit * usable || !full(i)) continue;
     for (let j = i + 8; j < D.length; j += 4) {
-      const jump = Math.abs(lv[j - 1] - lv[i]); // o compasso que sai contra o que entra
+      const jump = Math.abs(before[j] - after[i]); // o que sai contra o que entra
       // perto do fim do arquivo compara so o pedaco que existe depois do corte com o mesmo tanto depois do loopStart
       const room = usable - D[j];
       if (room < 0.5 * bar) continue;
@@ -327,10 +330,12 @@ export function chooseLoop(a, x, { usable, bodyHint = 0, xf = 0.2, lead = 3.6, m
   // VAI: o primeiro "1" de frase (a cada 4 compassos do loopStart) com folga para a contagem; se houver uma entrada
   // de secao clara (volume sobe 3 dB ou mais) nos primeiros 40 s do loop, ela
   const rise = (k) => (lv[k] ?? 0) - (lv[k - 1] ?? lv[k]);
+  // sem entrada clara, o "1" de frase de ataque mais forte (bumbo) nos primeiros 24 s
+  const hit = (k) => peakNear(a.env, (D[k] - ONSET_LAG) * FPS, 2);
   let go = null, drop = null;
   for (let k = pick.i; k < pick.j && D[k] < Math.max(lead, loopStart) + 40; k += 4) {
     if (D[k] < lead) continue;
-    if (go === null) go = k;
+    if (D[k] < Math.max(lead, loopStart) + 24 && (go === null || hit(k) > hit(go) * 1.2)) go = k;
     if (rise(k) >= 3 && (drop === null || rise(k) > rise(drop))) drop = k;
   }
   if (drop !== null) go = drop;

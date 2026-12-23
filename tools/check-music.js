@@ -55,32 +55,40 @@ try {
   const phase = () => page.evaluate(() => window.__rw.phase + ':' + window.__rw.game?.state);
   const untilCountdown = () => page.waitForFunction(() => window.__rw.phase === 'game' && window.__rw.game?.state === 'COUNTDOWN' && window.__rw.game.timer < 2.6, { timeout: 60000 });
   const press = async (key) => { await page.keyboard.press(key); await sleep(120); };
+  // como no jogo (o lobby da tempo), a proxima faixa ja esta decodificada antes de cada largada
+  const primed = () => page.evaluate(async () => { const a = window.__audio; a.preloadNext(); await a.next?.ready().catch(() => {}); });
   let n = 0;
 
   // 1) largada direta (sem intro)
+  await primed();
   await page.evaluate(() => window.__start());
   await waitGo(++n, 'largada direta');
   // 2) largada com intro (12,8 s de voo + contagem)
+  await primed();
   await page.evaluate(() => window.__start({ skipIntro: false }));
   await page.waitForFunction(() => window.__rw.phase === 'intro', { timeout: 60000 });
   await waitGo(++n, 'largada com intro');
   // 3) intro pulada no meio
+  await primed();
   await page.evaluate(() => window.__start({ skipIntro: false }));
   await page.waitForFunction(() => window.__rw.phase === 'intro', { timeout: 60000 });
   await sleep(4000);
   await press('Enter');
   await waitGo(++n, 'intro pulada com OK');
   // 4) reinicio pelo menu de pausa (Esc, desce para "reiniciar corrida", OK)
+  await primed();
   await sleep(1500);
   await press('Escape'); await press('ArrowDown'); await press('Enter');
   await waitGo(++n, 'reinicio pelo menu de pausa');
   // 5) pausa de 2 s no meio da contagem
+  await primed();
   await page.evaluate(() => window.__start());
   await untilCountdown();
   await press('Escape'); await sleep(2000); await press('Escape');
   console.log('      (depois da pausa: ' + (await phase()) + ')');
   await waitGo(++n, 'pausa de 2 s na contagem');
   // 6) engasgo de 200 ms na contagem (o quadro trava; a simulacao atrasa)
+  await primed();
   await page.evaluate(() => window.__start());
   await untilCountdown();
   await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 200); });

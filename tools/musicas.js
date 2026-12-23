@@ -9,7 +9,7 @@
 // A pasta de saida fica fora do git (repositorio publico). Usa C:/ffmpeg/bin/ffmpeg.exe ou o ffmpeg do PATH.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ff, decode as decodeMono, analyze, chooseLoop, loudness } from './beats.js';
+import { ff, decode as decodeMono, analyze, chooseLoop, loudness, momentary } from './beats.js';
 
 const SR = 44100, HOP = 441, XF = 2, GUARD = 0.5; // HOP = 10 ms; XF = crossfade; GUARD = folga (s)
 export const XF_SEAM = 0.2; // emenda cruzada (s) que o audio.js grava no buffer antes do loopEnd
@@ -75,10 +75,13 @@ export function analyzeTrack(file, { start = 0, length } = {}) {
   const a = analyze(x);
   const L = chooseLoop(a, x, { usable, bodyHint: start, xf: XF_SEAM });
   const loud = loudness(file, { dur: usable });
+  // degrau de volume no corte, medido como o ouvido mede (ebur128, 2 s de cada lado); o audio.js nivela com uma rampa
+  const mom = (from) => { const M = momentary(decodeMono(file, { sr: 48000, ch: 2, from, dur: 2.4 }), 48000).filter((q) => q.t > 0.4 && q.m > -60); return M.reduce((p, q) => p + q.m, 0) / (M.length || 1); };
+  const seamDb = Math.round((mom(L.loopStart) - mom(L.loopEnd - 2.4)) * 100) / 100;
   const r4 = (v) => Math.round(v * 1e4) / 1e4;
   return {
     bpm: Math.round(a.bpm * 1000) / 1000, beat: r4(a.period), bar: r4(L.bar), loopStart: r4(L.loopStart), loopEnd: r4(L.loopEnd),
-    bars: L.bars, xf: XF_SEAM, go: r4(L.go), downbeats: L.downbeats.map(r4), lufs: loud.lufs, peak: loud.peak,
+    bars: L.bars, xf: XF_SEAM, go: r4(L.go), downbeats: L.downbeats.map(r4), lufs: loud.lufs, peak: loud.peak, seamDb,
     conf: { compasso: Math.round(a.downbeatConf * 100) / 100, indicios: a.agree, batida: Math.round(a.beatConf * 100) / 100, desvioMs: Math.round(a.drift * 1000) },
     info: `salto ${L.jump.toFixed(2)} dB, timbre ${L.timbre.toFixed(1)}, ajuste fino ${(L.fine.lag * 1000).toFixed(1)} ms (corr ${L.fine.corr.toFixed(2)}), subida no VAI ${L.goRise.toFixed(1)} dB`,
   };

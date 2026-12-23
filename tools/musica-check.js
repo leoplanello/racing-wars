@@ -85,14 +85,14 @@ for (const t of list) {
   const orig = st.slice();
   const L = [new Float32Array(st.length / 2), new Float32Array(st.length / 2)];
   for (let i = 0; i < L[0].length; i++) { L[0][i] = st[2 * i]; L[1][i] = st[2 * i + 1]; }
-  const seam = bakeSeam(L, SR, m.loopStart, m.loopEnd, m.xf);
+  const seam = bakeSeam(L, SR, m.loopStart, m.loopEnd, m.xf, m.seamDb || 0);
   for (let i = 0; i < L[0].length; i++) { st[2 * i] = L[0][i]; st[2 * i + 1] = L[1][i]; }
   const y = mono(orig), env = { low: attackEnv(y, 'low'), high: attackEnv(y, 'high') };
   // 1) grade contra os golpes reais
   const grid = wrap(m.go * 1000, m.beat * 1000);
   const bias = {};
   for (const b of ['low', 'high']) { const f = foldPeak(env[b], m.beat, m.loopStart, m.loopEnd); bias[b] = { ms: wrap(f.ms - grid, m.beat * 1000), peak: f.peak }; }
-  const main = bias.low.peak >= bias.high.peak ? 'low' : 'high'; // a banda com a batida mais marcada
+  const main = bias.low.peak >= 1.5 || bias.low.peak >= bias.high.peak ? 'low' : 'high'; // o bumbo, se marcado (o agudo costuma ter o chimbal no contratempo)
   // 2) emenda
   const s0 = Math.round(m.loopStart * SR), s1 = Math.round(m.loopEnd * SR), W = Math.min(8 * SR, s0 + 1, st.length / 2 - s1 - 1);
   const looped = new Float32Array(4 * W);
@@ -123,6 +123,6 @@ for (const t of list) {
   console.log(`   emenda: volume ${fmt(jump, 2)} dB (sem corte no loopStart ${fmt(nat0, 2)}, no loopEnd ${fmt(nat1, 2)}); ritmo ${fmt(lag.ms, 0)} ms (corr ${lag.corr.toFixed(2)}; 4 compassos adiante sem corte ${fmt(lagNat.ms, 0)} ms, corr ${lagNat.corr.toFixed(2)}); amostra ${click.toFixed(2)}x; correlacao da emenda ${seam?.rho.toFixed(2)}`);
   console.log(`   VAI: pico de ataque a ${fmt(g3.ms, 0)} ms (${g3.strength.toFixed(1)}x a mediana dos "1"s) com 3 s de contagem; ${fmt(g16.ms, 0)} ms (${g16.strength.toFixed(1)}x) entrando na intro`);
 }
-const bad = rows.filter((r) => !(Math.abs(r.jump) < 1.5) || !(Math.abs(r.lag.ms) <= 5) || r.click > 4 || !(Math.abs(r.bias.ms) <= 15) || !(Math.abs(r.g3.ms) <= 30));
-console.log(bad.length ? `ATENCAO: ${bad.map((r) => r.file).join(', ')} passam de algum limite (volume 1,5 dB, ritmo 5 ms, amostra 4x, grade 15 ms, VAI 30 ms)` : 'Todas as faixas dentro dos limites (volume < 1,5 dB, ritmo <= 5 ms, amostra < 4x, grade <= 15 ms, VAI <= 30 ms)');
+const bad = rows.filter((r) => !(Math.abs(r.jump) <= 1) || !(Math.abs(r.lag.ms) <= 5) || r.click > 4 || !(Math.abs(r.bias.ms) <= 15) || !(Math.abs(r.g3.ms) <= 30));
+console.log(bad.length ? `ATENCAO: ${bad.map((r) => r.file).join(', ')} passam de algum limite (volume 1 dB, ritmo 5 ms, amostra 4x, grade 15 ms, VAI 30 ms)` : 'Todas as faixas dentro dos limites (volume <= 1 dB, ritmo <= 5 ms, amostra < 4x, grade <= 15 ms, VAI <= 30 ms)');
 process.exitCode = bad.length ? 1 : 0;

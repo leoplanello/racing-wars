@@ -396,7 +396,6 @@ export class ChaseCamera {
       const f = Math.max(0, Math.min(1, (sp - CAMERA.fovSpeed0) / Math.max(1, CAMERA.fovSpeed1 - CAMERA.fovSpeed0)));
       this.tFov = CAMERA.fov + (CAMERA.fovBoost || 0) * f;
     }
-    const fovNow = this.fov ?? CAMERA.fov;
     const look = CAMERA.yawLook * Math.max(0.6, Math.min(1.5, sp / 45));
     const yawAt = (pr) => { // rumo medio da pista a frente (tres pontos), sem chicote na curva fechada
       let tx = 0, tz = 0;
@@ -408,7 +407,7 @@ export class ChaseCamera {
     const snapOf = (c) => {
       let s = W.get(c);
       if (!s) { s = { w: 0, x: c.x, z: c.z, g: 0, p: c.progress, vx: 0, vz: 0 }; W.set(c, s); }
-      if (Math.hypot(c.x - s.x, c.z - s.z) > 15) { s.w = 0; s.p0 = c.progress; s.pOff = 0; } // teletransporte (renasceu, reagrupou): entra de novo aos poucos
+      if (Math.hypot(c.x - s.x, c.z - s.z) > 15) { s.w = 0; s.p0 = c.progress; s.pOff = 0; this._drop.delete(c); } // teletransporte (renasceu, reagrupou): entra de novo aos poucos
       // progresso que salta (saida do atalho soma a distancia economizada) vira um desvio que some aos poucos: o rumo nao da chicote
       const jump = c.progress - (s.p0 ?? c.progress);
       if (Math.abs(jump) > 12) s.pOff = (s.pOff || 0) - jump;
@@ -431,6 +430,7 @@ export class ChaseCamera {
     };
     const target = (inSet) => (c) => (inSet.has(c) ? (c === lead ? LW : 1) : 0);
     const fits = (H, set) => {
+      const fovNow = this.fov ?? CAMERA.fov; // lido ao vivo: o snap ajusta fov e declive antes de recalcular a altura
       this.posFor(this.tax, this.taz, this.tyaw, H, tmp, this.tay, fovNow);
       const pH = this.pitchAt(H);
       for (const c of set) {
@@ -566,6 +566,7 @@ export class ChaseCamera {
     const old = this.ready ? { x: this.vx, y: this.vy, z: this.vz, yaw: this.ryaw ?? this.yaw, pitch: this.rpitch ?? this.pitch, fov: this.rfov ?? this.fov } : null;
     for (const s of this._w.values()) if (s.tw !== undefined) s.w = s.tw;
     if (this._anchorTw) this._anchorTw();
+    this.tilt = this.tTilt; if (this.tFov !== undefined) this.fov = this.tFov;
     if (this._snapH) this.tH = this.tHs = this._snapH();
     this.ax = this.tax + (this.lvx * CAMERA.lead) / CAMERA.kAlong; this.az = this.taz + (this.lvz * CAMERA.lead) / CAMERA.kAlong;
     this.svx = this.lvx; this.svz = this.lvz;

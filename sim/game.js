@@ -18,7 +18,7 @@ const CLW = { pen: 0, nx: 0, nz: 0 };
 const HPW = { x: 0, z: 0 };
 
 /** Rampa do retardatario: a partir de `from` (ny na tela) comeca a acelerar, ate o maximo em `to`. */
-export const CATCHUP = { from: -0.3, to: -0.8 };
+export const CATCHUP = { from: -0.4, to: -0.9 }; // 1.1.4: a camera nova deixa o retardatario mais tempo na faixa de ajuda; empurrao comeca um pouco mais tarde
 
 export const RULES = {
   startPoints: 5,

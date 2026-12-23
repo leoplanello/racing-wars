@@ -47,7 +47,7 @@ try {
         const spread = L.progress - last.progress;
         const sit = {
           reta: g.time > 5 && turn < 4,
-          curva: turn > 26,
+          curva: turn > 15,
           rampa: !!L.air && (L.y - cam.groundOf(L, tr)) > 1.5,
           ponte: ws === 'truss' || ws === 'jersey',
           espalhado: spread > 45,

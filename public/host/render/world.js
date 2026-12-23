@@ -1,3 +1,4 @@
+import { tileInstances } from './tiles.js';
 // Mundo 3D: ponte/estrada com texturas, rio, muros por trecho, largada e cenario (tudo procedural).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -991,16 +992,24 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       const source = scn[key];
       if (!source) continue;
       const items = key === 'rockMesh' ? scn.rock : scn.tree;
-      // 1.2: uma malha so para a volta inteira (o Culler escolhe as instancias visiveis e corta pela distancia; os setores
-      // de 180 u custavam ~30 chamadas de desenho por quadro com a camera baixa)
-      if (!source.parent) decor.add(source);
-      items.forEach((it, id) => { it[key] = source; it.slot = id; });
+      tileInstances(decor, source, 180, (id, mesh, slot) => {
+        items[id][key] = mesh;
+        items[id].slot = slot;
+      }, 0, 330); // na tela dividida, cada camera de kart pula os setores distantes
+      source.removeFromParent();
+      delete scn[key];
     }
   }
 
-  // cercas (1.2): uma malha por peca na volta inteira. O Culler (render/cull.js) ja escolhe as instancias visiveis;
-  // os setores de 150 u custavam ~50 chamadas de desenho por quadro com a camera baixa
   const fenceSlots = {};
+  for (const tag of ['wposts', 'wrailsA', 'wrailsB']) {
+    const source = meshes[tag];
+    if (!source) continue;
+    const slots = fenceSlots[tag] = [];
+    tileInstances(group, source, 150, (id, mesh, slot) => { slots[id] = { mesh, slot }; });
+    source.removeFromParent();
+    delete meshes[tag];
+  }
   function hideFence(tag, id) {
     const part = fenceSlots[tag]?.[id];
     const mesh = part?.mesh || meshes[tag];

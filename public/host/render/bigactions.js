@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { BIG, bigSites } from '/sim/bigactions.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
+const RUBBLE_GEO = []; // formas do entulho (dodecaedros irregulares), compartilhadas
 const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler();
 
 function mat(color, rough = 0.85, metal = 0.05, map = null) {
@@ -42,6 +43,24 @@ class Structure {
     this.dir = { x: pt.tx, z: pt.tz }; // rumo da pista
     this.n = { x: pt.nx, z: pt.nz };
     (BUILD[site.kind] || BUILD.building)(this, site, track, pt);
+    // 1.1.3: um pedaco de entulho por circulo da simulacao (site.rubble), no tamanho do circulo. Fica escondido ate a queda,
+    // voa da estrutura e pousa exatamente onde a simulacao o colocou: o que se ve e o que bate (sem parede invisivel).
+    this.chunks = [];
+    if (!site.bridge) {
+      const M = mats(), kindMat = { building: [M.brick, M.concrete, M.brickDark], tower: [M.tank, M.concrete, M.steel], silo: [M.silo, M.steel, M.concrete], containers: M.cont };
+      const pool = kindMat[site.kind] || kindMat.building;
+      if (!RUBBLE_GEO.length) for (let k = 0; k < 4; k++) RUBBLE_GEO.push(new THREE.DodecahedronGeometry(1, k % 2));
+      site.rubble.forEach((r, i) => {
+        const sd = r.seed ?? 0.5, m = new THREE.Mesh(RUBBLE_GEO[i % RUBBLE_GEO.length], pool[Math.floor(sd * 997) % pool.length]);
+        const flat = site.kind === 'containers' ? 0.75 : 0.55 + sd * 0.25;
+        m.scale.set(r.r * 1.02, r.r * flat * 1.1, r.r * 0.96);
+        m.rotation.set(sd * 2.1, sd * 6.28, (sd - 0.5) * 0.6);
+        m.castShadow = true; m.receiveShadow = true; m.visible = false;
+        this.group.add(m);
+        const gy = Math.max(ground(r.x, r.z), r.y ?? -1e9);
+        this.chunks.push({ mesh: m, to: new THREE.Vector3(r.x, gy + r.r * flat * 0.45, r.z), v: new THREE.Vector3(), t: 0, T: 0, live: false, w: (sd - 0.5) * 5 });
+      });
+    }
     for (const c of site.charges) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.6), mats().charge);
       m.position.set(c.x, c.y + 0.3, c.z);
@@ -65,6 +84,7 @@ class Structure {
     this.t = -1; this.k = 0; this.down = false;
     for (const p of this.pieces) { p.mesh.position.copy(p.rest.p); p.mesh.quaternion.copy(p.rest.q); p.mesh.visible = true; p.live = false; p.settled = false; }
     for (const c of this.charges) c.visible = true;
+    for (const c of this.chunks) { c.mesh.visible = false; c.live = false; }
   }
 
   start(elapsed = 0) { if (this.t < 0) { this.t = 0; this.k = 0; this.advance(elapsed, null, true); } }
@@ -73,6 +93,7 @@ class Structure {
   snapDown() {
     this.t = 99; this.down = true; this.k = this.charges.length;
     for (const c of this.charges) c.visible = false;
+    for (const c of this.chunks) { c.live = false; c.mesh.visible = true; c.mesh.position.copy(c.to); }
     for (const p of this.pieces) {
       p.live = false; p.settled = true;
       if (p.sink || this.site.bridge) { p.mesh.visible = false; continue; }
@@ -81,6 +102,7 @@ class Structure {
       p.mesh.position.z -= this.n.z * this.site.side * (6 + Math.random() * 10);
       p.mesh.position.y = g + p.half * 0.6;
       p.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      if (this.onRoad(p.mesh.position.x, p.mesh.position.z)) p.mesh.visible = false; // 1.1.3: na pista so o entulho de verdade
     }
   }
 
@@ -88,6 +110,13 @@ class Structure {
   collapse(fx, debris) {
     this.down = true;
     const s = this.site, side = s.side || 1;
+    // entulho: tiro balistico do alto da estrutura ate o lugar exato de cada pedaco (chega em ~0,5 a 0,9 s)
+    this.chunks.forEach((c, i) => {
+      const T = 0.5 + ((i * 37) % 10) * 0.04;
+      c.mesh.visible = true; c.live = true; c.t = 0; c.T = T;
+      c.mesh.position.set(s.x + (Math.random() - 0.5) * 6, s.y + 6 + Math.random() * 8, s.z + (Math.random() - 0.5) * 6);
+      c.v.set((c.to.x - c.mesh.position.x) / T, (c.to.y - c.mesh.position.y + 0.5 * G * T * T) / T, (c.to.z - c.mesh.position.z) / T);
+    });
     for (const p of this.pieces) {
       const pos = p.mesh.position;
       const h = Math.max(0, pos.y - s.y);
@@ -123,6 +152,15 @@ class Structure {
     debris.piece({ x, y, z, vx: Math.cos(a) * sp * Math.random(), vy: 6 + Math.random() * sp, vz: Math.sin(a) * sp * Math.random(), sx: sz, sy: sz * 0.7, sz: sz * 1.2, color: c, life: 3 + Math.random() * 2 });
   }
 
+  /** (x,z) esta na pista (largura + acostamento)? */
+  onRoad(x, z) {
+    const tr = this.track;
+    if (!tr.nearest) return false;
+    const n = this._near || (this._near = tr.newNear ? tr.newNear() : {});
+    tr.nearest(x, z, -1, n);
+    return Math.abs(n.d) < tr.HW[n.idx] + tr.verge + 0.5;
+  }
+
   /** Avanca a linha do tempo. `quiet`: so posiciona (sem efeitos), para quem entra no meio. Devolve eventos de som. */
   advance(dt, ctx, quiet = false) {
     if (this.t < 0) return null;
@@ -152,6 +190,20 @@ class Structure {
       if (!quiet) out.push({ type: 'collapse' });
       if (quiet) this.snapDown();
     }
+    // entulho em voo: pousa exatamente no alvo e fica parado
+    for (const c of this.chunks) {
+      if (!c.live) continue;
+      c.t += dt;
+      const m = c.mesh;
+      if (c.t >= c.T) {
+        c.live = false; m.position.copy(c.to);
+        if (!quiet && ctx?.fx) ctx.fx.dust(c.to.x, c.to.z, [0.6, 0.55, 0.48], c.to.y);
+        continue;
+      }
+      c.v.y -= G * dt;
+      m.position.addScaledVector(c.v, dt);
+      m.rotation.y += c.w * dt; m.rotation.x += c.w * 0.6 * dt;
+    }
     // fisica das pecas soltas
     for (const p of this.pieces) {
       if (!p.live || p.settled || !p.mesh.visible) continue;
@@ -167,6 +219,12 @@ class Structure {
           m.position.y -= dt * 3;
           if (m.position.y < g - 4) m.visible = false;
           if (!quiet && ctx?.fx && Math.random() < 0.08) ctx.fx.splash?.(m.position.x, m.position.z);
+          continue;
+        }
+        // 1.1.3: peca da estrutura que cai na pista some na poeira (na pista so fica o entulho que bate de verdade)
+        if (!this.site.bridge && this.onRoad(m.position.x, m.position.z)) {
+          m.visible = false;
+          if (!quiet && ctx?.fx && Math.random() < 0.5) ctx.fx.dust(m.position.x, m.position.z, [0.6, 0.55, 0.48], g);
           continue;
         }
         m.position.y = g + p.half * 0.5;

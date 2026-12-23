@@ -1,5 +1,5 @@
 // node tools/shot-big.mjs <pista> <indice> <saida-prefixo> [segundos,...] -- dispara a acao grande <indice> e fotografa a TV
-// (camera de cinema) nos instantes pedidos (s reais desde o disparo). env W/H: tamanho.
+// (camera de cinema) nos instantes pedidos (s reais desde o disparo). env W/H: tamanho; TOP=1: vista de cima do entulho depois da queda.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -34,6 +34,15 @@ try {
     const wait = t * 1000 - (Date.now() - t0);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     const file = `${prefix}-${n++}.png`;
+    // env TOP=1: depois da queda, camera fixa de cima do trecho derrubado (para ver o entulho na pista)
+    if (process.env.TOP) await page.evaluate(async (i) => {
+      const g = window.__rw.game, s = g.big.sites[i], d = window.__dbg;
+      if (!d) return;
+      const p = g.track.pointAt(s.s);
+      d.on = true; d.free = true;
+      d.rig = (cam) => { cam.position.set(p.x - p.tx * 26 - p.nx * 10, s.y + 22, p.z - p.tz * 26 - p.nz * 10); cam.lookAt(p.x, s.y, p.z); };
+      for (let k = 0; k < 4; k++) await new Promise(requestAnimationFrame);
+    }, Number(idx));
     await page.screenshot({ path: file });
     const st = await page.evaluate((i) => { const g = window.__rw.game; return g.big.sites[i].state + ' cine=' + !!window.__rw.cine; }, Number(idx));
     console.log(file, t, st);

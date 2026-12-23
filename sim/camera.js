@@ -12,12 +12,18 @@
 const RAD = Math.PI / 180;
 
 export const CAMERA = {
-  pitch: 44 * RAD, // inclinacao para baixo (mais alta que a v0.3, ainda longe de vertical)
-  fov: 52, // graus, vertical
-  hMin: 24, // altura minima
-  hMax: 44, // LIMITE do zoom-out
+  // 1.1.3: camera baixa, atras do pelotao, mostrando o horizonte e a pista a frente. A inclinacao e o campo de visao mudam
+  // com a corrida: pelotao junto = baixa e perto (pitch); pelotao espalhado = sobe e inclina ate pitchMax; velocidade alta
+  // abre o campo de visao (fovBoost).
+  pitch: 24 * RAD, // inclinacao para baixo com o zoom minimo (o horizonte fica perto do topo da tela)
+  pitchMax: 30 * RAD, // inclinacao com o zoom maximo (mais que isso a camera perde quem vem atras)
+  fov: 52, // graus, vertical (base)
+  fovBoost: 6, // graus a mais com o pelotao rapido
+  fovSpeed0: 34, fovSpeed1: 50, // u/s: velocidade media do pelotao em que o fovBoost comeca e chega ao maximo
+  hMin: 15, // altura minima
+  hMax: 34, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
   leaderNy: 0.1, // posicao vertical da ancora (media do pelotao) na tela (-1 baixo .. +1 topo); baixo = mais pista a frente
-  topNy: 0.8, // o carro da frente nunca passa disso (o zoom afasta)
+  topNy: 0.62, // o carro da frente nunca passa disso (o zoom afasta): sobra pista a frente dele ate o horizonte
   rearNy: -0.8, // o zoom tenta manter o ultimo carro acima disso
   cutNy: -1.05, // abaixo disso o carro e destruido (ficou para tras)
   cutNx: 2.0, // lateral: so se for muito longe (explorar o cenario e permitido)
@@ -38,9 +44,15 @@ export const CAMERA = {
 };
 
 // derivados lidos ao vivo (o painel de debug pode mexer em CAMERA)
-const tanHalf = () => Math.tan((CAMERA.fov * RAD) / 2);
-/** distancia horizontal atras do lider por unidade de altura */
-const backPerH = () => 1 / Math.tan(CAMERA.pitch - Math.atan(CAMERA.leaderNy * tanHalf()));
+const tanHalf = (fov = CAMERA.fov) => Math.tan((fov * RAD) / 2);
+/** distancia horizontal atras da ancora por unidade de altura */
+const backPerH = (pitch = CAMERA.pitch, fov = CAMERA.fov) => 1 / Math.tan(Math.max(0.12, pitch - Math.atan(CAMERA.leaderNy * tanHalf(fov))));
+/** Inclinacao para a altura H: baixa com o zoom minimo, sobe ate pitchMax com o maximo. */
+export function pitchFor(H) {
+  const f = Math.max(0, Math.min(1, (H - CAMERA.hMin) / Math.max(1e-6, CAMERA.hMax - CAMERA.hMin)));
+  const e = f * f * (3 - 2 * f);
+  return CAMERA.pitch + (Math.max(CAMERA.pitch, CAMERA.pitchMax ?? CAMERA.pitch) - CAMERA.pitch) * e;
+}
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -83,8 +95,8 @@ export function camFrac(track, x0, y0, z0, x1, y1, z1, minF = 0.05, N = 12) {
   return 1;
 }
 
-export function projectWith(cx, cy, cz, yaw, aspect, px, py, pz, out) {
-  const cp = Math.cos(CAMERA.pitch), sp = Math.sin(CAMERA.pitch);
+export function projectWith(cx, cy, cz, yaw, aspect, px, py, pz, out, pitch = CAMERA.pitch, fov = CAMERA.fov) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const cyw = Math.cos(yaw), syw = Math.sin(yaw);
   // base: frente f, direita r (horizontal), cima u = r x f
   const fx = cyw * cp, fy = -sp, fz = syw * cp;
@@ -94,7 +106,7 @@ export function projectWith(cx, cy, cz, yaw, aspect, px, py, pz, out) {
   const d = dx * fx + dy * fy + dz * fz;
   out.d = d;
   if (d <= 1e-6) { out.nx = 0; out.ny = -9; return out; }
-  const T = tanHalf();
+  const T = tanHalf(fov);
   out.nx = (dx * rx + dz * rz) / d / (T * aspect);
   out.ny = (dx * ux + dy * uy + dz * uz) / d / T;
   return out;
@@ -219,12 +231,13 @@ export class ChaseCamera {
     this.x = 0; this.y = 0; this.z = 0;
     this.track = null; // opcional: a camera de render desvia de paredes, objetos e tetos (`view`)
     this.vx = 0; this.vy = 0; this.vz = 0; this.vFrac = 1;
+    this.pitch = pitchFor(this.H); this.fov = CAMERA.fov; this.tFov = CAMERA.fov;
     this.place();
   }
 
   /** Posicao da camera a partir de ancora (ax,az), yaw, altura H acima do chao `ay`. */
-  posFor(ax, az, yaw, H, out = {}, ay = 0) {
-    const back = H * backPerH();
+  posFor(ax, az, yaw, H, out = {}, ay = 0, fov = this.fov ?? CAMERA.fov) {
+    const back = H * backPerH(pitchFor(H), fov);
     out.x = ax - Math.cos(yaw) * back;
     out.z = az - Math.sin(yaw) * back;
     out.y = ay + H;
@@ -250,7 +263,7 @@ export class ChaseCamera {
 
   /** Projeta um ponto do mundo. nx,ny em [-1,1] quando visivel; d = profundidade (<=0: atras da camera). */
   project(px, py, pz, out = { nx: 0, ny: 0, d: 0 }) {
-    return projectWith(this.x, this.y, this.z, this.yaw, this.aspect, px, py, pz, out);
+    return projectWith(this.x, this.y, this.z, this.yaw, this.aspect, px, py, pz, out, this.pitch, this.fov);
   }
 
   /** Tremor suave (ruido continuo, sem sorteio por frame) a somar na posicao da camera. */
@@ -276,14 +289,18 @@ export class ChaseCamera {
     if (!cars.length) return;
     if (!(this.aspect > 0.3 && this.aspect < 10)) this.aspect = 16 / 9;
     const tmp = { x: 0, y: 0, z: 0 }, o = { nx: 0, ny: 0, d: 0 };
-    // ancora = MEDIA de todos os carros (posicao, velocidade, chao e progresso), nao so o lider
+    // 1.1.3: o lider manda. A ancora e a media do pelotao com o lider pesando mais, e quem nao cabe no zoom maximo sai do
+    // enquadramento a partir do ultimo (sera cortado). Antes a media puxava a camera para tras e o lider sumia pelo topo.
+    let lead = cars[0];
+    for (const c of cars) if (c.progress > lead.progress) lead = c;
+    const LW = 1.5; // peso do lider na ancora
     const anchor = (set) => {
-      let ax = 0, az = 0, ay = 0, vx = 0, vz = 0, pr = 0;
+      let ax = 0, az = 0, ay = 0, vx = 0, vz = 0, pr = 0, n = 0;
       for (const c of set) {
-        ax += c.x; az += c.z; ay += this.groundOf(c, track);
-        vx += c.vx || 0; vz += c.vz || 0; pr += c.progress;
+        const w = c === lead ? LW : 1;
+        ax += c.x * w; az += c.z * w; ay += this.groundOf(c, track) * w;
+        vx += (c.vx || 0) * w; vz += (c.vz || 0) * w; pr += c.progress * w; n += w;
       }
-      const n = set.length;
       this.tax = ax / n;
       this.taz = az / n;
       this.tay = ay / n;
@@ -299,11 +316,21 @@ export class ChaseCamera {
       cars = cars.filter((c) => must.includes(c) || Math.abs(c.progress - mp) <= CAMERA.packWindow);
     }
     let set = cars;
+    // velocidade media do pelotao: abre o campo de visao (sensacao de velocidade)
+    {
+      let sp = 0;
+      for (const c of cars) sp += c.speed ?? Math.hypot(c.vx || 0, c.vz || 0);
+      sp /= cars.length;
+      const f = Math.max(0, Math.min(1, (sp - CAMERA.fovSpeed0) / Math.max(1, CAMERA.fovSpeed1 - CAMERA.fovSpeed0)));
+      this.tFov = CAMERA.fov + (CAMERA.fovBoost || 0) * f;
+    }
+    const fovNow = this.fov ?? CAMERA.fov;
     // menor altura que mantem o ultimo carro (embaixo) e o primeiro (em cima) visiveis (busca binaria; monotonica)
     const fits = (H) => {
-      this.posFor(this.tax, this.taz, this.tyaw, H, tmp, this.tay);
+      this.posFor(this.tax, this.taz, this.tyaw, H, tmp, this.tay, fovNow);
+      const pH = pitchFor(H);
       for (const c of set) {
-        projectWith(tmp.x, tmp.y, tmp.z, this.tyaw, this.aspect, c.x, (c.y || 0) + CAMERA.carY, c.z, o);
+        projectWith(tmp.x, tmp.y, tmp.z, this.tyaw, this.aspect, c.x, (c.y || 0) + CAMERA.carY, c.z, o, pH, fovNow);
         const ny = o.d > 0.1 ? o.ny : -9;
         if (ny < CAMERA.rearNy || ny > CAMERA.topNy) return false;
         if (must && Math.abs(o.nx) > CAMERA.raceSideNx) return false; // corrida: ninguem e cortado, entao a lateral tambem precisa caber
@@ -321,6 +348,14 @@ export class ChaseCamera {
         rest.pop();
       }
       if (!rest.length) { set = must; anchor(set); }
+    } else if (!must && set.length > 1 && !fits(CAMERA.hMax)) {
+      // sem obrigatorios: o lider fica e os mais atrasados saem um a um ate o resto caber
+      const order = set.slice().sort((a, b) => b.progress - a.progress);
+      while (order.length > 1) {
+        order.pop();
+        set = order; anchor(set);
+        if (fits(CAMERA.hMax)) break;
+      }
     }
     let H;
     if (fits(CAMERA.hMin)) H = CAMERA.hMin;
@@ -371,6 +406,8 @@ export class ChaseCamera {
     ey = Math.sign(ey) * Math.max(0, Math.abs(ey) - CAMERA.yawDead);
     this.yaw += ey * ky;
     this.H += (this.tH - this.H) * kh;
+    this.pitch = pitchFor(this.H);
+    if (this.tFov !== undefined) this.fov += (this.tFov - this.fov) * (1 - Math.exp(-1.5 * dt));
     this.shake = Math.min(this.shake, CAMERA.shakeMax) * Math.exp(-5 * dt);
     this.place();
     this.view(dt);
@@ -380,6 +417,7 @@ export class ChaseCamera {
     this.ax = this.tax + (this.lvx * CAMERA.lead) / CAMERA.kAlong; this.az = this.taz + (this.lvz * CAMERA.lead) / CAMERA.kAlong;
     this.svx = this.lvx; this.svz = this.lvz;
     this.ay = this.tay; this.yaw = this.tyaw; this.H = this.tH; this.tHs = this.tH;
+    this.pitch = pitchFor(this.H); if (this.tFov !== undefined) this.fov = this.tFov;
     this.place();
     this.vFrac = 1; this.view(0);
   }

@@ -62,7 +62,7 @@ const TRACKS = [
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Campo de Provas', desc: 'Pasta de testes (aparece com o debug ligado, F3). OK abre a pasta, VOLTAR sai dela.' },
+  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Campo de Provas', desc: 'Pasta de testes com o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
   { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
@@ -99,7 +99,7 @@ async function loadRemoteTracks() {
 }
 
 /** Pistas visiveis no menu: a raiz (sem `group`) ou o conteudo da pasta aberta (`S.folder`). */
-const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group && (!t.folder || dbg?.on)));
+const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => !!a.folder - !!b.folder); // 1.1.3: a pasta Testes (Campo de Provas) aparece sem o debug, no fim da lista
 /** Seleciona uma pista pelo id, abrindo a pasta dela se for o caso. */
 function selectTrack(id) {
   const i = TRACKS.findIndex((t) => t.id === id);
@@ -531,9 +531,12 @@ function nav(k, idx, fromPhone = false) {
       }
       break;
     case 'game':
-      if (k === 'back' && !S.paused) { S.paused = true; ui.pause(); audio.motors?.stop(); audio.setPaused(true); }
-      else if (S.paused && k === 'ok') { S.paused = false; ui.clear(); audio.setPaused(false); }
-      else if (S.paused && k === 'back') quitToLobby();
+      // 1.1.3: menu de pausa (continuar, reiniciar a corrida, sair), navegado com cima/baixo e OK
+      if (k === 'back' && !S.paused) { S.paused = true; S.pauseSel = 0; ui.pause(S.pauseSel); audio.motors?.stop(); audio.setPaused(true); }
+      else if (S.paused && (k === 'up' || k === 'down' || k === 'left' || k === 'right')) { S.pauseSel = (S.pauseSel + (k === 'up' || k === 'left' ? 2 : 1)) % 3; ui.pause(S.pauseSel); audio.play('menu'); }
+      else if (S.paused && typeof k === 'string' && k.startsWith('pause:')) { S.pauseSel = Number(k.slice(6)) || 0; pausePick(); }
+      else if (S.paused && k === 'ok') pausePick();
+      else if (S.paused && k === 'back') { S.paused = false; ui.clear(); audio.setPaused(false); }
       break;
     case 'results':
       if (k === 'ok' && S.champ && !S.champ.isLast) nextRace();
@@ -768,6 +771,28 @@ function beginCountdown() {
   handleEvents(game.drainEvents());
   syncPhones();
   preloadNext();
+}
+
+/** Opcao escolhida no menu de pausa. */
+function pausePick() {
+  const sel = S.pauseSel || 0;
+  if (sel === 0) { S.paused = false; ui.clear(); audio.setPaused(false); }
+  else if (sel === 1) restartRace();
+  else quitToLobby();
+}
+
+/** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
+function restartRace() {
+  clearTimeout(S.resultsTimer);
+  audio.setMusic(false);
+  audio.motors?.stop();
+  actors?.clear();
+  debris?.clear(); scrap?.clear();
+  fx?.clearScorch();
+  S.paused = false;
+  audio.setPaused(false);
+  ui.clear();
+  startGame({ next: true });
 }
 
 function quitToLobby(destination = 'lobby') {
@@ -1305,7 +1330,7 @@ function tick(dt, now, runAi = true) {
     if (!S.paused) audio.setClub(!!world?.club?.occupied); // Cidade Neon: o DJ toca enquanto algum carro estiver na balada
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     if (!split || (split.spare && split.spare.h > g.cars.length * 31 + 16)) ui.updateHud(g);
-    let fovV = CAMERA.fov, hFrac = 1;
+    let fovV = g.camera?.fov ?? CAMERA.fov, hFrac = 1;
     if (split) {
       ui.hideDanger();
       const cells = split.views.map((v) => {

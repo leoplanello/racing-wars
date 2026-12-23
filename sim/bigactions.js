@@ -8,7 +8,7 @@
 // def.bigActions: [{ kind, name, from, to, branch, side?, d?, charges? }]
 //   from/to: trecho da pista principal que fica bloqueado (fracoes); branch: indice do desvio em def.branches
 //   side/d: de que lado fica a estrutura que cai na pista (predio, torre...); charges: cargas (padrao 4 ou 6 na ponte)
-import { startFall } from './car.js';
+import { startFall, RUBBLE_KILL } from './car.js';
 
 export const BIG = {
   cost: 3, // pontos de estilo
@@ -20,7 +20,17 @@ export const BIG = {
   slow: 3.4, // s de camera lenta (o host decide a escala)
 };
 
-const RUBBLE_R = 2.6;
+// 1.1.3: os escombros sao pedacos de entulho espalhados (sem parede invisivel): cada um e um circulo com o tamanho do pedaco
+// que a TV desenha no mesmo lugar, com vaos entre eles. Bater rapido explode o carro; devagar ele so raspa.
+export const RUBBLE = {
+  rMin: 1.1, rMax: 2.0, // raio de cada pedaco
+  along: 6.5, across: 5.6, // passo da grade (ao longo da pista e na largura); o sorteio desloca cada pedaco dentro da celula
+  skip: 0.22, // fracao das celulas vazias (vaos maiores)
+  killSpeed: RUBBLE_KILL, // u/s: acima disso, bater num pedaco explode o carro (sim/car.js)
+  under: 1.2, // folga (u) alem do raio: quem estiver embaixo de um pedaco quando a estrutura cai explode
+};
+// sorteio fixo por estrutura e pedaco (mesmo resultado na TV, no celular e na simulacao)
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /** Dados fixos de cada estrutura (cargas, escombros, desvio), guardados na pista: a TV e o celular desenham a partir deles. */
 export function bigSites(track) {
@@ -43,12 +53,21 @@ export function bigSites(track) {
           charges.push({ x: pt.x + pt.nx * off + Math.cos(a) * r, z: pt.z + pt.nz * off + Math.sin(a) * r, y: track.elevAt(s) + 0.5, s });
         }
       }
-      // escombros: fileira de circulos atravessando a pista no meio do trecho (so estruturas que caem na pista)
+      // escombros: pedacos espalhados pelo trecho, numa grade com sorteio fixo e vaos entre eles (so estruturas que caem na pista)
       const rubble = [];
       if (!bridge) {
-        for (let sk = sFrom + 4; sk <= sTo - 4; sk += 7) {
-          const q = track.pointAt(sk), h = track.HW[q.idx] + track.verge + 1;
-          for (let dd = -h; dd <= h; dd += RUBBLE_R * 1.7) rubble.push({ x: q.x + q.nx * dd, z: q.z + q.nz * dd, r: RUBBLE_R, y: track.elevAt(sk), active: false, rubble: true });
+        const R = RUBBLE;
+        let n = 0;
+        for (let sk = sFrom + 2.5; sk <= sTo - 2.5 || n === 0; sk += R.along) {
+          const q = track.pointAt(sk), h = track.HW[q.idx] + track.verge;
+          for (let dd = -h + R.across / 2; dd <= h; dd += R.across, n++) {
+            if (hash(i * 7919 + 1, n) < R.skip) continue;
+            const r = R.rMin + (R.rMax - R.rMin) * hash(i * 7919 + 2, n);
+            const ja = (hash(i * 7919 + 3, n) - 0.5) * (R.along - 2 * r) * 0.8, jd = (hash(i * 7919 + 4, n) - 0.5) * (R.across - 2 * r) * 0.8;
+            const qq = track.pointAt(sk + ja);
+            rubble.push({ x: qq.x + qq.nx * (dd + jd), z: qq.z + qq.nz * (dd + jd), r, y: track.elevAt(sk + ja), active: false, rubble: true, deadly: true, seed: hash(i * 7919 + 5, n) });
+          }
+          if (sTo - sFrom < 5) break;
         }
       }
       const br = track.branches[d.branch ?? -1] || null;
@@ -142,14 +161,30 @@ export class BigActions {
           t.state = 'down';
           for (const r of t.rubble) { r.active = true; this._obs.push(r); }
           game.events.push({ type: 'bigCollapse', i: t.i, kind: t.kind, x: t.x, y: t.y, z: t.z });
-          // quem esta no trecho quando a estrutura cai: despenca (ponte) ou e esmagado (escombros)
-          for (const car of game.cars) if (car.alive && this.onSpan(t, car)) this.hit(t, car, game);
+          // quem esta no trecho quando a estrutura cai: despenca (ponte) ou, embaixo de um pedaco de entulho, e esmagado
+          for (const car of game.cars) if (car.alive && (t.bridge ? this.onSpan(t, car) : this.under(t, car))) this.hit(t, car, game);
         }
       } else if (t.state === 'down' && t.bridge) {
         // ponte no chao: quem entra no vao pela pista principal despenca
         for (const car of game.cars) if (car.alive && car.state === 'run' && !car.air && this.onSpan(t, car)) this.hit(t, car, game);
       }
     }
+    // entulho atingido em alta velocidade (marcado em obstacleContact, sim/car.js): o carro explode
+    for (const car of game.cars) {
+      if (!car.rubbleHit) continue;
+      car.rubbleHit = 0;
+      if (car.alive && car.state !== 'falling') {
+        const t = this.sites.find((s) => s.state === 'down' && s.rubble.some((r) => Math.hypot(r.x - car.x, r.z - car.z) < r.r + 4));
+        game.explodeCar(car, 'big', t ? t.by : -1);
+      }
+    }
+  }
+
+  /** O carro esta embaixo de algum pedaco de entulho da estrutura `t` (na hora da queda)? */
+  under(t, car) {
+    if (car.state === 'falling') return false;
+    for (const r of t.rubble) if (Math.hypot(r.x - car.x, r.z - car.z) < r.r + RUBBLE.under && Math.abs((car.y || 0) - r.y) < 6) return true;
+    return false;
   }
 
   /** O carro esta na pista principal dentro do trecho da estrutura (e nao no desvio)? */

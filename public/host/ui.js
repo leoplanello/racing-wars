@@ -263,8 +263,11 @@ export class UI {
     this.screen.querySelector('.tcard.sel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  pause() {
-    this.screen.innerHTML = `<div class="scr clear"><h2 style="font-size:60px">PAUSADO</h2><button class="btn" data-nav="ok">CONTINUAR</button><button class="btn" data-nav="back" style="background:#ff6b6b;box-shadow:0 6px 0 #a33">SAIR DA PARTIDA</button></div>`;
+  /** Menu de pausa (1.1.3): a opcao `sel` fica destacada (0 continuar, 1 reiniciar, 2 sair). */
+  pause(sel = 0) {
+    const opts = [['play', 'CONTINUAR'], ['restart', 'REINICIAR CORRIDA'], ['home', 'SAIR DA PARTIDA']];
+    const items = opts.map(([ic, label], i) => `<button class="pmenu-it${i === sel ? ' sel' : ''}" data-nav="pause:${i}">${i === sel ? '▶ ' : ''}${label}</button>`).join('');
+    this.screen.innerHTML = `<div class="scr clear pmenu"><h2 style="font-size:60px">PAUSADO</h2>${items}<span class="hint"><b>${icon('up')}${icon('down')}</b> escolher · <b>OK</b> confirmar · <b>ESC</b> continuar</span></div>`;
   }
 
   /** Fim de uma corrida: colocacao, tempo e pontos; com campeonato, a classificacao acumulada e o botao da proxima pista. */

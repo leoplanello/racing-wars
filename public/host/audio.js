@@ -143,6 +143,10 @@ export class GameAudio {
     if (!this.ctx || !!p === !!this.paused) return;
     this.paused = !!p;
     const t = this.ctx.currentTime;
+    // 1.1.3: cancela a volta do volume agendada por um estrondo (duck); sem isso, pausar logo depois de uma explosao
+    // deixava a musica voltar sozinha 0,35 s depois
+    this.music.gain.cancelScheduledValues(t);
+    this.music.gain.setValueAtTime(this.music.gain.value, t);
     this.music.gain.setTargetAtTime(p || this.mute.music ? 0 : MUSIC_GAIN, t, 0.06);
     for (const src of [this.trackSrc?.src, this.cornSrc]) if (src) src.playbackRate.setValueAtTime(p ? 0 : 1, p ? t + 0.3 : t);
   }

@@ -689,6 +689,9 @@ function solidCircleContact(car, ox, oz, or, top, cx, cz, R, e, mu, events, what
   return true;
 }
 
+/** 1.1.3: acima desta velocidade (u/s), bater no entulho de uma acao grande explode o carro. */
+export const RUBBLE_KILL = 24;
+
 /** Colisao com pedregulhos deixados na pista por desmoronamentos. */
 export function obstacleContact(car, obstacles, events) {
   if (!obstacles || !obstacles.length || car.state === 'falling') return;
@@ -697,7 +700,12 @@ export function obstacleContact(car, obstacles, events) {
     const { x: cx, z: cz } = hullPos(car, i, HP);
     for (const o of obstacles) {
       if (!o.active) continue;
-      solidCircleContact(car, o.x, o.z, o.r, (o.y || 0) + o.r * 1.4, cx, cz, R, 0.3, 0.3, events, 'rock');
+      const sp0 = car.speed;
+      if (solidCircleContact(car, o.x, o.z, o.r, (o.y || 0) + o.r * 1.4, cx, cz, R, 0.3, 0.3, events, 'rock') && o.deadly) {
+        // 1.1.3: entulho de acao grande: rapido explode (sim/bigactions.js trata a marca); devagar so raspa e perde velocidade
+        if (sp0 > RUBBLE_KILL) car.rubbleHit = 1;
+        else { car.vx *= 0.9; car.vz *= 0.9; }
+      }
     }
   }
 }

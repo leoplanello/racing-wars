@@ -285,16 +285,40 @@ test('camera: lider fica visivel e nunca e cortado, mesmo muito a frente', () =>
   assert.equal(cam.isCut(far[0].x, far[0].z), false, 'lider nunca sai pela frente');
 });
 
+test('camera (1.1.3): com o pelotao espalhado o lider continua na tela e o ultimo e que sai', () => {
+  const cam = new ChaseCamera(16 / 9);
+  const cars = fakeCars([[0, 900], [1, 880], [2, 600], [3, 420]]); // dois na frente, dois muito atras
+  settle(cam, cars);
+  const o = { nx: 0, ny: 0, d: 0 };
+  cam.project(cars[0].x, CAMERA.carY, cars[0].z, o);
+  assert.ok(o.d > 0 && o.ny <= CAMERA.topNy + 0.05 && o.ny > -1, 'lider na tela: ny=' + o.ny);
+  assert.equal(cam.isCut(cars[0].x, cars[0].z), false);
+  assert.equal(cam.isCut(cars[1].x, cars[1].z), false, 'o segundo, perto do lider, tambem aparece');
+  assert.equal(cam.isCut(cars[3].x, cars[3].z), true, 'o ultimo, muito atras, sai do quadro');
+});
+
+test('camera (1.1.3): pelotao junto = camera baixa; espalhado = sobe e inclina; rapido = abre o campo de visao', () => {
+  const cam = new ChaseCamera(16 / 9);
+  const close = fakeCars([[0, 300], [1, 297]]);
+  settle(cam, close);
+  const p0 = cam.pitch, f0 = cam.fov;
+  assert.ok(Math.abs(p0 - CAMERA.pitch) < 1e-6, 'baixa');
+  settle(cam, fakeCars([[0, 300], [1, 245]]));
+  assert.ok(cam.pitch > p0 + 0.02, 'inclina com o zoom: ' + cam.pitch);
+  for (const c of close) c.speed = 60;
+  settle(cam, close);
+  assert.ok(cam.fov > f0 + 3, 'campo de visao abre: ' + cam.fov);
+});
+
 test('camera: zoom out acompanha o retardatario e respeita o limite', () => {
   const cam = new ChaseCamera(16 / 9);
   settle(cam, fakeCars([[0, 300], [1, 296]]));
   const hClose = cam.H;
   assert.equal(hClose, CAMERA.hMin);
-  settle(cam, fakeCars([[0, 300], [1, 262]]));
+  settle(cam, fakeCars([[0, 300], [1, 245]]));
   assert.ok(cam.H > hClose && cam.H < CAMERA.hMax, 'zoom out: ' + cam.H);
   settle(cam, fakeCars([[0, 300], [1, 150]]));
-  assert.ok(cam.H <= CAMERA.hMax + 1e-9, 'limite: ' + cam.H);
-  assert.ok(Math.abs(cam.H - CAMERA.hMax) < 0.5);
+  assert.ok(cam.H <= CAMERA.hMax + 1e-9, 'limite: ' + cam.H); // 1.1.3: longe demais o ultimo sai do quadro e a camera fica com o lider
 });
 
 test('camera: retardatario alem do limite e cortado por tras', () => {
@@ -1096,7 +1120,7 @@ test('camera: nao acompanha o balanco lateral rapido do lider (menos movimento)'
     if (i > 60) { const lat = (cam.x - base.x) * p.nx + (cam.z - base.z) * p.nz; lo = Math.min(lo, lat); hi = Math.max(hi, lat); }
   }
   assert.ok(hi - lo < 1.2, 'amplitude lateral da camera: ' + (hi - lo));
-  assert.ok(CAMERA.pitch > 40 * Math.PI / 180 && CAMERA.hMin >= 22, 'camera mais alta');
+  assert.ok(CAMERA.pitch < 28 * Math.PI / 180 && CAMERA.pitchMax > CAMERA.pitch, '1.1.3: camera baixa que inclina com o zoom');
 });
 
 function minHullGap(game) {

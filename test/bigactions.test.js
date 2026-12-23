@@ -66,3 +66,63 @@ test('com a ponte no chao os bots seguem pelo desvio e completam a volta sem mor
   assert.ok(passed >= 3, `bots passaram as estruturas: ${passed}/4, mortes: ${deaths.join(',')}`);
   assert.ok(!deaths.includes('chasm'), 'ninguem cai no vao da ponte: ' + deaths.join(','));
 });
+
+// 1.1.3: entulho sem parede invisivel
+const placeAt = (g, c, x, z, h, sp = 0) => {
+  c.x = x; c.z = z; g.track.nearest(x, z, -1, c.near); c.y = g.track.elevAt(c.near.s); c.h = h;
+  c.vx = Math.cos(h) * sp; c.vz = Math.sin(h) * sp; c.progress = c.near.s;
+};
+
+test('1.1.3: entulho em pedacos com vaos; so quem esta embaixo de um pedaco explode na queda', () => {
+  const g = mk(3);
+  run(g, 5);
+  for (const c of g.cars) c.god = false;
+  const t = g.big.sites.find((s) => s.kind === 'building');
+  assert.ok(t.rubble.length >= 8 && t.rubble.every((r) => r.r <= 2.01), 'pedacos pequenos, nao uma fileira gigante');
+  // ha vao: algum ponto da largura do trecho fica fora de todos os pedacos
+  const q = g.track.pointAt(t.s), hw = g.track.HW[q.idx];
+  let gap = false;
+  for (let d = -hw; d <= hw && !gap; d += 0.5) { const x = q.x + q.nx * d, z = q.z + q.nz * d; if (t.rubble.every((r) => Math.hypot(r.x - x, r.z - z) > r.r + 1.6)) gap = true; }
+  assert.ok(gap, 'existe vao entre os pedacos');
+  const [a, b, c] = g.cars;
+  const r0 = t.rubble[0];
+  // b fica embaixo de um pedaco; c fica longe de todos (no vao, ou fora do trecho)
+  let free = null;
+  for (let d = -hw; d <= hw && !free; d += 0.5) {
+    for (const ds of [-20, -14, 14, 20]) { const p = g.track.pointAt(t.s + ds); const x = p.x + p.nx * d, z = p.z + p.nz * d; if (t.rubble.every((r) => Math.hypot(r.x - x, r.z - z) > r.r + 3)) { free = [x, z]; break; } }
+  }
+  g.big.arm(t, g, a.id);
+  const h = Math.atan2(q.tz, q.tx);
+  let deadB = null, deadC = null;
+  for (let k = 0; k < 900 && t.state !== 'down'; k++) {
+    placeAt(g, b, r0.x, r0.z, h); placeAt(g, c, free[0], free[1], h);
+    g.update(1 / 120);
+    for (const e of g.drainEvents()) if (e.type === 'dead') { if (e.car === b.id) deadB = e; if (e.car === c.id) deadC = e; }
+  }
+  for (const e of g.drainEvents()) if (e.type === 'dead') { if (e.car === b.id) deadB = e; if (e.car === c.id) deadC = e; }
+  assert.equal(t.state, 'down');
+  assert.ok(deadB || !b.alive, 'quem esta embaixo explode');
+  assert.equal(deadB?.by ?? a.id, a.id);
+  assert.ok(!deadC && c.alive, 'quem esta longe dos pedacos sobrevive');
+});
+
+test('1.1.3: bater no entulho rapido explode; devagar so raspa', () => {
+  for (const [sp, dies] of [[40, true], [8, false]]) {
+    const g = mk(2);
+    run(g, 5);
+    const t = g.big.sites.find((s) => s.kind === 'tower');
+    t.state = 'down';
+    for (const r of t.rubble) { r.active = true; g.big.obstacles.push(r); }
+    const [, b] = g.cars;
+    const r0 = t.rubble[Math.floor(t.rubble.length / 2)];
+    const p = g.track.pointAt(t.s), h = Math.atan2(p.tz, p.tx);
+    placeAt(g, b, r0.x - Math.cos(h) * (r0.r + 3), r0.z - Math.sin(h) * (r0.r + 3), h, sp);
+    let dead = false;
+    for (let k = 0; k < 120; k++) {
+      if (!dies) { b.vx = Math.cos(b.h) * sp; b.vz = Math.sin(b.h) * sp; } // devagar e insistindo contra o pedaco
+      g.update(1 / 120);
+      for (const e of g.drainEvents()) if (e.type === 'dead' && e.car === b.id) dead = true;
+    }
+    assert.equal(dead || !b.alive, dies, `velocidade ${sp}: ${dies ? 'explode' : 'so raspa'}`);
+  }
+});

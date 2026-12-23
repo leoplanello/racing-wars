@@ -355,3 +355,15 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 .tour .tour-tip .tip-ic .ic { width: 100%; height: 100%; }
 .tour .tour-tip b { font: 900 clamp(15px, 1.6vw, 20px)/1.1 var(--font, system-ui); color: #fff; }
 .tour .tour-tip p { margin: 4px 0 0; font: 500 clamp(13px, 1.4vw, 17px)/1.35 system-ui, sans-serif; opacity: .9; }
+
+/* 1.1.3: selecao bem visivel nos menus. A opcao escolhida ganha moldura amarela grossa, fundo claro, seta e um pulso;
+   as outras ficam apagadas. O pulso roda mesmo com "reduzir movimento" ligado (pedido do Leonardo). */
+@keyframes selPulse { 0%, 100% { box-shadow: 0 0 0 4px #ffd60a, 0 0 26px 6px #ffd60aaa; } 50% { box-shadow: 0 0 0 7px #ffd60a, 0 0 44px 14px #ffd60acc; } }
+.cards .card:not(.sel), .tgrid .tcard:not(.sel) { opacity: .62; filter: saturate(.7); }
+.card.sel, .tcard.sel { opacity: 1; border-color: #ffd60a; background: #2b3f6e; transform: scale(1.08); z-index: 2; animation: selPulse 1.1s ease-in-out infinite; }
+.card.sel h3, .tcard.sel .tn { color: #ffd60a; }
+.card.sel::before, .tcard.sel::before { content: '▶'; position: absolute; left: -0.9em; top: 50%; transform: translateY(-50%); color: #ffd60a; font-size: 1.6em; text-shadow: 0 2px 0 #0008; }
+.card { position: relative; }
+.pmenu { gap: 14px; }
+.pmenu-it { min-width: min(480px, 80vw); padding: 14px 28px; border-radius: 16px; border: 4px solid #ffffff30; background: #1b2540e6; color: #cfd7ea; font: inherit; font-weight: 900; font-size: clamp(20px, 4.4vh, 34px); letter-spacing: .04em; cursor: pointer; opacity: .7; }
+.pmenu-it.sel { opacity: 1; color: #111; background: #ffd60a; border-color: #fff; transform: scale(1.08); animation: selPulse 1.1s ease-in-out infinite; }

@@ -52,6 +52,10 @@ export class DebugTools {
       else if (k === 'e') this.onSelectMode?.();
       else if (k === 'f4') this.onEditor?.();
       else if (k === 'r') this.pending.push({ type: 'respawn' });
+      else if (k === 'p') this.pending.push({ type: 'points' }); // 3 pontos de estilo para os humanos
+      else if (k === 'j') this.pending.push({ type: 'jump' }); // pula para o proximo trecho principal do mapa
+      else if (k === 'b') this.pending.push({ type: 'big' }); // derruba a estrutura mais proxima a frente
+      else if (k === 'k') this.onEditor?.(); // painel de camera (o mesmo editor do F4)
       else if (k === 'x') this.pending.push({ type: 'killbots' });
       else if (k >= '1' && k <= String(ITEMS.length)) this.pending.push({ type: 'item', item: ITEMS[Number(k) - 1] });
     });
@@ -152,6 +156,7 @@ export class DebugTools {
       `[F] freecam ${f(this.free)} (WASD mover, Z/Q altura, Shift rapido, arrastar mouse; seu carro vira bot)\n` +
       `[T] velocidade x${SPEEDS[this.speedIdx]}   [V] freeze ${f(this.frozen)} ([.] 1 quadro)   [R] renasce eu   [X] explode bots\n` +
       `[F4] editor (valores, camera, pista)   [E] selecionar area ${f(this.selecting)}\n` +
-      `[1-9] da item: nitro/mina/missil/whomp/gelo/garra/laser/oleo/gigante`;
+      `[1-9] da item: nitro/mina/missil/whomp/gelo/garra/laser/oleo/gigante\n` +
+      `[P] 3 pontos de estilo   [B] derruba a estrutura a frente   [K] painel de camera   [J] proximo trecho principal` + (this.lab ? `\nCAMPO DE PROVAS: [R] reconstroi tudo (estruturas, cenario) e renasce` : '');
   }
 }

@@ -20,6 +20,9 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import { BigView } from './bigactions.js';
+import { bigSites } from '/sim/bigactions.js';
+import { CINE, cinePose, cineWeight, cineSimDur } from './cine.js';
 import lab from '/sim/tracks/lab.js';
 
 const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, lab };
@@ -41,6 +44,9 @@ export function createPhoneView(canvas) {
   let hz = null, hzSeed = null, traps = null, trapsView = null, hostT = 0, hostAt = 0, lapBest = 0;
   const hzGame = { cars: [], events: [], state: 'RACING', time: 0, kill() {}, explodeCar() {} };
   const frames = []; // duracao dos quadros (ms) para o teste de FPS
+  // acao grande: as mesmas estruturas e a mesma cena da TV (render/bigactions.js, render/cine.js)
+  let bigView = null, cine = null;
+  const cineV = {};
 
   function setRace(info) {
     if (!DEFS[info.track]) throw new Error('pista sem camera no celular: ' + info.track);
@@ -55,6 +61,8 @@ export function createPhoneView(canvas) {
       sc.setWorld(world.group);
       traps = new Traps(track);
       trapsView = null; hzSeed = null;
+      bigView = track.def.bigActions?.length ? new BigView(track, world.group, (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0)) : null;
+      cine = null;
       carsKey = '';
     }
     if (info.seed !== hzSeed) { hzSeed = info.seed; hz = new Hazards(track, info.seed ?? 1); track.hzLive = hz; if (game) game.hazards = hz; }
@@ -125,6 +133,25 @@ export function createPhoneView(canvas) {
       track.kartView = true;
       kc.update(dt, mine, { top: CAR.cruise, track });
       kc.forward(fwd);
+      let cam = { x: kc.x, y: kc.vy, z: kc.z };
+      if (bigView) {
+        const slow = cine && cine.realD <= 0 ? CINE.slow : 1;
+        bigView.update(dt * slow, { fx, debris: null });
+        if (cine) {
+          const st = bigView.list[cine.i], site = bigSites(track)[cine.i];
+          cine.real += dt;
+          if (st && st.t >= cineSimDur(site)) cine.realD += dt;
+          if (cine.realD >= CINE.detour || !site) cine = null;
+          else {
+            const est = cine.real + Math.max(0, cineSimDur(site) - (st?.t ?? 0)) / CINE.slow + Math.max(0, CINE.detour - cine.realD);
+            const w = cineWeight(cine.real, est);
+            cinePose(site, st?.t ?? 0, cine.realD, cineV);
+            cam = { x: cam.x + (cineV.x - cam.x) * w, y: cam.y + (cineV.y - cam.y) * w, z: cam.z + (cineV.z - cam.z) * w };
+            const lx = cineV.lx - cam.x, ly = cineV.ly - cam.y, lz = cineV.lz - cam.z, l = Math.hypot(lx, ly, lz) || 1;
+            fwd.x += (lx / l - fwd.x) * w; fwd.y += (ly / l - fwd.y) * w; fwd.z += (lz / l - fwd.z) * w;
+          }
+        }
+      }
       actors.update(game, now / 1000, dt);
       world.update(now / 1000, game.cars);
       if (hz) {
@@ -137,7 +164,7 @@ export function createPhoneView(canvas) {
       trapsView?.update(dt, now / 1000);
       fx.update(dt, sc.renderer.domElement.height / (2 * Math.tan((kartFovV(sc.size.w / sc.size.h, 1) * Math.PI) / 360)));
       sc.setSunShadow(true);
-      sc.renderViews([{ id: me, rect: { x: 0, y: 0, w: sc.size.w, h: sc.size.h }, fov: kartFovV(sc.size.w / sc.size.h, 1), x: kc.x, y: kc.vy, z: kc.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, sunAt: { x: mine.x, y: mine.y || 0, z: mine.z } }]);
+      sc.renderViews([{ id: me, rect: { x: 0, y: 0, w: sc.size.w, h: sc.size.h }, fov: kartFovV(sc.size.w / sc.size.h, 1), x: cam.x, y: cam.y, z: cam.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, sunAt: { x: mine.x, y: mine.y || 0, z: mine.z } }]);
     }
   }
 
@@ -151,6 +178,13 @@ export function createPhoneView(canvas) {
 
   return {
     setRace,
+    /** Acao grande vinda da TV: `c` = {i, simT} enquanto a cena roda; `down` = indices ja derrubados. */
+    setBig(c, down = []) {
+      if (!bigView) return;
+      for (const i of down) if (!(c && c.i === i)) bigView.snapDown(i);
+      if (c && (!cine || cine.i !== c.i)) { bigView.start(c.i, c.simT || 0); cine = { i: c.i, real: 0, realD: 0 }; }
+      if (!c && !down.length && bigView.list.some((st) => st.t >= 0)) { bigView.rebuild(); cine = null; } // Campo de Provas: reconstruido
+    },
     push,
     world: worldMsg,
     start() { if (!running) { running = true; last = 0; raf = requestAnimationFrame(loop); } },
@@ -172,5 +206,7 @@ export function createPhoneView(canvas) {
     get renderer() { return sc.renderer; },
     /** Para testes: o espelho da corrida que o celular desenha. */
     get mirror() { return { game, hz, traps }; },
+    get cineOn() { return !!cine; },
+    get bigState() { return bigView?.list.map((st) => (st.down ? 'down' : st.t >= 0 ? 'arming' : 'ready')); },
   };
 }

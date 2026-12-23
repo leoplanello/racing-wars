@@ -77,6 +77,16 @@ try {
   await pad.screenshot({ path: `tmp/phone3d-${track}.png` });
   await host.screenshot({ path: `tmp/tv-${track}.png` });
   console.log('  foto: tmp/phone3d-' + track + '.png');
+  // acao grande (pistas com estruturas): a cena de cinema aparece no celular com a mesma demolicao
+  const nBig = await host.evaluate(() => window.__rw.game.big?.sites.length || 0);
+  if (nBig) {
+    await host.evaluate(() => { const g = window.__rw.game; g.big.arm(g.big.sites[0], g, -1); });
+    await pad.waitForFunction(() => { const v = window.__v3d.view; return v && v.cineOn; }, { timeout: 15000 }).catch(() => {});
+    ok(await pad.evaluate(() => !!window.__v3d.view?.cineOn), 'cena da acao grande no celular');
+    for (let k = 0; k < 3; k++) { await sleep(2500); await pad.screenshot({ path: `tmp/phone3d-${track}-big${k}.png` }); }
+    const down = await pad.evaluate(() => window.__v3d.view?.bigState);
+    console.log('  celular, estruturas:', JSON.stringify(down));
+  }
 } catch (e) {
   console.error(e); fail++;
 } finally {

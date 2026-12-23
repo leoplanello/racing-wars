@@ -430,6 +430,7 @@ export class GameAudio {
       pump: () => this.recPick(['barrel-b', 'barrel-a'], 1, 0.85, 3.4) && (this.recPlay('collapse', 0.55, 1, 3.2) || true),
       dynamite: () => this.recPick(['mine-b', 'barrel-a'], 1, 0.95, 3),
       charge: () => this.recPick(['missile-a', 'mine-b'], 0.55, 1.15, 1.4),
+      collapse: () => this.recPlay('collapse', 0.95, 0.85, 4.2) && (this.recPick(['barrel-a', 'barrel-b'], 0.5, 0.7, 3, 0) || true), // estrutura inteira caindo
     }[kind]?.();
     if (ok) { sub(); return; }
     this.play('explode', kind === 'missile' || kind === 'pump' || kind === 'barrel' ? 2 : kind === 'mine' ? 0.5 : kind === 'charge' ? 0.45 : 1);

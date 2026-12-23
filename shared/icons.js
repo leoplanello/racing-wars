@@ -65,6 +65,7 @@ export const ICONS = {
   cross: L('M6 6l12 12M18 6L6 18', 3),
   user: C(12, 7.5, 4.5) + S('M3 21.5c.6-4.8 4.3-8 9-8s8.4 3.2 9 8z'),
   share: L('M12 3v12M7 8l5-5 5 5M5 13v7h14v-7', 2.2),
+  addhome: L('M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 8v8M8 12h8', 2.2),
   // ---------- avatares do perfil (av:nome)
   'av:capacete': S('M12 2.5a9.5 9.5 0 0 0-9.5 9.5v4.5A2.5 2.5 0 0 0 5 19h10.5l2.5 2.5H21v-9.5A9.5 9.5 0 0 0 12 2.5z') + `<path d="M8 9.5h12.5v4.5H11a3 3 0 0 1-3-3z" fill="#000" fill-opacity=".55"/><path d="M4 6l7 3" stroke="#fff" stroke-opacity=".5" stroke-width="1.6"/>`,
   'av:estrela': S('M12 2l2.9 6.4 7 .7-5.3 4.7 1.5 6.9L12 17.1l-6.1 3.6 1.5-6.9-5.3-4.7 7-.7z'),

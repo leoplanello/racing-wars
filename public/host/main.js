@@ -6,6 +6,8 @@ import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
+import { BigView } from './render/bigactions.js';
+import { CINE, cinePose, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
@@ -15,7 +17,7 @@ import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
 import { thumbUri } from '/shared/thumb.js';
 import { Championship, playlistFrom } from '/sim/champ.js';
-import { CAR, HULL } from '/sim/car.js';
+import { CAR, HULL, placeCar } from '/sim/car.js';
 import { makeBrain, think, DIFFICULTY_LABEL, DIFFICULTY_ORDER } from '/sim/ai.js';
 import { makeRng } from '/sim/rng.js';
 import testCircuit from '/sim/tracks/testcircuit.js';
@@ -199,6 +201,7 @@ function ensureEngine() {
 }
 let world = null;
 let trapsView = null; // arvores-armadilha (render/traps.js)
+let bigView = null; // estruturas das acoes grandes (render/bigactions.js)
 
 const S = {
   phase: 'splash',
@@ -334,10 +337,14 @@ function phoneView(id) {
     // a camera do celular so aparece quando o piloto some da TV: fora da pista, fora do quadro ou no atalho
     const show = !!mc && mc.alive && g.state === 'RACING' && (mc.offT > 0 || mc.cutT > 0 || g.onBranch(mc));
     base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, show, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
+    if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
+    const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
+    if (down?.length) base.v3d.big = down;
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -672,6 +679,8 @@ async function prepareGame(entry, opts, stage) {
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
   world.matClones = sc.splitSharedMaterials(world.group);
   if (track.def.lab) buildLabSigns(track, world.group); // Campo de Provas: nomes no chao
+  bigView = track.def.bigActions?.length ? new BigView(track, world.group, (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0)) : null;
+  S.cine = null;
   trapsView = buildTraps(game, world.group, {
     land: (t) => { // o tronco bateu no chao: tremor, poeira ao longo dele e o estalo
       if (!onScreen(t.bx, t.y + 2, t.bz, 16)) return;
@@ -765,7 +774,7 @@ function trafficLight(n) {
 }
 
 const nameOf = (id) => S.names.get(id) || 'Piloto';
-const hexOf = (id) => COLORS[id].hex;
+const hexOf = (id) => COLORS[id]?.hex ?? '#ffd650'; // sem piloto (placa do Campo de Provas): amarelo
 const feed = createFeed({ post: (t, c) => ui.killfeed(t, c), nameOf, hexOf, game: () => S.game });
 const STYLE_TXT = { drift: (e) => 'DERRAPAGEM ' + e.t.toFixed(1).replace('.', ',') + ' s', air: (e) => (e.combo >= 2 ? e.combo + ' PULOS' : 'PULO ' + e.t.toFixed(1).replace('.', ',') + ' s'), kill: (e) => 'ELIMINOU ' + nameOf(e.victim).toUpperCase(), ram: (e) => 'DERRUBOU ' + nameOf(e.victim).toUpperCase() };
 
@@ -997,6 +1006,29 @@ function handleEvents(events) {
         feed.trap(e);
         break;
       }
+      case 'bigArm': { // acao grande: cargas piscando, camera lenta e a cena na TV e nos celulares
+        bigView?.start(e.i);
+        const site = g.big.sites[e.i];
+        S.cine = { i: e.i, real: 0, simT: 0, realD: 0, simDur: cineSimDur(site) };
+        audio.play('creak', 0.9);
+        S.game.camera.shake = Math.max(S.game.camera.shake, 0.8);
+        feed.big?.(e, site);
+        for (const d of S.devices.values()) d.buzz?.('big');
+        break;
+      }
+      case 'bigCharge':
+        audio.boom(e.last ? 'pump' : 'charge');
+        S.game.camera.shake = Math.max(S.game.camera.shake, e.last ? 3 : 1.8);
+        break;
+      case 'bigCollapse':
+        audio.boom('collapse');
+        audio.hit(e.kind === 'bridge' ? 'wood' : 'metal', 1);
+        S.game.camera.shake = Math.max(S.game.camera.shake, 3.5);
+        break;
+      case 'bigRebuild':
+        bigView?.rebuild();
+        S.cine = null;
+        break;
       case 'bombArm': { // acao pequena: explosivo do cenario detonado a distancia (pavio curto com faisca)
         if (onScreen(e.x, e.y + 2, e.z, 14)) audio.play('creak', 0.5);
         trapsView?.arm?.(e);
@@ -1199,18 +1231,23 @@ function tick(dt, now, runAi = true) {
       }
       const gd = dbg.flags;
       const isLab = !!g.track.def.lab; // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
+      dbg.lab = isLab;
       g.debug.infinite = gd.infinite || isLab;
       g.debug.noCut = gd.noCut || isLab;
       for (const c of g.cars) c.god = dbg.on && dbg.god && S.kinds.get(c.id) !== 'bot';
       debugActions(g);
-      g.update(dt * dbg.timeScale);
+      const TS = dbg.timeScale * cineSlow(); // camera lenta da acao grande
+      g.update(dt * TS);
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }
-      feed.tick(g, dt * dbg.timeScale);
-      ambient(g, dt * dbg.timeScale);
+      feed.tick(g, dt * TS);
+      ambient(g, dt * TS);
+      bigView?.update(dt * TS, { fx, debris });
+      cineTick(dt);
     }
     sc.frame(g.camera);
+    cineCamera(g);
     dbg.applyCamera(dt);
     const split = splitViews(g, S.paused ? 0 : dt * dbg.timeScale);
     dbg.updateHitboxes(g, HULL, CAR.circleR);
@@ -1249,9 +1286,9 @@ function tick(dt, now, runAi = true) {
       sc.setSunShadow(true);
       ui.updateLabels(g, (x, y, z) => sc.toScreen(x, y, z, scr), g.camera);
     }
-    debris.update(S.paused ? 0 : dt * dbg.timeScale);
+    debris.update(S.paused ? 0 : dt * dbg.timeScale * cineSlow());
     scrap.update(S.paused ? 0 : dt * dbg.timeScale, S.game?.cars, S.game ? Math.max(...S.game.cars.map((c) => (c.alive ? c.progress : -1e9))) - S.game.track.length - WRECKS.tail : undefined);
-    fx.update(S.paused ? 0 : dt * dbg.timeScale, (sc.renderer.domElement.height * hFrac) / (2 * Math.tan((fovV * Math.PI) / 360)));
+    fx.update(S.paused ? 0 : dt * dbg.timeScale * cineSlow(), (sc.renderer.domElement.height * hFrac) / (2 * Math.tan((fovV * Math.PI) / 360)));
     if (split) { sc.renderViews(split.views); drawn = true; }
     hazardSounds(g, split);
   }
@@ -1261,6 +1298,42 @@ function tick(dt, now, runAi = true) {
     dbg.text(fps, `fase ${S.phase}${g ? ' · ' + g.state + ' · rodada ' + g.round : ''}
 ${rt}`);
   }
+}
+
+// ------------------------------------------------------------ acao grande: camera lenta e cena (render/cine.js)
+/** Escala de tempo da simulacao: lenta durante a demolicao, volta ao normal enquanto a cena mostra o desvio. */
+function cineSlow() {
+  const c = S.cine;
+  if (!c) return 1;
+  if (c.realD <= 0) return c.real < 0.35 ? 1 - (1 - CINE.slow) * (c.real / 0.35) : CINE.slow;
+  return CINE.slow + (1 - CINE.slow) * Math.min(1, c.realD / CINE.detour);
+}
+function cineTick(dt) {
+  const c = S.cine;
+  if (!c) return;
+  const st = bigView?.list[c.i];
+  c.real += dt;
+  c.simT = st ? st.t : c.simT + dt * CINE.slow;
+  if (c.simT >= c.simDur) c.realD += dt;
+  if (c.realD >= CINE.detour) { c.total = c.real; S.cine = null; }
+}
+const cineV = {};
+let camLook = null, camDir = null;
+function cineCamera(g) {
+  const c = S.cine;
+  if (!c) return;
+  const site = g.big.sites[c.i];
+  const est = c.real + Math.max(0, c.simDur - c.simT) / CINE.slow + Math.max(0, CINE.detour - c.realD); // duracao total prevista
+  const w = cineWeight(c.real, est);
+  cinePose(site, c.simT, c.realD, cineV);
+  const cam = sc.camera;
+  camLook ||= cam.position.clone(); camDir ||= cam.position.clone();
+  cam.getWorldDirection(camDir);
+  camLook.copy(cam.position).addScaledVector(camDir, 60);
+  cam.position.set(cam.position.x + (cineV.x - cam.position.x) * w, cam.position.y + (cineV.y - cam.position.y) * w, cam.position.z + (cineV.z - cam.position.z) * w);
+  camLook.set(camLook.x + (cineV.lx - camLook.x) * w, camLook.y + (cineV.ly - camLook.y) * w, camLook.z + (cineV.lz - camLook.z) * w);
+  cam.lookAt(camLook);
+  cam.updateMatrixWorld();
 }
 
 /**
@@ -1362,7 +1435,31 @@ function debugActions(g) {
   for (const a of dbg.takeActions()) {
     const humans = g.cars.filter((c) => S.kinds.get(c.id) !== 'bot');
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
+    else if (a.type === 'respawn' && g.track.def.lab) { // Campo de Provas: reconstroi tudo e todo mundo renasce
+      g.big.rebuild(g);
+      if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }
+      for (const c of g.cars) if (!c.alive) c.wreckT = 9;
+    }
     else if (a.type === 'respawn') { for (const c of humans) if (!c.alive && c.state === 'wreck') c.wreckT = 9; }
+    else if (a.type === 'jump') { // trechos principais: placas do Campo de Provas; nas pistas, acoes grandes, atalhos e perigos
+      const d = g.track.def, L = g.track.length;
+      const stops = (d.labSigns ? d.labSigns.map((s) => s[1]) : [...(d.bigActions || []).map((b) => b.from - 0.02), ...(d.branches || []).map((b) => b.from - 0.01), ...(d.hazards || []).map((h) => (h.from ?? h.at ?? 0) - 0.02)])
+        .map((f) => ((f % 1) + 1) % 1).sort((a, b) => a - b);
+      const tg = humans.length ? humans : g.cars;
+      const lead = tg.find((c) => c.alive) || tg[0];
+      if (lead && stops.length) {
+        const lap = Math.floor(lead.progress / L), f = (lead.progress / L) - lap;
+        const next = stops.find((s) => s > f + 0.005);
+        const prog = (next === undefined ? (lap + 1 + stops[0]) : (lap + next)) * L;
+        tg.forEach((c, k) => { placeCar(c, g.track, prog - k * 8, (k % 2 ? 1 : -1) * 3); c.locked = false; c.state = 'run'; c.hidden = false; c.progress = prog - k * 8; });
+      }
+    }
+    else if (a.type === 'points') { for (const c of humans.length ? humans : g.cars) if (c.alive) c.bar = 3; }
+    else if (a.type === 'big') {
+      const me = humans.find((c) => c.alive) || g.cars.find((c) => c.alive);
+      const t = me && g.big.siteAhead(me);
+      if (t) g.big.arm(t, g, me.id);
+    }
     else if (a.type === 'killbots') for (const c of g.cars) if (S.kinds.get(c.id) === 'bot') g.explodeCar(c, 'mine');
   }
 }

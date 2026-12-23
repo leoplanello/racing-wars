@@ -91,6 +91,11 @@ export function buildDetails(track, { low = false } = {}) {
       if (BRIDGE[k]) { if (!cur) { cur = []; bridgeRuns.push(cur); } cur.push(k); } else cur = null;
     }
   }
+  // pontes de acao grande (render/bigactions.js): sem lampioes, bandeirinhas nem decoracao (cairiam junto e ficariam no ar)
+  for (const a of track.def.bigActions || []) if (a.kind === 'bridge') {
+    const i0 = Math.floor(a.from * N), i1 = Math.ceil(a.to * N);
+    for (let r = bridgeRuns.length - 1; r >= 0; r--) if (bridgeRuns[r].some((k) => k >= i0 && k <= i1)) bridgeRuns.splice(r, 1);
+  }
 
   // ---- ondulacoes (aneis) reaproveitaveis
   const ripTex = TX.ringTexture();

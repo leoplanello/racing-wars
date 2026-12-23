@@ -6,13 +6,13 @@ import { PROPS } from '../scenery.js';
 
 // trechos da volta (fracao): onde fica cada coisa
 export const LAB = {
-  props: [0.06, 0.3], // avenida da galeria de objetos (dos dois lados)
-  farm: [0.31, 0.4],
-  snow: [0.41, 0.5],
-  coast: [0.51, 0.6],
-  desert: [0.61, 0.7],
-  people: [0.71, 0.8],
-  cars: [0.81, 0.9],
+  props: [0.03, 0.26], // reta de cima: galeria de objetos (dos dois lados)
+  farm: [0.27, 0.36], // curva da direita
+  snow: [0.36, 0.44],
+  big: [0.45, 0.745], // reta de baixo: as estruturas das acoes grandes, cada uma com o desvio ao lado
+  coast: [0.76, 0.83], // curva da esquerda
+  desert: [0.83, 0.9],
+  people: [0.9, 0.995],
 };
 
 // props que dependem de um cenario proprio (ou sao so colisao) e nao entram na galeria
@@ -50,49 +50,63 @@ export default {
     { from: LAB.props[0], to: LAB.props[1], hw: 18 },
   ],
   surfaces: [
-    { from: LAB.snow[0] + 0.02, to: LAB.snow[0] + 0.04, type: 7 }, // gelo liso curto (Geleira)
+    { from: 0.235, to: 0.255, type: 7 }, // gelo liso curto (Geleira), numa reta
     { from: LAB.coast[0], to: LAB.coast[1], type: 8 },
   ],
-  bridges: [{ from: 0.955, to: 0.99 }],
-  hills: [
-    { from: 0.925, to: 0.925, height: 3.4, rise: 20, fall: 0, rails: false },
+  // acoes grandes: o trecho bloqueado e o desvio pronto ao lado (ponte sobre a ravina; predio, torre, silo e conteineres caem na pista)
+  bridges: [{ from: 0.48, to: 0.505 }],
+  branches: [
+    { from: 0.44, to: 0.545, bow: 140, hw: 8, name: 'desvio da ponte' },
+    { from: 0.555, to: 0.595, bow: -44, hw: 7, name: 'desvio do predio' },
+    { from: 0.605, to: 0.645, bow: -44, hw: 7, name: 'desvio da torre' },
+    { from: 0.655, to: 0.695, bow: -44, hw: 7, name: 'desvio do silo' },
+    { from: 0.705, to: 0.745, bow: -44, hw: 7, name: 'desvio dos conteineres' },
   ],
-  boxGroups: [0.02, 0.32, 0.52, 0.72, 0.92],
-  labSigns: [['OBJETOS', 0.055], ['FAZENDA', 0.305], ['NEVE', 0.405], ['PRAIA', 0.505], ['DESERTO', 0.605], ['PESSOAS', 0.705], ['CARROS', 0.805], ['ACOES GRANDES', 0.905]],
+  bigActions: [
+    { kind: 'bridge', name: 'Ponte', from: 0.48, to: 0.505, branch: 0 },
+    { kind: 'building', name: 'Predio', from: 0.57, to: 0.58, branch: 1, side: 1, d: 12 },
+    { kind: 'tower', name: 'Caixa d\'agua', from: 0.62, to: 0.63, branch: 2, side: 1, d: 8 },
+    { kind: 'silo', name: 'Silo', from: 0.67, to: 0.68, branch: 3, side: 1, d: 8 },
+    { kind: 'containers', name: 'Conteineres', from: 0.72, to: 0.73, branch: 4, side: 1, d: 6 },
+  ],
+  hills: [
+    { from: 0.2, to: 0.2, height: 3.4, rise: 20, fall: 0, rails: false }, // rampa de salto no fim da galeria
+  ],
+  boxGroups: [0.02, 0.3, 0.4, 0.78, 0.92],
+  labSigns: [['OBJETOS', 0.025], ['FAZENDA', 0.265], ['NEVE', 0.357], ['ACOES GRANDES', 0.448], ['PRAIA', 0.755], ['DESERTO', 0.828], ['PESSOAS', 0.898]],
   objects,
   scenery: { trees: 160, rocks: 40, houses: 0 },
   living: {
-    sunflowers: [{ from: 0.31, to: 0.333, extra: 10, gap: 2.4 }],
-    flowerFarm: [{ from: 0.345, to: 0.37, extra: 8, along: 0.55, half: 30 }],
-    pasture: [{ from: 0.37, to: 0.383, cows: 12, pigs: 12, sheep: 12 }],
-    chickens: [{ from: 0.37, to: 0.383, count: 20 }],
-    wheat: [{ from: 0.335, to: 0.345, extra: 4 }],
-    penguins: [{ from: 0.41, to: 0.45, count: 16 }],
-    snowmen: [{ from: 0.45, to: 0.5, count: 8 }],
-    crabs: [{ from: 0.51, to: 0.6, count: 20 }],
-    turtles: [{ from: 0.51, to: 0.6, count: 8 }],
-    gulls: [{ from: 0.51, to: 0.6, count: 14 }],
-    cacti: [{ from: 0.61, to: 0.7, count: 30 }],
-    coyotes: [{ from: 0.61, to: 0.7, count: 8 }],
-    lizards: [{ from: 0.61, to: 0.7, count: 12 }],
-    goats: [{ from: 0.07, to: 0.3, count: 10 }],
-    scarecrows: [{ from: 0.31, to: 0.34, count: 3 }],
-    eskimoVillage: { from: 0.455, to: 0.49, count: 10 },
+    sunflowers: [{ from: 0.27, to: 0.288, extra: 10, gap: 2.4 }],
+    wheat: [{ from: 0.29, to: 0.3, extra: 4 }],
+    flowerFarm: [{ from: 0.302, to: 0.325, extra: 8, along: 0.55, half: 30 }],
+    pasture: [{ from: 0.327, to: 0.343, cows: 12, pigs: 12, sheep: 12 }],
+    chickens: [{ from: 0.327, to: 0.343, count: 20 }],
+    scarecrows: [{ from: 0.27, to: 0.3, count: 3 }],
+    penguins: [{ from: 0.365, to: 0.395, count: 16 }],
+    snowmen: [{ from: 0.395, to: 0.44, count: 8 }],
+    eskimoVillage: { from: 0.405, to: 0.435, count: 10 },
+    crabs: [{ from: 0.76, to: 0.83, count: 20 }],
+    turtles: [{ from: 0.76, to: 0.83, count: 8 }],
+    gulls: [{ from: 0.76, to: 0.83, count: 14 }],
+    cacti: [{ from: 0.83, to: 0.9, count: 30 }],
+    coyotes: [{ from: 0.83, to: 0.9, count: 8 }],
+    lizards: [{ from: 0.83, to: 0.9, count: 12 }],
+    goats: [{ from: 0.04, to: 0.25, count: 10 }],
     extra: [
-      { sp: 'seal', from: 0.41, to: 0.43, count: 6, d0: 1, d1: 7, walkR: 0.6 },
-      { sp: 'fox', from: 0.43, to: 0.45, count: 5, d0: 2, d1: 12, walkR: 3 },
-      { sp: 'moose', from: 0.43, to: 0.45, count: 4, d0: 7, d1: 18, walkR: 1.2 },
-      { sp: 'longhorn', from: 0.62, to: 0.65, count: 6, d0: 6, d1: 18, walkR: 1.2 },
-      { sp: 'roadrunner', from: 0.65, to: 0.68, count: 6, d0: 1, d1: 9, walkR: 3 },
-      { sp: 'snake', from: 0.65, to: 0.68, count: 5, d0: 1, d1: 8, walkR: 0.8 },
-      { sp: 'dog', from: 0.07, to: 0.3, count: 6, d0: 2, d1: 9, walkR: 2 },
+      { sp: 'seal', from: 0.365, to: 0.38, count: 6, d0: 1, d1: 7, walkR: 0.6 },
+      { sp: 'fox', from: 0.38, to: 0.395, count: 5, d0: 2, d1: 12, walkR: 3 },
+      { sp: 'moose', from: 0.38, to: 0.395, count: 4, d0: 7, d1: 18, walkR: 1.2 },
+      { sp: 'longhorn', from: 0.835, to: 0.86, count: 6, d0: 6, d1: 18, walkR: 1.2 },
+      { sp: 'roadrunner', from: 0.86, to: 0.88, count: 6, d0: 1, d1: 9, walkR: 3 },
+      { sp: 'snake', from: 0.88, to: 0.9, count: 5, d0: 1, d1: 8, walkR: 0.8 },
+      { sp: 'dog', from: 0.04, to: 0.25, count: 6, d0: 2, d1: 9, walkR: 2 },
     ],
-    people: [
-      ...['cowboy', 'eskimo', 'townsfolk', 'camper', 'tourist', 'scientist', 'skier', 'miner', 'farmer', 'surfer', 'fisher', 'snowboarder', 'skater', 'vendor', 'clubber', 'cyclist']
-        .map((outfit, i) => ({ from: 0.71 + i * 0.0056, to: 0.71 + (i + 1) * 0.0056, count: 6, outfit, d0: 3, d1: 8, cross: 0, label: outfit })),
-    ],
+    people: ['cowboy', 'eskimo', 'townsfolk', 'camper', 'tourist', 'scientist', 'skier', 'miner', 'farmer', 'surfer', 'fisher', 'snowboarder', 'skater', 'vendor', 'clubber', 'cyclist']
+      .map((outfit, i) => ({ from: 0.9 + i * 0.0059, to: 0.9 + (i + 1) * 0.0059, count: 6, outfit, d0: 3, d1: 8, cross: 0, label: outfit })),
   },
-  farm: { cornfield: { from: 0.384, to: 0.4, width: 44 }, fields: [] },
+
+  farm: { cornfield: { from: 0.345, to: 0.358, width: 44 }, fields: [] },
   theme: {
     // meio-dia claro, para enxergar bem cada modelo
     sky: ['#2f79d0', '#79b6ec', '#dcefff'],

@@ -491,7 +491,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     registerSpecies(slalomGateGeo(false), flatMat, slalomR);
     registerSpecies(slalomGateGeo(true), flatMat, slalomB);
 
-    buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low });
+    if (!lab) buildIceSetPieces(track, { group, anims, rng, gy, atFrac, low }); // cenario proprio do mapa (depende das fracoes dele)
   }
 
   // ==================================================================== FARM JUMP
@@ -677,7 +677,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       }
     }
 
-    buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low });
+    if (!lab) buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }); // cenario proprio do mapa (depende das fracoes dele)
   }
 
   // ==================================================================== WATER HILL (e a praia da ilha do Vulcao)
@@ -750,7 +750,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     };
     registerSpecies(coyoteGeo(), flatMat, scatterD(liv.coyotes, 6, 8, 22, (p) => mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.2 })));
     registerSpecies(lizardGeo(), smoothMat, scatterD(liv.lizards, 8, 3, 7.5, (p) => mkRag({ x: p.x, z: p.z, scale: 1.2 + rng() * 0.4, walkR: 1.8 })));
-    buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low });
+    if (!lab) buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low }); // cenario proprio do mapa (depende das fracoes dele)
   }
 
   // ==================================================================== VULCAO

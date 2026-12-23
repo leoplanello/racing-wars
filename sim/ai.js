@@ -212,6 +212,7 @@ export function think(brain, car, game, dt) {
       if (toFrom > 0 && toFrom < 45 && brain.brLap !== lap * 100 + track.branches.indexOf(b)) {
         brain.brLap = lap * 100 + track.branches.indexOf(b);
         brain.br = (((car.id + 1) * 7919 + (lap + 3) * 104729) % 97) / 97 < (b.botChance ?? (0.3 + 0.35 * skill)) ? b : null; // Dificil usa mais
+        if (game.big?.sites.some((t) => t.br === b && t.state !== 'ready')) brain.br = b; // estrutura derrubada: o desvio e a rota
       }
     }
     const b = brain.br;

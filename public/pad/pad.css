@@ -78,6 +78,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 @keyframes jslide { to { transform: translateX(84px); } }
 @keyframes streak { from { left: -50%; } to { left: 110%; } }
 #join > * { position: relative; z-index: 1; }
+/* adicionar a tela inicial (iPhone e celulares sem tela cheia): fora da corrida, canto de baixo */
+#addhome { position: fixed; z-index: 45; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; text-align: left; border: 2px solid #ffffff44; border-radius: 14px; padding: 8px 14px; background: rgba(11,14,22,.88); color: #fff; font-family: var(--font); cursor: pointer; white-space: nowrap; }
+#addhome .i, #addhome .ic { width: 26px; height: 26px; color: var(--gold); }
+#addhome b { display: block; font-size: 14px; font-weight: 900; letter-spacing: .5px; }
+#addhome small { display: block; font-size: 11px; font-weight: 700; opacity: .7; }
+#addhome:active { transform: translateX(-50%) translateY(2px); }
+@media (orientation: landscape) { #addhome { left: calc(10px + env(safe-area-inset-left)); transform: none; } #addhome:active { transform: translateY(2px); } }
+#fstext .ic { width: 1.2em; height: 1.2em; vertical-align: -.25em; color: #4da3ff; }
 #join .logo { height: clamp(70px, 20vh, 150px); width: auto; aspect-ratio: 1; flex: none; filter: drop-shadow(0 10px 18px #000a); animation: bob 3.2s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(-1.5deg); } }
 .jtitle { font: italic 900 clamp(28px, 9vw, 42px) var(--font); letter-spacing: -1px; line-height: .9; color: var(--gold); text-shadow: 0 4px 0 #b33a00, 0 10px 24px #000a; transform: skew(-6deg); }

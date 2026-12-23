@@ -7,6 +7,7 @@ import { ChaseCamera } from './camera.js';
 import { Items } from './items.js';
 import { buildScenery, PUMP, PROPS } from './scenery.js';
 import { Traps } from './traps.js';
+import { BigActions } from './bigactions.js';
 import { makeRng } from './rng.js';
 import { Hazards } from './hazards.js';
 
@@ -97,6 +98,7 @@ export class Game {
     this.items = new Items(this.track, this.cup, this.rng);
     this.hazards = new Hazards(this.track, opts.seed ?? 1234); // onda, desmoronamento, lava (sim/hazards.js)
     this.traps = new Traps(this.track); // arvores que caem (barra de acao ou poder)
+    this.big = new BigActions(this.track); // acoes grandes (3 pontos): o estado dura a partida toda
     this.camera = new ChaseCamera(opts.aspect || 16 / 9);
     this.camera.track = this.track;
     this.events = [];
@@ -224,7 +226,7 @@ export class Game {
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
     this.traps?.reset();
-    for (const c of this.cars) { c.bar = 0; c.cutT = 0; c.offT = 0; }
+    for (const c of this.cars) { c.bar = 0; c.cutT = 0; c.offT = 0; c.killBy = -1; }
     if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
@@ -269,11 +271,13 @@ export class Game {
     c.revIn = !!rev;
     c.steer = Math.max(-1, Math.min(1, steer));
     if (fire) c.wantFire = true;
-    if (trap && c.alive && this.state === 'RACING') this.traps.trigger(c, this); // botao proprio: nao depende do poder
+    if (trap && c.alive && this.state === 'RACING' && !this.big.trigger(c, this)) this.traps.trigger(c, this); // botao proprio: nao depende do poder; 3 pontos e estrutura a frente = acao grande
   }
 
   kill(car, cause, by = -1) {
     if (!car.alive) return;
+    if (!(by >= 0) && car.killBy >= 0) by = car.killBy; // despencou de uma ponte que alguem derrubou
+    car.killBy = -1;
     const credit = creditKill(this, car, cause, by); // quem eliminou ganha ponto de estilo
     car.alive = false;
     car.item = null;
@@ -565,6 +569,7 @@ export class Game {
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
     this.traps.update(dt, this);
+    this.big.update(dt, this);
     if (this.state === 'RACING') styleTick(this, dt);
     this.botTraps(dt);
     this.updatePumps(dt);
@@ -616,6 +621,7 @@ export class Game {
     this.items.update(dt, this);
     this.hazards.update(this.time, this);
     this.traps.update(dt, this);
+    this.big.update(dt, this);
     if (this.state === 'RACING') styleTick(this, dt);
     this.botTraps(dt);
     this.frameCamera();
@@ -635,6 +641,7 @@ export class Game {
   /** Botao de acao: usa o poder; sem poder, derruba a arvore a frente se a barra deixar. */
   useAction(c) {
     if (c.item) this.items.use(c, this);
+    else if (this.big.canTrigger(c)) this.big.trigger(c, this);
     else if (this.traps.canTrigger(c)) this.traps.trigger(c, this);
   }
 
@@ -643,15 +650,18 @@ export class Game {
     this._botTrapT = (this._botTrapT || 0) + dt;
     if (this._botTrapT < 0.25) return;
     this._botTrapT = 0;
-    for (const c of this.cars) if (c.isBot && c.alive && this.traps.botWants(c, this)) this.traps.trigger(c, this);
+    for (const c of this.cars) {
+      if (!c.isBot || !c.alive) continue;
+      if (this.big.botWants(c, this)) this.big.trigger(c, this);
+      else if (this.traps.botWants(c, this)) this.traps.trigger(c, this);
+    }
   }
 
   /** Obstaculos fisicos: pedregulhos dos perigos + troncos das armadilhas. */
   obstacleList() {
-    const a = this.hazards?.obstacles || [], b = this.traps?.obstacles || [];
-    if (!b.length) return a;
-    if (!a.length) return b;
-    return a.concat(b);
+    const a = this.hazards?.obstacles || [], b = this.traps?.obstacles || [], c = this.big?.obstacles || [];
+    if (!c.length) { if (!b.length) return a; if (!a.length) return b; return a.concat(b); }
+    return a.concat(b, c);
   }
 
   /** Dentro de um atalho (com folga): ninguem explode por sair do quadro ali. */
@@ -763,6 +773,7 @@ export class Game {
       const x = p.x + p.nx * d, z = p.z + p.nz * d;
       if (n > 16 && this.track.hwAt(p.idx) < 9) return false;
       if (!this.groundOk(x, z, y) || this.blockedAhead(x, z, Math.atan2(p.tz, p.tx), y)) return false;
+      if (this.big?.blockedAt(prog)) return false; // ninguem nasce no trecho de uma estrutura derrubada
     }
     return true;
   }

@@ -123,11 +123,12 @@ function applyState(m) {
       for (const c of $('trapbtn').querySelectorAll('.rf')) { const f = Math.max(0, Math.min(1, b - +c.dataset.k)); c.setAttribute('stroke-dasharray', `${(L * f).toFixed(1)} 999`); c.style.opacity = f > 0.02 ? 1 : 0; }
       $('trapn').textContent = Math.floor(b) + '/3';
     }
-    $('traphint').textContent = m.trap ? 'TOQUE!' : 'ESTILO';
-    const tk = m.trap === 'tree' ? 'tree' : 'blast'; // o que o botao vai acionar: arvore ou explosivo
+    $('traphint').textContent = m.trap === 'big' ? 'DERRUBAR!' : m.trap ? 'TOQUE!' : 'ESTILO';
+    const tk = m.trap === 'tree' ? 'tree' : m.trap === 'big' ? 'bridge' : 'blast'; // o que o botao vai acionar: arvore ou explosivo
     if ($('trapico').dataset.k !== tk) { $('trapico').dataset.k = tk; $('trapico').innerHTML = icon(tk); }
     S.mode = 'drive';
     showPause();
+    homeSync();
   } else if (m.mode === 'menu') {
     showMode('menu', m);
   } else if (m.mode === 'dead') {
@@ -153,6 +154,7 @@ function showMode(kind, m) {
   if (kind === 'drive' || kind === 'dead') closeProfile();
   S.mode = kind;
   showPause();
+  homeSync();
   S.steer = 0; S.fire = false; S.rev = false; S.trap = false; S.held = { L: false, R: false }; touches.clear();
   if (kind === 'menu') {
     $('mtitle').textContent = m.title || '';
@@ -286,9 +288,9 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installProm
 function fsHint() {
   if (installPrompt) { installPrompt.prompt(); installPrompt = null; return; }
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  $('fstext').textContent = ios
-    ? 'O iPhone não deixa sites entrarem em tela cheia. Toque em Compartilhar (o quadrado com a seta para cima) e depois em "Adicionar à Tela de Início". Abra o Racing Wars pelo ícone novo: ele abre em tela cheia.'
-    : 'Este navegador não deixou entrar em tela cheia. No menu do navegador (⋮), toque em "Adicionar à tela inicial" ou "Instalar app" e abra o Racing Wars pelo ícone: ele abre em tela cheia.';
+  $('fstext').innerHTML = ios
+    ? 'No iPhone, o controle só abre em tela cheia pela tela de início. Toque em Compartilhar ' + icon('share') + ' na barra do Safari, depois em <b>Adicionar à Tela de Início</b>. Abra o Racing Wars pelo ícone novo e digite o código da sala.'
+    : 'No menu do navegador (os três pontos), toque em <b>Adicionar à tela inicial</b> ou <b>Instalar app</b>. Abra o Racing Wars pelo ícone novo: ele abre em tela cheia.';
   $('fshint').hidden = false;
 }
 $('fsok').addEventListener('click', () => { $('fshint').hidden = true; });
@@ -310,7 +312,10 @@ function goFull() {
   }, 450));
 }
 $('fs').addEventListener('click', goFull);
-const fsSync = () => { $('fs').hidden = isFull() && !document.fullscreenElement && !document.webkitFullscreenElement; };
+$('addhome').addEventListener('click', fsHint);
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+function homeSync() { $('addhome').hidden = installed() || S.mode === 'drive' || S.mode === 'dead'; }
+const fsSync = () => { $('fs').hidden = isFull() && !document.fullscreenElement && !document.webkitFullscreenElement; homeSync(); };
 fsSync();
 matchMedia('(display-mode: fullscreen), (display-mode: standalone)').addEventListener?.('change', fsSync);
 
@@ -569,14 +574,15 @@ function view3d(m) {
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
-  const { show, ...race } = m.v3d;
+  const { show, cine, big, ...race } = m.v3d;
   const key = JSON.stringify(race);
   if (key !== V.key) {
     try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
     V.key = key;
     if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); } // o computador ja manda o estado: o espelho fica pronto
   }
-  show3d(!!show || FORCE3D);
+  V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV
+  show3d(!!show || !!cine || FORCE3D);
 }
 /** Mostra ou esconde a camera (esconde 0,8 s depois, para nao piscar na borda). */
 function show3d(want) {

@@ -24,8 +24,8 @@ const FL = 1, FR = 2, BL = 3, BR = 4, LL = 5, LR = 6, HEAD = 7, TAIL = 8, WL = 9
 // LOD.far: cada especie e montada duas vezes; na segunda (longe) as esferas e cilindros tem poucos lados e os detalhes somem
 const LOD = { far: false };
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const ball = (r, w = 7, h = 5, ...a) => new THREE.SphereGeometry(r, LOD.far ? Math.min(w, 5) : w, LOD.far ? Math.min(h, 3) : h, ...a);
-const cyl = (a, b, h, s = 6) => new THREE.CylinderGeometry(a, b, h, LOD.far ? 4 : s);
+const ball = (r, w = 7, h = 5, ...a) => new THREE.SphereGeometry(r, LOD.far ? Math.min(w, 5) : Math.min(w, 8), LOD.far ? Math.min(h, 3) : Math.min(h, 5), ...a); // perto: no maximo 8x5 faces (a sombra desenha cada bicho de novo)
+const cyl = (a, b, h, s = 6, open = false) => new THREE.CylinderGeometry(a, b, h, LOD.far ? 4 : Math.min(s, 6), 1, open); // open: sem tampas (ponta escondida)
 const cone = (r, h, s = 5) => new THREE.ConeGeometry(r, h, LOD.far ? 4 : s);
 const ico = (r) => new THREE.IcosahedronGeometry(r, 0);
 
@@ -96,18 +96,17 @@ function legQ(R, x, z, hip, w, col, hoof, part) {
   }
   const top = Number.isFinite(low) ? Math.max(low, hip) + w * 0.35 : hip, knee = hip * 0.5, pv = [x, top - w * 0.35, z];
   const tw = w * (back ? 0.74 : 0.62);
-  R.add(cyl(tw, w * 0.4, top - knee, 7).translate(x, (top + knee) / 2, z), col, part, pv, box(w * 0.8, top, w * 0.8).translate(x, top / 2, z));
-  R.add(ball(w * (back ? 0.85 : 0.72), 7, 5).scale(back ? 1.25 : 1.05, 1.5, 0.82).translate(x + (back ? -w * 0.12 : w * 0.05), top - w * 0.3, z * 0.96), col, part, pv, null);
-  R.add(ball(w * 0.44, 5, 4).translate(x, knee, z), col, part, pv, null); // joelho
-  R.add(cyl(w * 0.4, w * 0.33, knee - hip * 0.1, 6).translate(x, (knee + hip * 0.1) / 2, z), col, part, pv, null);
+  R.add(cyl(tw, w * 0.42, top - knee, 6, true).translate(x, (top + knee) / 2, z), col, part, pv, box(w * 0.8, top, w * 0.8).translate(x, top / 2, z));
+  R.add(ball(w * (back ? 0.85 : 0.72), 5, 4).scale(back ? 1.25 : 1.05, 1.5, 0.82).translate(x + (back ? -w * 0.12 : w * 0.05), top - w * 0.3, z * 0.96), col, part, pv, null);
+  R.add(cyl(w * 0.42, w * 0.33, knee - hip * 0.1 + w * 0.1, 5, true).translate(x, (knee + hip * 0.1 + w * 0.1) / 2, z), col, part, pv, null); // canela (o joelho e a emenda)
   R.add(cyl(w * 0.4, w * 0.48, hip * 0.13, 6).translate(x, hip * 0.065, z), hoof, part, pv, null);
 }
 /** Tronco de mamifero: barril no meio, peito na frente e garupa atras (em vez de um elipsoide so, que parece balao).
  *  L = comprimento, H = altura, W = largura, y = altura do centro; chest/rump engrossam o peito e a garupa. */
 function torso(R, L, y, H, W, col, chest = 1.1, rump = 1, waist = 1) {
   R.add(ball(0.5, 9, 6).scale(L * 0.92, H * waist, W * waist).translate(0, y, 0), col);
-  R.add(ball(0.5, 8, 6).scale(L * 0.44, H * chest, W * 1.04).translate(L * 0.27, y + H * 0.05, 0), col, 0, O3, null);
-  R.add(ball(0.5, 8, 6).scale(L * 0.42, H * rump, W * 1.06).translate(-L * 0.28, y + H * 0.04, 0), col, 0, O3, null);
+  R.add(ball(0.5, 7, 5).scale(L * 0.44, H * chest, W * 1.04).translate(L * 0.27, y + H * 0.05, 0), col, 0, O3, null);
+  R.add(ball(0.5, 7, 5).scale(L * 0.42, H * rump, W * 1.06).translate(-L * 0.28, y + H * 0.04, 0), col, 0, O3, null);
 }
 const QUAD = [[1, 1, FL], [1, -1, FR], [-1, 1, BL], [-1, -1, BR]];
 const legs4 = (R, x, z, hip, w, col, hoof) => QUAD.forEach(([sx, sz, p]) => legQ(R, sx * x, sz * z, hip, w, col, hoof, p));
@@ -536,7 +535,7 @@ export function animalTint(i, seed, out) {
 
 // ---- comportamento
 const LEASH = 12; // u da casa: alem disso a grade de atropelo de critters.js (celula de 16 u +-1) nao acha mais o bicho
-const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -1e5, 0); // vaga vazia: escala zero e longe da camera (o Culler descarta)
 const TAU = Math.PI * 2;
 
 /**
@@ -763,7 +762,7 @@ export function makeZoo({ track, group, gy, low }) {
     for (const r of all) {
       let d2 = Infinity;
       for (let i = 0; i < eyesN; i++) { const e = eyes[i]; d2 = Math.min(d2, (e.x - r.x) ** 2 + (e.y - r.y) ** 2 + (e.z - r.z) ** 2); }
-      const lim = 38 + 15 * r.spec.rad, want = r.state === 'idle' && d2 > (r.far ? lim * lim * 0.8 : lim * lim);
+      const lim = 28 + 12 * r.spec.rad, want = r.state === 'idle' && d2 > (r.far ? lim * lim * 0.8 : lim * lim);
       if (want === r.far || !r.m) continue;
       const old = r.far ? r.sp.far : r.sp.im;
       old.setMatrixAt(r.idx, ZERO);

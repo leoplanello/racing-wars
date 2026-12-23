@@ -195,13 +195,15 @@ function crab() {
   for (const [s, p] of [[1, CL], [-1, CR]]) {
     for (let k = 0; k < 3; k++) {
       const x = -0.25 + k * 0.22, pv = [x, 0.3, s * 0.36];
-      R.add(cyl(0.035, 0.03, 0.55, 4).translate(0, -0.275, 0).rotateX(-s * 1.05).translate(...pv), 0xc8441a, p, pv);
+      R.add(cyl(0.035, 0.032, 0.34, 4).translate(0, 0.17, 0).rotateX(s * 1.16).translate(...pv), 0xc8441a, p, pv);
+      R.add(cyl(0.032, 0.02, 0.42, 4).translate(0, -0.21, 0).rotateX(-s * 0.35).translate(pv[0], 0.42, s * 0.67), 0xc8441a, p, pv);
     }
     R.add(cyl(0.05, 0.05, 0.35, 4).rotateZ(Math.PI / 2).rotateY(-s * 0.5).translate(0.58, 0.36, s * 0.3), 0xc8441a, HEAD, HP);
-    R.add(ball(0.16, 6, 4).scale(1.4, 0.8, 0.9).translate(0.78, 0.38, s * 0.36), 0xf0682c, HEAD, HP);
-    R.add(cone(0.06, 0.22, 4).rotateZ(-Math.PI / 2).translate(0.96, 0.44, s * 0.36), 0xf0682c, HEAD, HP, null);
-    R.add(cyl(0.025, 0.025, 0.22, 4).translate(0.36, 0.62, s * 0.12), shell, 0, O3, null);
-    R.add(ball(0.055, 5, 3).translate(0.36, 0.74, s * 0.12), 0x111111, 0, O3, null);
+    R.add(ball(0.12, 6, 4).scale(1.4, 0.8, 0.9).translate(0.74, 0.38, s * 0.36), 0xf0682c, HEAD, HP);
+    R.add(cone(0.045, 0.16, 4).rotateZ(-Math.PI / 2).translate(0.88, 0.43, s * 0.36), 0xf0682c, HEAD, HP, null);
+    R.add(cyl(0.022, 0.022, 0.14, 4).translate(0.36, 0.6, s * 0.12), shell, 0, O3, null);
+    R.add(ball(0.05, 5, 3).translate(0.36, 0.68, s * 0.12), 0xfbfbf4, 0, O3, null);
+    R.add(ball(0.028, 4, 3).translate(0.395, 0.69, s * 0.12), 0x111111, 0, O3, null);
   }
   return R.build();
 }
@@ -243,15 +245,15 @@ function canine({ coat, belly, tip, sock, ears = 'up', sn = 1, tail = 'bushy', c
 }
 
 function goat() {
-  const R = rigger(), coat = 0xdcd8d0, horn = 0x5a5048, HP = [0.5, 1.15, 0];
+  const R = rigger(), coat = 0xdcd8d0, horn = 0x9a8a72, HP = [0.5, 1.15, 0];
   R.add(ball(0.45, 8, 6).scale(1.4, 0.85, 0.72).translate(0, 0.95, 0), coat);
   R.add(ball(0.2, 7, 5).scale(1.2, 1.4, 0.9).translate(0.58, 1.28, 0), coat, HEAD, HP);
   R.add(ball(0.2, 8, 5).scale(1.35, 0.95, 0.85).translate(0.8, 1.45, 0), coat, HEAD, HP);
   R.add(ball(0.12, 6, 4).translate(1.02, 1.38, 0), 0xc9c2b8, HEAD, HP);
   R.add(cone(0.06, 0.24, 4).rotateZ(Math.PI).translate(0.95, 1.2, 0), 0xb8b0a4, HEAD, HP);
   for (const s of [1, -1]) {
-    R.add(cyl(0.035, 0.06, 0.42, 5).rotateZ(0.9).translate(0.66, 1.72, s * 0.09), horn, HEAD, HP);
-    R.add(cyl(0.022, 0.035, 0.26, 5).rotateZ(1.9).translate(0.45, 1.84, s * 0.1), horn, HEAD, HP, null);
+    R.add(cyl(0.025, 0.045, 0.26, 5).rotateZ(0.7).translate(0.72, 1.68, s * 0.08), horn, HEAD, HP);
+    R.add(cyl(0.015, 0.025, 0.18, 5).rotateZ(1.8).translate(0.6, 1.76, s * 0.09), horn, HEAD, HP, null);
     R.add(box(0.2, 0.05, 0.09).rotateY(s * 0.5).translate(0.7, 1.52, s * 0.19), coat, HEAD, HP);
   }
   eyes(R, 0.95, 1.52, 0.125, 0.04, HP);

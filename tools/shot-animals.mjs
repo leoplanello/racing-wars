@@ -47,7 +47,7 @@ try {
       const list = lot && tr.animalLots?.[lot];
       // entre os 8 mais perto da zona, o que tem o vizinho mais longe (para nenhum outro bicho tapar a foto)
       const others = Object.values(tr.animalLots || {}).flat(), room = (a) => Math.min(...others.filter((o) => o !== a).map((o) => (o.x - a.x) ** 2 + (o.z - a.z) ** 2));
-      const r = list && [...list].sort((a, b) => (a.x - fx) ** 2 + (a.z - fz) ** 2 - ((b.x - fx) ** 2 + (b.z - fz) ** 2)).slice(0, 8).sort((a, b) => room(b) - room(a))[0];
+      const r = list && [...list].filter((a) => !a.belly).sort((a, b) => (a.x - fx) ** 2 + (a.z - fz) ** 2 - ((b.x - fx) ** 2 + (b.z - fz) ** 2)).slice(0, 8).sort((a, b) => room(b) - room(a))[0];
       window.__hold = !run;
       if (run) g.timer = 0.3; // segura a largada: os carros ficam parados (e o bicho anda)
       const d = window.__dbg;

@@ -18,6 +18,7 @@ try {
     const page = await browser.newPage();
     await page.setViewport({ width: +(process.env.W || 1920), height: +(process.env.H || 1080) });
     page.on('pageerror', (e) => { console.error(String(e)); process.exitCode = 1; });
+    if (process.env.DUMP) await page.exposeFunction('__dump', (f, a, b) => { for (const [k, u] of [['com', a], ['sem', b]]) fs.writeFileSync(`${process.env.DUMP}-${id}-${f}-${k}.png`, Buffer.from(u.split(',')[1], 'base64')); });
     await page.goto(`http://127.0.0.1:${app.port}/?track=${id}&q=ultra`);
     await page.waitForFunction(() => window.__rw && window.__start);
     const r = await page.evaluate(async (frac, only) => {
@@ -30,6 +31,7 @@ try {
       const use = (on) => {
         for (const { o, p } of all) { o.layers.set(on ? 31 : 0); p.layers.set(on ? 0 : 31); }
         cu.update = on ? update : () => {};
+        sc.noFar = !on; // sem Culler tambem sem a distancia de desenho (fim da nevoa e meio pixel)
         if (!on) { for (const { o } of cu.casters) o.castShadow = true; } else for (const f of cu.fresh) f.list = [];
       };
       const during = async (ms) => { for (const t = performance.now(); performance.now() - t < ms;) await raf(); };
@@ -62,6 +64,11 @@ try {
         delete cu.held; off = { p: 0, a: 0 };
         let n = 0, max = 0;
         for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > 2) { n++; max = Math.max(max, d); } }
+        if (n > 200 && window.__dump) { // DUMP=prefixo: grava com/sem corte para ver o que mudou
+          const png = (buf) => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), im = cx.createImageData(W, H);
+            for (let y = 0; y < H; y++) im.data.set(buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); cx.putImageData(im, 0, 0); return cv.toDataURL(); };
+          await window.__dump(f, png(a), png(b));
+        }
         pixels.push({ volta: f, diferentes: n, maior: max, 'mil triangulos': `${Math.round(tb / 1000)} -> ${Math.round(ta / 1000)}`, chamadas: `${cb} -> ${ca}` });
       }
       const time = {};

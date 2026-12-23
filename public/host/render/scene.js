@@ -157,7 +157,6 @@ export function createScene(canvas, quality = 'high') {
 
   const sunOff = { x: -45, y: 90, z: 30 };
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : FAR);
-  let fogEnd = FOG_END; // onde a nevoa da pista fecha (applyTheme)
   const size = { w: 1, h: 1, aspect: 16 / 9 };
   const shakeV = { x: 0, y: 0, z: 0 };
 
@@ -270,7 +269,6 @@ export function createScene(canvas, quality = 'high') {
       scene.fog.far = capture ? 8500 : Math.min(f[2], FOG_END);
       scene.fog.near = capture ? 2800 : Math.min(f[1], scene.fog.far * 0.6);
     }
-    fogEnd = scene.fog.far;
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
     hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];
@@ -322,6 +320,14 @@ export function createScene(canvas, quality = 'high') {
       sunCam.lookAt(sun.target.position);
       sunCam.updateMatrixWorld();
     }
+    // distancia de desenho: fim da nevoa e meio pixel de raio na maior celula (gravacao e debug desenham tudo)
+    if (capture || debug || noFar) culler.limit = null;
+    else {
+      let focal = 0;
+      for (const c of cams) focal = Math.max(focal, renderer.domElement.height / 2 / Math.tan((c.fov * Math.PI) / 360));
+      const lim = culler.limit || (culler.limit = { far: 0, px: 0 });
+      lim.far = scene.fog ? scene.fog.far : 0; lim.px = focal / 0.5;
+    }
     culler.update(cams, redraw ? sunCam : null);
   }
   const DETAIL_MIN = 150; // alem disto a camera de cima ja nao enxerga o chao
@@ -340,7 +346,9 @@ export function createScene(canvas, quality = 'high') {
     if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
     cull([camera]);
     scene.matrixWorldAutoUpdate = false;
+    farCut([camera]);
     renderer.render(scene, camera);
+    farBack();
     scene.matrixWorldAutoUpdate = true;
     if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
@@ -406,7 +414,9 @@ export function createScene(canvas, quality = 'high') {
       const gy = H - r.y - r.h;
       renderer.setViewport(r.x, gy, r.w, r.h);
       renderer.setScissor(r.x, gy, r.w, r.h);
+      farCut([c]);
       renderer.render(scene, c);
+      farBack();
       sun.shadow.autoUpdate = false; // as proximas celulas usam o mesmo mapa de sombra
     });
     scene.matrixWorldAutoUpdate = true;
@@ -427,10 +437,39 @@ export function createScene(canvas, quality = 'high') {
   }
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
-  function forgetWorld(root) { culler = null; root.traverse((o) => DETAIL.delete(o)); }
+  function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => DETAIL.delete(o)); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
-  function setWorld(root) { culler = new Culler(root); }
+  function setWorld(root) {
+    culler = new Culler(root);
+    // setores parados (relevo, cenario em lotes) que o Culler nao espelha: saem do quadro quando estao inteiros alem do
+    // fim da nevoa, onde ja teriam a cor do ceu. Malha sem nevoa (montanhas de fundo, nuvens) fica sempre.
+    fogged = [];
+    root.traverse((o) => {
+      if (!o.isMesh || o.userData.mirror || o.layers.mask !== 1 || !o.frustumCulled || o.matrixAutoUpdate || o.userData.noFar) return;
+      const mt = o.material;
+      if (Array.isArray(mt) || mt.fog === false || mt.transparent) return;
+      const bs = o.isInstancedMesh ? (o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere)) : (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere));
+      if (bs && bs.radius > 0 && bs.radius < 400) fogged.push({ o, bs, c: new THREE.Vector3() });
+    });
+  }
+  let fogged = [], noFar = false; // noFar: tools/check-cull.js desenha sem nenhum corte para comparar
+  const hidFar = [];
+  /** Esconde neste quadro os setores alem da nevoa para todas as `cams`; `farBack` devolve exatamente os que escondeu. */
+  function farCut(cams) {
+    if (capture || debug || noFar || !scene.fog) return;
+    const far = scene.fog.far;
+    for (const e of fogged) {
+      const o = e.o;
+      if (!o.visible) continue;
+      e.c.copy(e.bs.center).applyMatrix4(o.matrixWorld);
+      const r = e.bs.radius * o.matrixWorld.getMaxScaleOnAxis();
+      let keep = false;
+      for (const c of cams) { const d = e.c.distanceTo(c.position); if (d - r < far || e.c.y + r - c.position.y > d * 0.01) { keep = true; break; } } // topo acima do horizonte: silhueta fica
+      if (!keep) { o.visible = false; hidFar.push(o); }
+    }
+  }
+  function farBack() { for (const o of hidFar) o.visible = true; hidFar.length = 0; }
   /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
   function setMaxDpr(v) { maxDpr = v; resize(); }
-  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

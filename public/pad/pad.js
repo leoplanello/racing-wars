@@ -39,11 +39,30 @@ $('carpaint').addEventListener('change', () => {
 let clientId = store('rw-cid');
 if (!clientId) { clientId = Math.random().toString(36).slice(2) + Date.now().toString(36); store('rw-cid', clientId); }
 
-const S = { ws: null, room: '', joined: false, mode: 'join', master: false, retry: 0, steer: 0, fire: false, seq: 0, rtt: 0, timer: 0, rev: false };
+const S = { ws: null, room: '', joined: false, mode: 'join', master: false, retry: 0, steer: 0, fire: false, seq: 0, rtt: 0, timer: 0, rev: false, live: false, dl: 0, rt: 0, pongAt: 0 };
 const buf = new Uint8Array(4);
 
 // ------------------------------------------------------------------ rede
+// Entrar ou voltar a uma sala tem prazo: sem estado da TV em RESUME_MS (sala fechada, TV fora, servidor mudo), volta a tela de entrar.
+const RESUME_MS = 8000;
+function arm() { clearTimeout(S.dl); S.dl = setTimeout(() => leave('Não deu para voltar à sala. Entre de novo.'), RESUME_MS); }
+const saveRoom = () => { try { if (S.room) sessionStorage.setItem('rw-room', S.room + '|' + Date.now()); } catch {} };
+function leave(msg) {
+  clearTimeout(S.dl); clearTimeout(S.rt); S.dl = 0;
+  S.room = ''; S.joined = false; S.live = false;
+  try { sessionStorage.removeItem('rw-room'); } catch {}
+  if (S.ws) { S.ws.onclose = S.ws.onmessage = null; try { S.ws.close(); } catch {} S.ws = null; }
+  try { S.pc?.close(); } catch {}
+  S.pc = null; S.dc = null;
+  if (V.view || V.on) view3dOff();
+  showMode('join');
+  $('pad').hidden = true; $('join').hidden = false;
+  document.body.classList.remove('landscape');
+  document.body.style.background = ''; document.documentElement.style.removeProperty('--bg');
+  $('err').textContent = msg || '';
+}
 function connect() {
+  if (!S.room) return; // leave() cancelou; um reenvio atrasado nao pode entrar sem sala
   if (S.ws && S.ws.readyState <= 1) return; // ja conectando ou conectado (a volta a frente e o onclose podem chamar juntos)
   const cfg = window.RW || {};
   if (cfg.static && !cfg.relay) {
@@ -62,23 +81,17 @@ function connect() {
     switch (m.t) {
       case 'joined':
         S.joined = true; S.master = m.master; S.id = m.id;
-        try { sessionStorage.setItem('rw-room', S.room); } catch {}
-        store('rw-last', S.room + '|' + Date.now()); // o icone da tela inicial abre sem ?room=: volta para a mesma sala por 2 h
+        saveRoom(); // so a mesma aba volta sozinha (queda curta); o icone da tela inicial sempre abre a tela de entrar
+        if (params.has('room')) { params.delete('room'); const q = params.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash); }
         $('join').hidden = true; $('pad').hidden = false;
         document.body.classList.add('landscape');
         showMode('wait', { title: 'Conectado!' });
         break;
       case 'err':
-        S.joined = false;
-        $('pad').hidden = true; $('join').hidden = false;
-        document.body.classList.remove('landscape');
-        $('err').textContent = m.reason === 'noroom' ? 'Sala não encontrada. Confira o código.' : m.reason === 'busy' ? 'Muitas tentativas. Aguarde um instante.' : `Sala cheia (${MAX_PLAYERS} jogadores).`;
-        S.room = '';
-        ws.onclose = null;
-        ws.close();
+        leave(m.reason === 'noroom' ? 'Sala não encontrada. Confira o código.' : m.reason === 'busy' ? 'Muitas tentativas. Aguarde um instante.' : `Sala cheia (${MAX_PLAYERS} jogadores).`);
         break;
       case 'role': S.master = m.master; showPause(); break;
-      case 'st': applyState(m); break;
+      case 'st': S.live = true; clearTimeout(S.dl); S.dl = 0; applyState(m); break;
       case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
       case 'style': // ganhou estilo: a mesma placa da TV sobe do botao especial
         { const el = $('spop'); el.textContent = m.text; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
@@ -86,15 +99,17 @@ function connect() {
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
         { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
         break;
-      case 'pong': S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
+      case 'pong': S.pongAt = performance.now(); S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
       case 'rtc': onRtc(m); break;
       case 'hostgone': showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
     }
   };
   ws.onclose = () => {
     if (!S.room) return;
+    S.live = false;
+    if (!S.dl) arm(); // o prazo conta da queda, nao de cada nova tentativa
     if (S.joined) showMode('wait', { title: 'Reconectando…' });
-    setTimeout(connect, Math.min(3000, 300 * ++S.retry));
+    S.rt = setTimeout(connect, Math.min(3000, 300 * ++S.retry));
   };
   ws.onerror = () => ws.close();
 }
@@ -402,7 +417,9 @@ function join() {
   store('rw-name', $('name').value.trim());
   $('err').textContent = '';
   S.room = code;
-  if (S.ws) { S.ws.onclose = null; S.ws.close(); }
+  if (S.ws) { S.ws.onclose = null; S.ws.close(); S.ws = null; }
+  S.live = false; S.retry = 0; clearTimeout(S.rt);
+  arm();
   connect();
 }
 $('go').addEventListener('click', join);
@@ -525,9 +542,10 @@ $('scan').addEventListener('click', startScan);
 $('scanclose').addEventListener('click', stopScan);
 document.addEventListener('visibilitychange', () => { if (document.hidden && SCAN.stream) stopScan(); });
 $('name').value = store('rw-name') || '';
+// Volta sozinho so na mesma aba e logo depois (recarregou ou caiu no meio da partida). O icone da tela inicial abre limpo.
 let saved = null;
-try { saved = sessionStorage.getItem('rw-room'); } catch {}
-if (!saved) { const [room, at] = (store('rw-last') || '').split('|'); if (room && Date.now() - Number(at) < 2 * 3600e3) saved = room; }
+try { const [room, at] = (sessionStorage.getItem('rw-room') || '').split('|'); if (room && Date.now() - Number(at) < 120e3) saved = room; } catch {}
+try { localStorage.removeItem('rw-last'); } catch {} // a volta de 2 h das versoes antigas
 const urlRoom = (params.get('room') || '').toUpperCase();
 $('code').value = urlRoom || saved || '';
 paintCode();
@@ -541,9 +559,15 @@ setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(); }, 500);
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
 document.addEventListener('visibilitychange', () => {
   sendInput();
-  if (document.hidden) return;
+  if (document.hidden) { saveRoom(); return; }
   keepAwake();
-  if (S.room && S.ws && S.ws.readyState > 1) connect(); // voltou a frente com a conexao morta: reconecta ja, sem esperar o atraso
+  if (!S.room) return;
+  if (!S.live) arm(); // timers congelam em segundo plano: o prazo recomeca na volta, sem expulsar quem ia reconectar
+  if (S.ws && S.ws.readyState > 1) { clearTimeout(S.rt); connect(); return; } // conexao morta: reconecta ja, sem esperar o atraso
+  // o celular pode voltar com o socket "aberto" mas morto: sem resposta ao ping em 3 s, troca por um novo
+  const ws = S.ws, t = performance.now();
+  send({ t: 'ping', ts: t });
+  setTimeout(() => { if (S.ws === ws && ws && S.pongAt < t && S.room) { ws.onclose = null; ws.close(); S.ws = null; S.live = false; if (!S.dl) arm(); connect(); } }, 3000);
 });
 // 1.1.1: tela acesa enquanto o controle esta aberto. Sem isso o celular apagava entre as rodadas, o navegador congelava a
 // pagina e a conexao caia e voltava ("os celulares ficam desconectando"). O pedido vale ate a pagina sair da frente.

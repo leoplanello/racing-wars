@@ -31,7 +31,7 @@ try {
   const code = await host.evaluate(() => window.__rw.code);
   const pad = await browser2.newPage();
   await pad.setViewport({ width: 915, height: 412, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
-  pad.on('pageerror', (e) => { console.error('pad:', e.message); fail++; });
+  pad.on('pageerror', (e) => { if (!fail) console.error('pad (pilha):', e.stack); console.error('pad:', e.message); fail++; });
   pad.on('console', (m) => { if (/camera de kart/.test(m.text())) console.log('  [pad] ' + m.text()); });
   const cdp = await pad.target().createCDPSession();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 3) });
@@ -45,7 +45,13 @@ try {
     await host.evaluate(() => window.__start());
     await pad.waitForFunction(() => window.__v3d && window.__v3d.on, { timeout: 60000 }).catch(() => {});
     await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 4, { timeout: 40000 });
-    await host.evaluate(() => { window.__rw.game.debug.noCut = true; }); // o teste segura o carro fora: nada explode
+    // o teste segura o carro fora: nada explode, e o carro do piloto nao morre (bots e armadilhas o matariam e ele ficaria
+    // morto ate a rodada seguinte; o teste mediria outra coisa). So nesta instancia do jogo.
+    await host.evaluate((me) => {
+      const g = window.__rw.game;
+      g.debug.noCut = true;
+      for (const f of ['kill', 'explodeCar']) { const orig = g[f].bind(g); g[f] = (car, ...a) => (car && car.id === me ? undefined : orig(car, ...a)); }
+    }, id);
   };
   await host.evaluate(() => { for (let i = 0; i < 5; i++) window.__addBot?.(); });
   await race();
@@ -88,6 +94,13 @@ try {
     setInterval(tick, 16);
   }, id);
 
+  // foto do celular e outra so com o 3D (sem o controle por cima), para conferir carro, carga e arremesso
+  const shot = async (name) => {
+    await pad.screenshot({ path: `tmp/kartcam-${track}-${name}.png` });
+    await pad.evaluate(() => { for (const el of document.body.children) if (el.id !== 'v3d') { el.dataset.vis = el.style.visibility; el.style.visibility = 'hidden'; } });
+    await pad.screenshot({ path: `tmp/kartcam-${track}-${name}-limpa.png` });
+    await pad.evaluate(() => { for (const el of document.body.children) if (el.id !== 'v3d') el.style.visibility = el.dataset.vis || ''; });
+  };
   const kase = async (mode) => {
     // volta para o pelotao e espera a camera do celular sumir
     await host.evaluate(() => { const H = window.__kc; H.mode = 'pack'; H.backAt = 0; });
@@ -101,7 +114,7 @@ try {
     const lag = shownAt && gone ? shownAt - gone : NaN;
     ok(gone && shownAt && lag <= 300, `${mode}: camera apareceu ${lag} ms depois de o carro sumir da TV (<= 300)`);
     await sleep(400);
-    await pad.screenshot({ path: `tmp/kartcam-${track}-${mode}.png` });
+    await shot(mode);
     // volta
     await host.evaluate(() => { const H = window.__kc; H.mode = 'pack'; H.backAt = 0; });
     await pad.waitForFunction(() => !window.__v3d.shown, { timeout: 4000 }).catch(() => {});
@@ -134,13 +147,13 @@ try {
     const got = await pad.evaluate((me) => window.__v3d.view.mirror.game.cars.find((c) => c.id === me)?.cargo?.kind, id);
     if (process.env.DBG) console.log('  dbg garra', JSON.stringify(await host.evaluate((me) => { const c = window.__rw.game.carById(me), d = window.__rw.devices.get(me); return { cargo: c.cargo, v3d: d.view3d }; }, id)));
     ok(got === cargo.kind, `garra: ${name} no teto chegou ao celular (${got})`);
-    await pad.screenshot({ path: `tmp/kartcam-${track}-garra-${name}.png` });
+    await shot('garra-' + name);
   }
   await host.evaluate((me) => { clearInterval(window.__kcCargo); window.__kc.mode = null; const g = window.__rw.game, c = g.carById(me); c.cargo = { kind: 'prop', prop: 'barrel', idx: -1, boom: false, t: 0 }; g.items.throwCargo(c, g); }, id);
-  await sleep(260);
+  await sleep(180);
   const fly = await pad.evaluate(() => window.__v3d.view.mirror.game.items.throws.length);
   ok(fly > 0, `arremesso em voo chegou ao celular (${fly})`);
-  await pad.screenshot({ path: `tmp/kartcam-${track}-arremesso.png` });
+  await shot('arremesso');
 
   // ---- segunda corrida no mesmo celular: o lobby desliga a camera (dispose); a corrida nova precisa reabrir
   await host.evaluate(() => { clearInterval(window.__kc.hold); window.__rw.phase = 'lobby'; });

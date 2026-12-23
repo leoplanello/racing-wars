@@ -152,6 +152,7 @@ export const KART_CAM = {
   boostPull: 11 / 16, // com nitro a camera se aproxima ate esta fracao da distancia
   boostIn: 4.4, boostOut: 1, // 1/s (o original: +1/8 por tic para entrar, -1/35 por tic para sair)
   overspeed: 0.029, // fracao da distancia somada por u/s acima da velocidade de cruzeiro (nitro = +52%)
+  floor: 1.4, // com opts.ground: altura minima da camera acima do relevo
 };
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -205,7 +206,7 @@ export class KartCamera {
 
   /**
    * Avanca dt segundos seguindo o carro. opts: top (velocidade de cruzeiro, u/s), lookBack (olhar para tras:
-   * giro instantaneo de 180 graus).
+   * giro instantaneo de 180 graus), track (paredes e tetos), ground(x, z) (altura do relevo: a camera fica acima).
    */
   update(dt, car, opts = {}) {
     if (!this.ready) this.snap(car);
@@ -233,6 +234,7 @@ export class KartCamera {
     this.dFrac = fr < this.dFrac ? fr : this.dFrac + (fr - this.dFrac) * k(3);
     const l = this._place(car, dist * this.dFrac);
     this.vy = (car.y || 0) + 1.2 + (this.y - (car.y || 0) - 1.2) * this.dFrac; // altura de render: acompanha o encurtamento
+    if (opts.ground) { const gy = opts.ground(this.x, this.z) + K.floor; if (this.vy < gy) this.vy = gy; } // 1.2: nunca dentro do morro (fora da pista)
     const aim = Math.atan2(this.vy - l.ly, Math.hypot(l.lx - this.x, l.lz - this.z));
     this.pitch += (aim - this.pitch) * k(K.kPitch);
   }

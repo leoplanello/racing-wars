@@ -10,6 +10,7 @@ import { BigView } from './render/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
+import { newKartShow, tvSight, kartShowStep } from '/sim/kartshow.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
@@ -344,8 +345,8 @@ function phoneView(id) {
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
-    // a camera do celular so aparece quando o piloto some da TV: fora da pista, fora do quadro ou no atalho
-    const show = !!mc && mc.alive && g.state === 'RACING' && (mc.offT > 0 || mc.cutT > 0 || g.onBranch(mc));
+    // a camera do celular so aparece quando o piloto some da TV (kartTick: fora do quadro, coberto, fora da pista, atalho, tunel)
+    const show = !!d?.kart?.hid;
     base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, show, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
@@ -376,18 +377,45 @@ function phoneView(id) {
   } else if (S.phase === 'lobby') v.ok = 'COPAS ▸';
   return v;
 }
-function syncPhones() {
+function syncPhone(d) {
+  if (!d.connected) return;
+  const view = phoneView(d.id);
+  const v = JSON.stringify(view);
+  if (v !== d.sent) { d.sent = v; net.sendTo(d.id, view); }
+}
+function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
+setInterval(syncPhones, 120);
+// 1.2: a camera de kart liga quando o carro some da TV e desliga quando ele volta (sim/kartshow.js, com histerese).
+// "Some" e medido na camera que a TV acabou de desenhar; na tela dividida cada um tem a sua celula e nada liga sozinho.
+let kartVP = null, kartLast = 0;
+const KART_PLAYING = new Set(['RACING', 'LAST_STAND']);
+function kartTick() {
+  const now = performance.now(), dt = kartLast ? Math.min(0.2, (now - kartLast) / 1000) : 0.05;
+  kartLast = now;
+  const g = S.game;
+  if (S.paused) return; // pausado: congela
+  const cam = sc?.camera, live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state) && S.camMode !== 'split' && cam;
+  if (live) {
+    if (!kartVP) kartVP = new cam.projectionMatrix.constructor();
+    kartVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  }
   for (const d of S.devices.values()) {
-    if (!d.connected) continue;
-    const view = phoneView(d.id);
-    const v = JSON.stringify(view);
-    if (v !== d.sent) { d.sent = v; net.sendTo(d.id, view); }
+    const st = d.kart || (d.kart = newKartShow());
+    const c = live && g.carById(d.id);
+    const was = st.hid;
+    if (!c || !c.alive || c.state === 'falling') { st.hid = false; st.t = 0; }
+    else {
+      const flags = c.offT > 0 || g.isOff(c) || g.onBranch(c) || !!(c.near && g.track.inTunnel?.(c.near));
+      st.sight = tvSight(g.track, kartVP.elements, cam.position, c, flags);
+      kartShowStep(st, st.sight, dt);
+    }
+    if (st.hid !== was) { st.at = Date.now(); syncPhone(d); } // envia na hora (nao espera o proximo syncPhones)
   }
 }
-setInterval(syncPhones, 120);
 // estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
 let viewBuf = null;
 setInterval(() => {
+  kartTick();
   const g = S.game;
   if (!g || g.track.map || (S.phase !== 'game' && S.phase !== 'intro')) return;
   let built = false;
@@ -411,8 +439,14 @@ function worldSnap(g, full) {
   const parts = [];
   const add = (k, json) => { if (full || worldLast.get(k) !== json) { worldLast.set(k, json); parts.push(`"${k}":${json}`); } };
   for (const k of ITEM_KEYS) add(k, JSON.stringify(g.items[k] || [], snapRep));
-  add('hulks', JSON.stringify(g.hulks.map((h) => ({ x: h.x, y: h.y, z: h.z, q: h.q, state: h.state, fall: h.fall, paint: h.paint, color: h.color, body: h.body })), snapRep));
+  // `from` (carro de origem): sem ele a carroceria da carcaca sem `body` saia NaN no celular e o lote quebrava (setColorAt)
+  add('hulks', JSON.stringify(g.hulks.map((h) => ({ x: h.x, y: h.y, z: h.z, q: h.q, state: h.state, fall: h.fall, paint: h.paint, color: h.color, body: h.body, from: h.from })), snapRep));
   add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
+  // 1.2: garra (o que vai no teto) e arremessos em voo; sem `t`/`age` que mudam todo passo (o diff so manda o que mudou)
+  add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0, c.cargo.id ?? -1])));
+  add('throws', JSON.stringify((g.items.throws || []).filter((p) => p.kind !== 'car').map((p) => (p.loot
+    ? { kind: p.kind, loot: 1, x: p.x, y: p.y, z: p.z }
+    : { kind: p.kind, prop: p.prop, idx: p.idx, boom: p.boom ? 1 : 0, critter: p.critter, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, age: p.age })), snapRep));
   parts.push(`"lb":${Math.round(g.hazards?.lapBest || 0)}`);
   if (phoneFx.length) parts.push(`"fx":${JSON.stringify(phoneFx.splice(0))}`);
   return `{"t":"w",${parts.join(',')}}`;

@@ -212,13 +212,14 @@ export function createScene(canvas, quality = 'high') {
 
   /** Posiciona a camera Three a partir da ChaseCamera da simulacao. */
   function frame(cam) {
-    camera.fov = cam.fov ?? CAMERA.fov;
+    // pose de render (rfov/ryaw/rpitch, vx..vz): subida sobre relevo/objetos e deslize da largada; a explosao abre um pouco o campo de visao
+    camera.fov = (cam.rfov ?? cam.fov ?? CAMERA.fov) + Math.min(cam.shake || 0, CAMERA.shakeMax) * (CAMERA.kickFov || 0);
     camera.aspect = size.aspect;
     camera.updateProjectionMatrix();
     const sk = cam.shakeOffset(shakeV);
-    camera.position.set((cam.vx ?? cam.x) + sk.x, (cam.vy ?? cam.y) + sk.y, (cam.vz ?? cam.z) + sk.z); // vx..vz: posicao desviando de paredes/tetos
-    const pitch = cam.pitch ?? CAMERA.pitch, cp = Math.cos(pitch), sp = Math.sin(pitch);
-    const fx = Math.cos(cam.yaw) * cp, fz = Math.sin(cam.yaw) * cp;
+    camera.position.set((cam.vx ?? cam.x) + sk.x, (cam.vy ?? cam.y) + sk.y, (cam.vz ?? cam.z) + sk.z);
+    const pitch = cam.rpitch ?? cam.pitch ?? CAMERA.pitch, cp = Math.cos(pitch), sp = Math.sin(pitch), yaw = cam.ryaw ?? cam.yaw;
+    const fx = Math.cos(yaw) * cp, fz = Math.sin(yaw) * cp;
     camera.lookAt(camera.position.x + fx * 50, camera.position.y - sp * 50, camera.position.z + fz * 50);
     camera.updateMatrixWorld();
     // sombra e luz seguem o pelotao

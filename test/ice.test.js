@@ -142,3 +142,16 @@ test('fora de pista: carro que sai da pista consegue voltar sem parede invisivel
   }
   assert.ok(returned, 'carro nao conseguiu voltar para a pista');
 });
+
+test('geleira: rodada nova com o progresso acumulado da anterior nao acende o gelo da ultima volta', () => {
+  // progresso e acumulado entre rodadas: a grade da 3a rodada nasce a ~2 voltas (2,18 L). O perigo do gelo so
+  // pode contar a volta da rodada, senao o transbordo da ultima volta ja esta ativo e os carros caem no nascer.
+  const g = new Game(players(4), { track, cup: 'war', seed: 3 });
+  g.startRound(2.18 * L);
+  for (let i = 0; i < 5000 && g.time === 0; i++) g.update(DT); // contagem ate o GO
+  for (let i = 0; i < 240; i++) g.update(DT); // 2 s de corrida
+  const ice = g.hazards.list.find((h) => h.kind === 'ice');
+  assert.equal(g.hazards.lapNow, 1, 'volta da rodada ' + g.hazards.lapNow);
+  assert.notEqual(g.hazards.phaseAt(ice, g.time)[0], 'active', 'gelo ativo no inicio da rodada');
+  assert.ok(g.cars.every((c) => c.state !== 'falling'), 'carro caiu no gelo logo no nascer');
+});

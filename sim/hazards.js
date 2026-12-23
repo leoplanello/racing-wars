@@ -247,12 +247,14 @@ export class Hazards {
       this.obstacles.length = 0;
       this.resetExtras(1);
     }
-    if (time < (this.lastT ?? 0) || time === 0) this.lapBest = 0; // rodada nova: recomeca a contagem
+    if (time < (this.lastT ?? 0) || time === 0) { this.lapBest = 0; this.lapBase = null; } // rodada nova: recomeca a contagem
     const dtx = Math.max(0, Math.min(0.05, time - (this.lastT ?? 0)));
     this.lastT = time;
     if (game) { // maior avanco ja visto (o transbordo da ultima volta nao volta atras quando o lider explode)
+      // o progresso e acumulado entre rodadas: a volta conta a partir do nascer da rodada (lider na grade = volta 1)
+      if (this.lapBase == null) this.lapBase = Math.max(...game.cars.map((c) => c.progress));
       for (const c of game.cars) if (c.progress > (this.lapBest || 0)) this.lapBest = c.progress;
-      const L = this.track.length, best = this.lapBest || 0;
+      const L = this.track.length, best = Math.max(0, (this.lapBest || 0) - this.lapBase);
       this.lapNow = Math.max(1, Math.floor(best / L) + 1);
       this.lapFrac = (best % L) / L;
     } else this.lapNow = 1;

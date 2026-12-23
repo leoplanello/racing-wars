@@ -20,6 +20,7 @@ import * as DESERT from './desert.js';
 import * as VOLCANO from './volcano.js';
 import { PROPS } from '/sim/scenery.js';
 import { buildFarm, gravelTexture } from './farm.js';
+import { buildStreetKit, streetRoadMaterials } from './streetkit.js';
 import { buildLivingWorld } from './critters.js';
 import { buildHazardsView } from './hazards.js';
 
@@ -240,6 +241,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (snow) Object.assign(M, SNOW.snowRoadMaterials()); // neve compactada e gelo liso
   if (desert) Object.assign(M, DESERT.desertRoadMaterials()); // cascalho, areia vermelha e arenito do deserto
   if (volcano) Object.assign(M, VOLCANO.volcanoRoadMaterials()); // cinza vulcanica, lajes de basalto e rocha escura
+  if (track.def.streets) Object.assign(M, streetRoadMaterials()); // 2.0: ruas reais (render/streetkit.js): terra com trilhas, asfalto gasto
   if (theme.night) M.asphalt.roughness = 0.5; // asfalto molhado da chuva: brilho do neon e dos postes
   if (theme.kind === 'farm' || coast) M.steel = M.logs; // fazenda e pier da orla: ponte toda de madeira
 
@@ -884,6 +886,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (!fast) buildStructures(track, decor, { low });
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
   const farmView = !fast && (theme.kind === 'farm' || track.def.lab) ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
+  if (!fast && track.def.streets) buildStreetKit(track, decor, { low }); // 2.0: ruas, bloqueios, setas, cercas e postes
   if (!fast && !city) {
   // montanhas rochosas laranja ao fundo
   {
@@ -1290,7 +1293,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   }
 
   // cercas brancas dos dois lados (so em terra)
-  if (!city && !mtn && !barren) {
+  if (!city && !mtn && !barren && !track.def.streets) { // 2.0: ruas reais tem cerca de arame da propriedade (render/streetkit.js)
     const posts = [], railsA = [], railsB = [];
     const step = Math.round(2.2 / track.ds) || 2;
     for (const sg of [-1, 1]) {

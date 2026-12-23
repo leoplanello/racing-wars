@@ -11,9 +11,9 @@ const L = track.length;
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 const ramps = (farm.hills || []).filter((h) => h.fall === 0);
 
-test('fazenda: pista compacta (~5,4 mil u), curvas viaveis e trechos distantes separados', () => {
-  assert.ok(L > 4800 && L < 6200, 'comprimento ' + L);
-  assert.ok(track.minRadius() > 16, 'raio minimo ' + track.minRadius());
+test('fazenda: pista compacta (~4,4 mil u), curvas fechadas viaveis e trechos distantes separados', () => {
+  assert.ok(L > 4000 && L < 6200, 'comprimento ' + L);
+  assert.ok(track.minRadius() > 22, 'raio minimo ' + track.minRadius());
   for (let i = 0; i < track.N; i += 4) for (let j = i + 1; j < track.N; j += 4) {
     if (Math.min(j - i, track.N - (j - i)) * track.ds < 200) continue;
     assert.ok(Math.hypot(track.X[i] - track.X[j], track.Z[i] - track.Z[j]) >= 45, 'trechos colados');
@@ -37,6 +37,7 @@ test('fazenda: quatro rampas em reta e o carro pousa na estrada', () => {
     car.vx = Math.cos(car.h) * 38; car.vz = Math.sin(car.h) * 38;
     let maxD = 0, air = false;
     for (let i = 0; i < 120 * 5; i++) {
+      if (car.near && car.near.s > s0 + 100 && !car.air) break; // 2.0: depois do pouso vem curva fechada (a rota anda em ruas)
       stepCar(car, g.track, DT, []);
       car.steer = 0;
       maxD = Math.max(maxD, Math.abs(car.near.d));

@@ -2,6 +2,7 @@
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
 import { farmFields, inCornfield, flowerSquares, inFlowerSquare } from './farm.js';
+import { onStreet } from './streetkit.js';
 
 const CELL = 24;
 
@@ -138,6 +139,7 @@ export function buildScenery(track, seed = 99) {
       if (track.chasmContains(x, z) || track.ditchContains?.(x, z) || track.inSolidZone?.(x, z) || (track.terrain && !track.terrain.sceneryOk(x, z))) continue; // nada no precipicio, na encosta, na agua nem em encostas ingremes
       if (fields.length && inField(x, z)) continue;
       if (onBranch(x, z, 9)) continue; // atalho: nada de arvore, pedra ou casa em cima
+      if (track.def.streets && onStreet(track, x, z, 7)) continue; // 2.0: ruas reais (sim/streetkit.js) livres
       out.push([x, z]);
     }
     return out;
@@ -219,7 +221,8 @@ export function buildScenery(track, seed = 99) {
       const baseY = Math.abs(o.at[1]) <= edgeAt(pt.idx) ? track.elevAt(o.at[0] * L) : (track.terrain ? track.terrain.heightAt(px, pz) : 0);
       addProp(o.type, px, pz, Math.atan2(pt.tz, pt.tx) + (o.at[1] > 0 ? Math.PI : 0) + (o.yaw ?? 0), { y: o.y ?? baseY, text: o.text, h: o.h, render: o.render, label: o.label });
     } else {
-      addProp(o.type, o.x * (track.def.scale || 1), o.z * (track.def.scale || 1), o.yaw ?? 0, { y: o.y ?? 0, text: o.text, h: o.h, render: o.render });
+      const ox = o.x * (track.def.scale || 1), oz = o.z * (track.def.scale || 1);
+      addProp(o.type, ox, oz, o.yaw ?? 0, { y: o.y ?? (track.def.streets && track.terrain ? track.terrain.heightAt(ox, oz) : 0), text: o.text, h: o.h, render: o.render });
     }
   }
   // cerca de madeira em volta do canteiro de flores: inteira, a estrada passa por cima dela (os carros invadem quebrando)
@@ -240,7 +243,7 @@ export function buildScenery(track, seed = 99) {
   for (const o of track.def.objects || []) {
     if (PROPS[o.type]) continue;
     const x = o.x * (track.def.scale || 1), z = o.z * (track.def.scale || 1), yaw = o.yaw ?? 0, s = o.s ?? 1;
-    if (o.type === 'tree') trees.push({ x, z, s, yaw, sy: s, hue: rng(), light: rng(), r: 1.15 * s });
+    if (o.type === 'tree') trees.push({ x, z, y: o.y ?? (track.terrain ? track.terrain.heightAt(x, z) : 0), s, yaw, sy: o.sy ?? s, hue: rng(), light: rng(), r: 1.15 * s });
     else if (o.type === 'rock') rocks.push({ x, z, s, yaw, tone: rng(), r: 1.5 * s });
     else if (o.type === 'house') houses.push({ x, z, yaw, brick: o.brick ?? rng() < 0.5, hue: rng() });
   }

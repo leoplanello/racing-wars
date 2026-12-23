@@ -138,18 +138,19 @@ test('Plano 2.0: cada tipo de objeto que cai bloqueia parte da pista e deixa uma
   }
 });
 
-test('Plano 2.0: botijao e carro estacionado explodem ao cair (raio BLAST no meio do trecho coberto)', async () => {
+test('Plano 2.0: botijao e carro estacionado explodem ao cair (raio BLAST na base, causa propria)', async () => {
   const { BLAST } = await import('../sim/items.js');
   const test0 = (await import('../sim/tracks/testcircuit.js')).default;
   for (const kind of ['gas', 'parkedcar']) {
     const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: [kind] }), seed: 3 });
     const t = g.traps.sites[0], [a, b] = g.cars;
     for (const c of g.cars) { placeCar(c, g.track, t.s, 0); c.locked = false; c.state = 'run'; c.shield = 0; }
-    a.x = t.mx; a.z = t.mz + BLAST - 0.8; a.y = t.y; // dentro do raio, fora dos circulos
-    b.x = t.mx + BLAST + 1; b.z = t.mz + BLAST + 1; b.y = t.y;
+    // dentro do raio (fora dos circulos) e fora do raio, do lado de quem nao esta na pista
+    a.x = t.bx - t.nz * (BLAST - 0.8); a.z = t.bz + t.nx * (BLAST - 0.8); a.y = t.y;
+    b.x = t.bx - t.nz * (BLAST + 1.5); b.z = t.bz + t.nx * (BLAST + 1.5); b.y = t.y;
     g.traps.start(t, g, -1);
     for (let i = 0; i < 150; i++) g.traps.update(DT, g);
-    assert.ok(g.events.some((e) => e.type === 'blast' && e.kind === 'barrel' && Math.hypot(e.x - t.mx, e.z - t.mz) < 0.01), kind + ' explodiu');
+    assert.ok(g.events.some((e) => e.type === 'blast' && e.kind === (kind === 'gas' ? 'gas' : 'carbomb') && Math.hypot(e.x - t.bx, e.z - t.bz) < 0.01), kind + ' explodiu na base');
     assert.ok(!a.alive, kind + ': dentro do raio explode');
     assert.ok(b.alive, kind + ': fora do raio sobrevive');
   }

@@ -16,6 +16,8 @@ const KILL = {
   barrel: ['{k} explodiu um barril do lado do {v}'],
   pump: ['{k} explodiu o posto com o {v} dentro'],
   dynamite: ['{k} acendeu a dinamite e o {v} pagou'],
+  gas: ['{k} explodiu os botijões do lado do {v}', '{k} mandou um botijão no {v}', 'O {v} passou no gás errado, cortesia do {k}'],
+  carbomb: ['{k} explodiu o carro parado do lado do {v}', '{k} usou um carro estacionado contra o {v}', 'O {v} levou um carro voando do {k}'],
   _: ['{k} explodiu o {v}', '{k} eliminou o {v}', '{k} mandou o {v} pelos ares'],
 };
 const RAM = {
@@ -38,6 +40,8 @@ const SOLO = {
   offroad: ['{v} se perdeu no mato', '{v} saiu da pista e não voltou'],
   pump: ['{v} explodiu no posto'],
   dynamite: ['{v} explodiu na dinamite'],
+  gas: ['{v} explodiu junto com os botijões', '{v} sentiu cheiro de gás tarde demais'],
+  carbomb: ['{v} explodiu com um carro estacionado', '{v} parou do lado do carro errado'],
   stuck: ['{v} ficou preso', '{v} desistiu da vida ali mesmo'],
   wave: ['{v} foi levado pela onda', '{v} tentou surfar sem prancha'],
   lava: ['{v} derreteu na lava', '{v} achou que a lava era asfalto'],

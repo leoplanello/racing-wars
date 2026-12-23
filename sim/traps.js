@@ -33,7 +33,7 @@ export const TRAP_KINDS = {
   facade: { cover: 0.45, r: 1.4, trunk: 2.2 }, // fachada de casa que desaba em entulho
   tires: { cover: 0.5, r: 0.75, scatter: 9 }, // pilha de pneus que estoura e espalha
   crane: { cover: 0.4, r: 1.6, drop: true, trunk: 2.2 }, // guindaste solta o conteiner
-  // Plano 2.0 (mapas reais): `boom` = explode no meio do trecho coberto (raio BLAST, acende barris e derruba o vizinho);
+  // Plano 2.0 (mapas reais): `boom` = explode na base (causa 'gas' ou 'carbomb') (raio BLAST, acende barris e derruba o vizinho);
   // `slide` = tomba e escorrega para a pista (o desenho vai da base ate o fim dos circulos)
   gas: { cover: 0.5, r: 0.8, scatter: 7, boom: true }, // gaiola de botijoes de gas: explode e espalha os botijoes
   rooftank: { cover: 0.45, r: 1.5, drop: true, trunk: 2.4 }, // caixa d'agua no telhado do predio: despenca na pista
@@ -161,8 +161,9 @@ export class Traps {
         t.state = 'down'; t.t = 0;
         for (const c of t.circles) c.active = true;
         game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by: t.by });
-        // botijao e carro estacionado: explodem no meio do trecho coberto (o mesmo raio de barril e mina)
-        if (TRAP_KINDS[t.kind]?.boom && game.items) game.items.explode(game, t.mx, t.mz, 'barrel', 1, t.by ?? -1);
+        // botijao e carro estacionado: explodem onde estao, na beira (o mesmo raio de barril e mina); quem esta embaixo
+        // do que se espalhou na pista morre esmagado logo abaixo, como nos outros tipos
+        if (TRAP_KINDS[t.kind]?.boom && game.items) game.items.explode(game, t.bx, t.bz, t.kind === 'gas' ? 'gas' : 'carbomb', 1, t.by ?? -1);
         // quem esta embaixo do tronco na hora da queda explode
         for (const car of game.cars) {
           if (!car.alive || car.state === 'falling') continue;

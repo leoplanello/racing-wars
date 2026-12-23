@@ -326,7 +326,7 @@ export function buildTraps(game, parent, hooks = {}) {
     icon.visible = false;
     parent.add(icon);
     const it = { t, pivot, shadow, axis, rest, icon, charge, glow, th: 0, w: 0, bounces: 0, landed: false, H, gy, dir, tan: tan0, prev: 'idle',
-      spin: kindT === 'tree' ? (hash(t.id + 3) < 0.5 ? -1 : 1) * (0.7 + hash(t.id) * 0.6) : 0 };
+      spin: kindT === 'tree' ? (hash(t.id + 3) < 0.5 ? -1 : 1) * (1.6 + hash(t.id) * 0.8) : 0 }; // ~100 a 140 graus: de cima da para ver a copa rodando
     if (info.wires) it.wires = buildWires(t, gy, H, info.wires, dir0, tan0);
     items.push(it);
   }
@@ -513,7 +513,7 @@ export function buildTraps(game, parent, hooks = {}) {
     const model = P.build();
     if (t.kind === 'newsstand') model.scale.setScalar(1.5); // banca do tamanho de um quiosque de verdade ao lado dos carros
     obj.add(model);
-    const homeYaw = t.kind === 'newsstand' ? yT + Math.PI : yT; // banca de frente para a pista; carro ao longo do meio-fio
+    const homeYaw = yT; // banca com a frente (+z local) para a pista; carro ao longo do meio-fio
     obj.position.set(t.bx, gy, t.bz); obj.rotation.y = homeYaw;
     g.add(obj);
     let blink = null;
@@ -535,8 +535,8 @@ export function buildTraps(game, parent, hooks = {}) {
     if (!fx) return;
     if (k === 'tree') for (let i = 0; i < 7; i++) fx.chunk({ x: t.bx, y: it.gy + BREAK, z: t.bz, vx: rnd(-7, 7) + it.dir.x * 6, vy: rnd(4, 10), vz: rnd(-7, 7) + it.dir.z * 6, sx: rnd(0.1, 0.2), sy: rnd(0.1, 0.2), sz: rnd(0.6, 1.2), color: i % 2 ? 0x6b4a2c : 0xd9b98a, gy: it.gy, life: rnd(2, 3) });
     if (it.wires) { // os fios arrebentam: estalo na cruzeta e nos vizinhos
-      for (const p of it.wires.nb) fx.wireSparks(p.x, p.z, p.y + it.H - 1.7, 14);
-      fx.wireSparks(t.bx, t.bz, it.gy + it.H - 1.6, 22);
+      for (const p of it.wires.nb) fx.wireSparks(p.x, p.z, p.y + it.H - 1.7, 22);
+      fx.wireSparks(t.bx, t.bz, it.gy + it.H - 1.6, 30);
       layWires(it.wires, true);
     }
     if (k === 'facade') fx.bricks(t.bx, t.bz, it.gy + 1, it.dir.x, it.dir.z, 10, it.gy, 5);
@@ -560,7 +560,7 @@ export function buildTraps(game, parent, hooks = {}) {
     if (it.special === 'scatter') {
       if (st === 'down') {
         if (fresh && fx) {
-          if (t.kind === 'gas') { it.burnB = fx.burn(t.bx, t.bz, it.gy, 10, 1.4, 22); }
+          if (t.kind === 'gas') { fx.shockRing(t.bx, t.bz, 7, it.gy); fx.barrelBlast(t.bx, t.bz, it.gy); it.burnB = fx.burn(t.bx, t.bz, it.gy, 10, 1.4, 22); }
           if (t.kind === 'stall') for (let i = 0; i < 16; i++) fx.chunk({ x: t.bx + rnd(-1.5, 1.5), y: it.gy + 1.4, z: t.bz + rnd(-1.5, 1.5), vx: it.dir.x * rnd(3, 9) + rnd(-2, 2), vy: rnd(3, 7), vz: it.dir.z * rnd(3, 9) + rnd(-2, 2), sx: 0.24, sy: 0.24, sz: 0.24, color: it.fruit[i % 4], gy: it.gy, life: rnd(3, 5), spin: 8 });
         }
         it.k = Math.min(1, (it.k || 0) + dt / it.dur);
@@ -640,7 +640,7 @@ export function buildTraps(game, parent, hooks = {}) {
     } else if (st === 'down') {
       if (fresh) {
         it.e = 0; if (it.blink) it.blink.material.opacity = 0;
-        if (car) { burnModel(it, true); if (fx) for (let i = 0; i < 10; i++) fx.chunk({ x: it.home.x, y: it.gy + 1, z: it.home.z, vx: rnd(-9, 9), vy: rnd(6, 16), vz: rnd(-9, 9), sx: rnd(0.3, 1), sy: 0.08, sz: rnd(0.3, 0.9), color: i % 3 ? it.mats.paint.color.getHex() : 0xdfeaf2, gy: it.gy, life: rnd(3, 4.5), spin: 14, trail: i < 3 ? 'smoke' : null }); }
+        if (car) { burnModel(it, true); fx?.shockRing(t.bx, t.bz, 7, it.gy); fx?.flash(t.bx, t.bz, 1.6, it.gy + 2, 0xffa040); if (fx) for (let i = 0; i < 10; i++) fx.chunk({ x: it.home.x, y: it.gy + 1, z: it.home.z, vx: rnd(-9, 9), vy: rnd(6, 16), vz: rnd(-9, 9), sx: rnd(0.3, 1), sy: 0.08, sz: rnd(0.3, 0.9), color: i % 3 ? it.mats.paint.color.getHex() : 0xdfeaf2, gy: it.gy, life: rnd(3, 4.5), spin: 14, trail: i < 3 ? 'smoke' : null }); }
         else if (fx) for (let i = 0; i < 22; i++) fx.chunk({ x: it.home.x + rnd(-1, 1), y: it.gy + rnd(0.5, 2.5), z: it.home.z + rnd(-1, 1), vx: it.dir.x * rnd(2, 8) + rnd(-3, 3), vy: rnd(2, 6), vz: it.dir.z * rnd(2, 8) + rnd(-3, 3), sx: 0.45, sy: 0.02, sz: 0.6, color: i % 4 ? 0xece6d6 : 0xd8342a, gy: it.gy, life: rnd(4, 6), spin: 6, g: 5, drag: 1.6 }); // jornais voando
       }
       if (!it.landed) {
@@ -720,6 +720,11 @@ export function buildTraps(game, parent, hooks = {}) {
               if (it.bounces === 0) onLand(it);
               if (it.w > 1.2 && it.bounces < 2) { it.w = -it.w * 0.28; it.bounces++; } else { it.w = 0; it.landed = true; }
             }
+            // a copa girando solta folhas pelo caminho (marca o giro visto de cima)
+            if (it.spin && it.bounces === 0 && fxOf() && Math.random() < dt * 30) {
+              const up = (it.H - BREAK) * 0.8 * Math.cos(it.th), out = (it.H - BREAK) * 0.8 * Math.sin(it.th);
+              fxOf().leaves(it.t.bx + it.dir.x * out, it.t.bz + it.dir.z * out, 0.2, false, it.gy + up - 3);
+            }
             // a fachada solta tijolos do alto enquanto tomba
             if (it.t.kind === 'facade' && it.bounces === 0 && fxOf() && Math.random() < dt * 40) {
               const r = it.th / it.rest, a = rnd(-4.2, 4.2), up = (it.H - BREAK) * Math.cos(it.th), out = (it.H - BREAK) * Math.sin(it.th);
@@ -737,7 +742,7 @@ export function buildTraps(game, parent, hooks = {}) {
             if (it.wires.sparkT <= 0) {
               it.wires.sparkT = 0.25 + Math.random() * 0.7;
               const e = it.wires.ends[(Math.random() * it.wires.ends.length) | 0];
-              if (e) { fxOf().wireSparks(e.x, e.z, e.y + 0.1, 5); if (Math.random() < 0.3) fxOf().smoke(e.x, e.z, 0.4, e.y - 0.6); }
+              if (e) { fxOf().wireSparks(e.x, e.z, e.y + 0.1, 9); if (Math.random() < 0.3) fxOf().smoke(e.x, e.z, 0.4, e.y - 0.6); }
             }
           }
         } else {

@@ -105,10 +105,11 @@ export class FX {
 
   /** Fio de alta tensao arrebentando: estalo azul-branco e gotas de metal laranja que caem. */
   wireSparks(x, z, y, n = 18) {
-    this.flash(x, z, 0.32, y, 0xbfe0ff);
+    this.flash(x, z, 0.45, y, 0xbfe0ff);
+    this.emit({ x, z, y, life: 0.12, s0: 5, s1: 2, c0: [0.85, 0.95, 1], a0: 1, a1: 0 }); // clarao do arco
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.283, s = 3 + Math.random() * 10, blue = i % 3 === 0;
-      this.emit({ x, z, y, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 1 + Math.random() * 7, g: 30, life: 0.3 + Math.random() * 0.5, s0: blue ? 1.1 : 0.7, s1: 0.15, c0: blue ? [0.85, 0.95, 1] : [1, 0.92, 0.55], c1: blue ? [0.3, 0.6, 1] : [1, 0.4, 0.05], a0: 1, a1: 0.2 });
+      this.emit({ x, z, y, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 1 + Math.random() * 7, g: 30, life: 0.35 + Math.random() * 0.55, s0: blue ? 1.9 : 1.3, s1: 0.3, c0: blue ? [0.85, 0.95, 1] : [1, 0.92, 0.55], c1: blue ? [0.3, 0.6, 1] : [1, 0.4, 0.05], a0: 1, a1: 0.2 });
     }
   }
 

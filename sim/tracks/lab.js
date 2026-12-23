@@ -41,6 +41,9 @@ export default {
   baseSurface: 2,
   openLand: true,
   laps: 99,
+  // objetos que caem (sim/traps.js, um de cada tipo): fora das lavouras, do milharal e dos desvios das estruturas, para
+  // ficarem a vista: galeria, neve, praia e deserto
+  traps: [0.06, 0.08, 0.1, 0.12, 0.14, 0.16, 0.18, 0.22, 0.24, 0.365, 0.385, 0.41, 0.43, 0.77, 0.79, 0.81, 0.845, 0.865, 0.885],
   // retangulo comprido com cantos largos: retas longas para a galeria e os trechos
   points: [
     [0, -300], [300, -300], [600, -300], [900, -300], [1150, -280], [1260, -180], [1280, 0], [1260, 180], [1150, 280],

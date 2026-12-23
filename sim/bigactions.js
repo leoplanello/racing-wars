@@ -1,13 +1,14 @@
-// Acoes grandes (1.1.0): com 3 pontos de estilo o piloto detona uma estrutura a frente (ponte, predio, torre, silo,
-// conteineres). A demolicao e uma sequencia: cargas em cada apoio explodem uma depois da outra e a estrutura cai.
-// Depois disso o trecho fica bloqueado ate o fim da PARTIDA (o estado vive no Game, que e criado por partida):
+// Acoes grandes (1.1.0): com 3 pontos de estilo o piloto detona uma estrutura a frente (ponte, viaduto, predio, torre,
+// silo, posto, outdoor, passarela, guindaste, conteineres). A demolicao e uma sequencia: cargas em cada apoio explodem uma
+// depois da outra, a estrutura inclina (ou cede no meio) e cai. Depois disso o trecho fica bloqueado ate o fim da PARTIDA
+// (o estado vive no Game, que e criado por partida):
 //  - ponte: o tabuleiro some e quem estiver nele (ou entrar depois) despenca no vao;
-//  - demais: os escombros viram obstaculos solidos atravessados na pista.
+//  - demais: os escombros viram pedacos solidos atravessados na pista.
 // O desvio (def.branches[branch]) ja existe desde a largada; com a estrutura no chao ele vira a rota (bots e grade).
 //
 // def.bigActions: [{ kind, name, from, to, branch, side?, d?, charges? }]
 //   from/to: trecho da pista principal que fica bloqueado (fracoes); branch: indice do desvio em def.branches
-//   side/d: de que lado fica a estrutura que cai na pista (predio, torre...); charges: cargas (padrao 4 ou 6 na ponte)
+//   side/d: de que lado fica a estrutura que cai na pista e a que distancia da borda; charges: numero de cargas
 import { startFall, RUBBLE_KILL } from './car.js';
 
 export const BIG = {
@@ -15,10 +16,39 @@ export const BIG = {
   reachMin: 25, reachMax: 260, // a estrutura tem que estar a frente, entre estas distancias (ao longo da pista)
   lead: 0.45, // s ate a 1a carga
   gap: 0.32, // s entre cargas
-  fall: 1.1, // s da ultima carga ate a estrutura cair de vez
+  fall: 1.1, // s da ultima carga ate a estrutura cair de vez (padrao; cada tipo tem o seu em KINDS)
   blast: 6.5, // raio de cada carga: quem estiver dentro explode
   slow: 3.4, // s de camera lenta (o host decide a escala)
 };
+
+/**
+ * 2.0: um registro por tipo de estrutura. A TV, o celular e a cena de cinema leem daqui.
+ *  place: 'side' (ao lado da pista, cai atravessada nela), 'over' (cruza por cima da pista) ou 'span' (a pista passa nela)
+ *  style: como cai: 'tip' (tomba inteira como um corpo rigido), 'pancake' (inclina pouco e desaba sobre si),
+ *         'sag' (cede no meio e se parte) ou 'slide' (pilha que escorrega)
+ *  tall: altura (u); foot: [ao longo da pista, na largura] da base; charges: cargas; fall: s da ultima carga ao impacto;
+ *  d: distancia padrao da borda da pista ao centro; blast: raio de cada carga; tilt: inclinacao (rad) no momento do impacto
+ */
+export const KINDS = {
+  bridge: { place: 'span', style: 'sag', tall: 3, charges: 6, fall: 1.1, tilt: 0 },
+  overpass: { place: 'over', style: 'sag', tall: 9, charges: 4, fall: 1.2, tilt: 0 },
+  footbridge: { place: 'over', style: 'sag', tall: 6.5, charges: 4, fall: 1.0, tilt: 0 },
+  building: { place: 'side', style: 'pancake', tall: 16, foot: [16, 12], charges: 4, fall: 1.3, d: 14, tilt: 0.32 },
+  highrise: { place: 'side', style: 'pancake', tall: 33, foot: [14, 14], charges: 6, fall: 1.55, d: 16, tilt: 0.42 },
+  tower: { place: 'side', style: 'tip', tall: 31, foot: [7, 7], charges: 4, fall: 1.35, d: 10, tilt: 1.1 },
+  silo: { place: 'side', style: 'tip', tall: 28, foot: [9, 9], charges: 4, fall: 1.35, d: 10, tilt: 1.15 },
+  pylon: { place: 'side', style: 'tip', tall: 36, foot: [8, 8], charges: 4, fall: 1.5, d: 10, tilt: 1.2 },
+  crane: { place: 'side', style: 'tip', tall: 34, foot: [4, 4], charges: 4, fall: 1.5, d: 9, tilt: 1.25 },
+  billboard: { place: 'side', style: 'tip', tall: 16, foot: [14, 2], charges: 2, fall: 1.1, d: 8, tilt: 1.3 },
+  gasstation: { place: 'side', style: 'pancake', tall: 7, foot: [18, 12], charges: 5, fall: 1.0, d: 10, blast: 8.5, tilt: 0.18 },
+  containers: { place: 'side', style: 'slide', tall: 8, foot: [19, 6], charges: 4, fall: 0.9, d: 6, tilt: 0.25 },
+};
+export const kindOf = (k) => KINDS[k] || KINDS.building;
+
+/** Duracao da demolicao (s de simulacao): do disparo ao impacto (quando o entulho passa a bater). */
+export const bigDur = (site) => BIG.lead + site.charges.length * BIG.gap + (site.fall ?? BIG.fall);
+/** Instante da ultima carga (a estrutura comeca a inclinar). */
+export const bigLast = (site) => BIG.lead + (site.charges.length - 1) * BIG.gap;
 
 // 1.1.3: os escombros sao pedacos de entulho espalhados (sem parede invisivel): cada um e um circulo com o tamanho do pedaco
 // que a TV desenha no mesmo lugar, com vaos entre eles. Bater rapido explode o carro; devagar ele so raspa.
@@ -37,20 +67,29 @@ export function bigSites(track) {
   if (track.bigSites) return track.bigSites;
   const L = track.length;
   track.bigSites = (track.def.bigActions || []).map((d, i) => {
+      const kind = KINDS[d.kind] ? d.kind : 'building', K = KINDS[kind];
       const sFrom = d.from * L, sTo = d.to * L, s = ((sFrom + sTo) / 2) % L;
       const pt = track.pointAt(s), hw = track.HW[pt.idx];
-      const bridge = d.kind === 'bridge';
-      const side = d.side ?? 1, off = bridge ? 0 : side * (hw + (d.d ?? 14));
-      const n = d.charges ?? (bridge ? 6 : 4);
-      // cargas: na ponte, nos apoios ao longo do vao (alternando os lados); nas demais, em volta da base
+      const bridge = K.place === 'span', over = K.place === 'over';
+      const side = d.side ?? 1, off = K.place === 'side' ? side * (hw + (d.d ?? K.d ?? 14)) : 0;
+      const n = d.charges ?? K.charges;
+      const cx = pt.x + pt.nx * off, cz = pt.z + pt.nz * off, y0 = track.elevAt(s);
+      // cargas: na ponte, nos apoios ao longo do vao (alternando os lados); no viaduto e na passarela, nos pilares dos dois
+      // lados da pista; nas demais, nos cantos e no meio dos lados da base (no outdoor, nas duas pernas)
       const charges = [];
+      const [fw, fd] = K.foot || [8, 8];
+      const ring = n <= 2 ? [[-0.3, 0], [0.3, 0]] : [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0.5], [0, -0.5], [-0.5, 0], [0.5, 0]];
       for (let k = 0; k < n; k++) {
         if (bridge) {
           const sk = sFrom + ((k + 0.5) / n) * (sTo - sFrom), q = track.pointAt(sk), sd = (k % 2 ? 1 : -1) * (hw - 1);
           charges.push({ x: q.x + q.nx * sd, z: q.z + q.nz * sd, y: track.elevAt(sk) - 1.5, s: sk });
+        } else if (over) {
+          const sk = s + (n > 2 ? ((k >> 1) % 2 ? 2.6 : -2.6) : 0), q = track.pointAt(sk), sd = (k % 2 ? 1 : -1) * (hw + track.verge + 2.6);
+          charges.push({ x: q.x + q.nx * sd, z: q.z + q.nz * sd, y: track.elevAt(sk) + 0.4, s: sk });
         } else {
-          const a = (k / n) * Math.PI * 2, r = 5;
-          charges.push({ x: pt.x + pt.nx * off + Math.cos(a) * r, z: pt.z + pt.nz * off + Math.sin(a) * r, y: track.elevAt(s) + 0.5, s });
+          // a base da estrutura: a = ao longo da pista, b = na largura (positivo = lado da pista); um pouco para fora da parede
+          const [ua, ub] = ring[k % ring.length], a = ua * (fw + 1.2), b = ub * (fd + 1.2) * side;
+          charges.push({ x: cx + pt.tx * a - pt.nx * b, z: cz + pt.tz * a - pt.nz * b, y: y0 + 0.5, s });
         }
       }
       // escombros: pedacos espalhados pelo trecho, numa grade com sorteio fixo e vaos entre eles (so estruturas que caem na pista)
@@ -72,7 +111,21 @@ export function bigSites(track) {
       }
       const br = track.branches[d.branch ?? -1] || null;
       const ent = br ? track.branchPoint(br, 0.12, {}) : null;
-      return { i, ...d, kind: d.kind || 'building', bridge, sFrom, sTo, s, x: pt.x + pt.nx * off, z: pt.z + pt.nz * off, y: track.elevAt(s), nx: pt.nx, nz: pt.nz, side, off, charges, rubble, br, detourAt: ent ? [ent.x, ent.z] : null };
+      // 2.0: para a cena mostrar o desvio: entrada, um ponto mais para dentro dele e uma camera na pista principal antes da
+      // entrada, um pouco para o lado do desvio
+      let detour = null;
+      if (br) {
+        const far = track.branchPoint(br, 0.34, {}), back = track.pointAt(((br.sFrom - 34) % L + L) % L);
+        const dsd = Math.sign((ent.x - back.x) * back.nx + (ent.z - back.z) * back.nz) || 1;
+        detour = { x: ent.x, z: ent.z, lx: far.x, lz: far.z, cx: back.x + back.nx * dsd * 6, cz: back.z + back.nz * dsd * 6, cy: track.elevAt(((br.sFrom - 34) % L + L) % L) };
+      }
+      const site = {
+        i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, blast: K.blast ?? BIG.blast,
+        bridge, over, sFrom, sTo, s, x: cx, z: cz, y: y0, hw: hw + track.verge, nx: pt.nx, nz: pt.nz, tx: pt.tx, tz: pt.tz, side, off, charges, rubble, br,
+        detourAt: ent ? [ent.x, ent.z] : null, detour,
+      };
+      site.dur = bigDur(site);
+      return site;
     });
   return track.bigSites;
 }
@@ -127,7 +180,7 @@ export class BigActions {
   arm(t, game, by = -1) {
     if (t.state !== 'ready') return false;
     t.state = 'arming'; t.t = 0; t.k = 0; t.by = by;
-    const dur = BIG.lead + t.charges.length * BIG.gap + BIG.fall;
+    const dur = t.dur;
     const entry = t.br ? this.track.branchPoint(t.br, 0.12, {}) : null;
     game.events.push({
       type: 'bigArm', i: t.i, kind: t.kind, name: t.name || '', by, x: t.x, y: t.y, z: t.z, s: t.s, dur, slow: BIG.slow,
@@ -153,11 +206,11 @@ export class BigActions {
           // a carga mata quem estiver dentro do raio
           for (const car of game.cars) {
             if (!car.alive || car.state === 'falling') continue;
-            if (Math.hypot(car.x - c.x, car.z - c.z) < BIG.blast && Math.abs((car.y || 0) - c.y) < 8) game.explodeCar(car, 'big', t.by, c.x, c.z);
+            if (Math.hypot(car.x - c.x, car.z - c.z) < t.blast && Math.abs((car.y || 0) - c.y) < 8) game.explodeCar(car, 'big', t.by, c.x, c.z);
           }
           t.k++;
         }
-        if (t.t >= BIG.lead + t.charges.length * BIG.gap + BIG.fall) {
+        if (t.t >= t.dur) {
           t.state = 'down';
           for (const r of t.rubble) { r.active = true; this._obs.push(r); }
           game.events.push({ type: 'bigCollapse', i: t.i, kind: t.kind, x: t.x, y: t.y, z: t.z });
@@ -206,7 +259,7 @@ export class BigActions {
   botWants(car, game) {
     const t = this.canTrigger(car) ? this.siteAhead(car) : null;
     if (!t) return false;
-    const dur = BIG.lead + t.charges.length * BIG.gap + BIG.fall;
+    const dur = t.dur;
     for (const o of game.cars) {
       if (o === car || !o.alive || o.progress <= car.progress) continue;
       const L = this.track.length, so = ((o.progress % L) + L) % L;

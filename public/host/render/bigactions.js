@@ -1,310 +1,842 @@
-// Acoes grandes (1.1.0), desenho: a estrutura (ponte, predio, torre, silo, conteineres) feita de pecas soltas que,
-// na demolicao, voam e caem com fisica simples. As cargas explodem uma a uma no tempo da simulacao (sim/bigactions.js:
-// BIG.lead + k * BIG.gap) e a ultima derruba tudo. A mesma linha do tempo roda na TV e no celular (render/phone.js),
-// que so recebe o inicio (indice e tempo decorrido): nao precisa de evento por carga.
+// Acoes grandes, desenho. Cada estrutura (ponte, viaduto, passarela, predio, edificio, caixa d'agua, silo, torre de
+// transmissao, guindaste, outdoor, posto, conteineres) e feita de pecas soltas guardadas em malhas instanciadas (uma por
+// forma e material: poucas chamadas de desenho, nenhuma malha nova durante a demolicao).
+// A linha do tempo e a da simulacao (sim/bigactions.js): cargas em BIG.lead + k * BIG.gap; da ultima carga ate site.dur a
+// estrutura inclina (ou cede no meio) como corpo rigido, em funcao fechada do tempo; perto do impacto as pecas se soltam com
+// a velocidade da rotacao e caem com fisica simples, se partindo no chao. O entulho que bate (site.rubble, 1.1.3) pousa
+// exatamente em site.dur, no lugar e no tamanho que a simulacao usa. A TV e o celular (render/phone.js) rodam a mesma
+// linha do tempo; quem entra no meio recebe so o tempo decorrido.
 import * as THREE from 'three';
-import { BIG, bigSites } from '/sim/bigactions.js';
+import { BIG, bigSites, bigLast } from '/sim/bigactions.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
-const RUBBLE_GEO = []; // formas do entulho (dodecaedros irregulares), compartilhadas
-const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler();
+const WATER_Y = -1.1; // nivel da agua desenhada (render/world.js)
+const FLY = 0.62; // s antes do impacto em que as pecas se soltam (e o entulho sai voando)
+const FRAGS = 48; // estilhacos por estrutura (pecas que se partem no chao)
+const m4 = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const UP = new THREE.Vector3(0, 1, 0), tmpC = new THREE.Color();
+const rnd = (a, b) => a + Math.random() * (b - a);
 
-function mat(color, rough = 0.85, metal = 0.05, map = null) {
-  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map });
+// ------------------------------------------------------------------ formas e materiais compartilhados
+const GEO = {};
+const MAT = {};
+function shared() {
+  if (MAT.ok) return;
+  MAT.ok = true;
+  GEO.box = new THREE.BoxGeometry(1, 1, 1);
+  GEO.cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
+  GEO.cone = new THREE.ConeGeometry(0.5, 1, 18);
+  GEO.dome = new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  GEO.rub = [GEO.box, new THREE.DodecahedronGeometry(1, 0)]; // lajes e blocos angulosos
+  const std = (o) => new THREE.MeshStandardMaterial({ color: 0xffffff, ...o });
+  MAT.plain = std({ roughness: 0.88, metalness: 0.03 });
+  MAT.metal = std({ roughness: 0.55, metalness: 0.28 });
+  MAT.facade = std({ roughness: 0.82, metalness: 0.04, map: canvasTex(bayTexture) });
+  MAT.curtain = std({ roughness: 0.35, metalness: 0.35, map: canvasTex(curtainTexture) });
+  MAT.ad = std({ roughness: 0.6, metalness: 0.05, map: canvasTex(adTexture, 512, 256) });
+  MAT.charge = new THREE.MeshStandardMaterial({ color: 0xd22c1f, emissive: 0xff2a10, emissiveIntensity: 0.6, roughness: 0.6 });
+}
+function canvasTex(draw, w = 128, h = 128) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+// um vao de fachada com uma janela (a cor da parede vem da instancia: tijolo, reboco, concreto)
+function bayTexture(g, w, h) {
+  g.fillStyle = '#e9e4dc'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(0,0,0,0.07)';
+  for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1); // fiadas
+  g.fillStyle = '#f6f3ee'; g.fillRect(w * 0.24, h * 0.2, w * 0.52, h * 0.56); // moldura
+  const gr = g.createLinearGradient(0, h * 0.24, w, h * 0.7);
+  gr.addColorStop(0, '#5f7894'); gr.addColorStop(0.5, '#253547'); gr.addColorStop(1, '#3c5068');
+  g.fillStyle = gr; g.fillRect(w * 0.28, h * 0.24, w * 0.44, h * 0.48);
+  g.fillStyle = '#f6f3ee'; g.fillRect(w * 0.49, h * 0.24, w * 0.02, h * 0.48); g.fillRect(w * 0.2, h * 0.74, w * 0.6, h * 0.06); // caixilho e peitoril
+}
+// pano de vidro de edificio: faixa de concreto em cima, vidro com montantes
+function curtainTexture(g, w, h) {
+  const gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, '#9fc3e0'); gr.addColorStop(0.55, '#3f6283'); gr.addColorStop(1, '#6d93b6');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#eeeeea'; g.fillRect(0, 0, w, h * 0.22);
+  g.fillStyle = '#d7d7d2';
+  for (const x of [0, 0.5]) g.fillRect(w * x, 0, w * 0.035, h);
+  g.fillRect(0, h * 0.6, w, h * 0.025);
+}
+// propaganda do outdoor
+function adTexture(g, w, h) {
+  const gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, '#ff8a00'); gr.addColorStop(1, '#e3122b');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1b1b1f'; g.beginPath(); g.arc(w * 0.2, h * 0.52, h * 0.34, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#8a8f96'; g.beginPath(); g.arc(w * 0.2, h * 0.52, h * 0.16, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff'; g.textBaseline = 'middle';
+  const fit = (txt, px, weight, y) => { let f = px; do { g.font = `${weight} ${f}px Arial, sans-serif`; f -= 2; } while (g.measureText(txt).width > w * 0.56 && f > 8); g.fillText(txt, w * 0.4, y); };
+  fit('PNEUS 24H', Math.round(h * 0.3), 900, h * 0.38);
+  fit('troca na hora, sem fila', Math.round(h * 0.12), 700, h * 0.7);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h * 0.04); g.fillRect(0, h * 0.96, w, h * 0.04);
 }
 
-const MATS = {};
-function mats() {
-  if (MATS.ok) return MATS;
-  Object.assign(MATS, {
-    ok: true,
-    deck: mat(0x8a6a48, 0.9), beam: mat(0x5b4632, 0.9), steel: mat(0x55606b, 0.45, 0.6), concrete: mat(0xa8a39a, 0.95),
-    brick: mat(0xa55a3c, 0.9), brickDark: mat(0x7e432d, 0.9), glass: mat(0x2c3e50, 0.2, 0.3), roof: mat(0x3b3f46, 0.8),
-    tank: mat(0x7d8a93, 0.5, 0.5), silo: mat(0xc9cdd1, 0.5, 0.55), charge: new THREE.MeshStandardMaterial({ color: 0xd22c1f, emissive: 0xff2a10, emissiveIntensity: 0.6, roughness: 0.6 }),
-    cont: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0xd4ac0d, 0x8e44ad].map((c) => mat(c, 0.7, 0.35)),
-  });
-  return MATS;
-}
+// cores do entulho e dos estilhacos por tipo
+const PAL = {
+  bridge: [0x8a6a48, 0x5b4632, 0xa8a39a],
+  overpass: [0xa8a39a, 0x8f8a82, 0x55606b, 0xbab5ab],
+  footbridge: [0x2f6f8f, 0x55606b, 0xa8a39a],
+  building: [0xa55a3c, 0xa8a39a, 0x7e432d, 0xc9b9a3],
+  highrise: [0xa8a39a, 0x6f8fae, 0xbab5ab, 0x55606b],
+  tower: [0x7d8a93, 0xa8a39a, 0x55606b],
+  silo: [0xc9cdd1, 0x8b959c, 0xa8a39a],
+  pylon: [0x7b838a, 0x5d656c, 0x9aa1a6],
+  crane: [0xe8b51a, 0xc99a12, 0x55606b, 0xa8a39a],
+  billboard: [0xff6a00, 0x55606b, 0xe3122b, 0x2b2f36],
+  gasstation: [0xf2f2f0, 0xd2261f, 0x55606b, 0xa8a39a],
+  containers: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0xd4ac0d],
+};
+const DUST = { bridge: [0.62, 0.56, 0.48], containers: [0.6, 0.56, 0.5], crane: [0.66, 0.62, 0.55], pylon: [0.66, 0.62, 0.55], billboard: [0.66, 0.62, 0.55] };
+const dustOf = (k) => DUST[k] || [0.72, 0.68, 0.62];
+
+// ------------------------------------------------------------------ efeitos (particulas do fx.js, emitidas daqui)
+const FX = {
+  fire(fx, x, y, z, k = 1) {
+    fx.emit({ x: x + rnd(-0.6, 0.6) * k, z: z + rnd(-0.6, 0.6) * k, y, vx: rnd(-1, 1), vz: rnd(-1, 1), vy: rnd(2.5, 5.5) * k, g: -1, life: rnd(0.45, 0.85), s0: 2.6 * k, s1: 0.6 * k, c0: [1, 0.86, 0.32], c1: [1, 0.28, 0.05], a0: 0.95, a1: 0, drag: 1.2 });
+  },
+  smoke(fx, x, y, z, k = 1, dark = 0.22) {
+    fx.emit({ x: x + rnd(-1, 1), z: z + rnd(-1, 1), y, vx: rnd(-0.8, 0.8), vz: rnd(-0.8, 0.8), vy: rnd(3, 6), life: rnd(2.2, 3.6), s0: 2.4 * k, s1: 9 * k, c0: [dark, dark, dark + 0.02], a0: 0.55, a1: 0, drag: 0.7 });
+  },
+  // nuvem de poeira que rola pelo chao a partir do ponto de impacto
+  dustWall(fx, x, y, z, r, color, n = 34) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd(0, 0.2), s = rnd(7, 15) + r * 0.3;
+      fx.emit({ x: x + Math.cos(a) * r * 0.35, z: z + Math.sin(a) * r * 0.35, y: y + 0.8, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rnd(0.6, 2.5), life: rnd(2, 3.2), s0: 4.5, s1: 14, c0: color, a0: 0.6, a1: 0, drag: 1.4 });
+    }
+    for (let i = 0; i < 10; i++) fx.emit({ x: x + rnd(-r, r) * 0.4, z: z + rnd(-r, r) * 0.4, y: y + 1, vx: rnd(-2, 2), vz: rnd(-2, 2), vy: rnd(4, 9), life: rnd(2.4, 3.6), s0: 5, s1: 16, c0: color, a0: 0.5, a1: 0, drag: 1 });
+  },
+  // poeira ao longo de uma linha (estrutura deitada na pista)
+  dustLine(fx, x0, z0, x1, z1, y, color, n = 16) {
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), a = rnd(0, Math.PI * 2), s = rnd(3, 9);
+      fx.emit({ x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, y: y + 0.6, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rnd(1, 4), life: rnd(1.8, 2.8), s0: 3.5, s1: 11, c0: color, a0: 0.55, a1: 0, drag: 1.5 });
+    }
+  },
+  splash(fx, x, z, k = 1, y = WATER_Y, thin = false) {
+    // coluna de agua (gotas grossas que sobem e caem) e anel de spray na superficie
+    for (let i = 0; i < 34 * k; i++) {
+      const a = rnd(0, Math.PI * 2), s = rnd(0.5, 4.5) * k;
+      const sz = thin ? 1.1 : 2.4 * Math.sqrt(k);
+      fx.emit({ x: x + Math.cos(a) * 0.6 * k, z: z + Math.sin(a) * 0.6 * k, y: y + 0.3, vx: Math.cos(a) * s * (thin ? 1.8 : 1), vz: Math.sin(a) * s * (thin ? 1.8 : 1), vy: rnd(10, 22) * Math.sqrt(k), g: 24, life: rnd(1.1, 1.7), s0: sz, s1: sz * 1.5, c0: thin ? [0.72, 0.86, 1] : [0.95, 0.98, 1], c1: [0.8, 0.9, 1], a0: thin ? 0.8 : 0.95, a1: 0.1, drag: 0.6 });
+    }
+    for (let i = 0; i < (thin ? 8 : 16); i++) {
+      const a = (i / (thin ? 8 : 16)) * Math.PI * 2;
+      fx.emit({ x, z, y: y + 0.4, vx: Math.cos(a) * 8 * k, vz: Math.sin(a) * 8 * k, vy: rnd(1, 3), life: 1.6, s0: 3, s1: 9 * Math.sqrt(k), c0: [0.88, 0.95, 1], a0: 0.6, a1: 0, drag: 1.6 });
+    }
+  },
+  // fumaca colorida de sinalizador: marca a entrada do desvio
+  flare(fx, x, y, z) {
+    fx.emit({ x: x + rnd(-0.4, 0.4), z: z + rnd(-0.4, 0.4), y: y + 0.6, vx: rnd(-0.6, 0.6), vz: rnd(-0.6, 0.6), vy: rnd(3, 4.5), life: rnd(2.2, 3), s0: 1.2, s1: 6, c0: [1, 0.4, 0.1], c1: [0.95, 0.72, 0.55], a0: 0.8, a1: 0, drag: 0.8 });
+    if (Math.random() < 0.3) fx.emit({ x, z, y: y + 0.5, vx: rnd(-3, 3), vz: rnd(-3, 3), vy: rnd(4, 8), g: 20, life: 0.4, s0: 0.6, s1: 0.2, c0: [1, 0.9, 0.5], c1: [1, 0.3, 0.1], a0: 1, a1: 0 });
+  },
+};
 
 /**
- * Uma estrutura: grupo com pecas { mesh, rest: {p, q}, v, w, delay, settled }.
- * `ground(x, z)` = altura do chao (terreno; no vao da ponte, o fundo da ravina).
+ * Uma estrutura. As pecas vivem em malhas instanciadas (ou, raras, em malhas proprias) e guardam:
+ * { p, q, sc (atual), rest: {p, q}, v, w (velocidades), live, settled, delay, half, sink, fixed, burn, broke }.
+ * `ground(x, z)` = altura do chao (terreno; no vao da ponte, o fundo do rio).
  */
 class Structure {
   constructor(site, track, ground) {
+    shared();
     this.site = site; this.track = track; this.ground = ground;
     this.group = new THREE.Group();
+    this.group.name = 'big-' + site.kind;
     this.pieces = [];
-    this.charges = [];
-    this.t = -1; // tempo desde o inicio da demolicao (-1 = de pe)
+    this.specs = [];
+    this.burns = [];
+    this.t = -1; // tempo (simulacao) desde o inicio da demolicao (-1 = de pe)
     this.k = 0;
     this.down = false;
-    const pt = track.pointAt(site.s);
+    this.released = false;
+    const pt = track.pointAt(site.s), side = site.side || 1;
     this.dir = { x: pt.tx, z: pt.tz }; // rumo da pista
     this.n = { x: pt.nx, z: pt.nz };
+    this.v = { x: pt.nx * side, z: pt.nz * side }; // para longe da pista (estruturas ao lado)
+    this.yaw = -Math.atan2(pt.tz, pt.tx);
+    this.g0 = site.place === 'side' ? ground(site.x, site.z) : site.y;
+    this.pal = PAL[site.kind] || PAL.building;
     (BUILD[site.kind] || BUILD.building)(this, site, track, pt);
+    this.finish();
+    this.motion();
     // 1.1.3: um pedaco de entulho por circulo da simulacao (site.rubble), no tamanho do circulo. Fica escondido ate a queda,
-    // voa da estrutura e pousa exatamente onde a simulacao o colocou: o que se ve e o que bate (sem parede invisivel).
+    // sai voando da estrutura e pousa exatamente onde a simulacao o colocou, no instante do impacto (site.dur).
     this.chunks = [];
-    if (!site.bridge) {
-      const M = mats(), kindMat = { building: [M.brick, M.concrete, M.brickDark], tower: [M.tank, M.concrete, M.steel], silo: [M.silo, M.steel, M.concrete], containers: M.cont };
-      const pool = kindMat[site.kind] || kindMat.building;
-      if (!RUBBLE_GEO.length) for (let k = 0; k < 4; k++) RUBBLE_GEO.push(new THREE.DodecahedronGeometry(1, k % 2));
-      site.rubble.forEach((r, i) => {
-        const sd = r.seed ?? 0.5, m = new THREE.Mesh(RUBBLE_GEO[i % RUBBLE_GEO.length], pool[Math.floor(sd * 997) % pool.length]);
-        const flat = site.kind === 'containers' ? 0.75 : 0.55 + sd * 0.25;
-        m.scale.set(r.r * 1.02, r.r * flat * 1.1, r.r * 0.96);
-        m.rotation.set(sd * 2.1, sd * 6.28, (sd - 0.5) * 0.6);
-        m.castShadow = true; m.receiveShadow = true; m.visible = false;
-        this.group.add(m);
-        const gy = Math.max(ground(r.x, r.z), r.y ?? -1e9);
-        this.chunks.push({ mesh: m, to: new THREE.Vector3(r.x, gy + r.r * flat * 0.45, r.z), v: new THREE.Vector3(), t: 0, T: 0, live: false, w: (sd - 0.5) * 5 });
+    if (!site.bridge && site.rubble.length) {
+      const per = [[], []], boxy = site.kind === 'containers'; // conteiner amassado: so caixas
+      site.rubble.forEach((r, i) => per[boxy ? 0 : i % 2].push(r));
+      per.forEach((list, gi) => {
+        if (!list.length) return;
+        const im = this.inst(GEO.rub[gi], boxy ? MAT.metal : MAT.plain, list.length);
+        list.forEach((r, j) => {
+          const sd = r.seed ?? 0.5, flat = site.kind === 'containers' ? 0.75 : 0.55 + sd * 0.25;
+          const gy = Math.max(ground(r.x, r.z), r.y ?? -1e9);
+          // laje (caixa): meia largura 0,78r x 0,62r, a diagonal fica dentro do circulo que bate; bloco: dodecaedro de raio r
+          const slab = gi === 0, hh = slab ? r.r * flat * 0.62 : r.r * flat * 1.1 * 0.45;
+          const scl = slab ? new THREE.Vector3(r.r * 1.56, r.r * flat * 1.24, r.r * 1.24) : new THREE.Vector3(r.r * 1.02, r.r * flat * 1.1, r.r * 0.96);
+          const rot = slab ? tmpE.set((sd - 0.5) * 0.5, sd * 6.28, (sd - 0.5) * 0.4) : tmpE.set(sd * 2.1, sd * 6.28, (sd - 0.5) * 0.6);
+          im.setColorAt(j, tmpC.setHex(this.pal[Math.floor(sd * 997) % this.pal.length]));
+          im.setMatrixAt(j, ZERO);
+          const c = { im, slot: j, to: new THREE.Vector3(r.x, gy + hh, r.z), p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(rot), sc: scl, v: new THREE.Vector3(), t: 0, T: FLY + ((i(j, gi) * 37) % 10) * 0.025, live: false, shown: false, w: (sd - 0.5) * 5 };
+          this.chunks.push(c);
+        });
       });
     }
-    for (const c of site.charges) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.6), mats().charge);
-      m.position.set(c.x, c.y + 0.3, c.z);
-      this.group.add(m);
-      this.charges.push(m);
+    // estilhacos: pecas que se partem no chao viram 2 ou 3 menores (sem criar malha nova)
+    this.frags = [];
+    const fim = this.inst(GEO.box, MAT.plain, FRAGS);
+    for (let j = 0; j < FRAGS; j++) { fim.setColorAt(j, tmpC.setHex(this.pal[j % this.pal.length])); fim.setMatrixAt(j, ZERO); this.frags.push({ im: fim, slot: j, p: new THREE.Vector3(), q: new THREE.Quaternion(), sc: new THREE.Vector3(1, 1, 1), v: new THREE.Vector3(), w: new THREE.Vector3(), live: false, half: 0.3 }); }
+    this.nextFrag = 0;
+    // cargas
+    this.cim = this.inst(GEO.box, MAT.charge.clone(), site.charges.length);
+    this.chargeMat = this.cim.material;
+    this.resetCharges();
+    function i(j, gi) { return j * 2 + gi; }
+  }
+
+  /** Malha instanciada da estrutura: nunca passa pelo Culler (as pecas voam para longe da caixa de repouso). */
+  inst(geo, mat, count) {
+    const im = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
+    im.castShadow = true; im.receiveShadow = true;
+    im.userData.noCull = true;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const s = this.site, R = (s.tall || 10) + 70;
+    im.boundingSphere = new THREE.Sphere(new THREE.Vector3(s.x, s.y + (s.tall || 10) / 2, s.z), R);
+    this.group.add(im);
+    return im;
+  }
+
+  // ---------------------------------------------------------------- construcao (coordenadas: a = ao longo da pista,
+  // b = para longe dela (estruturas ao lado) ou na normal (viaduto, passarela), y = altura absoluta)
+  at(a, b) { return [this.site.x + this.dir.x * a + this.v.x * b, this.site.z + this.dir.z * a + this.v.z * b]; }
+  /** Peca em coordenadas do mundo. */
+  put(geo, mat, color, sx, sy, sz, x, y, z, q, o = {}) {
+    this.specs.push({ geo, mat, color, p: new THREE.Vector3(x, y, z), q: q.clone(), s: new THREE.Vector3(sx, sy, sz), o });
+  }
+  /** Caixa alinhada com a pista (comprimento ao longo dela, altura, largura). */
+  box(mat, color, la, h, lb, a, y, b, o = {}) {
+    const [x, z] = this.at(a, b);
+    tmpQ.setFromEuler(tmpE.set(o.rx || 0, this.yaw + (o.yaw || 0), o.rz || 0));
+    this.put(o.geo || 'box', mat, color, la, h, lb, x, y, z, tmpQ, o);
+  }
+  cyl(mat, color, r, h, a, y, b, o = {}) {
+    const [x, z] = this.at(a, b);
+    tmpQ.setFromEuler(tmpE.set(o.rx || 0, this.yaw, o.rz || 0));
+    this.put(o.geo || 'cyl', mat, color, r * 2, h, r * 2, x, y, z, tmpQ, o);
+  }
+  /** Viga entre dois pontos [a, y, b] (local), espessura t. */
+  beam(mat, color, p0, p1, t, o = {}) {
+    const [x0, z0] = this.at(p0[0], p0[2]), [x1, z1] = this.at(p1[0], p1[2]);
+    tmpV.set(x1 - x0, p1[1] - p0[1], z1 - z0);
+    const len = tmpV.length();
+    tmpQ.setFromUnitVectors(UP, tmpV.divideScalar(len || 1));
+    this.put('box', mat, color, t, len, t, (x0 + x1) / 2, (p0[1] + p1[1]) / 2, (z0 + z1) / 2, tmpQ, o);
+  }
+  /** Peca com malha propria (geometria unica, ex.: as tiras da propaganda). */
+  solo(geo, mat, x, y, z, q, o = {}) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.quaternion.copy(q);
+    m.castShadow = true; m.receiveShadow = true; m.userData.noCull = true;
+    this.group.add(m);
+    const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+    this.pieces.push(this.piece({ mesh: m, p: m.position, q: m.quaternion, sc: m.scale, half: Math.max(0.2, Math.min(size.x, size.y, size.z) / 2) + 0.1, o }));
+  }
+  piece(o) {
+    return { ...o, rest: { p: o.p.clone(), q: o.q.clone(), s: o.sc.clone() }, v: new THREE.Vector3(), w: new THREE.Vector3(), delay: 0, live: false, settled: false, sink: !!o.o?.sink, fixed: !!o.o?.fixed, burn: 0, broke: false, splashed: false, gone: false };
+  }
+  /** Agrupa as pecas por forma e material numa malha instanciada cada. */
+  finish() {
+    const groups = new Map();
+    for (const sp of this.specs) { const key = sp.geo + '|' + sp.mat; (groups.get(key) || groups.set(key, []).get(key)).push(sp); }
+    for (const [key, list] of groups) {
+      const [geo, mat] = key.split('|');
+      const im = this.inst(GEO[geo], MAT[mat], list.length);
+      list.forEach((sp, j) => {
+        im.setColorAt(j, tmpC.setHex(sp.color));
+        const half = Math.max(0.15, Math.min(sp.s.x, sp.s.y, sp.s.z) / 2) + 0.1;
+        const pc = this.piece({ im, slot: j, p: sp.p, q: sp.q, sc: sp.s, half, o: sp.o, color: sp.color });
+        this.pieces.push(pc);
+        this.write(pc);
+      });
+    }
+    this.specs = null;
+  }
+  write(pc) {
+    if (pc.mesh) return;
+    if (pc.gone) pc.im.setMatrixAt(pc.slot, ZERO);
+    else pc.im.setMatrixAt(pc.slot, m4.compose(pc.p, pc.q, pc.sc));
+    pc.im.instanceMatrix.needsUpdate = true;
+  }
+  hide(pc) { pc.gone = true; pc.live = false; if (pc.mesh) pc.mesh.visible = false; else this.write(pc); }
+
+  /** Pivo e eixo da inclinacao (corpo rigido) ou da flexao (vao que cede no meio). */
+  motion() {
+    const s = this.site;
+    if (s.style === 'sag') {
+      // eixo do vao: ao longo da pista (ponte) ou atravessado nela (viaduto, passarela)
+      this.axis = s.bridge ? new THREE.Vector3(this.dir.x, 0, this.dir.z) : new THREE.Vector3(this.n.x, 0, this.n.z);
+      this.cross = new THREE.Vector3().crossVectors(this.axis, UP).normalize(); // gira em volta dele (A x cima)
+      this.center = new THREE.Vector3(s.x, s.y + (s.over ? s.tall : 0), s.z);
+      this.halfLen = s.bridge ? (s.sTo - s.sFrom) / 2 : this.deckHalf || 20;
+      this.sagMax = s.bridge ? 2.6 : 1.8;
+    } else {
+      // tomba em volta da aresta da base virada para a pista
+      const fd = s.foot ? s.foot[1] : 8;
+      this.pivot = new THREE.Vector3(s.x - this.v.x * fd * 0.5, this.g0, s.z - this.v.z * fd * 0.5);
+      this.axis = new THREE.Vector3(this.dir.x, 0, this.dir.z);
+      tmpQ.setFromAxisAngle(this.axis, 0.1);
+      tmpV.copy(UP).applyQuaternion(tmpQ);
+      this.sgn = tmpV.x * -this.v.x + tmpV.z * -this.v.z > 0 ? 1 : -1; // o topo vai para o lado da pista
+    }
+    this.tl = bigLast(s); // ultima carga
+    this.tr = s.dur - FLY; // as pecas se soltam
+  }
+  /** Fracao (0..1) do movimento rigido no instante t (acelera como algo que perde o apoio). */
+  ease(t) { const e = Math.max(0, Math.min(1, (t - this.tl) / Math.max(0.1, this.tr - this.tl))); return e * e; }
+
+  /** Pose rigida das pecas presas no instante t (inclinacao ou flexao). */
+  pose(t) {
+    const e = this.ease(t), s = this.site;
+    if (s.style === 'sag') {
+      const sag = this.sagMax * e;
+      for (const pc of this.pieces) {
+        if (pc.live || pc.gone || pc.fixed) continue;
+        const u = tmpV.copy(pc.rest.p).sub(this.center).dot(this.axis), prof = Math.max(0, 1 - (u / this.halfLen) ** 2);
+        pc.p.copy(pc.rest.p); pc.p.y -= sag * prof;
+        pc.q.setFromAxisAngle(this.cross, Math.atan((sag * 2 * u) / (this.halfLen * this.halfLen))).multiply(pc.rest.q);
+        this.write(pc);
+      }
+      return;
+    }
+    tmpQ.setFromAxisAngle(this.axis, this.sgn * s.tilt * e);
+    for (const pc of this.pieces) {
+      if (pc.live || pc.gone || pc.fixed) continue;
+      pc.p.copy(pc.rest.p).sub(this.pivot).applyQuaternion(tmpQ).add(this.pivot);
+      pc.q.copy(tmpQ).multiply(pc.rest.q);
+      this.write(pc);
     }
   }
 
-  add(geo, material, x, y, z, yaw = 0, o = {}) {
-    const m = new THREE.Mesh(geo, material);
-    m.position.set(x, y, z);
-    m.rotation.set(o.rx || 0, yaw, o.rz || 0);
-    m.castShadow = true; m.receiveShadow = true;
-    this.group.add(m);
-    const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
-    this.pieces.push({ mesh: m, rest: { p: m.position.clone(), q: m.quaternion.clone() }, v: new THREE.Vector3(), w: new THREE.Vector3(), delay: 0, live: false, settled: false, half: size.y / 2, sink: o.sink || false, color: o.color ?? material.color?.getHex?.() ?? 0x888888 });
-    return m;
+  resetCharges() {
+    this.site.charges.forEach((c, j) => this.cim.setMatrixAt(j, m4.compose(tmpV.set(c.x, c.y + 0.3, c.z), tmpQ.identity(), tmpW.set(0.9, 0.6, 0.6))));
+    this.cim.instanceMatrix.needsUpdate = true;
   }
 
   reset() {
-    this.t = -1; this.k = 0; this.down = false;
-    for (const p of this.pieces) { p.mesh.position.copy(p.rest.p); p.mesh.quaternion.copy(p.rest.q); p.mesh.visible = true; p.live = false; p.settled = false; }
-    for (const c of this.charges) c.visible = true;
-    for (const c of this.chunks) { c.mesh.visible = false; c.live = false; }
+    this.t = -1; this.k = 0; this.down = false; this.released = false; this.burns.length = 0;
+    for (const pc of this.pieces) {
+      pc.p.copy(pc.rest.p); pc.q.copy(pc.rest.q); pc.sc.copy(pc.rest.s);
+      pc.live = false; pc.settled = false; pc.gone = false; pc.broke = false; pc.splashed = false; pc.burn = 0;
+      if (pc.mesh) pc.mesh.visible = true; else this.write(pc);
+    }
+    for (const c of this.chunks) { c.live = false; c.shown = false; c.im.setMatrixAt(c.slot, ZERO); c.im.instanceMatrix.needsUpdate = true; }
+    for (const f of this.frags) { f.live = false; f.im.setMatrixAt(f.slot, ZERO); }
+    if (this.frags.length) this.frags[0].im.instanceMatrix.needsUpdate = true;
+    this.resetCharges();
   }
 
-  start(elapsed = 0) { if (this.t < 0) { this.t = 0; this.k = 0; this.advance(elapsed, null, true); } }
+  start(elapsed = 0) {
+    if (this.t >= 0) return;
+    this.t = 0; this.k = 0;
+    // quem entra no meio: avanca em silencio, em passos curtos (a fisica das pecas nao aguenta um passo de segundos)
+    if (elapsed >= this.site.dur) { this.advance(elapsed, null, true); return; }
+    for (let left = elapsed; left > 1e-6; left -= 1 / 30) this.advance(Math.min(1 / 30, left), null, true);
+  }
 
   /** Derrubada sem animacao (quem entra no meio da partida ou abre o celular depois). */
   snapDown() {
-    this.t = 99; this.down = true; this.k = this.charges.length;
-    for (const c of this.charges) c.visible = false;
-    for (const c of this.chunks) { c.live = false; c.mesh.visible = true; c.mesh.position.copy(c.to); }
-    for (const p of this.pieces) {
-      p.live = false; p.settled = true;
-      if (p.sink || this.site.bridge) { p.mesh.visible = false; continue; }
-      const g = this.ground(p.mesh.position.x + this.n.x * -this.site.side * 8, p.mesh.position.z + this.n.z * -this.site.side * 8);
-      p.mesh.position.x -= this.n.x * this.site.side * (6 + Math.random() * 10);
-      p.mesh.position.z -= this.n.z * this.site.side * (6 + Math.random() * 10);
-      p.mesh.position.y = g + p.half * 0.6;
-      p.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-      if (this.onRoad(p.mesh.position.x, p.mesh.position.z)) p.mesh.visible = false; // 1.1.3: na pista so o entulho de verdade
-    }
-  }
-
-  /** Solta as pecas: cada uma ganha velocidade conforme o tipo de queda. */
-  collapse(fx, debris) {
-    this.down = true;
-    const s = this.site, side = s.side || 1;
-    // entulho: tiro balistico do alto da estrutura ate o lugar exato de cada pedaco (chega em ~0,5 a 0,9 s)
-    this.chunks.forEach((c, i) => {
-      const T = 0.5 + ((i * 37) % 10) * 0.04;
-      c.mesh.visible = true; c.live = true; c.t = 0; c.T = T;
-      c.mesh.position.set(s.x + (Math.random() - 0.5) * 6, s.y + 6 + Math.random() * 8, s.z + (Math.random() - 0.5) * 6);
-      c.v.set((c.to.x - c.mesh.position.x) / T, (c.to.y - c.mesh.position.y + 0.5 * G * T * T) / T, (c.to.z - c.mesh.position.z) / T);
-    });
-    for (const p of this.pieces) {
-      const pos = p.mesh.position;
-      const h = Math.max(0, pos.y - s.y);
-      p.live = true; p.settled = false;
-      if (s.bridge) {
-        // o tabuleiro cede pelo meio: as pecas do centro caem primeiro, girando para os lados
-        const u = (pos.x - s.x) * this.dir.x + (pos.z - s.z) * this.dir.z;
-        p.delay = Math.min(0.5, Math.abs(u) * 0.012) + Math.random() * 0.08;
-        p.v.set((Math.random() - 0.5) * 4, -1 - Math.random() * 2, (Math.random() - 0.5) * 4);
-        p.w.set((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2.4);
-      } else {
-        // tomba para o lado da pista: quanto mais alto, mais rapido (como um corpo rigido girando na base)
-        const out = s.kind === 'containers' ? 9 : 1.35;
-        const k = s.kind === 'containers' ? 1 : h * out * 0.55;
-        p.delay = (s.kind === 'building' ? Math.max(0, 0.35 - h * 0.02) : 0) + Math.random() * 0.12;
-        p.v.set(-this.n.x * side * (k + Math.random() * 3), 1 + Math.random() * 3, -this.n.z * side * (k + Math.random() * 3));
-        p.v.x += this.dir.x * (Math.random() - 0.5) * 5; p.v.z += this.dir.z * (Math.random() - 0.5) * 5;
-        p.w.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 3);
+    const s = this.site;
+    this.t = 99; this.down = true; this.released = true; this.k = s.charges.length; this.burns.length = 0;
+    for (let j = 0; j < s.charges.length; j++) this.cim.setMatrixAt(j, ZERO);
+    this.cim.instanceMatrix.needsUpdate = true;
+    for (const c of this.chunks) { c.live = false; c.shown = true; c.p.copy(c.to); c.im.setMatrixAt(c.slot, m4.compose(c.p, c.q, c.sc)); c.im.instanceMatrix.needsUpdate = true; }
+    // tombada: as pecas deitam em volta do pivo; as demais se espalham perto da base
+    if (s.style === 'tip') tmpQ.setFromAxisAngle(this.axis, this.sgn * Math.PI * 0.49);
+    for (const pc of this.pieces) {
+      pc.live = false; pc.settled = true;
+      if (pc.fixed) continue;
+      if (pc.sink || s.style === 'sag') { this.hide(pc); continue; }
+      if (s.style === 'tip') { pc.p.copy(pc.rest.p).sub(this.pivot).applyQuaternion(tmpQ).add(this.pivot); pc.q.copy(tmpQ).multiply(pc.rest.q); }
+      else {
+        pc.p.x = pc.rest.p.x - this.v.x * rnd(4, 14); pc.p.z = pc.rest.p.z - this.v.z * rnd(4, 14);
+        pc.q.setFromEuler(tmpE.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)));
       }
+      pc.p.y = this.ground(pc.p.x, pc.p.z) + pc.half;
+      if (this.onRoad(pc.p.x, pc.p.z)) { this.hide(pc); continue; } // 1.1.3: na pista so o entulho de verdade
+      if (pc.mesh) pc.mesh.visible = true; else this.write(pc);
     }
-    // poeira e fumaca grandes onde a estrutura estava
-    if (fx) for (let i = 0; i < 8; i++) {
-      const a = Math.random() * 6.28, r = Math.random() * 10;
-      fx.dust(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, [0.62, 0.58, 0.52], s.y);
-      fx.smoke(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, 1.5, s.y + 2);
-    }
-    if (debris) for (let i = 0; i < 40; i++) this.chunk(debris, s.x + (Math.random() - 0.5) * 12, s.y + 2 + Math.random() * 8, s.z + (Math.random() - 0.5) * 12, 14);
   }
 
-  chunk(debris, x, y, z, sp = 12) {
-    const a = Math.random() * 6.28, sz = 0.3 + Math.random() * 0.9;
-    const c = this.site.bridge ? (Math.random() < 0.5 ? 0x8a6a48 : 0x5b4632) : this.site.kind === 'containers' ? [0xc0392b, 0x1f6fb2, 0xe67e22][(Math.random() * 3) | 0] : this.site.kind === 'building' ? (Math.random() < 0.6 ? 0xa55a3c : 0xa8a39a) : 0x8b959c;
-    debris.piece({ x, y, z, vx: Math.cos(a) * sp * Math.random(), vy: 6 + Math.random() * sp, vz: Math.sin(a) * sp * Math.random(), sx: sz, sy: sz * 0.7, sz: sz * 1.2, color: c, life: 3 + Math.random() * 2 });
-  }
-
-  /** (x,z) esta na pista (largura + acostamento)? */
+  /** (x,z) esta na pista (largura + acostamento) ou num desvio? Ali so fica o entulho que bate de verdade. */
   onRoad(x, z) {
     const tr = this.track;
+    if (tr.branchAt && tr.branchAt(x, z, 1.5, this._bh || (this._bh = {}))) return true;
     if (!tr.nearest) return false;
     const n = this._near || (this._near = tr.newNear ? tr.newNear() : {});
     tr.nearest(x, z, -1, n);
     return Math.abs(n.d) < tr.HW[n.idx] + tr.verge + 0.5;
   }
+  water(x, z) { return !!this.track.terrain?.waterAt?.(x, z); }
+
+  /** Estilhaco (pedaco que se partiu) saindo de (x,y,z). */
+  frag(x, y, z, size, color, vx, vy, vz) {
+    const f = this.frags[this.nextFrag];
+    this.nextFrag = (this.nextFrag + 1) % this.frags.length;
+    f.live = true; f.p.set(x, y, z); f.v.set(vx, vy, vz); f.w.set(rnd(-8, 8), rnd(-6, 6), rnd(-8, 8));
+    f.sc.set(size * rnd(0.6, 1.2), size * rnd(0.4, 0.8), size * rnd(0.7, 1.3)); f.half = f.sc.y / 2;
+    f.q.setFromEuler(tmpE.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)));
+    if (color != null) { f.im.setColorAt(f.slot, tmpC.setHex(color)); f.im.instanceColor.needsUpdate = true; }
+  }
+
+  /** Lascas pequenas (detritos do jogo, so na TV). */
+  chip(debris, x, y, z, sp = 12) {
+    const a = Math.random() * 6.28, sz = 0.25 + Math.random() * 0.7;
+    debris.piece({ x, y, z, vx: Math.cos(a) * sp * Math.random(), vy: 5 + Math.random() * sp, vz: Math.sin(a) * sp * Math.random(), sx: sz, sy: sz * 0.7, sz: sz * 1.2, color: this.pal[(Math.random() * this.pal.length) | 0], life: 3 + Math.random() * 2, gy: this.ground(x, z) });
+  }
+
+  /** As pecas presas se soltam com a velocidade do movimento rigido (rotacao ou flexao) e caem livres. */
+  release() {
+    this.released = true;
+    const s = this.site, span = Math.max(0.1, this.tr - this.tl);
+    if (s.style === 'sag') {
+      const vs = (2 * this.sagMax) / span; // velocidade da flexao no centro
+      for (const pc of this.pieces) {
+        if (pc.live || pc.gone || pc.fixed) continue;
+        const u = tmpV.copy(pc.rest.p).sub(this.center).dot(this.axis), prof = Math.max(0, 1 - (u / this.halfLen) ** 2);
+        pc.live = true; pc.settled = false;
+        pc.delay = (1 - prof) * 0.22 + rnd(0, 0.06); // o meio cai primeiro
+        pc.v.set(rnd(-1.5, 1.5), -vs * prof - rnd(1, 3), rnd(-1.5, 1.5));
+        pc.v.addScaledVector(this.axis, -Math.sign(u) * rnd(0, 2.5)); // as metades se dobram para dentro
+        pc.w.copy(this.cross).multiplyScalar(-Math.sign(u) * rnd(0.6, 1.8)).add(tmpW.set(rnd(-0.5, 0.5), rnd(-0.3, 0.3), rnd(-0.5, 0.5)));
+      }
+      return;
+    }
+    const om = (2 * s.tilt) / span; // velocidade angular no fim da inclinacao (theta = tilt * e^2)
+    const ax = tmpW.copy(this.axis).multiplyScalar(this.sgn * om);
+    const pancake = s.style === 'pancake', slide = s.style === 'slide';
+    for (const pc of this.pieces) {
+      if (pc.live || pc.gone || pc.fixed) continue;
+      pc.live = true; pc.settled = false;
+      const h = Math.max(0, pc.p.y - this.g0);
+      pc.v.crossVectors(ax, tmpV.copy(pc.p).sub(this.pivot)); // v = w x r
+      if (pancake) { pc.v.y -= 2 + h * 0.55; pc.v.x -= this.v.x * rnd(0, 4); pc.v.z -= this.v.z * rnd(0, 4); pc.delay = Math.max(0, 0.12 - h * 0.01) + rnd(0, 0.1); }
+      else if (slide) { pc.v.x -= this.v.x * rnd(5, 10); pc.v.z -= this.v.z * rnd(5, 10); pc.v.y += rnd(0, 3); pc.delay = rnd(0, 0.1); }
+      else pc.delay = rnd(0, 0.05);
+      pc.v.x += this.dir.x * rnd(-1.5, 1.5); pc.v.z += this.dir.z * rnd(-1.5, 1.5);
+      pc.w.copy(ax).add(tmpV.set(rnd(-1, 1), rnd(-0.6, 0.6), rnd(-1, 1)).multiplyScalar(pancake ? 2.2 : 0.9));
+    }
+  }
+
+  /** Instante do impacto: poeira grande, fumaca saindo do entulho, desvio sinalizado. */
+  impact(ctx) {
+    const s = this.site, fx = ctx?.fx, col = dustOf(s.kind);
+    if (!fx) return;
+    if (s.style === 'tip') {
+      // estrutura deitada atravessada: poeira ao longo da linha de queda
+      const L = s.tall * 0.95, [x0, z0] = [this.pivot.x, this.pivot.z], x1 = x0 - this.v.x * L, z1 = z0 - this.v.z * L;
+      FX.dustLine(fx, x0, z0, x1, z1, this.g0, col, 18);
+      FX.dustWall(fx, (x0 + x1) / 2, this.g0, (z0 + z1) / 2, 10, col, 26);
+      // a caixa d'agua arrebenta: jorro de agua onde o tanque bate
+      if (s.kind === 'tower') for (const f of [0.72, 0.84, 0.95]) FX.splash(fx, x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, 1.5, this.g0, true);
+    } else if (s.bridge) {
+      for (let k = 0; k < 5; k++) { const q = this.track.pointAt(s.sFrom + ((k + 0.5) / 5) * (s.sTo - s.sFrom)); FX.splash(fx, q.x, q.z, 1.4); }
+    } else {
+      const q = this.track.pointAt(s.s);
+      FX.dustWall(fx, q.x, s.y, q.z, 12, col, 34);
+      FX.dustWall(fx, s.x, this.g0, s.z, 8, col, 20);
+    }
+    // fumaca (e fogo) saindo do entulho por alguns segundos
+    const T = this.t, src = s.rubble.length ? s.rubble : s.charges;
+    for (let k = 0; k < 4; k++) { const r = src[(k * 7 + 3) % src.length]; this.burns.push({ x: r.x, y: (r.y ?? s.y) + 0.5, z: r.z, until: T + 9, fire: s.kind === 'gasstation' ? 1.6 : k % 2 ? 0.7 : 0, smoke: 1.3, acc: 0 }); }
+    if (s.kind === 'gasstation') for (const c of s.charges) this.burns.push({ x: c.x, y: c.y, z: c.z, until: T + 16, fire: 2.2, smoke: 1.6, acc: 0 });
+    // o desvio ganha fumaca de sinalizador na entrada (todo mundo ve para onde ir)
+    if (s.detour) { const gy = this.ground(s.detour.x, s.detour.z); for (const f of [0, 1]) this.burns.push({ x: s.detour.x + this.n.x * (f ? 5 : -5), y: gy, z: s.detour.z + this.n.z * (f ? 5 : -5), until: T + 14, flare: true, acc: 0 }); }
+  }
 
   /** Avanca a linha do tempo. `quiet`: so posiciona (sem efeitos), para quem entra no meio. Devolve eventos de som. */
   advance(dt, ctx, quiet = false) {
     if (this.t < 0) return null;
-    const out = [];
+    const out = [], s = this.site, n = s.charges.length, fx = quiet ? null : ctx?.fx, debris = quiet ? null : ctx?.debris;
     this.t += dt;
-    const n = this.charges.length;
     // cargas piscando ate explodir
-    for (let i = this.k; i < n; i++) this.charges[i].material.emissiveIntensity = 0.4 + 0.6 * (Math.sin(this.t * 18) > 0 ? 1 : 0);
+    if (this.k < n) this.chargeMat.emissiveIntensity = 0.4 + 0.6 * (Math.sin(this.t * 18) > 0 ? 1 : 0);
     while (this.k < n && this.t >= BIG.lead + this.k * BIG.gap) {
-      const c = this.site.charges[this.k], m = this.charges[this.k];
-      m.visible = false;
-      if (!quiet && ctx) {
-        ctx.fx?.explosion(c.x, c.z, 1.15, c.y - 0.5);
-        if (ctx.debris) for (let i = 0; i < 14; i++) this.chunk(ctx.debris, c.x, c.y + 0.5, c.z, 16);
-        // as pecas mais perto da carga ja se soltam e saltam
-        for (const p of this.pieces) {
-          if (p.live) continue;
-          const d = p.mesh.position.distanceTo(tmpV.set(c.x, c.y, c.z));
-          if (d < 4.5) { p.live = true; p.delay = 0; p.v.set((p.mesh.position.x - c.x) * 2, 7 + Math.random() * 5, (p.mesh.position.z - c.z) * 2); p.w.set(Math.random() * 6 - 3, Math.random() * 4 - 2, Math.random() * 6 - 3); }
-        }
+      const c = s.charges[this.k];
+      this.cim.setMatrixAt(this.k, ZERO); this.cim.instanceMatrix.needsUpdate = true;
+      if (fx) {
+        const big = s.kind === 'gasstation' ? 1.7 : 1.2;
+        fx.explosion(c.x, c.z, big, c.y - 0.5);
+        this.burns.push({ x: c.x, y: c.y, z: c.z, until: this.t + 3.2, fire: big * 0.8, smoke: 1, acc: 0 });
+        if (debris) for (let i = 0; i < 12; i++) this.chip(debris, c.x, c.y + 0.5, c.z, 16);
+        for (let i = 0; i < 5; i++) { const a = rnd(0, 6.28), sp = rnd(6, 14); this.frag(c.x, c.y + 1, c.z, rnd(0.4, 0.9), this.pal[i % this.pal.length], Math.cos(a) * sp, rnd(8, 16), Math.sin(a) * sp); }
         out.push({ type: 'charge', k: this.k, x: c.x, y: c.y, z: c.z });
+      }
+      // as pecas perto da carga ja se soltam, saltam e saem em chamas
+      for (const pc of this.pieces) {
+        if (pc.live || pc.gone || pc.fixed) continue;
+        const d = pc.p.distanceTo(tmpV.set(c.x, c.y, c.z));
+        if (d < 4.2) {
+          pc.live = true; pc.delay = 0; pc.burn = 1.4;
+          pc.v.set((pc.p.x - c.x) * 2.2, rnd(7, 12), (pc.p.z - c.z) * 2.2);
+          pc.w.set(rnd(-3, 3), rnd(-2, 2), rnd(-3, 3));
+        }
       }
       this.k++;
     }
-    if (!this.down && this.t >= BIG.lead + n * BIG.gap + BIG.fall) {
-      this.collapse(quiet ? null : ctx?.fx, quiet ? null : ctx?.debris);
-      if (!quiet) out.push({ type: 'collapse' });
+    // da ultima carga ate o impacto: inclina (ou cede) como corpo rigido; perto do impacto as pecas se soltam
+    if (this.t >= this.tl && !this.released) {
+      if (this.t < this.tr) this.pose(this.t);
+      else { this.pose(this.tr); this.release(); if (fx) out.push({ type: 'release' }); }
+    }
+    // o entulho de verdade sai voando a tempo de pousar exatamente no impacto
+    for (const c of this.chunks) {
+      if (c.shown || this.t < s.dur - c.T) continue;
+      c.shown = true; c.live = true; c.t = this.t - (s.dur - c.T);
+      const src = this.pieces[(c.slot * 7 + 3) % this.pieces.length];
+      c.p.copy(src ? src.p : tmpV.set(s.x, s.y + 6, s.z));
+      if (!(c.p.y > c.to.y + 2)) c.p.y = c.to.y + 6;
+      const T = c.T;
+      c.v.set((c.to.x - c.p.x) / T, (c.to.y - c.p.y + 0.5 * G * T * T) / T, (c.to.z - c.p.z) / T);
+      c.p.addScaledVector(c.v, c.t); c.p.y -= 0.5 * G * c.t * c.t; c.v.y -= G * c.t;
+    }
+    if (!this.down && this.t >= s.dur) {
+      this.down = true;
       if (quiet) this.snapDown();
+      else { this.impact(ctx); out.push({ type: 'collapse' }); }
     }
     // entulho em voo: pousa exatamente no alvo e fica parado
     for (const c of this.chunks) {
       if (!c.live) continue;
       c.t += dt;
-      const m = c.mesh;
-      if (c.t >= c.T) {
-        c.live = false; m.position.copy(c.to);
-        if (!quiet && ctx?.fx) ctx.fx.dust(c.to.x, c.to.z, [0.6, 0.55, 0.48], c.to.y);
-        continue;
+      if (c.t >= c.T || this.down) {
+        c.live = false; c.p.copy(c.to);
+        if (fx && Math.random() < 0.5) fx.dust(c.to.x, c.to.z, dustOf(s.kind), c.to.y);
+      } else {
+        c.v.y -= G * dt;
+        c.p.addScaledVector(c.v, dt);
+        tmpQ.setFromEuler(tmpE.set(c.w * 0.6 * dt, c.w * dt, 0)); c.q.premultiply(tmpQ);
       }
-      c.v.y -= G * dt;
-      m.position.addScaledVector(c.v, dt);
-      m.rotation.y += c.w * dt; m.rotation.x += c.w * 0.6 * dt;
+      c.im.setMatrixAt(c.slot, m4.compose(c.p, c.q, c.sc)); c.im.instanceMatrix.needsUpdate = true;
     }
-    // fisica das pecas soltas
-    for (const p of this.pieces) {
-      if (!p.live || p.settled || !p.mesh.visible) continue;
-      if (p.delay > 0) { p.delay -= dt; continue; }
-      p.v.y -= G * dt;
-      const m = p.mesh;
-      m.position.addScaledVector(p.v, dt);
-      tmpQ.setFromEuler(tmpE.set(p.w.x * dt, p.w.y * dt, p.w.z * dt));
-      m.quaternion.premultiply(tmpQ);
-      const g = this.ground(m.position.x, m.position.z);
-      if (m.position.y - p.half * 0.5 <= g) {
-        if (this.site.bridge || p.sink) { // caiu no fundo da ravina: afunda e some
-          m.position.y -= dt * 3;
-          if (m.position.y < g - 4) m.visible = false;
-          if (!quiet && ctx?.fx && Math.random() < 0.08) ctx.fx.splash?.(m.position.x, m.position.z);
-          continue;
-        }
-        // 1.1.3: peca da estrutura que cai na pista some na poeira (na pista so fica o entulho que bate de verdade)
-        if (!this.site.bridge && this.onRoad(m.position.x, m.position.z)) {
-          m.visible = false;
-          if (!quiet && ctx?.fx && Math.random() < 0.5) ctx.fx.dust(m.position.x, m.position.z, [0.6, 0.55, 0.48], g);
-          continue;
-        }
-        m.position.y = g + p.half * 0.5;
-        if (Math.abs(p.v.y) > 6 && !quiet && ctx?.fx && Math.random() < 0.3) ctx.fx.dust(m.position.x, m.position.z, [0.6, 0.55, 0.48], g);
-        p.v.y = Math.abs(p.v.y) * 0.25;
-        p.v.x *= 0.55; p.v.z *= 0.55; p.w.multiplyScalar(0.5);
-        if (p.v.lengthSq() < 1.5) p.settled = true;
+    this.physics(dt, fx, quiet);
+    // fogo, fumaca e sinalizador
+    if (fx) for (let i = this.burns.length - 1; i >= 0; i--) {
+      const b = this.burns[i];
+      if (this.t >= b.until) { this.burns.splice(i, 1); continue; }
+      const left = Math.min(1, (b.until - this.t) / 2.5);
+      b.acc += dt;
+      for (; b.acc > 0.045; b.acc -= 0.045) {
+        if (b.flare) { FX.flare(fx, b.x, b.y, b.z); continue; }
+        if (b.fire && Math.random() < left) FX.fire(fx, b.x, b.y, b.z, b.fire);
+        if (b.smoke && Math.random() < 0.3 * left) FX.smoke(fx, b.x, b.y + 1.5, b.z, b.smoke);
       }
     }
     return out;
   }
+
+  /** Fisica das pecas soltas e dos estilhacos. */
+  physics(dt, fx, quiet) {
+    const s = this.site;
+    let fragDirty = false;
+    for (const pc of this.pieces) {
+      if (!pc.live || pc.settled || pc.gone) continue;
+      if (pc.delay > 0) { pc.delay -= dt; continue; }
+      pc.v.y -= G * dt;
+      pc.p.addScaledVector(pc.v, dt);
+      tmpQ.setFromEuler(tmpE.set(pc.w.x * dt, pc.w.y * dt, pc.w.z * dt));
+      pc.q.premultiply(tmpQ);
+      if (pc.burn > 0) { pc.burn -= dt; if (fx && Math.random() < dt * 14) (Math.random() < 0.6 ? FX.fire : FX.smoke)(fx, pc.p.x, pc.p.y, pc.p.z, 0.6); }
+      const g = this.ground(pc.p.x, pc.p.z);
+      // caiu na agua: espirro (uma vez), afunda devagar e some
+      if (pc.p.y < WATER_Y && g < WATER_Y && this.water(pc.p.x, pc.p.z)) {
+        if (!pc.splashed) { pc.splashed = true; if (fx) FX.splash(fx, pc.p.x, pc.p.z, Math.min(1.6, 0.5 + pc.half)); pc.v.multiplyScalar(0.25); pc.w.multiplyScalar(0.3); }
+        pc.v.y = Math.max(pc.v.y, -2.5);
+        if (pc.p.y < g + 0.5 || pc.p.y < WATER_Y - 5) { this.hide(pc); continue; }
+        this.write(pc);
+        continue;
+      }
+      if (pc.p.y - pc.half <= g) {
+        if (s.bridge || pc.sink) { // fundo do vao seco: afunda e some
+          pc.p.y -= dt * 3;
+          if (pc.p.y < g - 3) { this.hide(pc); continue; }
+          this.write(pc);
+          continue;
+        }
+        // 1.1.3: peca que cai na pista (ou no desvio) some na poeira; ali so fica o entulho que bate de verdade
+        if (this.onRoad(pc.p.x, pc.p.z)) {
+          if (fx && Math.random() < 0.6) fx.dust(pc.p.x, pc.p.z, dustOf(s.kind), g);
+          if (!quiet && pc.half > 0.5) for (let i = 0; i < 2; i++) { this.frag(pc.p.x, g + 0.6, pc.p.z, rnd(0.3, 0.7), pc.color, rnd(-6, 6), rnd(4, 9), rnd(-6, 6)); fragDirty = true; }
+          this.hide(pc);
+          continue;
+        }
+        const hard = -pc.v.y;
+        pc.p.y = g + pc.half;
+        // impacto forte: a peca se parte (fica menor e solta estilhacos) e levanta poeira
+        if (hard > 8 && !pc.broke && !quiet) {
+          pc.broke = true;
+          if (fx) fx.dust(pc.p.x, pc.p.z, dustOf(s.kind), g);
+          if (Math.max(pc.sc.x, pc.sc.y, pc.sc.z) > 1.6) {
+            for (let i = 0; i < 3; i++) this.frag(pc.p.x, g + 0.8, pc.p.z, Math.min(1.4, pc.half * rnd(0.7, 1.4)), pc.color, rnd(-7, 7), rnd(4, 10), rnd(-7, 7));
+            pc.sc.multiplyScalar(0.7); pc.half *= 0.7; fragDirty = true;
+          }
+        }
+        pc.v.y = Math.abs(pc.v.y) * 0.22;
+        pc.v.x *= 0.5; pc.v.z *= 0.5; pc.w.multiplyScalar(0.45);
+        if (pc.v.lengthSq() < 1.5) pc.settled = true;
+      }
+      this.write(pc);
+    }
+    // estilhacos
+    for (const f of this.frags) {
+      if (!f.live) continue;
+      fragDirty = true;
+      f.v.y -= G * dt;
+      f.p.addScaledVector(f.v, dt);
+      tmpQ.setFromEuler(tmpE.set(f.w.x * dt, f.w.y * dt, f.w.z * dt)); f.q.premultiply(tmpQ);
+      const g = this.ground(f.p.x, f.p.z);
+      if (f.p.y < WATER_Y && g < WATER_Y && this.water(f.p.x, f.p.z)) { f.live = false; f.im.setMatrixAt(f.slot, ZERO); if (fx && Math.random() < 0.5) FX.splash(fx, f.p.x, f.p.z, 0.4); continue; }
+      if (f.p.y - f.half <= g) {
+        if (this.onRoad(f.p.x, f.p.z) || s.bridge) { f.live = false; f.im.setMatrixAt(f.slot, ZERO); continue; }
+        f.p.y = g + f.half; f.v.y = Math.abs(f.v.y) * 0.3; f.v.x *= 0.5; f.v.z *= 0.5; f.w.multiplyScalar(0.5);
+        if (f.v.lengthSq() < 1) f.live = false; // pousou: fica onde esta
+      }
+      f.im.setMatrixAt(f.slot, m4.compose(f.p, f.q, f.sc));
+    }
+    if (fragDirty) { const im = this.frags[0].im; im.instanceMatrix.needsUpdate = true; }
+  }
 }
 
-// ------------------------------------------------------------------ modelos (todas as pecas sao caixas/cilindros soltos)
+// ------------------------------------------------------------------ modelos
+// Convencao: S.box(material, cor, comprimento (ao longo da pista), altura, largura, a, y (centro, absoluto), b)
+const C = { concrete: 0xa8a39a, concreteD: 0x8f8a82, asphalt: 0x3d4045, steel: 0x6b757e, steelD: 0x4b545c, wood: 0x8a6a48, woodD: 0x5b4632, brick: 0xa55a3c, brickD: 0x7e432d, white: 0xf2f2f0, red: 0xd2261f, yellow: 0xe8b51a, glass: 0x2c3e50, roof: 0x3b3f46 };
+
 const BUILD = {
   bridge(S, s, track) {
-    const M = mats();
     const step = 5;
     for (let sk = s.sFrom; sk < s.sTo; sk += step) {
       const q = track.pointAt(sk + step / 2), y = track.elevAt(sk + step / 2), hw = track.HW[q.idx] + 1.2, yaw = -Math.atan2(q.tz, q.tx);
-      S.add(new THREE.BoxGeometry(step + 0.05, 0.55, hw * 2), M.deck, q.x, y - 0.28, q.z, yaw);
+      tmpQ.setFromEuler(tmpE.set(0, yaw, 0));
+      S.put('box', 'plain', (sk / step) % 2 < 1 ? C.wood : 0x7d5f40, step + 0.05, 0.55, hw * 2, q.x, y - 0.28, q.z, tmpQ);
       for (const sg of [-1, 1]) {
-        S.add(new THREE.BoxGeometry(step, 0.9, 0.5), M.beam, q.x + q.nx * sg * hw, y - 0.9, q.z + q.nz * sg * hw, yaw); // longarina
-        S.add(new THREE.BoxGeometry(0.35, 1.3, 0.35), M.beam, q.x + q.nx * sg * (hw - 0.2), y + 0.65, q.z + q.nz * sg * (hw - 0.2), yaw); // poste
-        S.add(new THREE.BoxGeometry(step, 0.22, 0.25), M.beam, q.x + q.nx * sg * (hw - 0.2), y + 1.2, q.z + q.nz * sg * (hw - 0.2), yaw); // corrimao
+        S.put('box', 'plain', C.woodD, step, 0.9, 0.5, q.x + q.nx * sg * hw, y - 0.9, q.z + q.nz * sg * hw, tmpQ); // longarina
+        S.put('box', 'plain', C.woodD, 0.35, 1.3, 0.35, q.x + q.nx * sg * (hw - 0.2), y + 0.65, q.z + q.nz * sg * (hw - 0.2), tmpQ); // poste
+        S.put('box', 'plain', C.woodD, step, 0.22, 0.25, q.x + q.nx * sg * (hw - 0.2), y + 1.2, q.z + q.nz * sg * (hw - 0.2), tmpQ); // corrimao
       }
     }
-    // pilares sob cada carga
+    // pilares sob cada carga, com travessa
+    tmpQ.identity();
     for (const c of s.charges) {
       const g = S.ground(c.x, c.z), h = Math.max(2, c.y - g + 1);
-      S.add(new THREE.BoxGeometry(1.6, h, 1.6), M.concrete, c.x, g + h / 2 - 0.5, c.z, 0, { sink: true });
+      S.put('box', 'plain', C.concrete, 1.6, h, 1.6, c.x, g + h / 2 - 0.5, c.z, tmpQ, { sink: true });
     }
   },
-  building(S, s, track) {
-    const M = mats();
-    const yaw = -Math.atan2(S.dir.z, S.dir.x), W = 16, D = 12, FH = 4, floors = 4;
-    const g = S.ground(s.x, s.z);
-    const ux = S.dir.x, uz = S.dir.z, vx = S.n.x, vz = S.n.z;
-    const at = (a, b) => [s.x + ux * a + vx * b, s.z + uz * a + vz * b];
-    for (let f = 0; f < floors; f++) {
-      const y = g + f * FH + FH / 2;
-      for (let a = -W / 2 + 2; a < W / 2; a += 4) for (const b of [-D / 2, D / 2]) { // fachadas da frente e de tras
-        const [x, z] = at(a, b);
-        S.add(new THREE.BoxGeometry(4, FH, 0.6), (f + a) % 8 ? M.brick : M.brickDark, x, y, z, yaw);
-        const [wx, wz] = at(a, b + Math.sign(b) * 0.32);
-        S.add(new THREE.BoxGeometry(1.6, 1.6, 0.1), M.glass, wx, y + 0.3, wz, yaw);
+
+  // viaduto de concreto cruzando por cima da pista: tabuleiro em gomos, mureta, postes de luz, pilares com travessa
+  overpass(S, s, track, pt) {
+    const hw = track.HW[pt.idx] + track.verge, L = hw + 7, y = s.y + s.tall, W = 10, segs = 8, seg = (2 * L) / segs;
+    S.deckHalf = L;
+    for (let k = 0; k < segs; k++) {
+      const b = -L + seg * (k + 0.5);
+      S.box('plain', k % 2 ? C.concrete : C.concreteD, W, 1.1, seg + 0.04, 0, y - 0.55, b);
+      S.box('plain', C.asphalt, W - 1.6, 0.12, seg + 0.04, 0, y + 0.06, b);
+      for (const a of [-W / 2 + 0.35, W / 2 - 0.35]) S.box('plain', 0xbab5ab, 0.5, 1.1, seg, a, y + 0.6, b); // mureta
+      S.box('plain', C.concreteD, 1.4, 1.2, seg, -W / 2 + 1.4, y - 1.6, b); // vigas por baixo
+      S.box('plain', C.concreteD, 1.4, 1.2, seg, W / 2 - 1.4, y - 1.6, b);
+    }
+    for (const b of [-L * 0.55, L * 0.55]) { S.cyl('metal', C.steel, 0.14, 6, W / 2 - 0.4, y + 3.1, b); S.box('metal', C.steel, 1.6, 0.18, 0.3, W / 2 - 1.1, y + 6, b); }
+    // pilares (nas cargas) e travessas
+    const sides = [-(hw + 2.6), hw + 2.6];
+    for (const b of sides) {
+      for (const a of [-2.6, 2.6]) { const g = S.ground(...S.at(a, b)); S.box('plain', C.concrete, 1.4, y - 2.2 - g, 1.4, a, (g + y - 2.2) / 2, b); }
+      S.box('plain', C.concreteD, W - 0.4, 1, 2.2, 0, y - 2.7, b);
+    }
+    // cabeceiras de terra e concreto (ficam de pe)
+    for (const sg of [-1, 1]) { const b = sg * (L + 3), g = S.ground(...S.at(0, b)); S.box('plain', 0x9b9488, W + 2, y - g, 6, 0, (y + g) / 2, b, { fixed: true }); }
+  },
+
+  // passarela de pedestres: treliça de aço azul, piso, cobertura leve, escadas nas pontas
+  footbridge(S, s, track, pt) {
+    const hw = track.HW[pt.idx] + track.verge, L = hw + 4, y = s.y + s.tall, W = 3, segs = 6, seg = (2 * L) / segs, blue = 0x2f6f8f, H = 2.4;
+    S.deckHalf = L;
+    for (let k = 0; k < segs; k++) {
+      const b0 = -L + seg * k, b1 = b0 + seg, b = (b0 + b1) / 2;
+      S.box('plain', C.concrete, W, 0.4, seg + 0.03, 0, y - 0.2, b);
+      for (const a of [-W / 2, W / 2]) {
+        S.box('metal', blue, 0.25, 0.25, seg, a, y + H, b); // banzo de cima
+        S.box('metal', blue, 0.25, 0.25, seg, a, y + 0.1, b); // banzo de baixo
+        S.beam('metal', blue, [a, y + 0.1, b0], [a, y + H, b1], 0.18); // diagonal
+        S.beam('metal', blue, [a, y, b0], [a, y + H, b0], 0.2); // montante
       }
-      for (let b = -D / 2 + 2; b < D / 2; b += 4) for (const a of [-W / 2, W / 2]) { // laterais
-        const [x, z] = at(a, b);
-        S.add(new THREE.BoxGeometry(0.6, FH, 4), M.brick, x, y, z, yaw);
-      }
-      const [cx, cz] = at(0, 0);
-      S.add(new THREE.BoxGeometry(W, 0.4, D), f === floors - 1 ? M.roof : M.concrete, cx, g + (f + 1) * FH, cz, yaw); // laje
+      S.box('metal', 0xd9dde0, W + 0.8, 0.12, seg, 0, y + H + 0.3, b); // cobertura
+    }
+    // pilares nas cargas, escadas descendo ao longo da pista
+    for (const sg of [-1, 1]) {
+      const b = sg * (hw + 2.6);
+      for (const a of [-2.6, 2.6]) { const g = S.ground(...S.at(a, b)); S.box('metal', C.steelD, 0.6, y - g, 0.6, a, (y + g) / 2, b); }
+      const be = sg * L;
+      for (let k = 0; k < 6; k++) S.box('plain', C.concrete, 2.2, 0.35, W, 2 + k * 1.6, y - 0.5 - k * (s.tall / 6.5), be, {});
     }
   },
+
+  building(S, s) {
+    facadeTower(S, s, { W: 16, D: 12, floors: 4, FH: 4, bay: 4, mat: 'facade', colors: [C.brick, C.brickD, 0xb86a48], roof: C.roof });
+    const top = S.g0 + 16;
+    S.box('plain', 0x8b959c, 3, 2.4, 3, 3, top + 1.6, 1); // caixa d'agua do telhado
+    S.box('metal', 0x9aa3aa, 1.6, 1, 1.4, -4, top + 0.9, -2); // ar-condicionado
+    for (const a of [-7.8, 7.8]) S.box('plain', C.concreteD, 0.4, 1, 12, a, top + 0.7, 0); // platibanda
+  },
+
+  // edificio de 8 andares com pano de vidro, coroa, antena e heliponto
+  highrise(S, s) {
+    facadeTower(S, s, { W: 14, D: 14, floors: 8, FH: 4, bay: 3.5, mat: 'curtain', colors: [0xdfe6ec, 0xcfd9e2, 0xe8eef2], roof: 0x55606b });
+    const top = S.g0 + 32;
+    S.box('plain', 0x6b757e, 6, 2.2, 6, 0, top + 1.3, 0); // casa de maquinas
+    S.cyl('metal', 0xd0d4d8, 0.18, 7, 2, top + 5.6, 2);
+    S.cyl('plain', 0x55606b, 3, 0.2, -3.5, top + 0.4, -3.5); // heliponto
+  },
+
+  // caixa d'agua: pernas em 3 lances, travessas, tanque em aneis, telhado conico
   tower(S, s) {
-    const M = mats();
-    const g = S.ground(s.x, s.z), H = 18;
-    for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) S.add(new THREE.BoxGeometry(0.6, H, 0.6), M.steel, s.x + a, g + H / 2, s.z + b);
-    for (let k = 1; k < 4; k++) for (const r of [0, Math.PI / 2]) S.add(new THREE.BoxGeometry(6.6, 0.3, 0.3), M.steel, s.x, g + (k * H) / 4, s.z, r);
-    for (let k = 0; k < 4; k++) S.add(new THREE.CylinderGeometry(5, 5, 2.4, 20), M.tank, s.x, g + H + 1.2 + k * 2.4, s.z);
-    S.add(new THREE.ConeGeometry(5.4, 3, 20), M.roof, s.x, g + H + 11.2, s.z);
+    const g = S.g0, H = 18;
+    for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) for (let k = 0; k < 3; k++) S.box('metal', C.steel, 0.6, H / 3, 0.6, a, g + (k + 0.5) * (H / 3), b);
+    for (let k = 1; k < 4; k++) { S.box('metal', C.steelD, 6.6, 0.3, 0.3, 0, g + (k * H) / 4, -3); S.box('metal', C.steelD, 6.6, 0.3, 0.3, 0, g + (k * H) / 4, 3); S.box('metal', C.steelD, 0.3, 0.3, 6.6, -3, g + (k * H) / 4, 0); S.box('metal', C.steelD, 0.3, 0.3, 6.6, 3, g + (k * H) / 4, 0); }
+    for (let k = 0; k < 4; k++) S.cyl('metal', k % 2 ? 0x7d8a93 : 0x8c99a2, 5, 2.4, 0, g + H + 1.2 + k * 2.4, 0);
+    S.cyl('plain', C.roof, 5.4, 3, 0, g + H + 11.2, 0, { geo: 'cone' });
+    S.box('metal', C.steelD, 0.3, H, 0.8, 0, g + H / 2, -3.3); // escada
   },
+
   silo(S, s) {
-    const M = mats();
-    const g = S.ground(s.x, s.z);
-    for (let k = 0; k < 8; k++) S.add(new THREE.CylinderGeometry(4.2, 4.2, 3, 24), M.silo, s.x, g + 1.5 + k * 3, s.z);
-    S.add(new THREE.SphereGeometry(4.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.silo, s.x, g + 24, s.z);
+    const g = S.g0;
+    for (let k = 0; k < 8; k++) S.cyl('metal', k % 2 ? 0xc9cdd1 : 0xb9bec3, 4.2, 3, 0, g + 1.5 + k * 3, 0);
+    S.cyl('metal', 0xc9cdd1, 4.3, 4.3, 0, g + 24, 0, { geo: 'dome' });
+    for (let k = 0; k < 4; k++) S.box('metal', C.steelD, 0.9, 6, 0.3, 0, g + 3 + k * 6, -4.4); // escada de gaiola
+    S.beam('metal', 0x8b959c, [3, g + 25, 0], [14, g + 4, 0], 1.1); // esteira de graos
   },
+
+  // torre de transmissao em treliça: 4 pernas que afinam, travessas, X nas faces, bracos com isoladores
+  pylon(S, s) {
+    const g = S.g0, H = 36, lv = 6, w0 = 4, w1 = 1.1, col = 0x7b838a;
+    const half = (y) => w0 + (w1 - w0) * Math.min(1, (y - g) / (H * 0.8));
+    for (let k = 0; k < lv; k++) {
+      const y0 = g + (k * H * 0.8) / lv, y1 = g + ((k + 1) * H * 0.8) / lv, h0 = half(y0), h1 = half(y1);
+      const c0 = [[-h0, -h0], [h0, -h0], [h0, h0], [-h0, h0]], c1 = [[-h1, -h1], [h1, -h1], [h1, h1], [-h1, h1]];
+      for (let j = 0; j < 4; j++) {
+        S.beam('metal', col, [c0[j][0], y0, c0[j][1]], [c1[j][0], y1, c1[j][1]], 0.42); // perna
+        const jn = (j + 1) % 4;
+        S.beam('metal', 0x8a9298, [c1[j][0], y1, c1[j][1]], [c1[jn][0], y1, c1[jn][1]], 0.2); // travessa
+        S.beam('metal', 0x8a9298, [c0[j][0], y0, c0[j][1]], [c1[jn][0], y1, c1[jn][1]], 0.15); // diagonal
+      }
+    }
+    // ponta e bracos
+    S.beam('metal', col, [0, g + H * 0.8, 0], [0, g + H, 0], 0.5);
+    for (const [y, w] of [[g + H * 0.72, 9], [g + H * 0.86, 7], [g + H * 0.97, 5]]) {
+      S.box('metal', col, w * 2, 0.5, 0.7, 0, y, 0);
+      for (const a of [-w + 0.4, w - 0.4]) S.cyl('plain', 0x6fa0c0, 0.25, 1.6, a, y - 1, 0);
+    }
+  },
+
+  // guindaste de obra: torre em treliça amarela, cabine, lanca ao longo da pista, contralanca com contrapeso, cabo e gancho
+  crane(S, s) {
+    const g = S.g0, H = 32, w = 1.15, seg = 4, n = Math.round(H / seg);
+    for (let k = 0; k < n; k++) {
+      const y0 = g + k * seg, y1 = y0 + seg;
+      const cs = [[-w, -w], [w, -w], [w, w], [-w, w]];
+      for (let j = 0; j < 4; j++) {
+        S.box('metal', C.yellow, 0.32, seg, 0.32, cs[j][0], (y0 + y1) / 2, cs[j][1]);
+        const jn = (j + 1) % 4;
+        S.beam('metal', 0xd3a316, [cs[j][0], y0, cs[j][1]], [cs[jn][0], y1, cs[jn][1]], 0.14);
+      }
+    }
+    const top = g + H;
+    S.box('metal', 0xe6e8ea, 2.6, 2.2, 2.4, 1.2, top + 1.1, -1.8); // cabine
+    S.box('plain', C.glass, 2.65, 1, 1.4, 1.2, top + 1.5, -1.8);
+    // lanca (frente, ao longo da pista) e contralanca
+    const jl = 26, jb = 9, js = 4;
+    for (let a = 0; a < jl; a += js) {
+      S.box('metal', C.yellow, js, 0.28, 0.28, a + js / 2, top + 2.4, -0.7);
+      S.box('metal', C.yellow, js, 0.28, 0.28, a + js / 2, top + 2.4, 0.7);
+      S.box('metal', C.yellow, js, 0.28, 0.28, a + js / 2, top + 4 - (a / jl) * 1.2, 0);
+      S.beam('metal', 0xd3a316, [a, top + 2.4, -0.7], [a + js, top + 4 - ((a + js) / jl) * 1.2, 0], 0.12);
+    }
+    for (let a = 0; a < jb; a += 3) S.box('metal', C.yellow, 3, 0.5, 1.6, -a - 1.5, top + 2.4, 0);
+    S.box('plain', C.concreteD, 3, 2.2, 2, -jb + 1.5, top + 1.2, 0); // contrapeso
+    S.beam('metal', C.steelD, [0, top + 7, 0], [jl * 0.8, top + 3, 0], 0.08); // tirantes
+    S.beam('metal', C.steelD, [0, top + 7, 0], [-jb + 1, top + 2.6, 0], 0.08);
+    S.box('metal', C.yellow, 0.6, 5, 0.6, 0, top + 4.5, 0); // ponta da torre
+    S.box('metal', C.steelD, 0.08, 14, 0.08, 18, top + 2.4 - 7, 0); // cabo
+    S.box('metal', 0xd2261f, 0.9, 1, 0.9, 18, top + 2.4 - 14.5, 0); // gancho
+    S.box('plain', C.concreteD, 6, 1, 6, 0, g + 0.5, 0, { fixed: true }); // base
+  },
+
+  // outdoor gigante: duas pernas, passarela, tiras da propaganda viradas para a pista, refletores
+  billboard(S, s) {
+    const g = S.g0, W = 14, Ph = 6, y0 = g + 9.5;
+    for (const a of [-W * 0.3, W * 0.3]) for (let k = 0; k < 3; k++) S.cyl('metal', C.steel, 0.38, y0 / 3, a, g + (k + 0.5) * (y0 / 3), 0.6);
+    S.box('metal', C.steelD, W + 0.6, 0.3, 1.4, 0, y0 - 0.4, -0.2); // passarela
+    for (let k = 0; k < 3; k++) S.box('metal', 0x2b2f36, W / 3, Ph, 0.35, (k - 1) * (W / 3), y0 + Ph / 2, 0.4); // armacao
+    // tiras com a propaganda (a textura dividida em 3), viradas para a pista
+    const [nx, nz] = [-S.v.x, -S.v.z], q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(nx, nz), 0));
+    for (let k = 0; k < 3; k++) {
+      const geo = new THREE.PlaneGeometry(W / 3, Ph), uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i)) / 3);
+      const [x, z] = S.at((k - 1) * (W / 3) * -Math.sign(S.dir.x * -nz + S.dir.z * nx || 1), 0.2);
+      S.solo(geo, MAT.ad, x - S.v.x * 0.0, y0 + Ph / 2, z, q);
+    }
+    for (const a of [-4, 0, 4]) S.box('metal', 0x9aa3aa, 0.5, 0.4, 1.2, a, y0 - 0.1, -1.2); // refletores
+  },
+
+  // posto de gasolina: cobertura sobre colunas, bombas em ilhas, loja nos fundos, totem de preco
+  gasstation(S, s) {
+    const g = S.g0, H = 6;
+    for (const a of [-6, 6]) for (const b of [-3, 3]) S.cyl('plain', C.white, 0.35, H, a, g + H / 2, b - 1.5);
+    for (let i = 0; i < 6; i++) S.box('plain', C.white, 6, 0.5, 5, -6 + (i % 3) * 6, g + H + 0.25, -4 + Math.floor(i / 3) * 5); // cobertura
+    for (const b of [-6.6, 3.6]) S.box('plain', C.red, 18, 0.9, 0.25, 0, g + H + 0.1, b); // faixa vermelha
+    for (const a of [-9, 9]) S.box('plain', C.red, 0.25, 0.9, 10, a, g + H + 0.1, -1.5);
+    for (const a of [-6, 0, 6]) { // ilhas e bombas
+      S.box('plain', 0xcfd3d6, 1.4, 0.3, 4, a, g + 0.15, -1.5);
+      for (const b of [-2.6, -0.4]) { S.box('plain', C.red, 0.9, 1.8, 0.7, a, g + 1.2, b); S.box('plain', C.white, 0.95, 0.35, 0.75, a, g + 2.25, b); }
+    }
+    // loja (um andar, fachada com janelas)
+    for (let a = -6; a <= 6; a += 4) { S.box('facade', 0xf0ece4, 4, 4, 0.5, a, g + 2, 6.5); S.box('facade', 0xf0ece4, 4, 4, 0.5, a, g + 2, 10.5); }
+    for (const a of [-8, 8]) S.box('facade', 0xf0ece4, 0.5, 4, 4, a, g + 2, 8.5);
+    S.box('plain', C.red, 16.5, 0.6, 4.6, 0, g + 4.3, 8.5);
+    // totem
+    S.box('metal', C.steelD, 0.5, 8, 0.5, 9.5, g + 4, -6);
+    S.box('plain', C.red, 3, 3.4, 0.5, 9.5, g + 9, -6);
+    S.box('plain', C.white, 2.6, 1, 0.55, 9.5, g + 8.4, -6);
+  },
+
   containers(S, s) {
-    const M = mats();
-    const g = S.ground(s.x, s.z), yaw = -Math.atan2(S.dir.z, S.dir.x);
+    const g = S.g0;
     let i = 0;
+    const cols = [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0xd4ac0d, 0x8e44ad];
     for (let lvl = 0; lvl < 3; lvl++) for (let a = -1; a <= 1; a++) for (const b of [-1.4, 1.4]) {
       if (lvl === 2 && a !== 0) continue;
-      const x = s.x + S.dir.x * a * 6.4 + S.n.x * b, z = s.z + S.dir.z * a * 6.4 + S.n.z * b;
-      S.add(new THREE.BoxGeometry(6.1, 2.6, 2.5), M.cont[i++ % M.cont.length], x, g + 1.3 + lvl * 2.6, z, yaw);
+      S.box('metal', cols[i++ % cols.length], 6.1, 2.6, 2.5, a * 6.4, g + 1.3 + lvl * 2.6, b);
     }
   },
 };
+
+/** Predio de fachada em vaos (um vao = uma janela da textura), com lajes; usado pelo predio e pelo edificio. */
+function facadeTower(S, s, o) {
+  const { W, D, floors, FH, bay, mat, colors, roof } = o, g = S.g0;
+  for (let f = 0; f < floors; f++) {
+    const y = g + f * FH + FH / 2;
+    for (let a = -W / 2 + bay / 2; a < W / 2; a += bay) for (const b of [-D / 2, D / 2]) S.box(mat, colors[(f + Math.round(a / bay) + 99) % colors.length], bay, FH, 0.6, a, y, b);
+    for (let b = -D / 2 + bay / 2; b < D / 2; b += bay) for (const a of [-W / 2, W / 2]) S.box(mat, colors[(f + Math.round(b / bay) + 100) % colors.length], 0.6, FH, bay, a, y, b);
+    // laje em duas metades (se parte no meio)
+    for (const a of [-W / 4, W / 4]) S.box('plain', f === floors - 1 ? roof : C.concrete, W / 2, 0.4, D, a, g + (f + 1) * FH, 0);
+  }
+}
 
 export class BigView {
   /** `ground(x, z)`: altura do chao no ponto (terreno). */

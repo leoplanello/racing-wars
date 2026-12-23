@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../sim/game.js';
 import { buildTrack } from '../sim/track.js';
-import { BIG } from '../sim/bigactions.js';
+import { BIG, KINDS, bigDur } from '../sim/bigactions.js';
 import lab from '../sim/tracks/lab.js';
 import { makeBrain, think } from '../sim/ai.js';
 import { makeRng } from '../sim/rng.js';
@@ -13,8 +13,10 @@ const run = (g, s) => { for (let t = 0; t < s; t += 1 / 120) g.update(1 / 120); 
 
 test('campo de provas: cada acao grande tem desvio e cargas', () => {
   const g = mk();
-  assert.equal(g.big.sites.length, 5);
-  for (const t of g.big.sites) { assert.ok(t.br, t.name + ' sem desvio'); assert.ok(t.charges.length >= 4); assert.ok(t.detourAt); }
+  assert.equal(g.big.sites.length, 12);
+  for (const t of g.big.sites) { assert.ok(t.br, t.name + ' sem desvio'); assert.ok(t.charges.length >= 2); assert.ok(t.detourAt && t.detour); }
+  // 2.0: um de cada tipo
+  assert.deepEqual([...new Set(g.big.sites.map((t) => t.kind))].sort(), Object.keys(KINDS).sort());
 });
 
 test('ponte: cargas em sequencia, desaba, e quem esta nela despenca com credito para quem acionou', () => {
@@ -65,6 +67,7 @@ test('com a ponte no chao os bots seguem pelo desvio e completam a volta sem mor
   const passed = g.cars.filter((c) => c.progress > g.track.length * 0.76).length;
   assert.ok(passed >= 3, `bots passaram as estruturas: ${passed}/4, mortes: ${deaths.join(',')}`);
   assert.ok(!deaths.includes('chasm'), 'ninguem cai no vao da ponte: ' + deaths.join(','));
+  assert.ok(!deaths.includes('big'), 'ninguem bate no entulho pelo desvio: ' + deaths.join(','));
 });
 
 // 1.1.3: entulho sem parede invisivel
@@ -125,4 +128,33 @@ test('1.1.3: bater no entulho rapido explode; devagar so raspa', () => {
     }
     assert.equal(dead || !b.alive, dies, `velocidade ${sp}: ${dies ? 'explode' : 'so raspa'}`);
   }
+});
+
+// 2.0: tipos novos
+test('2.0: o entulho nunca encosta no desvio e a demolicao termina no impacto (site.dur)', () => {
+  const g = mk(2);
+  for (const t of g.big.sites) {
+    assert.ok(t.dur > 2 && t.dur <= 4.5, `${t.kind}: duracao ${t.dur}`);
+    assert.equal(t.dur, bigDur(t));
+    for (const r of t.rubble) {
+      const hit = g.track.branchAt(r.x, r.z, r.r + 0.5);
+      assert.ok(!hit, `${t.kind}: pedaco de entulho em cima do desvio`);
+    }
+  }
+  run(g, 4.5);
+  const t = g.big.sites.find((s) => s.kind === 'highrise');
+  g.big.arm(t, g, -1);
+  let tDown = -1, el = 0;
+  for (let k = 0; k < 900 && tDown < 0; k++) { g.update(1 / 120); el += 1 / 120; if (t.state === 'down') tDown = el; }
+  assert.ok(Math.abs(tDown - t.dur) < 0.02, `caiu em ${tDown.toFixed(3)} s, esperado ${t.dur.toFixed(3)}`);
+});
+
+test('2.0: viaduto e passarela tem cargas nos pilares dos dois lados da pista; o posto explode mais longe', () => {
+  const g = mk(2);
+  for (const t of g.big.sites.filter((s) => s.over)) {
+    const ds = t.charges.map((c) => { const n = {}; g.track.nearest(c.x, c.z, -1, n); return n.d; });
+    assert.ok(ds.some((d) => d > t.hw) && ds.some((d) => d < -t.hw), `${t.kind}: pilares fora da pista dos dois lados`);
+  }
+  const gas = g.big.sites.find((s) => s.kind === 'gasstation');
+  assert.ok(gas.blast > BIG.blast);
 });

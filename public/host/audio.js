@@ -4,8 +4,65 @@ const SOUND_URL = (name) => new URL(`./sounds/${name}.wav`, import.meta.url).hre
 const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
 // musicas de partida (tools/musicas.js; fora do git). Sem a pasta, ficam o riff, o milharal e a balada
 const MUSIC_URL = (f) => new URL(`./music/${f}`, import.meta.url).href;
-const TRACK_GAIN = 2.0; // as faixas saem em -15 LUFS; isto as deixa abaixo dos motores e efeitos
-const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16)
+// 1.2: faixas um pouco mais altas (antes 2.0 = +6 dB sobre -15 LUFS) e cada uma acertada pelo LUFS medido (index.json)
+const TRACK_GAIN = 2.5;
+const TRACK_LUFS = -15; // volume em que tools/musicas.js grava as faixas
+const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16); vale tambem para milharal, balada e riff
+// sincronia com o VAI: a partida informa a cada quadro quanto falta (syncGo); passando disto, a faixa salta para o tempo certo
+const SYNC_TOL = 0.012; // s
+const GO_BIAS = 0.008; // o 'go' e tratado no quadro seguinte ao instante previsto: meio quadro, em media
+
+// ---------- loop e sincronia (puro: os testes importam daqui) ----------
+/** Posicao no arquivo depois de tocar `elapsed` s a partir de `pos`, com loop nativo em [a, b). */
+export function loopPos(pos, elapsed, a, b) {
+  const p = pos + elapsed;
+  return p < b ? p : a + ((p - a) % (b - a));
+}
+/** Diferenca p - q entre duas posicoes, pelo caminho mais curto quando as duas estao dentro do loop. */
+export function loopDiff(p, q, a, b) {
+  const d = p - q, L = b - a;
+  return p >= a && q >= a ? ((((d + L / 2) % L) + L) % L) - L / 2 : d;
+}
+/** Onde entrar agora para chegar em `target` daqui a `lead` s. Antes do comeco do arquivo, entra pelo loop. */
+export function entryPoint(target, lead, a, b) {
+  const p = target - lead;
+  return p >= 0 ? p : a + ((((p - a) % (b - a)) + (b - a)) % (b - a));
+}
+/** O "1" de compasso do loop mais perto de `pos` (dando a volta no loop). */
+export function nearestDownbeat(meta, pos) {
+  let best = meta.go, d0 = Infinity;
+  for (const d of meta.downbeats || []) {
+    const e = Math.abs(loopDiff(pos, d, meta.loopStart, meta.loopEnd));
+    if (e < d0) { d0 = e; best = d; }
+  }
+  return best;
+}
+/** Metadados do index.json com o que o jogo usa. Sem `go` (index.json antigo): loop de antes, sem sincronia. */
+export function trackMeta(t) {
+  const gain = TRACK_GAIN * 10 ** ((TRACK_LUFS - (Number.isFinite(t.lufs) ? t.lufs : TRACK_LUFS)) / 20);
+  if (Number.isFinite(t.go) && t.loopEnd > t.loopStart) return { ...t, gain, sync: true };
+  // o arquivo comeca limpo; a emenda (2 s) fica depois do periodo, entao so entra a partir da segunda volta
+  return { ...t, gain, sync: false, loopStart: 2.25 + t.start, loopEnd: 2.25 + t.start + t.length, xf: 0, go: null, downbeats: [] };
+}
+/**
+ * Grava a emenda cruzada no proprio buffer: os `xf` s antes de `loopEnd` passam aos poucos para os `xf` s antes de
+ * `loopStart`, entao o salto do loop nativo cai entre amostras iguais. A curva compensa a correlacao dos dois trechos
+ * (iguais: fade linear; diferentes: potencia constante). Devolve os indices do corte e a correlacao.
+ */
+export function bakeSeam(channels, sr, loopStart, loopEnd, xf) {
+  const n = Math.round(xf * sr), i0 = Math.round(loopEnd * sr) - n, j0 = Math.round(loopStart * sr) - n;
+  if (n <= 0 || j0 < 0 || i0 <= j0) return null;
+  let sab = 0, saa = 0, sbb = 0;
+  for (const c of channels) for (let i = 0; i < n; i++) { const x = c[i0 + i], y = c[j0 + i]; sab += x * y; saa += x * x; sbb += y * y; }
+  const rho = Math.max(0, Math.min(1, sab / Math.sqrt(saa * sbb + 1e-20)));
+  for (const c of channels) {
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, ga = 1 - u, gb = u, k = 1 / Math.sqrt(ga * ga + gb * gb + 2 * rho * ga * gb);
+      c[i0 + i] = (c[i0 + i] * ga + c[j0 + i] * gb) * k;
+    }
+  }
+  return { from: i0, to: i0 + n, rho };
+}
 // 1.1.1: volume de cada gravacao igualado (ffmpeg ebur128): explosoes em -18 LUFS, batidas em -19, rangido -22, sirene -24,
 // sem passar de -1 dBFS de pico. Antes iam de -9 a -27 LUFS (a sirene e o desabamento cobriam tudo, metal e cerca sumiam).
 const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62, 'car-b': 0.76, collapse: 0.39, crash: 0.46, creak: 1.02, explosion: 0.61, 'fence-a': 0.82, 'fence-b': 1.3, glass: 0.79, 'metal-a': 1.08, 'metal-b': 1.41, metal: 0.59, 'mine-b': 0.51, mine: 0.59, 'missile-a': 1.0, 'missile-b': 0.83, siren: 0.18, snap: 0.99, 'tree-hit': 1.11, 'wall-a': 0.78, 'wall-b': 0.56 };
@@ -88,6 +145,7 @@ export class GameAudio {
     this.clubBus = ctx.createGain(); this.clubBus.gain.value = 0; this.clubBus.connect(this.music);
     this.clubOn = false; this.clubUntil = 0; this.clubNext = 0; this.clubStep = 0;
     this.tracks = []; this.trackSrc = null; this.trackToken = 0; this.lastTrack = null;
+    this.track = null; this.cue = null; this.pausedAt = null; // faixa carregada, largada que ela persegue, ponto da pausa
     fetch(MUSIC_URL('index.json')).then((r) => (r.ok ? r.json() : [])).then((list) => {
       this.tracks = list;
       if (this.musicOn) this.startTrack(); // a partida comecou antes de a lista chegar
@@ -148,7 +206,94 @@ export class GameAudio {
     this.music.gain.cancelScheduledValues(t);
     this.music.gain.setValueAtTime(this.music.gain.value, t);
     this.music.gain.setTargetAtTime(p || this.mute.music ? 0 : MUSIC_GAIN, t, 0.06);
-    for (const src of [this.trackSrc?.src, this.cornSrc]) if (src) src.playbackRate.setValueAtTime(p ? 0 : 1, p ? t + 0.3 : t);
+    if (this.cornSrc) this.cornSrc.playbackRate.setValueAtTime(p ? 0 : 1, p ? t + 0.3 : t);
+    // 1.2: a faixa sorteada para de verdade e guarda o ponto; na volta, recomeca dali (e a sincronia segue valendo)
+    if (p && this.trackSrc) {
+      this.pausedAt = this.trackPos(t + 0.08);
+      this.fadeOut(this.trackSrc, t, 0.08);
+      this.trackSrc = null;
+    } else if (!p) this.resumeTrack();
+  }
+
+  /** Posicao da faixa sorteada no instante `t` do ctx (null sem faixa tocando). */
+  trackPos(t) {
+    const s = this.trackSrc, m = this.track?.meta;
+    if (!s || !m) return null;
+    return t <= s.t0 ? s.pos0 : loopPos(s.pos0, t - s.t0, m.loopStart, m.loopEnd);
+  }
+
+  fadeOut(s, t, fade) {
+    const g = s.gain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(0, t + fade);
+    try { s.src.stop(t + fade + 0.05); } catch {}
+  }
+
+  /** Unica forma de tocar a faixa (inicio, volta da pausa, ressincronia): toca de `pos` em `when`, com emenda cruzada. */
+  playAt(pos, when, fade = 0.05) {
+    const { buffer, meta } = this.track, ctx = this.ctx;
+    const src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = buffer;
+    src.loop = true;
+    // nas amostras exatas: o corte gravado por bakeSeam termina na amostra do loopEnd
+    src.loopStart = Math.round(meta.loopStart * buffer.sampleRate) / buffer.sampleRate;
+    src.loopEnd = Math.round(meta.loopEnd * buffer.sampleRate) / buffer.sampleRate;
+    pos = Math.max(0, Math.min(pos, meta.loopEnd - 0.001));
+    const old = this.trackSrc;
+    if (old) {
+      // potencia constante: os dois trechos sao pontos diferentes da musica
+      const n = 16, cos = new Float32Array(n), sin = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const a = (i / (n - 1)) * Math.PI / 2; cos[i] = Math.cos(a) * meta.gain; sin[i] = Math.sin(a) * meta.gain; }
+      const g = old.gain.gain;
+      g.cancelScheduledValues(when);
+      g.setValueCurveAtTime(cos, when, fade);
+      try { old.src.stop(when + fade + 0.05); } catch {}
+      gain.gain.setValueCurveAtTime(sin, when, fade);
+    } else {
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(meta.gain, when + fade);
+    }
+    src.connect(gain); gain.connect(this.riffBus); // o milharal abaixa a faixa sorteada
+    src.start(when, pos);
+    this.trackSrc = { src, gain, t0: when, pos0: pos };
+  }
+
+  /** Comeca (ou volta a) tocar a faixa carregada, no ponto certo para a largada que estiver em curso. */
+  resumeTrack() {
+    if (!this.ctx || !this.musicOn || this.paused || !this.track || this.trackSrc) return;
+    const now = this.ctx.currentTime, m = this.track.meta, when = now + 0.03;
+    if (this.pausedAt != null) { const p = this.pausedAt; this.pausedAt = null; this.playAt(p, when, 0.08); return; }
+    if (!m.sync) { this.playAt(0, when, 0.02); return; }
+    const cue = this.cue && now - this.cue.seen < 0.5 ? this.cue : null;
+    const target = cue?.target ?? m.go;
+    // sem largada informada (nao deveria acontecer): entra como se a contagem comecasse agora
+    this.playAt(entryPoint(target, cue ? cue.goT - when : 3, m.loopStart, m.loopEnd), when, 0.3);
+  }
+
+  /**
+   * Chamado a cada quadro antes do VAI (intro e contagem, inclusive reinicio, reagrupamento e rodada nova), com os
+   * segundos que faltam. Na primeira largada da faixa, o tempo forte `go` cai no VAI; nas outras, o "1" mais perto.
+   * Se a previsao mudar (engasgo, intro pulada, pausa), a faixa salta para o tempo certo com emenda cruzada.
+   */
+  syncGo(remaining) {
+    if (!this.ctx || this.paused || !this.musicOn || !(remaining > 0) || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime, goT = now + remaining + GO_BIAS;
+    if (!this.cue || now - this.cue.seen > 0.5) this.cue = { target: null, fixT: -1 }; // largada nova
+    this.cue.seen = now;
+    this.cue.goT = goT;
+    const m = this.track?.meta;
+    if (!m?.sync) return; // ainda carregando (resumeTrack entra no ponto certo) ou index.json antigo
+    if (!this.trackSrc) { this.resumeTrack(); return; }
+    if (this.cue.target == null) {
+      this.cue.target = this.firstGo ? m.go : nearestDownbeat(m, this.trackPos(goT));
+      this.firstGo = false;
+    }
+    const err = loopDiff(this.trackPos(goT), this.cue.target, m.loopStart, m.loopEnd);
+    if (Math.abs(err) <= SYNC_TOL || now - this.cue.fixT < 0.4 || remaining < 0.15) return;
+    const when = now + 0.03;
+    this.cue.fixT = now;
+    this.playAt(entryPoint(this.cue.target, goT - when, m.loopStart, m.loopEnd), when, Math.abs(err) < 0.08 ? 0.04 : 0.3);
   }
 
   /** Abaixa a musica por um instante (estrondo) e volta em ~1 s: a explosao nao briga com a faixa. */
@@ -169,14 +314,21 @@ export class GameAudio {
 
   stopTrack() {
     this.trackToken = (this.trackToken || 0) + 1; // cancela o carregamento em andamento
+    this.track = null; this.cue = null; this.pausedAt = null;
     if (!this.trackSrc) return;
     const { src, gain } = this.trackSrc, t = this.ctx.currentTime;
     this.trackSrc = null;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
     gain.gain.setTargetAtTime(0, t, 0.1);
     src.stop(t + 0.5);
   }
 
-  /** Uma faixa sorteada (nunca a mesma da partida anterior), em loop sem emenda ate o fim da partida. */
+  /**
+   * Uma faixa sorteada (nunca a mesma da partida anterior), em loop ate o fim da partida (matchEnd e a saida chamam
+   * setMusic(false); no milharal ela fica muda por baixo da cornfield.mp3). 1.2: loop em compassos inteiros com a
+   * emenda gravada no buffer, e a entrada sincronizada para o tempo forte `go` cair no VAI (syncGo).
+   */
   async startTrack() {
     if (!this.ctx || !this.tracks?.length) return;
     const options = this.tracks.filter((x) => x.file !== this.lastTrack);
@@ -190,16 +342,14 @@ export class GameAudio {
       const decoder = track.start + track.length > 300 && Off ? new Off(2, 1, 32000) : this.ctx;
       const buffer = await decoder.decodeAudioData(data);
       if (token !== this.trackToken) return;
-      const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
-      src.buffer = buffer;
-      src.loop = true;
-      // o arquivo comeca limpo; a emenda (2 s) fica depois do periodo, entao so entra a partir da segunda volta
-      src.loopStart = 2.25 + track.start;
-      src.loopEnd = src.loopStart + track.length;
-      gain.gain.value = TRACK_GAIN;
-      src.connect(gain); gain.connect(this.riffBus); // o milharal abaixa a faixa sorteada
-      src.start(0);
-      this.trackSrc = { src, gain, file: track.file };
+      const meta = trackMeta(track);
+      if (meta.sync) {
+        const chans = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+        if (!bakeSeam(chans, buffer.sampleRate, meta.loopStart, meta.loopEnd, meta.xf || 0.2)) meta.sync = false;
+      }
+      this.track = { meta, buffer };
+      this.firstGo = true; // a primeira largada desta faixa cai no tempo forte `go`
+      this.resumeTrack(); // pausado: espera a volta
     } catch (error) {
       console.warn('musica', track.file, error);
     }

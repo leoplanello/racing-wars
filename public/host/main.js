@@ -1075,7 +1075,7 @@ function handleEvents(events) {
         break;
       }
       case 'bigCharge':
-        audio.boom(e.last ? 'pump' : 'charge');
+        audio.boom(e.last || g.big.sites[e.i]?.kind === 'gasstation' ? 'pump' : 'charge'); // posto: toda carga e bomba de combustivel
         S.game.camera.shake = Math.max(S.game.camera.shake, e.last ? 3 : 1.8);
         break;
       case 'bigCollapse':

@@ -303,7 +303,7 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
     const per = low ? 5 : 9;
     // a mesma gaivota da areia (render/animals.js), em voo: as asas batem no shader
     const im = new THREE.InstancedMesh(animalGeo('gull').near, animalMaterial('gull').mat, Math.max(1, zones.length * per));
-    im.frustumCulled = false;
+    im.frustumCulled = false; im.customDepthMaterial = animalMaterial('gull').depth;
     const tint = new THREE.Color();
     for (let i = 0; i < im.count; i++) { im.setColorAt(i, animalTint(i, 77, tint)); im.setMatrixAt(i, M4.makeScale(0, 0, 0)); }
     group.add(im);

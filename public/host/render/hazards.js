@@ -257,6 +257,16 @@ function windMeshes(group) {
     const t = tex.clone(); t.needsUpdate = true; t.repeat.set(3, 1);
     const mat = new THREE.MeshBasicMaterial({ color: col, map: t, alphaMap: t, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: true });
     const m = new THREE.Mesh(geo, mat);
+    // 1.2.0: a camera baixa da TV (e a de kart) entra no funil; dentro ou rente a parede, a casca fica quase
+    // transparente para nao tapar a tela. A distancia e medida ate o eixo, no raio do funil na altura da camera.
+    m.onBeforeRender = (_r, _s, cam) => {
+      const fp = funnel.position, sc = funnel.scale.x || 1;
+      const d = Math.hypot(cam.position.x - fp.x, cam.position.z - fp.z);
+      const hy = Math.min(1, Math.max(0, (cam.position.y - fp.y) / (H * (funnel.scale.y || 1))));
+      const rad = (r0 + (r1 - r0) * hy) * sc;
+      const k = Math.min(1, Math.max(0, (d - rad * 0.8) / (rad * 0.9)));
+      mat.opacity = op * (0.12 + 0.88 * k * k * (3 - 2 * k));
+    };
     funnel.add(m); shells.push({ m, t, sp });
   }
   // nuvem no topo: bolhas escuras achatadas

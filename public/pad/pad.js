@@ -39,16 +39,36 @@ $('carpaint').addEventListener('change', () => {
 let clientId = store('rw-cid');
 if (!clientId) { clientId = Math.random().toString(36).slice(2) + Date.now().toString(36); store('rw-cid', clientId); }
 
-const S = { ws: null, room: '', joined: false, mode: 'join', master: false, retry: 0, steer: 0, fire: false, seq: 0, rtt: 0, timer: 0, rev: false };
+const S = { ws: null, room: '', joined: false, mode: 'join', master: false, retry: 0, steer: 0, fire: false, seq: 0, rtt: 0, timer: 0, rev: false, live: false, dl: 0, rt: 0, pongAt: 0 };
 const buf = new Uint8Array(4);
 
 // ------------------------------------------------------------------ rede
+// Entrar ou voltar a uma sala tem prazo: sem estado da TV em RESUME_MS (sala fechada, TV fora, servidor mudo), volta a tela de entrar.
+const RESUME_MS = 8000;
+// Com o app em segundo plano o prazo nao expulsa: a volta a frente rearma (visibilitychange).
+function arm() { clearTimeout(S.dl); S.dl = setTimeout(() => { S.dl = 0; if (!document.hidden) leave('Não deu para voltar à sala. Entre de novo.'); }, RESUME_MS); }
+const saveRoom = () => { try { if (S.room) sessionStorage.setItem('rw-room', S.room + '|' + Date.now()); } catch {} };
+function leave(msg) {
+  clearTimeout(S.dl); clearTimeout(S.rt); S.dl = 0;
+  S.room = ''; S.joined = false; S.live = false;
+  try { sessionStorage.removeItem('rw-room'); } catch {}
+  if (S.ws) { S.ws.onclose = S.ws.onmessage = null; try { S.ws.close(); } catch {} S.ws = null; }
+  try { S.pc?.close(); } catch {}
+  S.pc = null; S.dc = null;
+  if (V.view || V.on) view3dOff();
+  showMode('join');
+  $('pad').hidden = true; $('join').hidden = false;
+  document.body.classList.remove('landscape');
+  document.body.style.background = ''; document.documentElement.style.removeProperty('--bg');
+  $('err').textContent = msg || '';
+}
 function connect() {
+  if (!S.room) return; // leave() cancelou; um reenvio atrasado nao pode entrar sem sala
   if (S.ws && S.ws.readyState <= 1) return; // ja conectando ou conectado (a volta a frente e o onclose podem chamar juntos)
   const cfg = window.RW || {};
   if (cfg.static && !cfg.relay) {
     $('err').textContent = 'Este site não tem servidor para os celulares. Rode o jogo localmente (npm start).';
-    S.room = '';
+    S.room = ''; clearTimeout(S.dl); S.dl = 0;
     return;
   }
   const ws = new WebSocket(wsUrl(document.baseURI, cfg.relay));
@@ -62,23 +82,17 @@ function connect() {
     switch (m.t) {
       case 'joined':
         S.joined = true; S.master = m.master; S.id = m.id;
-        try { sessionStorage.setItem('rw-room', S.room); } catch {}
-        store('rw-last', S.room + '|' + Date.now()); // o icone da tela inicial abre sem ?room=: volta para a mesma sala por 2 h
+        saveRoom(); // so a mesma aba volta sozinha (queda curta); o icone da tela inicial sempre abre a tela de entrar
+        if (params.has('room')) { params.delete('room'); const q = params.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash); }
         $('join').hidden = true; $('pad').hidden = false;
         document.body.classList.add('landscape');
         showMode('wait', { title: 'Conectado!' });
         break;
       case 'err':
-        S.joined = false;
-        $('pad').hidden = true; $('join').hidden = false;
-        document.body.classList.remove('landscape');
-        $('err').textContent = m.reason === 'noroom' ? 'Sala não encontrada. Confira o código.' : m.reason === 'busy' ? 'Muitas tentativas. Aguarde um instante.' : `Sala cheia (${MAX_PLAYERS} jogadores).`;
-        S.room = '';
-        ws.onclose = null;
-        ws.close();
+        leave(m.reason === 'noroom' ? 'Sala não encontrada. Confira o código.' : m.reason === 'busy' ? 'Muitas tentativas. Aguarde um instante.' : `Sala cheia (${MAX_PLAYERS} jogadores).`);
         break;
       case 'role': S.master = m.master; showPause(); break;
-      case 'st': applyState(m); break;
+      case 'st': S.live = true; clearTimeout(S.dl); S.dl = 0; applyState(m); break;
       case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
       case 'style': // ganhou estilo: a mesma placa da TV sobe do botao especial
         { const el = $('spop'); el.textContent = m.text; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
@@ -86,15 +100,17 @@ function connect() {
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
         { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
         break;
-      case 'pong': S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
+      case 'pong': S.pongAt = performance.now(); if (S.live) saveRoom(); S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
       case 'rtc': onRtc(m); break;
-      case 'hostgone': showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
+      case 'hostgone': S.live = false; showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
     }
   };
   ws.onclose = () => {
     if (!S.room) return;
+    S.live = false;
+    if (!S.dl) arm(); // o prazo conta da queda, nao de cada nova tentativa
     if (S.joined) showMode('wait', { title: 'Reconectando…' });
-    setTimeout(connect, Math.min(3000, 300 * ++S.retry));
+    S.rt = setTimeout(connect, Math.min(3000, 300 * ++S.retry));
   };
   ws.onerror = () => ws.close();
 }
@@ -402,7 +418,9 @@ function join() {
   store('rw-name', $('name').value.trim());
   $('err').textContent = '';
   S.room = code;
-  if (S.ws) { S.ws.onclose = null; S.ws.close(); }
+  if (S.ws) { S.ws.onclose = null; S.ws.close(); S.ws = null; }
+  S.live = false; S.retry = 0; clearTimeout(S.rt);
+  arm();
   connect();
 }
 $('go').addEventListener('click', join);
@@ -525,9 +543,10 @@ $('scan').addEventListener('click', startScan);
 $('scanclose').addEventListener('click', stopScan);
 document.addEventListener('visibilitychange', () => { if (document.hidden && SCAN.stream) stopScan(); });
 $('name').value = store('rw-name') || '';
+// Volta sozinho so na mesma aba e logo depois (recarregou ou caiu no meio da partida). O icone da tela inicial abre limpo.
 let saved = null;
-try { saved = sessionStorage.getItem('rw-room'); } catch {}
-if (!saved) { const [room, at] = (store('rw-last') || '').split('|'); if (room && Date.now() - Number(at) < 2 * 3600e3) saved = room; }
+try { const [room, at] = (sessionStorage.getItem('rw-room') || '').split('|'); if (room && Date.now() - Number(at) < 120e3) saved = room; } catch {}
+try { localStorage.removeItem('rw-last'); } catch {} // a volta de 2 h das versoes antigas
 const urlRoom = (params.get('room') || '').toUpperCase();
 $('code').value = urlRoom || saved || '';
 paintCode();
@@ -541,9 +560,15 @@ setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(); }, 500);
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
 document.addEventListener('visibilitychange', () => {
   sendInput();
-  if (document.hidden) return;
+  if (document.hidden) { saveRoom(); return; }
   keepAwake();
-  if (S.room && S.ws && S.ws.readyState > 1) connect(); // voltou a frente com a conexao morta: reconecta ja, sem esperar o atraso
+  if (!S.room) return;
+  if (!S.live) arm(); // timers congelam em segundo plano: o prazo recomeca na volta, sem expulsar quem ia reconectar
+  if (S.ws && S.ws.readyState > 1) { clearTimeout(S.rt); connect(); return; } // conexao morta: reconecta ja, sem esperar o atraso
+  // o celular pode voltar com o socket "aberto" mas morto: sem resposta ao ping em 3 s, troca por um novo
+  const ws = S.ws, t = performance.now();
+  send({ t: 'ping', ts: t });
+  setTimeout(() => { if (S.ws === ws && ws && S.pongAt < t && S.room) { ws.onclose = null; ws.close(); S.ws = null; S.live = false; if (!S.dl) arm(); connect(); } }, 3000);
 });
 // 1.1.1: tela acesa enquanto o controle esta aberto. Sem isso o celular apagava entre as rodadas, o navegador congelava a
 // pagina e a conexao caia e voltava ("os celulares ficam desconectando"). O pedido vale ate a pagina sair da frente.
@@ -561,15 +586,20 @@ addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so conce
 // camera de kart no celular: carrega quieta na largada e so aparece quando o piloto some da TV
 // (fora da pista, para tras do quadro ou no atalho); ?no3d desliga
 const FORCE3D = /[?&]3d\b/.test(location.search); // teste: camera sempre visivel
-// opcao do perfil (1.1.1): 'auto' = so fora da pista, no atalho ou muito atras; 'always' = sempre na corrida
+// opcao do perfil (1.1.1): 'auto' = so quando o carro some da TV (o host decide: sim/kartshow.js); 'always' = sempre na corrida
 let KART = store('rw-kart') === 'always' ? 'always' : 'auto';
-const kartLabel = () => { $('kartcam').textContent = 'Câmera de kart: ' + (KART === 'always' ? 'sempre ligada' : 'só fora da pista'); };
+const kartLabel = () => { $('kartcam').textContent = 'Câmera de kart: ' + (KART === 'always' ? 'sempre ligada' : 'quando sumir da TV'); };
 kartLabel();
 $('kartcam').addEventListener('click', () => { KART = KART === 'always' ? 'auto' : 'always'; store('rw-kart', KART); kartLabel(); if (V.view && S.last) view3d(S.last); });
 const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0 };
 function view3dOff(reason) {
-  if (V.view) { try { V.view.dispose(); } catch {} }
-  V.view = null; V.on = false; V.key = ''; V.shown = false; clearTimeout(V.hideT);
+  if (V.view) {
+    try { V.view.dispose(); } catch {}
+    // 1.2: o dispose perde o contexto WebGL de proposito; a proxima corrida precisa de um canvas novo (no mesmo pegaria o perdido e falharia)
+    const old = $('v3d'), fresh = old.cloneNode(false);
+    old.replaceWith(fresh);
+  }
+  V.view = null; V.on = false; V.key = ''; V.shown = false; clearTimeout(V.hideT); V.hideT = 0;
   document.body.classList.remove('v3d');
   $('v3d').hidden = true;
   send({ t: 'view3d', on: false });
@@ -590,7 +620,7 @@ function view3d(m) {
       cv.addEventListener('webglcontextlost', () => { if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
       V.view = mod.createPhoneView(cv);
       V.scale = 1; V.test = 0;
-      view3d(m);
+      view3d(S.last || m); // o ultimo estado (o `m` de quando comecou a carregar pode estar velho)
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
@@ -604,22 +634,23 @@ function view3d(m) {
   V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV
   show3d(!!show || !!cine || FORCE3D || (KART === 'always' && m.mode === 'drive'));
 }
-/** Mostra ou esconde a camera (esconde 0,8 s depois, para nao piscar na borda). */
+/** Mostra ou esconde a camera. O host ja tem histerese; aqui so um respiro curto antes de esconder. */
 function show3d(want) {
-  clearTimeout(V.hideT);
+  if (want) { clearTimeout(V.hideT); V.hideT = 0; }
   if (want && !V.shown) {
     V.shown = true; V.shownAt = Date.now();
     V.view.start();
     $('v3d').hidden = false;
     document.body.classList.add('v3d');
     if (!V.test) { V.test = 1; V.t0 = performance.now(); setTimeout(qualityTest, 1500); }
-  } else if (!want && V.shown) {
+  } else if (!want && V.shown && !V.hideT) { // 1.2: arma uma vez (antes cada mensagem nova reiniciava o prazo e ela podia nunca sumir)
     V.hideT = setTimeout(() => {
-      V.shown = false;
+      V.hideT = 0;
+      V.shown = false; V.hiddenAt = Date.now();
       V.view?.stop();
       $('v3d').hidden = true;
       document.body.classList.remove('v3d');
-    }, 800);
+    }, 250);
   }
 }
 // teste de FPS antes da largada: resolucao cheia -> 75% -> 55%, depois menos detalhe e sombra (escada da TV);

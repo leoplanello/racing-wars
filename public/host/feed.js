@@ -16,6 +16,8 @@ const KILL = {
   barrel: ['{k} explodiu um barril do lado do {v}'],
   pump: ['{k} explodiu o posto com o {v} dentro'],
   dynamite: ['{k} acendeu a dinamite e o {v} pagou'],
+  gas: ['{k} explodiu os botijões do lado do {v}', '{k} mandou um botijão no {v}', 'O {v} passou no gás errado, cortesia do {k}'],
+  carbomb: ['{k} explodiu o carro parado do lado do {v}', '{k} usou um carro estacionado contra o {v}', 'O {v} levou um carro voando do {k}'],
   _: ['{k} explodiu o {v}', '{k} eliminou o {v}', '{k} mandou o {v} pelos ares'],
 };
 const RAM = {
@@ -38,6 +40,8 @@ const SOLO = {
   offroad: ['{v} se perdeu no mato', '{v} saiu da pista e não voltou'],
   pump: ['{v} explodiu no posto'],
   dynamite: ['{v} explodiu na dinamite'],
+  gas: ['{v} explodiu junto com os botijões', '{v} sentiu cheiro de gás tarde demais'],
+  carbomb: ['{v} explodiu com um carro estacionado', '{v} parou do lado do carro errado'],
   stuck: ['{v} ficou preso', '{v} desistiu da vida ali mesmo'],
   wave: ['{v} foi levado pela onda', '{v} tentou surfar sem prancha'],
   lava: ['{v} derreteu na lava', '{v} achou que a lava era asfalto'],
@@ -114,6 +118,14 @@ export function createFeed({ post, nameOf, hexOf, game }) {
         facade: ['{k} derrubou uma casa', '{k} demoliu a fachada', '{k} mandou o reboco pra pista'],
         tires: ['{k} espalhou pneus na pista', '{k} chutou a pilha de pneus', 'Chuva de pneus, cortesia de {k}'],
         crane: ['{k} soltou o contêiner', '{k} cortou o cabo do guindaste', 'Contêiner na pista! Foi {k}'],
+        // Plano 2.0: tipos dos mapas reais
+        gas: ['{k} explodiu os botijões', '{k} soltou os botijões voando', 'Botijão pelos ares: foi {k}'],
+        rooftank: ['{k} derrubou a caixa d\'água do prédio', '{k} mandou a caixa d\'água do telhado pra pista', 'Choveu caixa d\'água: foi {k}'],
+        shopsign: ['{k} derrubou o letreiro', '{k} fechou a loja na marra', 'Letreiro no chão, cortesia de {k}'],
+        lamppost: ['{k} derrubou o poste de luz', '{k} deixou a rua no escuro', 'Fio solto na pista: foi {k}'],
+        newsstand: ['{k} derrubou a banca de jornal', '{k} espalhou as notícias', 'Jornal voando: foi {k}'],
+        stall: ['{k} derrubou a barraca da feira', '{k} fez salada de fruta na pista', 'Xepa na pista, cortesia de {k}'],
+        parkedcar: ['{k} explodiu um carro estacionado', '{k} achou a vaga e explodiu', 'Carro parado pelos ares: foi {k}'],
       };
       say(lines[e.kind] || lines.tree, e.by, { k: nameOf(e.by) });
     },

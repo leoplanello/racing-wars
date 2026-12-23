@@ -40,7 +40,7 @@ test('atalho: bots pegam o atalho e a volta conta igual para quem pega e para qu
   const rng = makeRng(3), br = new Map(g.cars.map((c) => [c.id, makeBrain(rng, 0.8)]));
   const used = new Set(), skipped = new Set(), deaths = [];
   const L = track.length, b = track.branches[0];
-  for (let t = 0; t < 240 && g.state !== 'MATCH_END'; t += 1 / 60) { // 1.1.3: 240 s (com a camera nova os bots chegavam a 2,9 voltas em 200 s)
+  for (let t = 0; t < 240 && g.state !== 'MATCH_END'; t += 1 / 60) { // 1.1.3/1.1.4: 240 s (o 4o bot chega entre 189 e 215 s conforme a semente; varia +-20 s)
     for (const c of g.cars) if (c.alive && c.near) { const r = think(br.get(c.id), c, g, 1 / 60); g.setInput(c.id, r.steer, false, r.rev); }
     g.update(1 / 60);
     for (const e of g.drainEvents()) if (e.type === 'dead' && ['offroad', 'stuck', 'cut'].includes(e.cause)) deaths.push(e.cause + '@' + ((g.cars[e.car].progress % L) / L).toFixed(2));

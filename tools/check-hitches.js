@@ -1,5 +1,6 @@
 // node tools/check-hitches.js [pista=farm] [segundos=180] -- corrida com 8 bots desde a contagem; lista todo quadro acima
 // de 50 ms (travada) com a fase da corrida e o que o jogo estava fazendo. Sai com erro se houver travada fora do carregamento.
+// env BIG=1: derruba as estruturas das acoes grandes uma a uma (a cada BIG_GAP s, padrao 6) durante a corrida.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -16,7 +17,7 @@ try {
   page.on('pageerror', (e) => { console.error(e); process.exitCode = 1; });
   await page.goto(`http://127.0.0.1:${app.port}/?track=${trackId}&q=ultra`);
   await page.waitForFunction(() => window.__rw && window.__start);
-  const res = await page.evaluate(async (secs) => {
+  const res = await page.evaluate(async (secs, big) => {
     const state = window.__rw;
     for (let c = 0; c < 8; c++) state.bots.set(c, { color: c });
     const hitches = [], ev = [];
@@ -42,11 +43,23 @@ try {
     };
     requestAnimationFrame(loop);
     await window.__start();
+    if (big) { // derruba uma estrutura por vez (o Campo de Provas reconstroi tudo no fim e recomeca)
+      const tick = () => {
+        const g = state.game;
+        if (g?.big && g.state === 'RACING' && !state.cine) {
+          const t = g.big.sites.find((s) => s.state === 'ready');
+          if (t) { g.big.arm(t, g, -1); ev.push(t.kind); } else g.big.rebuild(g);
+        }
+      };
+      const iv = setInterval(tick, big * 1000);
+      setTimeout(() => clearInterval(iv), secs * 1000);
+    }
     await new Promise((r) => setTimeout(r, secs * 1000));
-    return { hitches, frames: n };
-  }, Number(secs));
+    return { hitches, frames: n, ev };
+  }, Number(secs), process.env.BIG ? Number(process.env.BIG_GAP || 6) : 0);
   for (const h of res.hitches.filter((h) => h.quais)) console.log(h.s, h.fase, h.ms + 'ms', h.quais);
   console.table(res.hitches.filter((h) => h.ms > 90 || h.shaders || h.texturas).slice(0, 40).map(({ quais, ...h }) => h));
+  if (res.ev.length) console.log('derrubadas:', res.ev.join(' '));
   console.log(`${res.hitches.length} travadas acima de 50 ms em ${res.frames} quadros`);
 } finally {
   await browser?.close();

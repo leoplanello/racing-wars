@@ -12,6 +12,7 @@ import { CAR } from '/sim/car.js';
 import { decodeViewState } from '/shared/protocol.js';
 import { Hazards } from '/sim/hazards.js';
 import { Traps } from '/sim/traps.js';
+import { CLAW } from '/sim/items.js';
 import { buildTraps } from './traps.js';
 import { FX } from './fx.js';
 import testcircuit from '/sim/tracks/testcircuit.js';
@@ -27,8 +28,11 @@ import lab from '/sim/tracks/lab.js';
 
 const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, lab };
 export const phoneTracks = Object.keys(DEFS);
-const LERP_MS = 60; // ~1 pacote: chega na pose nova em um intervalo de envio
-const emptyItems = () => ({ boxes: [], claws: [], lasers: [], mines: [], missiles: [], mortars: [], oils: [], shocks: [], trails: [] });
+// 1.2: interpolacao com buffer. O celular desenha um pouco no passado (DELAY) entre dois pacotes de verdade: o movimento
+// fica liso mesmo com os pacotes chegando a 20 Hz e com tremor de rede (antes perseguia o ultimo pacote e dava trancos).
+const DELAY = 0.075; // s atras do ultimo estado recebido (1,5 pacote)
+const BUF = 6; // pacotes guardados por carro
+const emptyItems = () => ({ boxes: [], claws: [], lasers: [], mines: [], missiles: [], mortars: [], oils: [], shocks: [], trails: [], throws: [] });
 
 export function createPhoneView(canvas) {
   const sc = createScene(canvas, 'high');
@@ -39,7 +43,8 @@ export function createPhoneView(canvas) {
   const pose = new Map(); // id -> carro desenhado (interpolado)
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   let world = null, track = null, game = null, trackId = '', carsKey = '', me = -1;
-  let lastPkt = 0, raf = 0, last = 0, running = false;
+  let lastPkt = 0, raf = 0, last = 0, running = false, clock = null;
+  const hiddenProps = new Set(), heldCritters = new Map(); // garra: objeto pego some do cenario; bicho/pessoa preso (id da TV -> id daqui)
   // perigos: o celular roda a mesma simulacao (mesma semente, relogio do computador); sem carros, so o visual
   let hz = null, hzSeed = null, traps = null, trapsView = null, hostT = 0, hostAt = 0, lapBest = 0;
   const hzGame = { cars: [], events: [], state: 'RACING', time: 0, kill() {}, explodeCar() {} };
@@ -72,7 +77,7 @@ export function createPhoneView(canvas) {
       pose.clear();
       const cars = info.cars.map(([id, paint, body]) => {
         const c = { id, color: id, paint, body, x: 0, y: 0, z: 0, h: 0, q: [0, 0, 0, 1], state: 'grid', alive: true, speed: 0, steerSm: 0, boost: 0, freeze: 0, fall: 0, spin: 0, item: null, hidden: false, air: false, near: track.newNear(), vx: 0, vz: 0, progress: 0,
-          from: { x: 0, y: 0, z: 0, q: [0, 0, 0, 1] }, t0: 0, has: false };
+          buf: [], has: false, cargo: null };
         pose.set(id, c);
         return c;
       });
@@ -90,6 +95,15 @@ export function createPhoneView(canvas) {
     if (m.hulks) game.hulks = m.hulks;
     if (m.traps && traps) m.traps.forEach(([st, t], i) => { const site = traps.sites[i]; if (site) { site.state = st; site.t = t; } });
     if (m.lb != null) lapBest = m.lb;
+    if (m.cargo) {
+      for (const c of game.cars) c.cargo = null;
+      for (const [id, kind, prop, idx, boom, critter, cid] of m.cargo) { const c = pose.get(id); if (c) c.cargo = { kind, prop, idx, boom: !!boom, critter, id: cid }; }
+    }
+    // objeto do cenario que a garra pegou: some daqui tambem (na TV some no clawHit)
+    const hide = (o) => { if (o && o.kind === 'prop' && o.idx >= 0) { const k = o.prop + ':' + o.idx; if (!hiddenProps.has(k)) { hiddenProps.add(k); world?.hideScenery?.(o.prop, o.idx); } } };
+    for (const k of game.items.claws) hide(k.cargo);
+    for (const c of game.cars) hide(c.cargo);
+    for (const p of game.items.throws) hide(p);
     if (m.fx) for (const [x, z, big, y] of m.fx) fx.explosion(x, z, big, y);
   }
 
@@ -102,36 +116,59 @@ export function createPhoneView(canvas) {
     for (const [id, s] of latest) {
       const c = pose.get(id);
       if (!c) continue;
-      // parte da pose desenhada agora e chega na nova em LERP_MS
-      c.from.x = c.x; c.from.y = c.y; c.from.z = c.z; c.from.q[0] = c.q[0]; c.from.q[1] = c.q[1]; c.from.q[2] = c.q[2]; c.from.q[3] = c.q[3];
-      if (!c.has) { c.from.x = s.x; c.from.y = s.y; c.from.z = s.z; c.from.q = s.q.slice(); c.has = true; }
-      c.t0 = now;
+      const b = c.buf, lastS = b[b.length - 1];
+      if (lastS && t < lastS.t - 0.5) b.length = 0; // rodada nova / relogio voltou
+      if (lastS && t <= lastS.t) continue; // repetido ou fora de ordem
+      const jump = lastS && Math.hypot(s.x - lastS.x, s.z - lastS.z) > 40; // renasceu / teletransporte: nao desliza ate la
+      if (jump) b.length = 0;
+      b.push({ t, x: s.x, y: s.y, z: s.z, q: s.q.slice() });
+      if (b.length > BUF) b.shift();
+      c.has = true;
       c.state = s.state; c.alive = s.alive; c.air = s.air; c.boost = s.boost; c.hidden = s.hidden; c.speed = s.speed; c.steerSm = s.steerSm;
     }
+  }
+
+  /** Pose do carro no instante `at` (relogio da TV), entre dois pacotes guardados. */
+  function sample(c, at) {
+    const b = c.buf;
+    let i = b.length - 1;
+    while (i > 0 && b[i - 1].t > at) i--;
+    const B = b[i], A = b[i > 0 ? i - 1 : 0];
+    const k = B.t > A.t ? Math.max(0, Math.min(1, (at - A.t) / (B.t - A.t))) : 1;
+    c.x = A.x + (B.x - A.x) * k; c.y = A.y + (B.y - A.y) * k; c.z = A.z + (B.z - A.z) * k;
+    qa.fromArray(A.q); qb.fromArray(B.q); qa.slerp(qb, k);
+    c.q[0] = qa.x; c.q[1] = qa.y; c.q[2] = qa.z; c.q[3] = qa.w;
+    // velocidade de verdade (derrapagem inclusa) entre os dois pacotes: a camera de kart usa para o pan lateral
+    const P = b.length > 1 ? b[Math.max(1, i)] : B, O = b.length > 1 ? b[Math.max(1, i) - 1] : B, dt = P.t - O.t;
+    if (dt > 1e-3) { c.vx = (P.x - O.x) / dt; c.vz = (P.z - O.z) / dt; } else { c.vx = Math.cos(c.h) * c.speed; c.vz = Math.sin(c.h) * c.speed; }
   }
 
   function step(now) {
     const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
     last = now;
     if (!game) return;
+    // relogio de desenho: segue o da TV DELAY atras, sem trancos (pula se ficou longe: pausa, rodada nova, camera reaberta)
+    const est = hostT + Math.min(0.1, (now - hostAt) / 1000) - DELAY;
+    if (clock == null || Math.abs(est - clock) > 0.25) clock = est;
+    else { clock += dt; clock += (est - clock) * Math.min(1, dt * 5); }
     for (const c of game.cars) {
-      const s = latest.get(c.id);
-      if (!s || !c.has) continue;
-      const k = Math.min(1, (now - c.t0) / LERP_MS);
-      c.x = c.from.x + (s.x - c.from.x) * k; c.y = c.from.y + (s.y - c.from.y) * k; c.z = c.from.z + (s.z - c.from.z) * k;
-      qa.fromArray(c.from.q); qb.fromArray(s.q); qa.slerp(qb, k);
-      c.q[0] = qa.x; c.q[1] = qa.y; c.q[2] = qa.z; c.q[3] = qa.w;
+      if (!c.has || !c.buf.length) continue;
+      sample(c, clock);
       // rumo a partir da orientacao (a camera de kart segue o rumo)
       // frente do carro = 1a coluna da matriz da orientacao (sim/body.js: qmat)
-      c.h = Math.atan2(2 * (qa.x * qa.z - qa.y * qa.w), 1 - 2 * (qa.y * qa.y + qa.z * qa.z));
-      c.vx = Math.cos(c.h) * c.speed; c.vz = Math.sin(c.h) * c.speed;
+      c.h = Math.atan2(2 * (c.q[0] * c.q[2] - c.q[1] * c.q[3]), 1 - 2 * (c.q[1] * c.q[1] + c.q[2] * c.q[2]));
       track.nearest(c.x, c.z, c.near.idx ?? -1, c.near);
       c.progress = c.near.s;
+    }
+    // arremessos em voo: andam aqui entre um retrato e outro (10 Hz), com a mesma gravidade da simulacao
+    for (const p of game.items.throws) {
+      if (p.loot || p.vx == null) continue;
+      p.vy -= CLAW.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.age = (p.age || 0) + dt;
     }
     const mine = pose.get(me);
     if (mine && mine.has) {
       track.kartView = true;
-      kc.update(dt, mine, { top: CAR.cruise, track });
+      kc.update(dt, mine, { top: CAR.cruise, track, ground: track.terrain ? (x, z) => track.terrain.heightAt(x, z) : null });
       kc.forward(fwd);
       let cam = { x: kc.x, y: kc.vy, z: kc.z };
       if (bigView) {
@@ -153,6 +190,7 @@ export function createPhoneView(canvas) {
         }
       }
       actors.update(game, now / 1000, dt);
+      holdCritters(now / 1000);
       world.update(now / 1000, game.cars);
       if (hz) {
         const t = hostT + Math.min(0.25, (now - hostAt) / 1000);
@@ -166,6 +204,21 @@ export function createPhoneView(canvas) {
       sc.setSunShadow(true);
       sc.renderViews([{ id: me, rect: { x: 0, y: 0, w: sc.size.w, h: sc.size.h }, fov: kartFovV(sc.size.w / sc.size.h, 1), x: cam.x, y: cam.y, z: cam.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, sunAt: { x: mine.x, y: mine.y || 0, z: mine.z } }]);
     }
+  }
+
+  /** Pessoa ou bicho na garra: pega o boneco daqui mais perto da primeira posicao e o leva onde a TV manda; solta quando some. */
+  function holdCritters(time) {
+    const liv = world?.living;
+    if (!liv) return;
+    const seen = new Set();
+    for (const o of actors.cargoNow) {
+      if (o.kind !== 'critter') continue;
+      seen.add(o.critter);
+      if (!heldCritters.has(o.critter)) heldCritters.set(o.critter, liv.grab(o.x, o.z, 14)?.id ?? null);
+      const id = heldCritters.get(o.critter);
+      if (id != null) liv.hold(id, o.x, o.y, o.z, o.yaw, time);
+    }
+    for (const [hid, id] of heldCritters) if (!seen.has(hid)) { if (id != null) liv.fling(id, 0, 4, 0); heldCritters.delete(hid); }
   }
 
   function loop(now) {
@@ -187,7 +240,8 @@ export function createPhoneView(canvas) {
     },
     push,
     world: worldMsg,
-    start() { if (!running) { running = true; last = 0; raf = requestAnimationFrame(loop); } },
+    // ao aparecer: camera e relogio recomecam atras do carro (escondida, nada andava; antes vinha voando do lugar antigo)
+    start() { if (!running) { running = true; last = 0; clock = null; kc.ready = false; raf = requestAnimationFrame(loop); } },
     stop() { running = false; cancelAnimationFrame(raf); },
     /** FPS medio dos ultimos `ms` (a partir dos carimbos dos quadros). */
     fps(ms = 1500) {

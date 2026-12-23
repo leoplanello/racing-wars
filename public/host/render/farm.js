@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
+import { animalGeo, animalMaterial, animalTint, APOSE } from './animals.js';
 
 // ------------------------------------------------------------------ texturas (canvas)
 function canvas(w, h) {
@@ -618,14 +619,15 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
       const n = 3 + Math.floor(rng() * 5);
       for (let k = 0; k < n; k++) {
         const x = f.x + (rng() - 0.5) * (f.w - 12), z = f.z + (rng() - 0.5) * (f.d - 12);
-        cows[rng() < 0.65 ? 0 : 1].push(matrix(x, gy(x, z), z, rng() * 6.28, 1.15));
+        cows[rng() < 0.65 ? 0 : 1].push(matrix(x, gy(x, z), z, rng() * 6.28, 1.15, 1.15 * (1 + 0.01 * APOSE.graze))); // pastando (render/animals.js)
       }
       if (rng() < 0.6) for (let k = 0; k < 3; k++) { const x = f.x + (rng() - 0.5) * (f.w - 10), z = f.z + (rng() - 0.5) * (f.d - 10); decoBales.push(matrix(x, gy(x, z), z, rng() * 6.28)); }
     }
     cows.forEach((list, j) => {
       if (!list.length) return;
-      const im = new THREE.InstancedMesh(cowGeometry(j === 0), vcol(), list.length);
-      list.forEach((m, i) => im.setMatrixAt(i, m));
+      const im = new THREE.InstancedMesh(animalGeo(j === 0 ? 'cow' : 'cowB').near, animalMaterial(j === 0 ? 'cow' : 'cowB').mat, list.length);
+      const tint = new THREE.Color();
+      list.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, animalTint(i, 90 + j, tint)); });
       im.castShadow = !low;
       tileInstances(group, im, 160, null, 0, 260);
     });

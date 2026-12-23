@@ -481,18 +481,18 @@ export class ChaseCamera {
     }
     // menor altura que mantem os carros do enquadramento visiveis (busca binaria; monotonica) com a ancora suave. So contam os que
     // ja entraram de verdade (peso >= metade): quem acabou de voltar nao faz a camera disparar para o zoom maximo num quadro
-    const need = [...set].filter((c) => c === lead || (W.get(c)?.w ?? 0) >= 0.5 * want(c));
-    let H;
-    if (fits(CAMERA.hMin, need)) H = CAMERA.hMin;
-    else if (!fits(CAMERA.hMax, need)) H = CAMERA.hMax;
-    else {
+    const solveH = (list) => {
+      if (fits(CAMERA.hMin, list)) return CAMERA.hMin;
+      if (!fits(CAMERA.hMax, list)) return CAMERA.hMax;
       let lo = CAMERA.hMin, hi = CAMERA.hMax;
       for (let i = 0; i < 12; i++) {
         const mid = (lo + hi) / 2;
-        if (fits(mid, need)) hi = mid; else lo = mid;
+        if (fits(mid, list)) hi = mid; else lo = mid;
       }
-      H = hi;
-    }
+      return hi;
+    };
+    const H = solveH([...set].filter((c) => c === lead || (W.get(c)?.w ?? 0) >= 0.5 * want(c)));
+    this._snapH = () => solveH([...set]); // snap: pesos ja no alvo, todos do enquadramento contam
     this.frameSet = set;
     // zona morta: o alvo de altura so muda de verdade se passar de hDead (ou chegar nos limites); acaba com o "respirar"
     if (H <= CAMERA.hMin + 1e-6 || H >= CAMERA.hMax - 1e-6 || Math.abs(H - this.tHs) > CAMERA.hDead) this.tHs = H;
@@ -566,6 +566,7 @@ export class ChaseCamera {
     const old = this.ready ? { x: this.vx, y: this.vy, z: this.vz, yaw: this.ryaw ?? this.yaw, pitch: this.rpitch ?? this.pitch, fov: this.rfov ?? this.fov } : null;
     for (const s of this._w.values()) if (s.tw !== undefined) s.w = s.tw;
     if (this._anchorTw) this._anchorTw();
+    if (this._snapH) this.tH = this.tHs = this._snapH();
     this.ax = this.tax + (this.lvx * CAMERA.lead) / CAMERA.kAlong; this.az = this.taz + (this.lvz * CAMERA.lead) / CAMERA.kAlong;
     this.svx = this.lvx; this.svz = this.lvz;
     this.ay = this.tay; this.yaw = this.tyaw; this.H = this.tH; this.vH = this.vAy = 0; this.tHs = this.tH; this.tilt = this.tTilt;

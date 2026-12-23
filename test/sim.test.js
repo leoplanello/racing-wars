@@ -419,8 +419,10 @@ test('camera (1.1.4): reagrupamento — regras pulam na hora, a imagem desliza',
   cam.computeTarget(ahead, track);
   cam.snap();
   assert.ok(Math.hypot(cam.vx - old.x, cam.vz - old.z) < 0.5, 'a imagem comeca de onde estava');
+  const want = { x: cam.x, z: cam.z };
   for (let i = 0; i < 150; i++) { cam.computeTarget(ahead, track); cam.update(1 / 60); }
   assert.ok(Math.hypot(cam.vx - cam.x, cam.vz - cam.z) < 0.5, 'e chega na pose nova');
+  assert.ok(Math.hypot(want.x - cam.x, want.z - cam.z) < 1, 'regras ja estavam na pose nova');
 });
 
 test('partida: carencia de 1 s depois do GO sem corte', () => {

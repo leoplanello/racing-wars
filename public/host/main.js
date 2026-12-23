@@ -852,7 +852,7 @@ function handleEvents(events) {
           scrap.born = c.progress;
           scrap.carBlast(e.x, e.z, parseInt(COLORS[c.paint ?? c.color].hex.slice(1), 16), c.vx, c.vz, gnd(e.x, e.z), big, c.vx / sp, c.vz / sp);
         }
-        audio.play('explode', e.kind === 'missile' ? 2 : e.kind === 'mine' ? 0.5 : 1);
+        audio.boom(e.kind === 'missile' ? 'missile' : e.kind === 'mine' ? 'mine' : e.kind === 'barrel' ? 'barrel' : e.kind === 'pump' ? 'pump' : e.kind === 'dynamite' ? 'dynamite' : 'car'); // cada causa com o proprio som
         cam.shake = Math.max(cam.shake, e.kind === 'cut' ? 1.6 : 3.4);
         break;
       }
@@ -879,7 +879,7 @@ function handleEvents(events) {
         world?.hideScenery(e.kind, e.idx);
         if (!onScreen(e.x, gnd(e.x, e.z), e.z, 6)) break;
         // Geleira: arvore nevada tomba soltando neve e galhos; bloco de gelo/neve estoura em cacos
-        if (e.kind === 'tree') { const g0 = gnd(e.x, e.z); fx.leaves(e.x, e.z, 1.4, false, g0); debris.fence(e.x, e.z, e.vx / (Math.hypot(e.vx, e.vz) || 1), e.vz / (Math.hypot(e.vx, e.vz) || 1), Math.hypot(e.vx, e.vz), g0, 'rustic'); for (let i = 0; i < 6; i++) debris.piece({ x: e.x + (Math.random() - 0.5) * 2, y: g0 + 2 + Math.random() * 3, z: e.z + (Math.random() - 0.5) * 2, vx: e.vx * 0.3 + (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 5, vz: e.vz * 0.3 + (Math.random() - 0.5) * 6, sx: 0.5, sy: 0.4, sz: 0.5, color: i % 2 ? 0xf4f8fc : 0x2f5a3a, gy: g0 }); audio.play('wall', 0.35); break; }
+        if (e.kind === 'tree') { const g0 = gnd(e.x, e.z); fx.leaves(e.x, e.z, 1.4, false, g0); debris.fence(e.x, e.z, e.vx / (Math.hypot(e.vx, e.vz) || 1), e.vz / (Math.hypot(e.vx, e.vz) || 1), Math.hypot(e.vx, e.vz), g0, 'rustic'); for (let i = 0; i < 6; i++) debris.piece({ x: e.x + (Math.random() - 0.5) * 2, y: g0 + 2 + Math.random() * 3, z: e.z + (Math.random() - 0.5) * 2, vx: e.vx * 0.3 + (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 5, vz: e.vz * 0.3 + (Math.random() - 0.5) * 6, sx: 0.5, sy: 0.4, sz: 0.5, color: i % 2 ? 0xf4f8fc : 0x2f5a3a, gy: g0 }); audio.hit('tree', 0.6); break; }
         if (e.kind === 'rock') { debris.iceShards(e.x, e.z, e.vx, e.vz, gnd(e.x, e.z)); audio.play('iceBurst'); break; }
         const sp = Math.hypot(e.vx, e.vz) || 1, g0 = gnd(e.x, e.z);
         const pal = { cone: [0xff6a1a, 0xffffff], sign: [0xd3221f, 0x8d9199], hydrant: [0xd8392b], busstop: [0x9bd8ff, 0x3b3f4a], hay: [0xd6b264, 0xc9a14f], barrel: [0x2f6fb0, 0x5a5f66], umbrella: [0xf25c54, 0xffd23a],
@@ -889,7 +889,7 @@ function handleEvents(events) {
         if (e.kind === 'woodfence' || e.kind === 'smallcrate' || e.kind === 'woodsign') fx.woodChips(e.x, e.z, e.vx / sp, e.vz / sp, sp, g0 + 0.8);
         if (e.kind === 'iceblock') debris.iceShards(e.x, e.z, e.vx, e.vz, g0);
         if (e.kind === 'snowman') for (let i = 0; i < 5; i++) fx.dust(e.x, e.z, [0.95, 0.97, 1], g0 + 0.5);
-        audio.play('snap');
+        audio.hit({ woodfence: 'wood', smallcrate: 'wood', woodsign: 'wood', hay: 'wood', mailbox: 'can', trashcan: 'can', barrel: 'can', hydrant: 'metal', sign: 'metal', tires: 'wood', busstop: 'glass', lantern: 'glass', iceblock: 'glass', pot: 'glass', cone: 'can' }[e.kind] || 'wood', 0.6);
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
@@ -898,7 +898,7 @@ function handleEvents(events) {
         fx.explosion(e.x, e.z, 1.5, e.y);
         fx.flash(e.x, e.z, 1.6, e.y + 2, 0xffa040);
         fx.scorch(e.x, e.z, 6, e.y + 0.06);
-        audio.play('explode', 2);
+        audio.boom(e.kind === 'fuelbarrel' ? 'barrel' : e.kind === 'dynamite' ? 'dynamite' : 'pump');
         cam.shake = Math.max(cam.shake, 3.4);
         break;
       }
@@ -922,7 +922,7 @@ function handleEvents(events) {
         if (!onScreen(e.x, yOf(e.car), e.z)) { vib(e.car, [30 + Math.round(e.strength * 60)]); break; }
         if (e.what === 'tree' || e.what === 'rock') fx.leaves(e.x, e.z, e.strength, e.what === 'rock', yOf(e.car));
         else fx.sparks(e.x, e.z, 6 + Math.round(e.strength * 8), 0, 0, yOf(e.car));
-        audio.play('wall', e.strength);
+        audio.hit(e.what === 'tree' ? 'tree' : e.what === 'rock' ? 'rock' : 'wall', e.strength);
         cam.shake = Math.max(cam.shake, 0.4 + e.strength);
         vib(e.car, [30 + Math.round(e.strength * 60)]);
         break;
@@ -1007,7 +1007,7 @@ function handleEvents(events) {
           const c0 = t.circles[0], c1 = t.circles[t.circles.length - 1], L = Math.hypot(c1.x - c0.x, c1.z - c0.z) || 1;
           fx.woodChips(t.bx, t.bz, (c1.x - c0.x) / L, (c1.z - c0.z) / L, 16, gy + 1.3); fx.woodChips(t.bx, t.bz, -(c1.z - c0.z) / L, (c1.x - c0.x) / L, 10, gy + 1.3);
           fx.smoke(t.bx, t.bz, 0.8, gy + 1);
-          audio.play('explode', 0.45);
+          audio.boom('charge');
           cam.shake = Math.max(cam.shake, 1.2);
         }
         break;
@@ -1221,7 +1221,7 @@ function tick(dt, now, runAi = true) {
         if (!onScreen(b.x, b.y, b.z, 6)) continue; // cerca quebrada longe da tela: sem pedacos nem som
         debris.fence(b.x, b.z, b.dx, b.dz, b.speed, b.y, b.kind);
         if (b.kind === 'iron') fx.sparks(b.x, b.z, 8); else fx.woodChips(b.x, b.z, b.dx, b.dz, b.speed, b.y + 1);
-        audio.play('wall', 0.4);
+        audio.hit(b.kind === 'iron' ? 'metal' : 'wood', 0.5);
       }
     }
     world?.hazards?.update(g, now / 1000, S.paused ? null : fx); // aviso e evento dos perigos (onda, lava, pedras) e coisas andando

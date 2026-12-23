@@ -59,7 +59,7 @@ export class GameAudio {
       }).catch(() => {});
     // efeitos gravados (0.9.1, Mixkit): explosao, mina, metal, batida, sirene, arvore; sem o arquivo fica o som gerado
     this.rec = {}; this.recLast = {};
-    for (const n of ['explosion', 'mine', 'metal', 'crash', 'siren', 'creak', 'snap']) {
+    for (const n of ['explosion', 'mine', 'metal', 'crash', 'siren', 'creak', 'snap', 'car-a', 'car-b', 'missile-a', 'missile-b', 'mine-b', 'barrel-a', 'barrel-b', 'tree-hit', 'metal-a', 'metal-b', 'wall-a', 'wall-b', 'fence-a', 'fence-b', 'glass', 'can', 'collapse']) {
       fetch(new URL(`./sounds/sfx-${n}.mp3`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((b) => (b && this.ctx ? this.ctx.decodeAudioData(b) : null)).then((buf) => { if (buf) this.rec[n] = buf; }).catch(() => {});
     }
@@ -404,6 +404,53 @@ export class GameAudio {
     return true;
   }
 
+  /** Toca uma gravacao sorteada do grupo (sem repetir a ultima), com tom e volume levemente variados. Falso se nada carregou. */
+  recPick(list, gain = 1, rate = 1, dur = 0, gap = 0.06) {
+    const ok = list.filter((n) => this.rec?.[n]);
+    if (!ok.length) return false;
+    const key = list.join('|'), last = this.recPickLast?.[key];
+    const pool = ok.length > 1 ? ok.filter((n) => n !== last) : ok;
+    const n = pool[Math.floor(Math.random() * pool.length)];
+    (this.recPickLast ||= {})[key] = n;
+    return this.recPlay(n, gain * (0.88 + Math.random() * 0.2), rate * (0.9 + Math.random() * 0.2), dur, gap);
+  }
+
+  /**
+   * Explosao por tipo (1.0.1), cada um com variacoes gravadas: 'car' (carro), 'missile', 'mine', 'barrel', 'pump' (posto,
+   * com desabamento), 'dynamite', 'charge' (carga no tronco da arvore). Sem gravacao cai no estrondo gerado.
+   */
+  boom(kind = 'car') {
+    if (!this.ctx) return;
+    const sub = () => this.tone(80, 26, 0.5, 'sine', 0.5); // grave por baixo de todas
+    const ok = {
+      car: () => this.recPick(['explosion', 'car-a', 'car-b'], 0.95, 1, 3.2),
+      missile: () => this.recPick(['missile-a', 'missile-b'], 1, 1, 2.4) && (this.recPick(['car-a', 'car-b', 'explosion'], 0.55, 1.1, 2.6, 0) || true),
+      mine: () => this.recPick(['mine', 'mine-b'], 0.95, 1, 2.6),
+      barrel: () => this.recPick(['barrel-a', 'barrel-b'], 1, 1, 3),
+      pump: () => this.recPick(['barrel-b', 'barrel-a'], 1, 0.85, 3.4) && (this.recPlay('collapse', 0.55, 1, 3.2) || true),
+      dynamite: () => this.recPick(['mine-b', 'barrel-a'], 1, 0.95, 3),
+      charge: () => this.recPick(['missile-a', 'mine-b'], 0.55, 1.15, 1.4),
+    }[kind]?.();
+    if (ok) { sub(); return; }
+    this.play('explode', kind === 'missile' || kind === 'pump' || kind === 'barrel' ? 2 : kind === 'mine' ? 0.5 : kind === 'charge' ? 0.45 : 1);
+  }
+
+  /** Batida por material (1.0.1): 'wood', 'metal', 'glass', 'can', 'wall', 'tree', 'rock'. s = forca 0..1. */
+  hit(mat, s = 0.5) {
+    if (!this.ctx) return;
+    const g = Math.min(1, 0.25 + s * 0.8);
+    const ok = {
+      wood: () => this.recPick(['fence-a', 'fence-b', 'snap'], g * 0.8, 1, 1.4),
+      metal: () => this.recPick(['metal', 'metal-a', 'metal-b'], g * 0.7, 1.05, 1.2),
+      glass: () => this.recPick(['glass', 'metal-b'], g * 0.75, 1, 1.2),
+      can: () => this.recPick(['can', 'metal-b'], g * 0.8, 1, 1.2),
+      tree: () => this.recPick(['tree-hit', 'wall-a'], g, 0.9, 1),
+      rock: () => this.recPick(['wall-a', 'wall-b'], g, 0.8, 1),
+      wall: () => s > 0.8 ? this.recPick(['crash', 'wall-b'], g, 1, 1.8) : this.recPick(['wall-a', 'wall-b', 'metal-a'], g * 0.9, 1, 1.2),
+    }[mat]?.();
+    if (!ok) this.play(mat === 'metal' ? 'bump' : 'wall', s);
+  }
+
   play(name, arg) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -413,12 +460,12 @@ export class GameAudio {
       case 'explode':
         if (arg === 0.5 ? this.recPlay('mine', 0.95, jit()) : this.recPlay('explosion', arg > 1 ? 1 : 0.85, jit(), 3.2)) { this.tone(80, 26, 0.5, 'sine', 0.5); return; }
         break;
-      case 'wall': if ((arg || 0) > 0.55 && this.recPlay('crash', Math.min(1, arg), jit(), 1.8)) return; break;
-      case 'bump': if ((arg || 0) > 0.35 && this.recPlay('metal', 0.15 + arg * 0.55, 1.05 + Math.random() * 0.2)) return; break;
+      case 'wall': if ((arg || 0) > 0.55 && this.recPick(['crash', 'wall-b', 'wall-a'], Math.min(1, arg), 1, 1.8)) return; break;
+      case 'bump': if ((arg || 0) > 0.35 && this.recPick(['metal', 'metal-a', 'metal-b'], 0.15 + arg * 0.55, 1.1)) return; break;
       case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.tone(300, 900, 0.5, 'sawtooth', 0.08, 0.08); return; } break;
       case 'alarm': if (this.recPlay('siren', 0.4, 1, 0.75, 0.5)) return; break;
       case 'creak': if (this.recPlay('creak', 0.9, 0.75)) return; break;
-      case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
+      case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.recPlay('tree-hit', 0.9, 0.75); this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
     }
     switch (name) {
       case 'count': this.tone(78, 38, 0.5, 'sine', 0.75); this.noise(t, 0.35, 700, 60, 0.55); this.noise(t, 0.05, 3800, 1500, 0.12, 'highpass'); break; // golpe surdo

@@ -17,6 +17,14 @@ sfx-snap.mp3 ("Tree branch brake", 2943)
   Origem: Mixkit (https://mixkit.co/free-sound-effects/), arquivos de previa (assets.mixkit.co/active_storage/sfx/<id>/<id>-preview.mp3)
   Licenca: Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree); baixados em 22-12-2026
 
+Variacoes da 1.0.1 (Mixkit, mesma licenca e origem, baixados em 22-12-2026):
+sfx-car-a ("Explosion with rocks debris", 1703), sfx-car-b ("Explosion hit", 1704), sfx-missile-a ("Short explosion", 1694),
+sfx-missile-b ("Shatter shot explosion", 1693), sfx-mine-b ("Blast hit with echo", 2186), sfx-barrel-a ("Fire explosion", 1343),
+sfx-barrel-b ("Dramatic metal explosion impact", 1687), sfx-tree-hit ("Wood hard hit", 2182), sfx-metal-a ("Metal hammer hit", 833),
+sfx-metal-b ("Glass hitting a metal", 2183), sfx-wall-a ("Impact of a blow", 2150), sfx-wall-b ("Fast impact blow", 2655),
+sfx-fence-a ("Small wood plank pile drop", 3141), sfx-fence-b ("Wood plank dominoes fall", 3136),
+sfx-glass ("Glass break with hammer thud", 759), sfx-can ("Falling empty can", 389), sfx-collapse ("Collapsing structure", 2958)
+
 Músicas de partida (../music/, fora do git; uso privado). Baixadas do YouTube em 22-12-2026, playlist PLL5XrMdGWz80:
 01 Bad Piggies Theme (EgAOqt8I5ac)
 02 Zombie Tsunami OST, In Game (numdhp5JCbk)

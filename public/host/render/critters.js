@@ -7,7 +7,7 @@ import { bounce } from './collide.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { flowerSquares } from '/sim/farm.js';
-import { sunflowerHeadTexture, cowGeometry } from './farm.js';
+import { sunflowerHeadTexture } from './farm.js';
 import { buildIceSetPieces, buildFarmSetPieces } from './setpieces.js';
 import { buildSections } from './sections.js';
 import { buildBoats, buildCoastSetPieces } from './coast.js';
@@ -15,6 +15,7 @@ import { buildDesertSetPieces } from './desert.js';
 import { buildVolcanoSetPieces } from './volcano.js';
 import { buildPeople, POSE } from './people.js';
 import { colored } from './colored.js';
+import { makeZoo, setAnimalTime, SPECS } from './animals.js';
 
 export { colored };
 
@@ -38,37 +39,6 @@ export function penguinGeo() {
     colored(new THREE.SphereGeometry(0.12, 6, 4).scale(0.55, 2.2, 0.28).rotateX(-0.28).translate(0, 0.62, -0.35), 0x1b2230),
     colored(new THREE.BoxGeometry(0.26, 0.06, 0.15).translate(0.08, 0.03, 0.13), 0xf49222),
     colored(new THREE.BoxGeometry(0.26, 0.06, 0.15).translate(0.08, 0.03, -0.13), 0xf49222),
-  ]);
-}
-
-function chickenGeo(brown = false) {
-  const body = brown ? 0xb87644 : 0xf7f4ea, wing = brown ? 0x93592e : 0xe5dfd0;
-  return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.3, 8, 5).scale(1.25, 0.9, 0.92).translate(0, 0.42, 0), body),
-    colored(new THREE.SphereGeometry(0.16, 7, 5).translate(0.3, 0.72, 0), body),
-    colored(new THREE.SphereGeometry(0.14, 6, 4).scale(1.25, 0.6, 0.32).translate(-0.02, 0.44, 0.26), wing),
-    colored(new THREE.SphereGeometry(0.14, 6, 4).scale(1.25, 0.6, 0.32).translate(-0.02, 0.44, -0.26), wing),
-    colored(new THREE.ConeGeometry(0.14, 0.3, 5).rotateZ(Math.PI * 0.32).translate(-0.36, 0.56, 0), wing),
-    colored(new THREE.SphereGeometry(0.07, 5, 4).scale(1.4, 1.1, 0.45).translate(0.28, 0.9, 0), 0xe62e2e),
-    colored(new THREE.ConeGeometry(0.055, 0.16, 4).rotateZ(-Math.PI / 2).translate(0.48, 0.7, 0), 0xf5b324),
-    colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, 0.09), 0xf0a020),
-    colored(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 4).translate(0.02, 0.13, -0.09), 0xf0a020),
-  ]);
-}
-
-/** Porco rosa rechonchudo com focinho, orelhas e rabinho enrolado (eixo +X = frente). */
-function pigGeo() {
-  const pink = 0xf4a4b4, snout = 0xe87f96, hoof = 0x4a3438;
-  return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.58, 9, 6).scale(1.38, 0.92, 0.92).translate(0, 0.72, 0), pink),
-    colored(new THREE.SphereGeometry(0.34, 8, 6).translate(0.75, 0.84, 0), pink),
-    colored(new THREE.CylinderGeometry(0.14, 0.16, 0.18, 7).rotateZ(Math.PI / 2).translate(1.08, 0.78, 0), snout),
-    colored(new THREE.BoxGeometry(0.12, 0.2, 0.18).rotateX(0.35).translate(0.68, 1.15, 0.22), snout),
-    colored(new THREE.BoxGeometry(0.12, 0.2, 0.18).rotateX(-0.35).translate(0.68, 1.15, -0.22), snout),
-    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.95, 0.94, 0.18), 0x161418),
-    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.95, 0.94, -0.18), 0x161418),
-    colored(new THREE.TorusGeometry(0.11, 0.03, 5, 8).translate(-0.82, 0.82, 0), snout),
-    ...[[0.4, 0.26], [0.4, -0.26], [-0.4, 0.26], [-0.4, -0.26]].map(([x, z]) => colored(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 5).translate(x, 0.21, z), hoof)),
   ]);
 }
 
@@ -166,47 +136,7 @@ function wetSoilTexture() {
   return wetSoilTex;
 }
 
-/** Ovelha lanuda (eixo +X = frente). */
-function sheepGeo() {
-  const wool = 0xf1ede2, face = 0x2a2522;
-  const puffs = [[0, 0.95, 0, 0.55], [0.35, 1.0, 0.18, 0.42], [-0.35, 1.0, -0.15, 0.44], [0.3, 0.95, -0.25, 0.38], [-0.3, 0.92, 0.25, 0.4], [0, 1.22, 0, 0.38]];
-  return mergeGeometries([
-    ...puffs.map(([x, y, z, r]) => colored(new THREE.IcosahedronGeometry(r, 0).translate(x, y, z), wool)),
-    colored(new THREE.BoxGeometry(0.36, 0.4, 0.3).translate(0.78, 1.12, 0), face),
-    colored(new THREE.BoxGeometry(0.14, 0.08, 0.22).translate(0.66, 1.3, 0.2), face),
-    colored(new THREE.BoxGeometry(0.14, 0.08, 0.22).translate(0.66, 1.3, -0.2), face),
-    ...[[0.4, 0.2], [0.4, -0.2], [-0.4, 0.2], [-0.4, -0.2]].map(([x, z]) => colored(new THREE.BoxGeometry(0.1, 0.55, 0.1).translate(x, 0.28, z), face)),
-  ]);
-}
-
 // ---- orla (Water Hill)
-function crabGeo() {
-  const parts = [colored(new THREE.SphereGeometry(0.42, 8, 6).scale(1.3, 0.55, 1), 0xe0531f)];
-  for (const s of [-1, 1]) {
-    for (let k = 0; k < 3; k++) parts.push(colored(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 4).rotateX(s * 1.0).translate(-0.25 + k * 0.25, 0.08, s * 0.5), 0xc8441a));
-    parts.push(colored(new THREE.SphereGeometry(0.17, 6, 4).scale(1.4, 0.8, 1).translate(0.55, 0.12, s * 0.32), 0xf0682c));
-    parts.push(colored(new THREE.SphereGeometry(0.06, 5, 4).translate(0.36, 0.32, s * 0.12), 0x111111));
-  }
-  return mergeGeometries(parts).translate(0, 0.2, 0);
-}
-function turtleGeo() {
-  return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.25, 0.65, 1), 0x5d6b2f),
-    colored(new THREE.SphereGeometry(0.28, 8, 6).translate(1.25, 0.2, 0), 0x8a9a52),
-    ...[[0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]].map(([x, z]) => colored(new THREE.SphereGeometry(0.22, 6, 4).scale(1.6, 0.4, 1).translate(x, 0.06, z), 0x8a9a52)),
-  ]);
-}
-function standingGullGeo() {
-  return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.38, 8, 6).scale(1.5, 0.9, 0.85).translate(0, 0.75, 0), 0xfafafa),
-    colored(new THREE.BoxGeometry(0.9, 0.12, 0.5).translate(-0.2, 0.85, 0.32), 0x90a4ae),
-    colored(new THREE.BoxGeometry(0.9, 0.12, 0.5).translate(-0.2, 0.85, -0.32), 0x90a4ae),
-    colored(new THREE.SphereGeometry(0.22, 7, 5).translate(0.55, 1.08, 0), 0xffffff),
-    colored(new THREE.ConeGeometry(0.06, 0.32, 5).rotateZ(-Math.PI / 2).translate(0.85, 1.06, 0), 0xffc107),
-    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 4).translate(0, 0.25, 0.1), 0xffa000),
-    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 4).translate(0, 0.25, -0.1), 0xffa000),
-  ]);
-}
 function castleGeo() {
   const sand = 0xe2c58f, dark = 0xcfae73;
   const parts = [colored(new THREE.BoxGeometry(2.6, 0.9, 2.6).translate(0, 0.45, 0), dark)];
@@ -231,102 +161,7 @@ function cactusGeo() {
     colored(new THREE.SphereGeometry(0.14, 5, 4).translate(0, 3.74, 0), flower),
   ]);
 }
-// ---- bichos extras (liv.extra, qualquer pista): eixo +X = frente, base no chao
-const legs4 = (dx, dz, h, w, c) => [[dx, dz], [dx, -dz], [-dx, dz], [-dx, -dz]].map(([x, z]) => colored(new THREE.BoxGeometry(w, h, w).translate(x, h / 2, z), c));
-const EXTRA_GEO = {
-  snake: () => mergeGeometries([ // cascavel enrolada com a cabeca erguida e o chocalho
-    colored(new THREE.TorusGeometry(0.34, 0.1, 5, 12).rotateX(Math.PI / 2).translate(0, 0.1, 0), 0xa0763a),
-    colored(new THREE.TorusGeometry(0.2, 0.09, 5, 10).rotateX(Math.PI / 2).translate(0, 0.26, 0), 0x7a5428),
-    colored(new THREE.CylinderGeometry(0.07, 0.09, 0.45, 6).rotateZ(-0.5).translate(0.2, 0.5, 0), 0xa0763a),
-    colored(new THREE.BoxGeometry(0.2, 0.1, 0.14).translate(0.34, 0.7, 0), 0x7a5428),
-    colored(new THREE.ConeGeometry(0.06, 0.2, 5).rotateZ(Math.PI / 2).translate(-0.4, 0.18, 0.12), 0xe0c890),
-  ]),
-  roadrunner: () => mergeGeometries([ // papa-leguas: corpo fino, crista e rabo comprido
-    colored(new THREE.SphereGeometry(0.22, 7, 5).scale(1.4, 0.8, 0.7).translate(0, 0.62, 0), 0x6a5a48),
-    colored(new THREE.SphereGeometry(0.12, 6, 4).translate(0.3, 0.86, 0), 0x6a5a48),
-    colored(new THREE.ConeGeometry(0.04, 0.28, 4).rotateZ(-Math.PI / 2).translate(0.5, 0.86, 0), 0x2a2520),
-    colored(new THREE.ConeGeometry(0.06, 0.22, 4).rotateZ(-0.4).translate(0.24, 1.02, 0), 0x2f4a7a),
-    colored(new THREE.BoxGeometry(0.6, 0.06, 0.12).rotateZ(0.35).translate(-0.48, 0.74, 0), 0x3a3028),
-    colored(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 4).translate(0.03, 0.24, 0.07), 0x8a6a3a),
-    colored(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 4).translate(0.03, 0.24, -0.07), 0x8a6a3a),
-  ]),
-  longhorn: () => mergeGeometries([ // boi de chifre longo
-    colored(new THREE.BoxGeometry(1.9, 0.9, 0.8).translate(0, 1.15, 0), 0xb0642e),
-    colored(new THREE.BoxGeometry(0.9, 0.6, 0.82).translate(-0.4, 1.2, 0), 0xf0e6d6),
-    colored(new THREE.BoxGeometry(0.5, 0.5, 0.45).translate(1.15, 1.25, 0), 0xb0642e),
-    colored(new THREE.BoxGeometry(0.2, 0.22, 0.4).translate(1.42, 1.15, 0), 0xe8b49a),
-    colored(new THREE.CylinderGeometry(0.05, 0.1, 1.5, 5).rotateX(Math.PI / 2).rotateY(0.15).translate(1.15, 1.55, 0), 0xf0e6d6),
-    ...legs4(0.7, 0.28, 0.75, 0.16, 0x6a3a1a),
-  ]),
-  seal: () => mergeGeometries([ // foca deitada
-    colored(new THREE.SphereGeometry(0.4, 9, 6).scale(1.8, 0.7, 0.85).translate(0, 0.28, 0), 0x6f7780),
-    colored(new THREE.SphereGeometry(0.24, 8, 6).translate(0.72, 0.5, 0), 0x7c858e),
-    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.9, 0.56, 0.12), 0x111111),
-    colored(new THREE.SphereGeometry(0.04, 5, 4).translate(0.9, 0.56, -0.12), 0x111111),
-    colored(new THREE.BoxGeometry(0.4, 0.05, 0.5).translate(-0.8, 0.1, 0), 0x5a626a),
-  ]),
-  fox: () => mergeGeometries([ // raposa (vermelha ou do artico pela cor da instancia nao: duas variantes no def)
-    colored(new THREE.BoxGeometry(0.85, 0.32, 0.3).translate(0, 0.48, 0), 0xd8682a),
-    colored(new THREE.BoxGeometry(0.3, 0.26, 0.26).translate(0.52, 0.66, 0), 0xd8682a),
-    colored(new THREE.ConeGeometry(0.08, 0.22, 4).rotateZ(-Math.PI / 2).translate(0.76, 0.62, 0), 0xf4efe6),
-    colored(new THREE.ConeGeometry(0.07, 0.18, 4).translate(0.48, 0.88, 0.08), 0xd8682a),
-    colored(new THREE.ConeGeometry(0.07, 0.18, 4).translate(0.48, 0.88, -0.08), 0xd8682a),
-    colored(new THREE.CylinderGeometry(0.06, 0.16, 0.62, 6).rotateZ(1.0).translate(-0.6, 0.5, 0), 0xd8682a),
-    colored(new THREE.SphereGeometry(0.07, 5, 4).translate(-0.86, 0.36, 0), 0xf4efe6),
-    ...legs4(0.28, 0.1, 0.34, 0.08, 0x3a2418),
-  ]),
-  moose: () => mergeGeometries([ // alce com galhada larga
-    colored(new THREE.BoxGeometry(2.0, 1.0, 0.85).translate(0, 1.75, 0), 0x4a3424),
-    colored(new THREE.BoxGeometry(0.55, 0.5, 0.42).rotateZ(-0.4).translate(1.25, 2.0, 0), 0x4a3424),
-    colored(new THREE.BoxGeometry(0.4, 0.3, 0.34).translate(1.55, 1.75, 0), 0x5e4230),
-    colored(new THREE.BoxGeometry(0.5, 0.08, 0.6).rotateX(0.3).translate(1.15, 2.4, 0.42), 0xc8b48a),
-    colored(new THREE.BoxGeometry(0.5, 0.08, 0.6).rotateX(-0.3).translate(1.15, 2.4, -0.42), 0xc8b48a),
-    ...legs4(0.75, 0.3, 1.3, 0.16, 0x3a281c),
-  ]),
-  dog: () => mergeGeometries([ // cachorro de praia
-    colored(new THREE.BoxGeometry(0.7, 0.3, 0.28).translate(0, 0.45, 0), 0xc9944a),
-    colored(new THREE.BoxGeometry(0.3, 0.28, 0.26).translate(0.42, 0.66, 0), 0xc9944a),
-    colored(new THREE.BoxGeometry(0.18, 0.14, 0.18).translate(0.62, 0.6, 0), 0xe8c79a),
-    colored(new THREE.BoxGeometry(0.08, 0.18, 0.06).translate(0.38, 0.84, 0.12), 0x7a5428),
-    colored(new THREE.BoxGeometry(0.08, 0.18, 0.06).translate(0.38, 0.84, -0.12), 0x7a5428),
-    colored(new THREE.CylinderGeometry(0.03, 0.05, 0.35, 4).rotateZ(0.9).translate(-0.48, 0.62, 0), 0xc9944a),
-    ...legs4(0.24, 0.09, 0.32, 0.08, 0xb07a3a),
-  ]),
-  toucan: () => mergeGeometries([ // tucano pousado
-    colored(new THREE.SphereGeometry(0.22, 8, 6).scale(1, 1.3, 0.9).translate(0, 0.42, 0), 0x16161a),
-    colored(new THREE.SphereGeometry(0.15, 7, 5).translate(0.08, 0.72, 0), 0x16161a),
-    colored(new THREE.SphereGeometry(0.11, 6, 4).scale(0.6, 1, 1).translate(0.14, 0.55, 0), 0xfff2a0),
-    colored(new THREE.ConeGeometry(0.09, 0.46, 6).rotateZ(-Math.PI / 2).translate(0.42, 0.72, 0), 0xff8a1a),
-    colored(new THREE.ConeGeometry(0.05, 0.08, 5).rotateZ(-Math.PI / 2).translate(0.66, 0.72, 0), 0x16161a),
-    colored(new THREE.BoxGeometry(0.1, 0.36, 0.14).rotateZ(-0.5).translate(-0.24, 0.24, 0), 0x16161a),
-    colored(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 5).translate(0, -0.1, 0), 0x6b4a2c), // poleiro
-  ]),
-};
-
-function coyoteGeo() {
-  const fur = 0xb67d47, belly = 0xdcb482, tail = 0x7a4e28;
-  return mergeGeometries([
-    colored(new THREE.BoxGeometry(1.15, 0.44, 0.38).translate(0, 0.62, 0), fur),
-    colored(new THREE.BoxGeometry(0.85, 0.16, 0.32).translate(0, 0.44, 0), belly),
-    colored(new THREE.BoxGeometry(0.36, 0.28, 0.3).translate(0.7, 0.88, 0), fur),
-    colored(new THREE.ConeGeometry(0.1, 0.24, 4).rotateZ(-Math.PI / 2).translate(0.98, 0.84, 0), belly),
-    colored(new THREE.ConeGeometry(0.08, 0.22, 4).translate(0.64, 1.1, 0.1), fur),
-    colored(new THREE.ConeGeometry(0.08, 0.22, 4).translate(0.64, 1.1, -0.1), fur),
-    colored(new THREE.CylinderGeometry(0.08, 0.14, 0.55, 5).rotateZ(0.75).translate(-0.72, 0.52, 0), tail),
-    ...[[0.38, 0.13], [0.38, -0.13], [-0.38, 0.13], [-0.38, -0.13]].map(([x, z]) => colored(new THREE.BoxGeometry(0.11, 0.45, 0.11).translate(x, 0.22, z), fur)),
-  ]);
-}
-function lizardGeo() {
-  const skin = 0xc57d2c, back = 0x7d3a1e;
-  return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.26, 7, 5).scale(1.9, 0.55, 0.85).translate(0, 0.18, 0), skin),
-    colored(new THREE.BoxGeometry(0.32, 0.14, 0.26).translate(0.54, 0.22, 0), back),
-    colored(new THREE.ConeGeometry(0.1, 0.95, 5).rotateZ(Math.PI / 2).translate(-0.85, 0.15, 0), back),
-    ...[[0.22, 0.22], [0.22, -0.22], [-0.22, 0.22], [-0.22, -0.22]].map(([x, z]) => colored(new THREE.BoxGeometry(0.08, 0.1, 0.22).translate(x, 0.1, z), skin)),
-  ]);
-}
-
-// ---- vulcao (Vulcano): arvore queimada com brasa, cabra de montanha e salamandra de fogo
+// ---- vulcao (Vulcano): arvore queimada com brasa (cabra e salamandra em animals.js)
 function burnedTreeGeo() {
   const char = 0x1b181c, ember = 0xff5a18;
   return mergeGeometries([
@@ -337,28 +172,6 @@ function burnedTreeGeo() {
     colored(new THREE.SphereGeometry(0.14, 5, 4).translate(1.2, 3.7, 0), ember),
   ]);
 }
-function goatGeo() {
-  const body = 0xd9d6d0, horn = 0x453d38;
-  return mergeGeometries([
-    colored(new THREE.BoxGeometry(1.25, 0.62, 0.46).translate(0, 0.85, 0), body),
-    colored(new THREE.BoxGeometry(0.32, 0.55, 0.3).rotateZ(-0.4).translate(0.65, 1.25, 0), body),
-    colored(new THREE.BoxGeometry(0.45, 0.26, 0.26).translate(0.85, 1.48, 0), body),
-    colored(new THREE.CylinderGeometry(0.04, 0.07, 0.48, 5).rotateZ(0.6).translate(0.75, 1.72, 0.11), horn),
-    colored(new THREE.CylinderGeometry(0.04, 0.07, 0.48, 5).rotateZ(0.6).translate(0.75, 1.72, -0.11), horn),
-    ...[[0.44, 0.15], [0.44, -0.15], [-0.44, 0.15], [-0.44, -0.15]].map(([x, z]) => colored(new THREE.BoxGeometry(0.12, 0.55, 0.12).translate(x, 0.28, z), horn)),
-  ]);
-}
-function salamanderGeo() {
-  const obs = 0x18161c, fire = 0xff5a14;
-  return mergeGeometries([
-    colored(new THREE.SphereGeometry(0.28, 7, 5).scale(2.0, 0.52, 0.88).translate(0, 0.18, 0), obs),
-    colored(new THREE.SphereGeometry(0.1, 5, 4).translate(0.1, 0.3, 0.06), fire),
-    colored(new THREE.SphereGeometry(0.1, 5, 4).translate(-0.18, 0.28, -0.06), fire),
-    colored(new THREE.ConeGeometry(0.1, 0.95, 5).rotateZ(Math.PI / 2).translate(-0.85, 0.15, 0), fire),
-    ...[[0.22, 0.22], [0.22, -0.22], [-0.22, 0.22], [-0.22, -0.22]].map(([x, z]) => colored(new THREE.BoxGeometry(0.08, 0.1, 0.24).translate(x, 0.1, z), obs)),
-  ]);
-}
-
 export function buildLivingWorld(track, parent, { low = false } = {}) {
   const kind = track.theme?.kind;
   const lab = !!track.def.lab; // Campo de Provas: liga os blocos de todos os biomas (cada zona de `living` diz onde)
@@ -391,13 +204,13 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
       for (const c of sc.query(r.homeX, r.homeZ, r.walkR + 2, near)) {
-        const dx = r.homeX - c.x, dz = r.homeZ - c.z, d = Math.hypot(dx, dz) || 0.01, need = c.r + 0.8 * r.s;
+        const dx = r.homeX - c.x, dz = r.homeZ - c.z, d = Math.hypot(dx, dz) || 0.01, need = c.r + (r.rad ?? 0.8 * r.s);
         if (d < need) { r.homeX = c.x + (dx / d) * need; r.homeZ = c.z + (dz / d) * need; moved = true; }
       }
       if (!moved) break;
     }
     for (const c of sc.query(r.homeX, r.homeZ, r.walkR + 2, near)) {
-      const room = Math.hypot(r.homeX - c.x, r.homeZ - c.z) - c.r - 0.8 * r.s;
+      const room = Math.hypot(r.homeX - c.x, r.homeZ - c.z) - c.r - (r.rad ?? 0.8 * r.s);
       if (room < r.walkR) r.walkR = Math.max(0, room);
     }
     r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
@@ -423,6 +236,9 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     im.instanceMatrix.needsUpdate = true;
     species.push(sp);
   };
+  // bichos (render/animals.js): modelo, animacao, desvio de obstaculos e fuga
+  const zoo = makeZoo({ track, group, gy, low });
+  const addAnimals = (name, items) => zoo.add(name, items, registerSpecies);
   const mkRag = ({ x, z, scale = 1, belly = false, walkR = 3.5, heavy = false }) => ({
     homeX: x, homeZ: z, x, y: gy(x, z), z, s: scale,
     vx: 0, vy: 0, vz: 0, rx: 0, ry: rng() * 6.28, rz: 0, wx: 0, wy: 0, wz: 0,
@@ -466,7 +282,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       goats.push(mkRag({ x: p.x, z: p.z, scale: 1.2, walkR: 2.5 }));
     }
     targets.goat = goats;
-    registerSpecies(goatGeo(), flatMat, goats);
+    addAnimals('goat', goats);
   }
 
   // ==================================================================== GELEIRA
@@ -482,7 +298,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         pens.push(mkRag({ x: p.x, z: p.z, scale: 0.95 + rng() * 0.32, belly: rng() < 0.24, walkR: 3.5 }));
       }
     }
-    registerSpecies(penguinGeo(), smoothMat, pens);
+    addAnimals('penguin', pens);
 
     const snowmen = [];
     for (const z of liv.snowmen || []) {
@@ -527,8 +343,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         if (p.y >= -0.4) (k % 3 === 0 ? chB : chW).push(mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.8 }));
       }
     }
-    registerSpecies(chickenGeo(false), smoothMat, chW);
-    registerSpecies(chickenGeo(true), smoothMat, chB);
+    addAnimals('chickenW', chW);
+    addAnimals('chickenB', chB);
 
     // pastos lotados de bichos no meio do caminho: vacas malhadas e marrons, porcos e ovelhas (todos ragdoll)
     const cows = [], cowsB = [], pigs = [], sheep = [];
@@ -546,10 +362,10 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       herd(z, z.sheep ?? 0, 7, (p) => sheep.push(mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 2.6 })));
     }
     targets.cow = cows;
-    registerSpecies(cowGeometry(true), flatMat, cows);
-    registerSpecies(cowGeometry(false), flatMat, cowsB);
-    registerSpecies(pigGeo(), smoothMat, pigs);
-    registerSpecies(sheepGeo(), flatMat, sheep);
+    addAnimals('cow', cows);
+    addAnimals('cowB', cowsB);
+    addAnimals('pig', pigs);
+    addAnimals('sheep', sheep);
 
     // espantalhos quebraveis
     const scares = [];
@@ -716,11 +532,11 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       return out;
     };
     // caranguejos andando de lado pela areia (correm em circulos curtos)
-    registerSpecies(crabGeo(), smoothMat, scatter(liv.crabs, 20, 4, (p) => mkRag({ x: p.x, z: p.z, scale: 1.1 + rng() * 0.6, walkR: 2.2 })));
+    addAnimals('crab', scatter(liv.crabs, 20, 4, (p) => mkRag({ x: p.x, z: p.z, scale: 1.1 + rng() * 0.6, walkR: 2.2 })));
     // tartarugas devagar a caminho do mar
-    registerSpecies(turtleGeo(), smoothMat, scatter(liv.turtles, 8, 2, (p) => { const r = mkRag({ x: p.x, z: p.z, scale: 1.1 + rng() * 0.4, walkR: 1.2, heavy: true }); r.walkSp = 0.12 + rng() * 0.1; return r; }));
+    addAnimals('turtle', scatter(liv.turtles, 8, 2, (p) => { const r = mkRag({ x: p.x, z: p.z, scale: 1.1 + rng() * 0.4, walkR: 1.2, heavy: true }); r.walkSp = 0.12 + rng() * 0.1; return r; }));
     // gaivotas pousadas na areia (voam longe quando atropeladas)
-    registerSpecies(standingGullGeo(), smoothMat, scatter(liv.gulls, 12, 6, (p) => mkRag({ x: p.x, z: p.z, scale: 1 + rng() * 0.3, walkR: 1.6 })));
+    addAnimals('gull', scatter(liv.gulls, 12, 6, (p) => mkRag({ x: p.x, z: p.z, scale: 1 + rng() * 0.3, walkR: 1.6 })));
     // castelos de areia (desmancham voando)
     registerSpecies(castleGeo(), flatMat, scatter(liv.castles, 8, -4, (p) => mkRag({ x: p.x, z: p.z, scale: 0.9 + rng() * 0.5, walkR: 0 })));
     if (kind === 'coast') buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low });
@@ -768,8 +584,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       }
       return out;
     };
-    registerSpecies(coyoteGeo(), flatMat, scatterD(liv.coyotes, 6, 8, 22, (p) => mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.2 })));
-    registerSpecies(lizardGeo(), smoothMat, scatterD(liv.lizards, 8, 3, 7.5, (p) => mkRag({ x: p.x, z: p.z, scale: 1.2 + rng() * 0.4, walkR: 1.8 })));
+    addAnimals('coyote', scatterD(liv.coyotes, 6, 8, 22, (p) => mkRag({ x: p.x, z: p.z, scale: 1.05 + rng() * 0.25, walkR: 3.2 })));
+    addAnimals('lizard', scatterD(liv.lizards, 8, 3, 7.5, (p) => mkRag({ x: p.x, z: p.z, scale: 1.2 + rng() * 0.4, walkR: 1.8 })));
     if (!lab) buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low }); // cenario proprio do mapa (depende das fracoes dele)
   }
 
@@ -813,8 +629,8 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       }
       return out;
     };
-    registerSpecies(goatGeo(), flatMat, scatterV(liv.goats, 6, 9, 18, (p) => mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 2.0 })));
-    registerSpecies(salamanderGeo(), smoothMat, scatterV(liv.salamanders, 8, 5, 16, (p) => mkRag({ x: p.x, z: p.z, scale: 1.3 + rng() * 0.4, walkR: 2.2 })));
+    addAnimals('goat', scatterV(liv.goats, 6, 9, 18, (p) => mkRag({ x: p.x, z: p.z, scale: 1.0 + rng() * 0.25, walkR: 2.0 })));
+    addAnimals('salamander', scatterV(liv.salamanders, 8, 5, 16, (p) => mkRag({ x: p.x, z: p.z, scale: 1.3 + rng() * 0.4, walkR: 2.2 })));
     buildVolcanoSetPieces(track, { group, anims, rng, gy, atFrac, low });
   }
 
@@ -823,7 +639,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   {
     const bySp = new Map();
     for (const z of liv.extra || []) {
-      if (!EXTRA_GEO[z.sp]) continue;
+      if (!SPECS[z.sp]) continue;
       const n = Math.round((low ? 0.6 : 1) * (z.count || 6));
       for (let k = 0; k < n; k++) {
         const f = (z.from + rng() * (((z.to < z.from ? z.to + 1 : z.to)) - z.from)) % 1;
@@ -837,7 +653,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         list.push(mkRag({ x: p.x, z: p.z, scale: (z.scale || 1) * (0.9 + rng() * 0.25), walkR: z.walkR ?? 2, heavy: z.sp === 'longhorn' || z.sp === 'moose' }));
       }
     }
-    for (const [sp, list] of bySp) registerSpecies(EXTRA_GEO[sp](), flatMat, list);
+    for (const [sp, list] of bySp) addAnimals(sp, list);
   }
 
   // ==================================================================== PESSOAS (todas as pistas): render/people.js
@@ -845,7 +661,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   const hits = []; // atropelamentos desde a ultima leitura: { car, x, y, z }
   const knock = (r, c) => {
     const dx = r.x - c.x, dz = r.z - c.z;
-    if (r.state !== 'idle' || (r.person && Math.abs(c.y - r.y) > 3) || (c.air && c.y > r.y + 3) || dx * dx + dz * dz >= (r.heavy ? 11 : 7.5)) return;
+    if (r.state !== 'idle' || (r.person && Math.abs(c.y - r.y) > 3) || (r.animal && r.fy > 2) || (c.air && c.y > r.y + 3) || dx * dx + dz * dz >= (r.heavy ? 11 : 7.5)) return;
     const sp = Math.max(18, Math.hypot(c.vx, c.vz));
     const len = Math.hypot(dx, dz) || 1;
     const spread = (rng() - 0.5) * 14;
@@ -910,10 +726,16 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       bx0 -= 170; bx1 += 170; bz0 -= 170; bz1 += 170;
     }
     people.update(time, dt, cars, bx0, bx1, bz0, bz1);
+    setAnimalTime(time);
+    zoo.lod();
     for (const r of allRagdolls) {
       if (r.state === 'held') continue; // na garra: quem move e hold() (1.1.2)
       if (r.state === 'idle') {
         if (r.person) continue;
+        if (r.animal) {
+          if (r.homeX > bx0 && r.homeX < bx1 && r.homeZ > bz0 && r.homeZ < bz1) zoo.step(r, time, dt, cars); else zoo.rest(r);
+          continue;
+        }
         if (r.walkR > 0 && r.homeX > bx0 && r.homeX < bx1 && r.homeZ > bz0 && r.homeZ < bz1) {
           const a = time * r.walkSp + r.ph;
           const nx = r.homeX + Math.cos(a) * r.walkR, nz = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7;
@@ -943,6 +765,12 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
         if (r.t > (r.person ? 3.5 : 7)) { r.state = 'down'; r.t = 0; } // preso quicando numa parede: assenta em vez de se debater
         if (r.person && r.state === 'down') E.set(0, r.ry, Math.PI / 2); else E.set(r.rx, r.ry, r.rz); // pessoa termina deitada
         Q.setFromEuler(E);
+        if (r.animal) { // bicho: se debate no ar e termina deitado de lado, ja com a pose de caido (nada escreve depois)
+          const k = zoo.ky(r);
+          if (r.state === 'down') zoo.lie(r, Q);
+          zoo.write(r, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s * k, r.s)));
+          continue;
+        }
         r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s * (r.person && r.state === 'fly' && !r.landed ? POSE.fly : 1), r.s)));
         r.sp.dirty = true;
       } else {
@@ -951,6 +779,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
           r.rx = 0; r.rz = 0; r.state = 'idle'; r.t = 0; r.landed = false;
           if (r.person) people.reset(r);
+          if (r.animal) { r.mode = undefined; zoo.rest(r); continue; }
           E.set(0, r.ry, 0); Q.setFromEuler(E);
           r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s)));
           r.sp.dirty = true;
@@ -1020,6 +849,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     r.x = x; r.y = y; r.z = z;
     E.set(Math.sin(time * 9) * 0.35, -yaw, r.person ? Math.PI / 2 + Math.sin(time * 11) * 0.3 : Math.sin(time * 8) * 0.4); // se debatendo
     Q.setFromEuler(E);
+    if (r.animal) return zoo.write(r, M4.compose(P.set(x, y, z), Q, SC.set(r.s, r.s * zoo.ky(r), r.s)));
     r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(x, y, z), Q, SC.set(r.s, r.s, r.s)));
     r.sp.dirty = true;
   }

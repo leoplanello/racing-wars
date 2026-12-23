@@ -167,6 +167,25 @@ export class Culler {
     }
   }
 
+  /**
+   * Distancia de desenho (1.2): `this.limit = { far, px }` vem do scene.js a cada quadro. Uma instancia (ou bloco) sai
+   * da lista quando, para todas as cameras, passou do fim da nevoa (so material com nevoa: o resto ja tem a cor do ceu)
+   * ficando rente ao horizonte (topo ate 0,6 grau acima da camera), ou o raio dela na tela ficou abaixo de meio pixel (`px` = distancia focal em pixels / 0,5). Tudo no espaco da malha.
+   * `userData.noFar` desliga para uma malha. Devolve null quando nao ha corte.
+   */
+  reachFor(o, cams, w, k0) {
+    const lim = this.limit;
+    if (!lim || o.userData.noFar) return null;
+    const f = this.farTmp || (this.farTmp = { eyes: [], n: 0, fog: Infinity, px: 0 }), sc = Math.sqrt(k0);
+    m4.copy(o.matrixWorld).invert();
+    while (f.eyes.length < cams.length) f.eyes.push(new THREE.Vector3());
+    cams.forEach((c, i) => f.eyes[i].copy(c.position).applyMatrix4(m4));
+    f.n = cams.length;
+    f.fog = o.material.fog !== false && lim.far ? lim.far / sc : Infinity;
+    f.px = lim.px;
+    return f;
+  }
+
   /** `cams`: cameras deste quadro (matrizes prontas); `sun`: camera da sombra, ou null quando ela nao e redesenhada. */
   update(cams, sun) {
     // setores do mesmo material tambem saem do mais perto para o mais longe (ver setOpaqueSort em scene.js)
@@ -223,7 +242,8 @@ export class Culler {
       // direcao do sol e altura do chao no espaco da malha
       const w = o.matrixWorld.elements, k0 = w[0] * w[0] + w[1] * w[1] + w[2] * w[2] || 1;
       d.set((dir.x * w[0] + dir.y * w[1] + dir.z * w[2]) / k0, (dir.x * w[4] + dir.y * w[5] + dir.z * w[6]) / k0, (dir.x * w[8] + dir.y * w[9] + dir.z * w[10]) / k0);
-      const seen = (s, q) => inside(s, q, frusta, nv) || (cast && s[q + 3] >= 0 && hits(frusta[nv].planes, s[q], s[q + 1], s[q + 2], s[q + 3], d, 0)
+      const far = this.reachFor(o, cams, w, k0);
+      const seen = (s, q) => (inside(s, q, frusta, nv) && (!far || farOk(s, q, far))) || (cast && s[q + 3] >= 0 && hits(frusta[nv].planes, s[q], s[q + 1], s[q + 2], s[q + 3], d, 0)
         && sweeps(frusta, nv, s[q], s[q + 1], s[q + 2], s[q + 3], d, this.reach(w[1] * s[q] + w[5] * s[q + 1] + w[9] * s[q + 2] + w[13] + s[q + 3] * Math.sqrt(k0), dir)));
       const blocks = e.still >= 20, src = blocks ? e.chunks : e.sph, total = blocks ? Math.ceil(o.count / CHUNK) : o.count;
       if (blocks) {
@@ -286,6 +306,18 @@ function hits(planes, x, y, z, r, d, len) {
 
 function sweeps(frusta, n, x, y, z, r, d, len) {
   for (let f = 0; f < n; f++) if (hits(frusta[f].planes, x, y, z, r, d, len)) return true;
+  return false;
+}
+
+/** Perto o bastante de alguma camera (antes do fim da nevoa e com pelo menos meio pixel de raio)? */
+function farOk(s, q, f) {
+  const x = s[q], y = s[q + 1], z = s[q + 2], r = s[q + 3];
+  for (let i = 0; i < f.n; i++) {
+    const e = f.eyes[i], d = Math.sqrt((x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2);
+    // alem da nevoa so sai o que fica rente ao horizonte (topo ate ~0,6 grau acima do olho), onde o ceu tem a cor da nevoa;
+    // um morro alto e enevoado continua desenhando a silhueta
+    if ((d - r < f.fog || y + r - e.y > d * 0.01) && d < r * f.px) return true;
+  }
   return false;
 }
 

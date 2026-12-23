@@ -754,6 +754,7 @@ function showFlight(dt, now) {
   }
   sc.render();
   if (!document.hidden) tourTime += dt;
+  audio.syncGo(DURATION - tourTime + g.timer); // musica: o tempo forte cai no VAI (a contagem vem depois da intro)
   if (tourTime >= DURATION) beginCountdown();
 }
 
@@ -1296,6 +1297,7 @@ function tick(dt, now, runAi = true) {
       debugActions(g);
       const TS = dbg.timeScale * cineSlow(); // camera lenta da acao grande
       g.update(dt * TS);
+      if (g.state === 'COUNTDOWN' && TS > 0) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }

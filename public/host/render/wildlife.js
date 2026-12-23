@@ -408,7 +408,8 @@ export function buildExtraBiomeDetails(track, { group, anims, rng, low, gy, side
       const im = new THREE.InstancedMesh(animalGeo('penguin').near, animalMaterial('penguin').mat, penguins.length);
       im.castShadow = !low; im.customDepthMaterial = animalMaterial('penguin').depth;
       const tint = new THREE.Color(), M = new THREE.Matrix4();
-      penguins.forEach((p, i) => im.setColorAt(i, animalTint(i, 55, tint)));
+      im.frustumCulled = false; // as matrizes andam no quadro: a esfera da malha nao vale
+      penguins.forEach((p, i) => { im.setColorAt(i, animalTint(i, 55, tint)); im.setMatrixAt(i, animalMatrix(M, p.x, p.y, p.z, -p.yaw0, p.s, APOSE.stand)); });
       group.add(im);
       anims.push((t) => {
         penguins.forEach((p, i) => {

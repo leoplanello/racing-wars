@@ -518,22 +518,43 @@ export function makeZoo({ track, group, gy, low }) {
   group.add(probe);
   const M = new THREE.Matrix4(), tint = new THREE.Color();
 
-  /** Trecho reto de (x0,z0) a (x1,z1) livre para um corpo de raio `rad`: sem colisor, agua, abismo nem degrau. */
+  // cerca/muro da beira da pista (render/world.js poe em HW + acostamento + 0.45 onde ha RAILS e o lado nao e aberto): nao
+  // esta em track.scenery, entao fica aqui. fence(x, z) = lado (+-1) e distancia ate a linha da cerca, ou null sem cerca ali.
+  const nr = track.newNear?.(), fz = { side: 0, gap: 0, d: 0, line: 0 };
+  function fence(x, z, hint = -1) {
+    if (!nr || !track.RAILS) return null;
+    track.nearest(x, z, hint, nr);
+    const k = nr.idx, sg = nr.d >= 0 ? 1 : -1;
+    if (!track.RAILS[k] || (track.OPEN?.[k] & (sg > 0 ? 2 : 1)) || track.UNMARKED?.[k] || track.SURFACE[k] === 8) return null;
+    fz.side = sg; fz.line = track.HW[k] + track.verge + 0.45; fz.d = Math.abs(nr.d); fz.gap = fz.d - fz.line;
+    return fz;
+  }
+  track.animalFence = fence;
+
+  /** Trecho reto de (x0,z0) a (x1,z1) livre para um corpo de raio `rad`: sem colisor, cerca da pista, agua, abismo nem degrau. */
+  const why = track.animalStats = { ok: 0, collider: 0, fence: 0, water: 0, step: 0 }; // por que o caminho foi recusado (tools/check-animals.mjs)
   function clear(x0, z0, x1, z1, rad) {
+    const v = clearWhy(x0, z0, x1, z1, rad);
+    why[v]++;
+    return v === 'ok';
+  }
+  function clearWhy(x0, z0, x1, z1, rad) {
     const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
     if (sc?.query) for (const c of sc.query((x0 + x1) / 2, (z0 + z1) / 2, len / 2 + rad + 2, near)) {
       const u = len > 1e-6 ? Math.max(0, Math.min(1, ((c.x - x0) * dx + (c.z - z0) * dz) / (len * len))) : 0;
-      if (Math.hypot(x0 + dx * u - c.x, z0 + dz * u - c.z) < c.r + rad) return false;
+      if (Math.hypot(x0 + dx * u - c.x, z0 + dz * u - c.z) < c.r + rad) return 'collider';
     }
-    let y0 = gy(x0, z0);
+    let y0 = gy(x0, z0), f = fence(x0, z0), side0 = f ? Math.sign(f.gap) : 0, hint = nr ? nr.idx : -1;
     for (let i = 1, n = Math.max(1, Math.ceil(len)); i <= n; i++) {
       const x = x0 + (dx * i) / n, z = z0 + (dz * i) / n;
-      if ((T && T.waterAt(x, z)) || track.chasmContains?.(x, z)) return false;
+      if ((T && T.waterAt(x, z)) || track.chasmContains?.(x, z)) return 'water';
+      f = fence(x, z, hint); hint = nr ? nr.idx : -1;
+      if (f && (Math.abs(f.gap) < rad + 0.15 || (side0 && Math.sign(f.gap) !== side0))) return 'fence'; // encosta ou pula a cerca
       const y = gy(x, z);
-      if (Math.abs(y - y0) > 0.9) return false;
+      if (Math.abs(y - y0) > 0.9) return 'step';
       y0 = y;
     }
-    return true;
+    return 'ok';
   }
 
   function write(r, m) {
@@ -550,7 +571,27 @@ export function makeZoo({ track, group, gy, low }) {
   function add(name, items, registerSpecies) {
     if (!items.length) return;
     const S = SPECS[name], g = animalGeo(name), { mat, depth } = animalMaterial(name);
-    for (const r of items) { r.animal = true; r.spec = S; r.rad = S.rad * r.s; r.pose = APOSE.graze; r.far = false; }
+    for (const r of items) {
+      r.animal = true; r.spec = S; r.rad = S.rad * r.s; r.pose = APOSE.graze; r.far = false;
+      const f = fence(r.homeX, r.homeZ), need = r.rad + 0.4;
+      if (f && Math.abs(f.gap) < need) { // nasceu em cima da cerca: vai para o lado (de dentro ou de fora) em que ja estava
+        const push = (f.gap >= 0 ? need - f.gap : -(need + f.gap)) * f.side;
+        r.homeX += nr.nx * push; r.homeZ += nr.nz * push; r.x = r.homeX; r.z = r.homeZ;
+      }
+      if (r.belly) { // o laco do escorregao precisa caber: encolhe ate caber ou o pinguim anda em pe
+        const loop = (R) => {
+          let px = r.homeX + R, pz = r.homeZ;
+          for (let k = 1; k <= 160; k++) {
+            const a = (k / 160) * Math.PI * 2 * 10, x = r.homeX + Math.cos(a) * R, z = r.homeZ + Math.sin(a * 1.3) * R * 0.7;
+            if (!clear(px, pz, x, z, r.rad)) return false;
+            px = x; pz = z;
+          }
+          return true;
+        };
+        while (r.walkR > 0.8 && !loop(r.walkR)) r.walkR *= 0.7;
+        if (r.walkR <= 0.8) { r.belly = false; r.walkR = 2; }
+      }
+    }
     registerSpecies(g.near, mat, items);
     const im = items[0].sp.im;
     im.castShadow = !low;

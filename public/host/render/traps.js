@@ -161,12 +161,12 @@ function fallingModel(kind, H, dir, tan, M, seed, out) {
     }
     P.add(box(9.6, 0.4, 1.4), M.concrete, dir.x * 0.3, top + 0.1, dir.z * 0.3, yT);
   } else if (kind === 'shopsign') { // letreiro de loja alto (totem) em dois pes, caixa luminosa com o nome e neon na borda
-    for (const a of [-2.2, 2.2]) { const [x, z] = at(a, 0); P.add(box(0.35, top - 1.5, 0.35), M.steelDark, x, (top - 1.5) / 2, z, yT); }
-    P.add(box(6.4, 2.6, 0.7), M.steelDark, 0, top - 1.3, 0, yT);
+    for (const a of [-3, 3]) { const [x, z] = at(a, 0); P.add(box(0.45, top - 1.5, 0.45), M.steelDark, x, (top - 1.5) / 2, z, yT); }
+    P.add(box(8.6, 3.8, 0.7), M.steelDark, 0, top - 1.9, 0, yT);
     const face = new THREE.MeshStandardMaterial({ map: shopTexture(seed), roughness: 0.5, emissive: 0xffffff, emissiveMap: shopTexture(seed), emissiveIntensity: 0.35 });
-    for (const s of [1, -1]) P.add(new THREE.PlaneGeometry(6.1, 2.3), face, dir.x * 0.37 * s, top - 1.3, dir.z * 0.37 * s, yT + (s > 0 ? Math.PI : 0));
-    P.add(box(6.6, 0.12, 0.8), M.neon, 0, top + 0.05, 0, yT);
-    P.add(box(6.6, 0.12, 0.8), M.neon, 0, top - 2.65, 0, yT);
+    for (const s of [1, -1]) P.add(new THREE.PlaneGeometry(8.3, 3.5), face, dir.x * 0.37 * s, top - 1.9, dir.z * 0.37 * s, yT + (s > 0 ? Math.PI : 0));
+    P.add(box(8.8, 0.14, 0.8), M.neon, 0, top + 0.05, 0, yT);
+    P.add(box(8.8, 0.14, 0.8), M.neon, 0, top - 3.85, 0, yT);
   }
   return P.build();
 }
@@ -511,6 +511,7 @@ export function buildTraps(game, parent, hooks = {}) {
       mats = { paint, glass: M.glass };
     }
     const model = P.build();
+    if (t.kind === 'newsstand') model.scale.setScalar(1.5); // banca do tamanho de um quiosque de verdade ao lado dos carros
     obj.add(model);
     const homeYaw = t.kind === 'newsstand' ? yT + Math.PI : yT; // banca de frente para a pista; carro ao longo do meio-fio
     obj.position.set(t.bx, gy, t.bz); obj.rotation.y = homeYaw;

@@ -39,7 +39,23 @@ function rigger() {
     g.setAttribute('rig', new THREE.BufferAttribute(a, 4));
     return g;
   };
+  const RAY = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0)), HIT = new THREE.Vector3(), TA = new THREE.Vector3(), TB = new THREE.Vector3(), TC = new THREE.Vector3();
   return {
+    /** Altura da barriga em (x, z): o ponto mais baixo do corpo (rig 0) ja montado, ou Infinity se ali nao ha corpo. */
+    bodyLow(x, z) {
+      let low = Infinity;
+      RAY.origin.set(x, 50, z);
+      for (const g of parts) {
+        const r = g.getAttribute('rig');
+        if (r.getX(0) !== 0) continue;
+        const P = g.getAttribute('position'), I = g.index, n = I ? I.count : P.count;
+        for (let i = 0; i < n; i += 3) {
+          const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
+          if (RAY.intersectTriangle(TA.fromBufferAttribute(P, a), TB.fromBufferAttribute(P, b), TC.fromBufferAttribute(P, c), false, HIT)) low = Math.min(low, HIT.y);
+        }
+      }
+      return low;
+    },
     add(geo, hex, part = 0, pv = O3, farGeo) {
       if (LOD.far && farGeo === null) return;
       parts.push(tag(colored(LOD.far && farGeo ? farGeo : geo, hex), part, pv));
@@ -66,11 +82,32 @@ function eyes(R, x, y, z, r, pv, white = true) {
   }
 }
 /** Perna de quadrupede: coxa, canela e casco; gira no quadril (x, hip, z). */
+/** Perna de quadrupede: a coxa (ou o antebraco) sobe ate dentro da barriga medida em (x, z), com o musculo da anca ou do
+ *  ombro fazendo a emenda; joelho, canela fina e casco. Gira a partir da barriga (o pivo fica dentro do corpo). */
 function legQ(R, x, z, hip, w, col, hoof, part) {
-  const pv = [x, hip, z];
-  R.add(cyl(w * 0.55, w * 0.42, hip * 0.55, 6).translate(x, hip * 0.72, z), col, part, pv, box(w * 0.8, hip, w * 0.8).translate(x, hip / 2, z));
-  R.add(cyl(w * 0.4, w * 0.36, hip * 0.42, 5).translate(x, hip * 0.32, z), col, part, pv, null);
-  R.add(cyl(w * 0.42, w * 0.48, hip * 0.13, 6).translate(x, hip * 0.065, z), hoof, part, pv, null);
+  const low = R.bodyLow(x, z), back = part === BL || part === BR;
+  if (LOD.far && !Number.isFinite(low)) { // corpo de longe (poucas faces) nao cobre o ponto: a perna entra inclinada no corpo
+    let k = 0.9, l = Infinity;
+    for (; k > 0.3 && !Number.isFinite(l); k -= 0.1) l = R.bodyLow(x * k, z * k);
+    k += 0.1;
+    const A = new THREE.Vector3(x, 0, z), B = new THREE.Vector3(x * k, (Number.isFinite(l) ? l : hip) + w * 0.4, z * k), d = B.clone().sub(A);
+    const g = box(w * 0.8, d.length(), w * 0.8).translate(0, d.length() / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(x, 0, z);
+    return R.add(g, col, part, [B.x, B.y - w * 0.1, B.z]);
+  }
+  const top = Number.isFinite(low) ? Math.max(low, hip) + w * 0.35 : hip, knee = hip * 0.5, pv = [x, top - w * 0.35, z];
+  const tw = w * (back ? 0.74 : 0.62);
+  R.add(cyl(tw, w * 0.4, top - knee, 7).translate(x, (top + knee) / 2, z), col, part, pv, box(w * 0.8, top, w * 0.8).translate(x, top / 2, z));
+  R.add(ball(w * (back ? 0.85 : 0.72), 7, 5).scale(back ? 1.25 : 1.05, 1.5, 0.82).translate(x + (back ? -w * 0.12 : w * 0.05), top - w * 0.3, z * 0.96), col, part, pv, null);
+  R.add(ball(w * 0.44, 5, 4).translate(x, knee, z), col, part, pv, null); // joelho
+  R.add(cyl(w * 0.4, w * 0.33, knee - hip * 0.1, 6).translate(x, (knee + hip * 0.1) / 2, z), col, part, pv, null);
+  R.add(cyl(w * 0.4, w * 0.48, hip * 0.13, 6).translate(x, hip * 0.065, z), hoof, part, pv, null);
+}
+/** Tronco de mamifero: barril no meio, peito na frente e garupa atras (em vez de um elipsoide so, que parece balao).
+ *  L = comprimento, H = altura, W = largura, y = altura do centro; chest/rump engrossam o peito e a garupa. */
+function torso(R, L, y, H, W, col, chest = 1.1, rump = 1, waist = 1) {
+  R.add(ball(0.5, 9, 6).scale(L * 0.92, H * waist, W * waist).translate(0, y, 0), col);
+  R.add(ball(0.5, 8, 6).scale(L * 0.44, H * chest, W * 1.04).translate(L * 0.27, y + H * 0.05, 0), col, 0, O3, null);
+  R.add(ball(0.5, 8, 6).scale(L * 0.42, H * rump, W * 1.06).translate(-L * 0.28, y + H * 0.04, 0), col, 0, O3, null);
 }
 const QUAD = [[1, 1, FL], [1, -1, FR], [-1, 1, BL], [-1, -1, BR]];
 const legs4 = (R, x, z, hip, w, col, hoof) => QUAD.forEach(([sx, sz, p]) => legQ(R, sx * x, sz * z, hip, w, col, hoof, p));
@@ -84,8 +121,8 @@ function wings(R, x, y, z, len, w, col, tilt, tipCol) {
 /** Perna de ave: canela fina e pe de tres dedos. */
 function birdLegs(R, x, hip, z, col) {
   for (const [s, p] of [[1, LL], [-1, LR]]) {
-    const pv = [x, hip, s * z];
-    R.add(cyl(0.022, 0.02, hip, 4).translate(x, hip / 2, s * z), col, p, pv);
+    const low = R.bodyLow(x, s * z), top = Number.isFinite(low) ? Math.max(low, hip) + 0.04 : hip, pv = [x, top - 0.04, s * z];
+    R.add(cyl(0.024, 0.02, top, 4).translate(x, top / 2, s * z), col, p, pv);
     R.add(box(0.17, 0.025, 0.09).translate(x + 0.05, 0.012, s * z), col, p, pv, null);
   }
 }
@@ -93,7 +130,7 @@ function birdLegs(R, x, hip, z, col) {
 // ---- especies (eixo +X = frente, pes no chao)
 function cow({ coat, patch, horns = 'short', muzzle = 0xe9b3a3 }) {
   const R = rigger(), HP = [0.85, 1.48, 0];
-  R.add(ball(0.62, 9, 6).scale(1.85, 0.92, 0.8).translate(0, 1.38, 0), coat);
+  torso(R, 2.3, 1.38, 1.1, 0.96, coat, 1.08, 1.02);
   if (patch) {
     for (const [x, y, z, sx] of [[-0.35, 1.5, 0.43, 1.4], [0.45, 1.3, -0.44, 1.1], [-0.6, 1.25, -0.4, 0.9], [0.2, 1.55, 0.44, 0.8]]) R.add(ball(0.32, 6, 4).scale(sx, 1.05, 0.45).translate(x, y, z), patch);
     R.add(ball(0.32, 6, 4).scale(1.3, 0.35, 1.1).translate(-0.1, 1.88, 0), patch);
@@ -185,7 +222,10 @@ function penguin() {
   R.add(cone(0.07, 0.24, 5).rotateZ(-Math.PI / 2).translate(0.32, 1.12, 0), 0xf49222, HEAD, HP);
   eyes(R, 0.22, 1.21, 0.15, 0.045, HP);
   wings(R, 0, 0.88, 0.33, 0.56, 0.16, black, 0.15);
-  for (const [s, p] of [[1, LL], [-1, LR]]) R.add(box(0.26, 0.05, 0.15).translate(0.1, 0.025, s * 0.13), 0xf49222, p, [0.05, 0.12, s * 0.13]);
+  for (const [s, p] of [[1, LL], [-1, LR]]) {
+    R.add(box(0.26, 0.05, 0.15).translate(0.1, 0.025, s * 0.13), 0xf49222, p, [0.05, 0.12, s * 0.13]);
+    R.add(cyl(0.05, 0.06, 0.22, 5).translate(0.04, 0.11, s * 0.13), 0xf49222, p, [0.05, 0.12, s * 0.13]); // tornozelo ate a barriga
+  }
   return R.build();
 }
 
@@ -217,7 +257,7 @@ function turtle() {
   R.add(cyl(0.15, 0.17, 0.4, 6).rotateZ(Math.PI / 2).translate(1.15, 0.25, 0), skin, HEAD, HP);
   R.add(ball(0.24, 7, 5).scale(1.2, 0.9, 1).translate(1.38, 0.32, 0), skin, HEAD, HP);
   eyes(R, 1.55, 0.38, 0.17, 0.04, HP, false);
-  for (const [sx, sz, p] of QUAD) R.add(ball(0.24, 6, 4).scale(1.6, 0.4, 1).translate(sx * 0.75, 0.12, sz * 0.75), skin, p, [sx * 0.7, 0.18, sz * 0.62]);
+  for (const [sx, sz, p] of QUAD) R.add(ball(0.24, 6, 4).scale(1.6, 0.4, 1).translate(sx * 0.75, 0.12, sz * 0.75), skin, p, [sx * 0.5, 0.16, sz * 0.42]);
   R.add(cone(0.1, 0.3, 4).rotateZ(Math.PI / 2).translate(-1.25, 0.15, 0), skin, TAIL, [-1.1, 0.15, 0]);
   return R.build();
 }
@@ -225,7 +265,7 @@ function turtle() {
 /** Coiote, raposa e cachorro: mesmo corpo de canideo, com pelagem, orelhas, focinho e rabo proprios. */
 function canine({ coat, belly, tip, sock, ears = 'up', sn = 1, tail = 'bushy', collar = 0 }, k) {
   const R = rigger(), HP = [0.45, 0.88, 0], TP = [-0.55, 0.85, 0];
-  R.add(ball(0.4, 8, 6).scale(1.45, 0.72, 0.62).translate(0, 0.74, 0), coat);
+  torso(R, 1.16, 0.75, 0.58, 0.5, coat, 1.18, 0.95, 0.82); // peito fundo e cintura fina
   R.add(ball(0.3, 7, 5).scale(1.2, 0.7, 0.7).translate(0.15, 0.62, 0), belly, 0, O3, null);
   R.add(ball(0.2, 7, 5).scale(1.2, 1.1, 0.9).translate(0.55, 0.95, 0), coat, HEAD, HP);
   R.add(ball(0.22, 8, 6).scale(1.05, 0.95, 0.95).translate(0.72, 1.08, 0), coat, HEAD, HP);
@@ -246,7 +286,7 @@ function canine({ coat, belly, tip, sock, ears = 'up', sn = 1, tail = 'bushy', c
 
 function goat() {
   const R = rigger(), coat = 0xdcd8d0, horn = 0x9a8a72, HP = [0.5, 1.15, 0];
-  R.add(ball(0.45, 8, 6).scale(1.4, 0.85, 0.72).translate(0, 0.95, 0), coat);
+  torso(R, 1.28, 0.95, 0.76, 0.64, coat, 1.12, 1, 0.92);
   R.add(ball(0.2, 7, 5).scale(1.2, 1.4, 0.9).translate(0.58, 1.28, 0), coat, HEAD, HP);
   R.add(ball(0.2, 8, 5).scale(1.35, 0.95, 0.85).translate(0.8, 1.45, 0), coat, HEAD, HP);
   R.add(ball(0.12, 6, 4).translate(1.02, 1.38, 0), 0xc9c2b8, HEAD, HP);
@@ -264,7 +304,7 @@ function goat() {
 
 function moose() {
   const R = rigger(), coat = 0x4a3424, antler = 0xc8b48a, HP = [0.95, 2.05, 0];
-  R.add(ball(0.8, 9, 6).scale(1.4, 0.8, 0.62).translate(0, 1.9, 0), coat);
+  torso(R, 2.25, 1.9, 1.26, 0.98, coat, 1.18, 0.95, 0.94);
   R.add(ball(0.5, 7, 5).scale(1.2, 0.8, 0.8).translate(0.55, 2.3, 0), coat);
   R.add(ball(0.34, 7, 5).scale(1.4, 1, 0.85).translate(1.05, 2.12, 0), coat, HEAD, HP);
   R.add(ball(0.3, 8, 5).scale(1.6, 0.85, 0.8).translate(1.45, 2.08, 0), 0x5e4230, HEAD, HP);
@@ -284,7 +324,7 @@ function moose() {
 /** Cavalo de pelo branco nos vertices (a cor vem de instanceColor), crina e cascos escuros. */
 function horse(rig = true) {
   const R = rigger(), coat = 0xffffff, mane = 0x2a1a10, HP = [0.8, 1.7, 0];
-  R.add(ball(0.62, 9, 6).scale(1.65, 0.8, 0.62).translate(0, 1.45, 0), coat);
+  torso(R, 2.05, 1.45, 0.98, 0.76, coat, 1.12, 1.06, 0.9);
   R.add(cyl(0.22, 0.3, 0.9, 6).rotateZ(-0.55).translate(1.05, 2.0, 0), coat, HEAD, HP);
   R.add(ball(0.25, 8, 5).scale(1.9, 0.9, 0.8).rotateZ(-0.5).translate(1.5, 2.33, 0), coat, HEAD, HP);
   R.add(ball(0.16, 6, 4).translate(1.88, 2.13, 0), 0x3a2a22, HEAD, HP);
@@ -306,7 +346,7 @@ function lizard(skin, back) {
   eyes(R, 0.68, 0.27, 0.09, 0.035, HP, false);
   R.add(cone(0.11, 0.9, 5).rotateZ(Math.PI / 2).translate(-0.85, 0.13, 0), back, TAIL, [-0.42, 0.15, 0]);
   for (const [sx, sz, p] of QUAD) {
-    const pv = [sx * 0.24, 0.14, sz * 0.16];
+    const pv = [sx * 0.22, 0.15, sz * 0.12];
     R.add(cyl(0.045, 0.035, 0.26, 4).translate(0, -0.13, 0).rotateX(-sz * 1.1).translate(...pv), skin, p, pv);
   }
   return R.build();
@@ -333,7 +373,7 @@ function seal() {
   R.add(ball(0.12, 6, 4).translate(0.98, 0.5, 0), 0x9aa2aa, HEAD, HP);
   R.add(ball(0.035, 4, 3).translate(1.09, 0.53, 0), 0x15110e, HEAD, HP, null);
   eyes(R, 0.93, 0.62, 0.14, 0.045, HP, false);
-  for (const [s, p] of [[1, FL], [-1, FR]]) R.add(ball(0.2, 6, 4).scale(1.4, 0.3, 0.8).translate(0.42, 0.08, s * 0.42), coat, p, [0.35, 0.15, s * 0.32]);
+  for (const [s, p] of [[1, FL], [-1, FR]]) R.add(ball(0.2, 6, 4).scale(1.4, 0.3, 0.8).translate(0.42, 0.08, s * 0.42), coat, p, [0.3, 0.22, s * 0.16]);
   R.add(box(0.35, 0.04, 0.45).translate(-0.85, 0.12, 0), 0x5a626a, TAIL, [-0.7, 0.2, 0]);
   return R.build();
 }

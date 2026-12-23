@@ -13,6 +13,8 @@ const ALL = {
   coiote: ['coyotes', 'coyote', 4.5], lagarto: ['lizards', 'lizard', 3], cabra: ['goats', 'goat', 4.5], foca: ['seal', 'seal', 4],
   raposa: ['fox', 'fox', 3.5], alce: ['moose', 'moose', 8], boi: ['longhorn', 'longhorn', 7], papaleguas: ['roadrunner', 'roadrunner', 3],
   cobra: ['snake', 'snake', 2.6], cachorro: ['dog', 'dog', 3.5], atropelo: ['pasture', null, 0],
+  // malhas de bicho fora dos lotes (render/animals.js usado direto por outro arquivo): [null, null, distancia, pista]
+  cavalos: [null, null, 11, 'desert'], 'gaivotas-voando': [null, null, 9, 'water'], 'pinguins-lago': [null, null, 4, 'ice'],
 };
 const [prefix, only] = process.argv.slice(2);
 const names = only ? only.split(',') : Object.keys(ALL);
@@ -26,18 +28,40 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: Number(process.env.W || 800), height: Number(process.env.H || 500) });
   page.on('pageerror', (e) => { errors.push(e.message); console.error(e); });
-  await page.goto('http://127.0.0.1:' + app.port + '/?debug&track=lab&q=ultra');
-  await page.waitForFunction(() => window.__rw && window.__start);
-  await page.evaluate(async () => {
-    for (let c = 0; c < 4; c++) window.__rw.bots.set(c, { color: c });
-    await window.__start();
-    for (const c of window.__rw.game.cars) c.god = true;
-  });
-  await page.addStyleTag({ content: '#debug,#hud,#banner,#labels,#mutes,#soundhint,#screen{display:none!important}' });
+  let open = null;
   for (const name of names) {
-    const [zone, lot, dist] = ALL[name];
+    const [zone, lot, dist, track = 'lab'] = ALL[name];
+    if (open !== track) {
+      open = track;
+      await page.goto('http://127.0.0.1:' + app.port + '/?debug&track=' + track + '&q=ultra');
+      await page.waitForFunction(() => window.__rw && window.__start);
+      await page.evaluate(async () => {
+        for (let c = 0; c < 4; c++) window.__rw.bots.set(c, { color: c });
+        await window.__start();
+        for (const c of window.__rw.game.cars) c.god = true;
+      });
+      await page.addStyleTag({ content: '#debug,#hud,#banner,#labels,#mutes,#soundhint,#screen{display:none!important}' });
+    }
     const run = name === 'atropelo';
-    await page.evaluate(async (zone, lot, dist, run) => {
+    if (!zone) { // malha solta: a camera segue a primeira instancia visivel dela
+      await page.evaluate((dist) => {
+        const g = window.__rw.game, tr = g.track, inLots = new Set(Object.values(tr.animalLots || {}).flatMap((l) => [l[0].sp.im, l[0].sp.far]));
+        let im = null;
+        window.__sc.scene.traverse((o) => { if (!im && o.isInstancedMesh && !o.userData.mirror && !inLots.has(o) && o.material?.customProgramCacheKey?.() === 'animals') im = o; });
+        const M = new im.matrixWorld.constructor(), V = new window.__sc.camera.position.constructor();
+        let k = 0;
+        for (; k < im.count; k++) { im.getMatrixAt(k, M); if (Math.abs(M.elements[0]) + Math.abs(M.elements[2]) > 0) break; }
+        im.getMatrixAt(k, M); V.setFromMatrixPosition(M);
+        const near = tr.newNear(); tr.nearest(V.x, V.z, -1, near);
+        window.__hold = true; g.startRound(near.s - 30); g.debug.noCut = true;
+        const d = window.__dbg; d.on = true; d.free = true;
+        d.rig = (cam) => {
+          g.timer = 99;
+          im.getMatrixAt(k, M); V.setFromMatrixPosition(M).applyMatrix4(im.matrixWorld);
+          cam.position.set(V.x + dist * 0.7, V.y + dist * 0.55, V.z + dist * 0.6); cam.lookAt(V.x, V.y + 0.8, V.z);
+        };
+      }, dist);
+    } else await page.evaluate(async (zone, lot, dist, run) => {
       const g = window.__rw.game, tr = g.track, liv = tr.def.living;
       const z = liv[zone]?.[0] || liv.extra.find((e) => e.sp === zone);
       const mid = (z.from + z.to) / 2, L = tr.length;
@@ -54,7 +78,11 @@ try {
       d.on = true; d.free = true;
       d.rig = (cam) => {
         if (window.__hold) g.timer = 99;
-        if (run) { cam.position.set(pt.x + pt.nx * 34, (pt.y || tr.ELEV[i]) + 16, pt.z + pt.nz * 34); cam.lookAt(pt.x - pt.tx * 6, tr.ELEV[i], pt.z - pt.tz * 6); return; }
+        if (run) { // atras e acima do primeiro carro, olhando a beira da pista a frente dele
+          const c = [...g.cars].sort((a, b) => b.progress - a.progress)[0], q = tr.pointAt((c.progress % tr.length) + 14), sd = 1;
+          cam.position.set(c.x - q.tx * 14 + q.nx * 10 * sd, c.y + 11, c.z - q.tz * 14 + q.nz * 10 * sd);
+          cam.lookAt(q.x + q.nx * 6, tr.ELEV[q.idx], q.z + q.nz * 6); return;
+        }
         const tx = r ? r.x : fx, ty = r ? r.y : tr.ELEV[i], tz = r ? r.z : fz, D = r ? dist : 12;
         // de lado e um pouco a frente do bicho (sem ele, olhando a zona da beira da pista)
         const fw = r ? [Math.cos(r.yaw), Math.sin(r.yaw)] : [pt.tx, pt.tz], sd = r ? [-fw[1], fw[0]] : [pt.nx, pt.nz];
@@ -62,7 +90,7 @@ try {
         cam.lookAt(tx, ty + (r ? dist * 0.1 : 0.8), tz);
       };
     }, zone, lot, dist, run);
-    const times = run ? [1.2, 2.0, 2.8, 4.5] : [0.8, 1.3, 1.8];
+    const times = run ? [2.5, 3.5, 4.5, 6] : [0.8, 1.3, 1.8];
     const t0 = Date.now();
     for (let k = 0; k < times.length; k++) {
       const wait = times[k] * 1000 - (Date.now() - t0);

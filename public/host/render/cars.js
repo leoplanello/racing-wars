@@ -196,7 +196,7 @@ export class Actors {
     if (game.cars.length >= 3) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();
-      const isCase = true; // 1.0.0: todas as caixas no mesmo estilo (estojo de equipamento com faixa ambar)
+      const isCase = false; // 1.1.1: todas como caixote de madeira no chao (estilo antigo pedido pelo Leonardo)
       const m = new THREE.Mesh(isCase ? this.caseGeo : this.boxGeo, isCase ? this.caseMat : this.boxMat);
       m.castShadow = true;
       g.add(m);
@@ -218,8 +218,7 @@ export class Actors {
       if (v.blob) v.blob.visible = show && c.state !== 'falling';
       if (!show) continue;
       const g = truck.group;
-      v.bounce += dt * (4 + c.speed * 0.35);
-      const bump = c.state === 'run' && !c.air ? Math.sin(v.bounce) * 0.04 * Math.min(1, c.speed / 20) : 0;
+      const bump = 0; // 1.1.1: sem o balanco senoidal de brinquedo (o carro parecia subir e descer sozinho no plano)
       // c.y e a altitude absoluta (a fisica garante carro acima do chao). Pistas de mapa podem ter piso bem abaixo de zero (MAP56 ~ -52):
       // so as pistas de curva fixa seguram o carro em -8 (afundando no rio)
       g.position.set(c.x, game.track.map ? c.y + bump : Math.max(-8, c.y + bump), c.z);

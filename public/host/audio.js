@@ -6,6 +6,10 @@ const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
 const MUSIC_URL = (f) => new URL(`./music/${f}`, import.meta.url).href;
 const TRACK_GAIN = 2.0; // as faixas saem em -15 LUFS; isto as deixa abaixo dos motores e efeitos
 const MUSIC_GAIN = 0.22; // volume geral da musica (antes 0.16)
+// 1.1.1: volume de cada gravacao igualado (ffmpeg ebur128): explosoes em -18 LUFS, batidas em -19, rangido -22, sirene -24,
+// sem passar de -1 dBFS de pico. Antes iam de -9 a -27 LUFS (a sirene e o desabamento cobriam tudo, metal e cerca sumiam).
+const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62, 'car-b': 0.76, collapse: 0.39, crash: 0.46, creak: 1.02, explosion: 0.61, 'fence-a': 0.82, 'fence-b': 1.3, glass: 0.79, 'metal-a': 1.08, 'metal-b': 1.41, metal: 0.59, 'mine-b': 0.51, mine: 0.59, 'missile-a': 1.0, 'missile-b': 0.83, siren: 0.18, snap: 0.99, 'tree-hit': 1.11, 'wall-a': 0.78, 'wall-b': 0.56 };
+const REC_VOICES = 10; // gravacoes tocando ao mesmo tempo, no maximo (dez batidas no mesmo quadro nao viram ruido)
 const CORN_GAIN = 3.0; // faixa do milharal sobre a musica (antes 1.8): bem presente sem clipar (pico ~0.6 no master)
 
 export class GameAudio {
@@ -26,7 +30,7 @@ export class GameAudio {
 
   applyMute() {
     if (!this.ctx) return;
-    this.music.gain.value = this.mute.music ? 0 : MUSIC_GAIN;
+    this.music.gain.value = this.mute.music || this.paused ? 0 : MUSIC_GAIN;
     this.sfx.gain.value = this.mute.sfx ? 0 : 0.7;
   }
 
@@ -134,6 +138,25 @@ export class GameAudio {
   }
 
   /** Liga no comeco de cada partida (sorteia a faixa) e desliga no fim. */
+  /** Pausa do jogo (1.1.1): a musica para no ponto em que estava e volta dali (velocidade 0 nas faixas, riff parado). */
+  setPaused(p) {
+    if (!this.ctx || !!p === !!this.paused) return;
+    this.paused = !!p;
+    const t = this.ctx.currentTime;
+    this.music.gain.setTargetAtTime(p || this.mute.music ? 0 : MUSIC_GAIN, t, 0.06);
+    for (const src of [this.trackSrc?.src, this.cornSrc]) if (src) src.playbackRate.setValueAtTime(p ? 0 : 1, p ? t + 0.3 : t);
+  }
+
+  /** Abaixa a musica por um instante (estrondo) e volta em ~1 s: a explosao nao briga com a faixa. */
+  duck(k = 0.5) {
+    if (!this.ctx || this.paused || this.mute.music) return;
+    const t = this.ctx.currentTime, g = this.music.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.setTargetAtTime(MUSIC_GAIN * k, t, 0.03);
+    g.setTargetAtTime(MUSIC_GAIN, t + 0.35, 0.35);
+  }
+
   setMusic(on) {
     this.musicOn = on;
     this.stopTrack();
@@ -259,6 +282,7 @@ export class GameAudio {
     if (!this.ctx) return;
     const ctx = this.ctx;
     if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); return; }
+    if (this.paused) { this.nextT = ctx.currentTime + 0.1; this.clubNext = this.cornNext = ctx.currentTime + 0.1; return; } // pausado: riff, balada e orgao esperam
     if (this.clubOn || this.clubUntil > ctx.currentTime) {
       const s16 = 60 / 124 / 4;
       while (this.clubNext < ctx.currentTime + 0.15) { this.clubPlay(this.clubStep, this.clubNext, s16); this.clubStep++; this.clubNext += s16; }
@@ -394,10 +418,14 @@ export class GameAudio {
     if (!b) return false;
     const t = this.ctx.currentTime;
     if (t - (this.recLast[n] || -1) < gap) return true;
+    if ((this.recVoices || 0) >= REC_VOICES) return true;
     this.recLast[n] = t;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
     src.buffer = b; src.playbackRate.value = rate;
+    gain *= REC_NORM[n] ?? 1;
     g.gain.value = gain;
+    this.recVoices = (this.recVoices || 0) + 1;
+    src.onended = () => { this.recVoices--; };
     src.connect(g); g.connect(this.sfx);
     if (dur) { g.gain.setValueAtTime(gain, t + dur * 0.65); g.gain.linearRampToValueAtTime(0.0001, t + dur); src.start(t, 0, dur); }
     else src.start(t);
@@ -432,6 +460,7 @@ export class GameAudio {
       charge: () => this.recPick(['missile-a', 'mine-b'], 0.55, 1.15, 1.4),
       collapse: () => this.recPlay('collapse', 0.95, 0.85, 4.2) && (this.recPick(['barrel-a', 'barrel-b'], 0.5, 0.7, 3, 0) || true), // estrutura inteira caindo
     }[kind]?.();
+    this.duck(kind === 'charge' ? 0.75 : 0.5);
     if (ok) { sub(); return; }
     this.play('explode', kind === 'missile' || kind === 'pump' || kind === 'barrel' ? 2 : kind === 'mine' ? 0.5 : kind === 'charge' ? 0.45 : 1);
   }

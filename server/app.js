@@ -108,6 +108,7 @@ const NOTIFY_DELAY_MS = 5000;
 const LEAVE_GRACE_MS = 90 * 1000;
 
 export function start(port = 3000, opts = {}) {
+  const quiet = !opts.logDrops; // so o servidor de verdade (index.js) registra as quedas; testes ficam calados
   const notify = opts.notify ?? createNotifier();
   const notifyDelay = opts.notifyDelay ?? NOTIFY_DELAY_MS;
   const leaveGrace = opts.leaveGrace ?? LEAVE_GRACE_MS;
@@ -226,6 +227,7 @@ export function start(port = 3000, opts = {}) {
     const country = /^[A-Z]{2}$/.test(String(req.headers['cf-ipcountry'] || '')) ? req.headers['cf-ipcountry'] : '';
     ws.isAlive = true;
     ws.on('pong', () => (ws.isAlive = true));
+    const since = Date.now();
     let room = null;
     let dev = null; // dispositivo (se for celular)
     let isHost = false;
@@ -335,8 +337,11 @@ export function start(port = 3000, opts = {}) {
       }
     });
 
-    ws.on('close', () => {
+    ws.on('close', (code, why) => {
       if (!room) return;
+      // 1.1.1: registro de cada queda (docker service logs): quem caiu, codigo (1006 = rede, 1001 = pagina saiu,
+      // 1009 = mensagem grande, 4000 = trocado por outra conexao) e quanto tempo ficou conectado
+      if (!quiet) console.log(JSON.stringify({ queda: isHost ? 'tela' : 'celular', sala: room.code, id: dev?.id, codigo: code, motivo: String(why || '').slice(0, 40), segundos: Math.round((Date.now() - since) / 1000), batimento: ws.isAlive }));
       if (isHost) {
         if (room.host === ws) {
           room.host = null;

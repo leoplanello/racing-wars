@@ -1136,14 +1136,15 @@ test('bots (Facil): quem fica mais de 5 s na frente alivia o ritmo; Medio nao', 
     const brains = new Map(game.cars.map((c) => [c.id, makeBrain(rng, 0.9, level)]));
     let slowSeen = false;
     const dt = 1 / 60;
-    for (let t = 0; t < 40; t += dt) {
+    for (let t = 0; t < 90; t += dt) {
       for (const c of game.cars) {
         if (!c.near) continue;
         const r = think(brains.get(c.id), c, game, dt);
         game.setInput(c.id, r.steer, r.fire);
       }
       game.update(dt);
-      if (game.cars[0].throttle < 1) slowSeen = true;
+      const lead = game.cars.reduce((a, b) => (b.progress > a.progress ? b : a)); // quem lidera depende da fisica
+      if (lead.throttle < 1) slowSeen = true;
     }
     return slowSeen;
   };

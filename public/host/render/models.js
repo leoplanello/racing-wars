@@ -681,7 +681,7 @@ export function buildStartGantry(halfSpan) {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.78, 18, 12), mat);
     bulb.scale.x = 0.45;
     bulb.position.set(-1.3, y, 0);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(['255,60,60', '255,190,60', '80,255,120'][i]), transparent: true, depthWrite: false, opacity: 0 }));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('255,255,255'), transparent: true, depthWrite: false, opacity: 0 }));
     glow.scale.setScalar(5.5);
     glow.position.set(-1.6, y, 0);
     light.add(bulb, glow);
@@ -691,16 +691,19 @@ export function buildStartGantry(halfSpan) {
   light.position.set(0, 6.75, 0);
   g.add(light);
 
-  const set = (on) => lamps.forEach((l, i) => {
+  // 1.1.1: a contagem enche as luzes de vermelho (3 = uma, 2 = duas, 1 = tres) e todas viram verde no VAI
+  const set = (on, hex = 0xff2a2a) => lamps.forEach((l, i) => {
     l.mat.emissiveIntensity = on[i] ? 2.4 : 0;
-    l.mat.color.setHex(on[i] ? colors[i] : 0x2a2c33);
+    l.mat.emissive.setHex(hex);
+    l.mat.color.setHex(on[i] ? hex : 0x2a2c33);
+    l.glow.material.color.setHex(hex === 0xff2a2a ? 0xff8080 : 0x9dffb4);
     l.glow.material.opacity = on[i] ? 0.95 : 0;
   });
   return {
     group: g,
     off: () => set([0, 0, 0]),
-    countdown: (n) => set(n >= 3 ? [1, 0, 0] : [1, 1, 0]),
-    go: () => set([0, 0, 1]),
+    countdown: (n) => set(n >= 3 ? [1, 0, 0] : n === 2 ? [1, 1, 0] : [1, 1, 1]),
+    go: () => set([1, 1, 1], 0x35ff6a),
   };
 }
 

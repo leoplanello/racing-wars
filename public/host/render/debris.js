@@ -99,6 +99,23 @@ export class Debris {
     }
   }
 
+  /** Barril explosivo (1.1.1): chapas vermelhas, tampas, aros e cacos voam para todo lado. */
+  barrel(x, z, ground = 0) {
+    const pal = [0xc0281f, 0xa8231b, 0xd8402e, 0x2a2c31, 0x8a8f98, 0x1a1a1c];
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * 6.283, s = rnd(6, 20), kind = i % 6;
+      const plate = kind < 3, lid = kind === 3, hoop = kind === 4;
+      this.piece({
+        x: x + Math.cos(a) * 0.4, y: ground + rnd(0.4, 1.4), z: z + Math.sin(a) * 0.4,
+        vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: rnd(8, 22),
+        sx: plate ? rnd(0.35, 0.6) : lid ? 0.8 : hoop ? 0.9 : rnd(0.1, 0.25),
+        sy: plate ? rnd(0.7, 1.1) : lid ? 0.06 : hoop ? 0.06 : rnd(0.1, 0.25),
+        sz: plate ? 0.05 : lid ? 0.8 : hoop ? 0.12 : rnd(0.1, 0.25),
+        color: pal[kind], gy: ground, life: rnd(2.5, 4.5), wx: rnd(-16, 16), wy: rnd(-16, 16), wz: rnd(-16, 16),
+      });
+    }
+  }
+
   /** O cubo de gelo quebra: cacos azul-claros na direcao do deslize. */
   iceShards(x, z, vx = 0, vz = 0, ground = 0) {
     const pal = [0xcff1ff, 0x9fe0ff, 0x7fd0ff, 0xeaf9ff];

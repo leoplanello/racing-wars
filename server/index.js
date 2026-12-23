@@ -1,7 +1,7 @@
 import { start, lanAddresses } from './app.js';
 
 const port = Number(process.env.PORT) || 3000;
-const app = await start(port).catch((e) => {
+const app = await start(port, { logDrops: true }).catch((e) => {
   console.error(e.code === 'EADDRINUSE' ? `Porta ${port} em uso. Use: PORT=4000 npm start` : e);
   process.exit(1);
 });

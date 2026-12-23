@@ -63,6 +63,8 @@ export const CAR = {
   gravity: 26,
   stunTime: 1.6,
   offroadMax: 36, // distancia alem da borda da estrada em que o carro explode
+  maxTilt: 0.7, // rad (~40 graus): o carro vivo nunca passa disso (sem capotagem)
+  climbLoss: 2.6, // fracao da forca do motor perdida por unidade de seno da subida (lábio de rampa ~0,35: motor a ~10%)
   crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro capota
   rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes de capotar
   wreckMass: 2.5, // a carcaca e bem mais pesada que o carro
@@ -281,8 +283,17 @@ function wreckStep(car, track, dt) {
 /** Carro atingido: corpo livre ate pousar de rodas e o atordoamento acabar. */
 function stunStep(car, track, dt) {
   car.stun -= dt;
-  car.grounded = tumbleStep(car, track, dt, { g: CAR.gravity, heavy: false, righting: car.stun <= 0 });
-  if ((car.stun <= 0 && car.grounded && car.upY > 0.85) || car.stun < -3) {
+  car.grounded = tumbleStep(car, track, dt, { g: CAR.gravity, heavy: false, righting: true });
+  // sem capotagem (1.1.1): carro vivo inclina no maximo CAR.maxTilt e volta; batida e explosao giram no eixo vertical
+  tiltOf(car.q, TILT);
+  const lim = CAR.maxTilt;
+  if (Math.abs(TILT.pitch) > lim || Math.abs(TILT.roll) > lim || car.upY < Math.cos(lim)) {
+    const cl = (a) => Math.max(-lim, Math.min(lim, a));
+    orient(car.h, cl(TILT.pitch), cl(TILT.roll), car.q);
+    car.ox *= 0.2; car.oz *= 0.2;
+    car.upY = Math.cos(cl(TILT.pitch)) * Math.cos(cl(TILT.roll));
+  }
+  if ((car.stun <= 0 && car.grounded && car.upY > 0.8) || car.stun < -3) {
     tiltOf(car.q, TILT);
     car.pitch = car.stun < -3 ? 0 : TILT.pitch; // a suspensao relaxa o resto sozinha
     car.roll = car.stun < -3 ? 0 : TILT.roll;
@@ -336,6 +347,8 @@ function verticalStep(car, track, dt, events, px, pz) {
     if (GP.y < yFree - tol && (car.y - GP.y > tol || car.vy > 3)) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
       car.air = true;
       car.rampJump = car.vy > 3; // saiu subindo (lábio de rampa): pouso tolerante; queda de plateau continua capotando
+      // o pulo depende do embalo com que o carro chegou ao pe da rampa (1.1.1): devagar, pulo baixo
+      if (car.rampJump && !track.map && !(car.boost > 0)) car.vy *= Math.sqrt(Math.min(1, Math.max(0.0625, (car.rampIn ?? CAR.cruise) / CAR.cruise)));
     }
     else {
       car.vy = car.vy * 0.2 + ((GP.y - car.y) / dt) * 0.8;
@@ -360,12 +373,12 @@ function verticalStep(car, track, dt, events, px, pz) {
       const ramp = car.rampJump;
       car.rampJump = false;
       const limit = CAR.crashSpeed * (boosted ? 1.4 : ramp ? CAR.rampLandTol : 1);
-      if (impact < -limit || (!boosted && !ramp && impact < -7 && Math.abs(car.pitch - groundPitch(car, track)) > 0.75)) crashLand(car, impact, events);
-      else if (impact < -4) {
+      if (impact < -limit) crashLand(car, impact, events); // 1.1.1: sem a capotagem de bico (pouso torto agora so quica)
+      else if (impact < -6) {
         // quique da suspensao, relativo ao piso: em face de subida o piso ja sobe `groundVy`; sem somar isso o carro
         // re-pousava a cada passo (quicando ate sair da rampa)
         // (na descida tambem: o piso foge para baixo e, sem acompanha-lo, o carro quicava encosta abaixo sem parar)
-        car.vy = groundVy - impact * 0.18;
+        car.vy = groundVy - impact * 0.1; // 1.1.1: um quique curto, nao varios
         if (events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: Math.min(1, -impact / 14) });
       } else { car.air = false; car.vy = Math.min(0, groundVy); } // pouso suave: segue a inclinacao do chao (na descida, desce junto)
     }
@@ -384,8 +397,8 @@ function groundPitch(car, track) {
 function crashLand(car, impact, events) {
   car.q = orient(car.h, car.pitch, car.roll);
   car.state = 'stun';
-  car.stun = 0.9;
-  car.vy = -impact * 0.25;
+  car.stun = 0.4; // pouso duro: tranco curto, sem capotar (maxTilt)
+  car.vy = -impact * 0.12;
   car.vx *= 0.7; car.vz *= 0.7;
   const fx = Math.cos(car.h), fz = Math.sin(car.h);
   const pr = -car.pitch * 3, rr = (car.id % 2 ? 1 : -1) * 2;
@@ -474,6 +487,11 @@ function driveStep(car, surf, dt, boost) {
   // em curva o motor nao gasta a aderencia traseira que o carro precisa para virar (circulo de atrito): senao a traseira abre e ele subesterca
   // controle de tracao: tira o pe quando o carro derrapa (evita sobreviragem incontrolavel)
   if (fx_drive > 0) fx_drive *= Math.max(0.55, 1 - 0.9 * (Math.abs(v) / (Math.abs(u) + 3)));
+  // aclive (1.1.1): a gravidade puxa para tras e o motor perde forca na subida; quem chega devagar a rampa nao decola alto
+  const grade = Math.sin(car.pitch || 0);
+  if (Math.abs(grade) < 0.03) car.rampIn = Math.hypot(u, v); // embalo: velocidade no plano, antes de comecar a subir
+  if (grade > 0 && fx_drive > 0 && !(car.boost > 0)) fx_drive *= Math.max(0, 1 - CAR.climbLoss * grade);
+  fx_drive -= CAR.gravity * grade;
   car.drive = fx_drive;
 
   // forcas laterais dos pneus (angulo de deriva), regularizado em baixa velocidade

@@ -142,7 +142,16 @@ function stepTrackRow(dir) {
 const ui = new UI();
 const audio = new GameAudio();
 let soundPoint;
-document.addEventListener('visibilitychange', () => { if (document.hidden) audio.motors?.stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) audio.motors?.stop(); else keepAwake(); });
+// 1.1.1: TV/PC sem descanso de tela nem suspensao durante a partida (a tela principal sumia e os celulares viam "desconectada")
+let wake = null;
+function keepAwake() {
+  if (!navigator.wakeLock || wake || document.hidden) return;
+  navigator.wakeLock.request('screen').then((w) => { wake = w; w.addEventListener('release', () => { wake = null; }); }).catch(() => {});
+}
+addEventListener('pointerdown', keepAwake, { passive: true });
+addEventListener('keydown', keepAwake);
+keepAwake();
 // O navegador so libera o som depois de um clique, toque ou tecla NESTA tela. Quem comeca pelo celular nunca clicou aqui:
 // qualquer gesto destrava, e enquanto o som estiver preso um aviso pede o clique.
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (S.phase !== 'splash' || audio.ctx) audio.init(); }, { capture: true, passive: true });
@@ -329,7 +338,8 @@ const vib = (id, pattern) => { if (S.devices.has(id)) net.sendTo(id, { t: 'vib',
 function phoneView(id) {
   const d = S.devices.get(id);
   const isMaster = id === S.masterId;
-  const base = { t: 'st', color: COLORS[id].hex, cname: COLORS[id].name, name: phoneName(d), master: isMaster };
+  const pc = COLORS[d?.paint ?? id] || COLORS[id]; // cor do celular = pintura escolhida do carro (1.1.1)
+  const base = { t: 'st', color: pc.hex, cname: pc.name, name: phoneName(d), master: isMaster };
   // camera de kart no celular: pista e carros da corrida (so pistas de curva; o celular decide se aguenta)
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
@@ -521,8 +531,8 @@ function nav(k, idx, fromPhone = false) {
       }
       break;
     case 'game':
-      if (k === 'back' && !S.paused) { S.paused = true; ui.pause(); audio.motors?.stop(); }
-      else if (S.paused && k === 'ok') { S.paused = false; ui.clear(); }
+      if (k === 'back' && !S.paused) { S.paused = true; ui.pause(); audio.motors?.stop(); audio.setPaused(true); }
+      else if (S.paused && k === 'ok') { S.paused = false; ui.clear(); audio.setPaused(false); }
       else if (S.paused && k === 'back') quitToLobby();
       break;
     case 'results':
@@ -657,6 +667,7 @@ async function prepareGame(entry, opts, stage) {
   S.game = game;
   S.geysers = [];
   S.paused = false;
+  audio.setPaused(false);
   S.names = new Map(list.map((p) => [p.id, p.name]));
   S.avatars = new Map(list.map((p) => [p.id, S.devices.get(p.id)?.avatar || '']));
   S.kinds = new Map(list.map((p) => [p.id, p.kind]));
@@ -762,21 +773,22 @@ function quitToLobby(destination = 'lobby') {
   S.champ = null;
   S.preload = null;
   S.paused = false;
+  audio.setPaused(false);
   for (const d of [...S.devices.values()]) if (!d.connected) S.devices.delete(d.id);
   for (const d of S.devices.values()) d.sent = '';
   goto(destination);
 }
 
 function trafficLight(n) {
-  const on = n === 'go' ? [0, 0, 1] : n >= 3 ? [1, 0, 0] : [1, 1, 0];
-  const lamp = (c, i) => `<i class="${c}${on[i] ? ' on' : ''}"></i>`;
-  return `<div class="tl"><div class="lamps">${lamp('r', 0)}${lamp('y', 1)}${lamp('g', 2)}</div><div class="num">${n === 'go' ? 'VAI!' : n}</div></div>`;
+  // 1.1.1: as luzes enchem de vermelho a cada numero (3 = uma, 2 = duas, 1 = tres) e todas ficam verdes no VAI
+  const lit = n === 'go' ? 3 : 4 - n, c = n === 'go' ? 'g' : 'r';
+  const lamp = (i) => `<i class="${c}${i < lit ? ' on' : ''}"></i>`;
+  return `<div class="tl"><div class="lamps">${lamp(0)}${lamp(1)}${lamp(2)}</div><div class="num">${n === 'go' ? 'VAI!' : n}</div></div>`;
 }
 
 const nameOf = (id) => S.names.get(id) || 'Piloto';
 const hexOf = (id) => COLORS[id]?.hex ?? '#ffd650'; // sem piloto (placa do Campo de Provas): amarelo
 const feed = createFeed({ post: (t, c) => ui.killfeed(t, c), nameOf, hexOf, game: () => S.game });
-const STYLE_TXT = { drift: (e) => 'DERRAPAGEM ' + e.t.toFixed(1).replace('.', ',') + ' s', air: (e) => (e.combo >= 2 ? e.combo + ' PULOS' : 'PULO ' + e.t.toFixed(1).replace('.', ',') + ' s'), kill: (e) => 'ELIMINOU ' + nameOf(e.victim).toUpperCase(), ram: (e) => 'DERRUBOU ' + nameOf(e.victim).toUpperCase() };
 
 const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
 const ptmp = { y: 0, nx: 0, ny: 1, nz: 0 };
@@ -912,6 +924,7 @@ function handleEvents(events) {
         fx.explosion(e.x, e.z, 1.5, e.y);
         fx.flash(e.x, e.z, 1.6, e.y + 2, 0xffa040);
         fx.scorch(e.x, e.z, 6, e.y + 0.06);
+        if (e.kind === 'fuelbarrel') { debris.barrel(e.x, e.z, e.y ?? gnd(e.x, e.z)); fx.explosion(e.x, e.z, 2.2, e.y); } // o barril se parte e voa
         audio.boom(e.kind === 'fuelbarrel' ? 'barrel' : e.kind === 'dynamite' ? 'dynamite' : 'pump');
         cam.shake = Math.max(cam.shake, 3.4);
         break;
@@ -1049,9 +1062,8 @@ function handleEvents(events) {
         }
         break;
       }
-      case 'style': { // ganhou estilo: placa sobre o carro na TV, no botao do celular e (os grandes) no mural
-        const txt = STYLE_TXT[e.kind]?.(e);
-        if (txt) { ui.stylePop(e.car, txt, hexOf(e.car)); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'style', text: txt }); }
+      case 'style': { // ganhou estilo: so no mural do canto (1.1.1)
+        // 1.1.1: sem placa sobre o carro nem no celular; a manobra aparece so no mural (feed)
         feed.style(e);
         break;
       }

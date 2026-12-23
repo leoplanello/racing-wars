@@ -44,6 +44,7 @@ const buf = new Uint8Array(4);
 
 // ------------------------------------------------------------------ rede
 function connect() {
+  if (S.ws && S.ws.readyState <= 1) return; // ja conectando ou conectado (a volta a frente e o onclose podem chamar juntos)
   const cfg = window.RW || {};
   if (cfg.static && !cfg.relay) {
     $('err').textContent = 'Este site não tem servidor para os celulares. Rode o jogo localmente (npm start).';
@@ -101,6 +102,7 @@ const send = (o) => { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringif
 
 // ------------------------------------------------------------------ estados
 function applyState(m) {
+  S.last = m;
   S.master = m.master;
   view3d(m);
   document.body.style.background = m.color;
@@ -537,7 +539,20 @@ else if (params.has('scan')) startScan(); // veio do botao "Escanear" da pagina 
 setInterval(() => { if (S.joined && S.mode === 'drive') sendInput(); }, 33);
 setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(); }, 500);
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
-document.addEventListener('visibilitychange', () => sendInput());
+document.addEventListener('visibilitychange', () => {
+  sendInput();
+  if (document.hidden) return;
+  keepAwake();
+  if (S.room && S.ws && S.ws.readyState > 1) connect(); // voltou a frente com a conexao morta: reconecta ja, sem esperar o atraso
+});
+// 1.1.1: tela acesa enquanto o controle esta aberto. Sem isso o celular apagava entre as rodadas, o navegador congelava a
+// pagina e a conexao caia e voltava ("os celulares ficam desconectando"). O pedido vale ate a pagina sair da frente.
+let wake = null;
+function keepAwake() {
+  if (!navigator.wakeLock || wake || document.hidden) return;
+  navigator.wakeLock.request('screen').then((w) => { wake = w; w.addEventListener('release', () => { wake = null; }); }).catch(() => {});
+}
+addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so concede depois de um toque
 
 // ------------------------------------------------------------------ camera de kart no celular (0.9.0)
 // Ligada por padrao: quando a corrida comeca o celular carrega o motor 3D (import dinamico, nunca quebra o controle),
@@ -546,6 +561,11 @@ document.addEventListener('visibilitychange', () => sendInput());
 // camera de kart no celular: carrega quieta na largada e so aparece quando o piloto some da TV
 // (fora da pista, para tras do quadro ou no atalho); ?no3d desliga
 const FORCE3D = /[?&]3d\b/.test(location.search); // teste: camera sempre visivel
+// opcao do perfil (1.1.1): 'auto' = so fora da pista, no atalho ou muito atras; 'always' = sempre na corrida
+let KART = store('rw-kart') === 'always' ? 'always' : 'auto';
+const kartLabel = () => { $('kartcam').textContent = 'Câmera de kart: ' + (KART === 'always' ? 'sempre ligada' : 'só fora da pista'); };
+kartLabel();
+$('kartcam').addEventListener('click', () => { KART = KART === 'always' ? 'auto' : 'always'; store('rw-kart', KART); kartLabel(); if (V.view && S.last) view3d(S.last); });
 const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0 };
 function view3dOff(reason) {
   if (V.view) { try { V.view.dispose(); } catch {} }
@@ -582,7 +602,7 @@ function view3d(m) {
     if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); } // o computador ja manda o estado: o espelho fica pronto
   }
   V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV
-  show3d(!!show || !!cine || FORCE3D);
+  show3d(!!show || !!cine || FORCE3D || (KART === 'always' && m.mode === 'drive'));
 }
 /** Mostra ou esconde a camera (esconde 0,8 s depois, para nao piscar na borda). */
 function show3d(want) {
@@ -612,7 +632,8 @@ function qualityTest() {
   if (fps >= 30) { V.test = 2; console.info('camera de kart: ' + fps.toFixed(0) + ' FPS, escala ' + V.scale + ', degraus ' + (V.steps || 0)); return; }
   if (V.scale > 0.55) { V.scale = V.scale > 0.8 ? 0.75 : 0.55; V.view.setScale(V.scale); setTimeout(qualityTest, 2000); return; }
   if (V.view.lighter()) { V.view.lighter(); V.steps = (V.steps || 0) + 2; setTimeout(qualityTest, 2000); return; } // dois degraus por vez
-  view3dOff('celular lento (' + fps.toFixed(0) + ' FPS)');
+  V.test = 2; // 1.1.1: no degrau mais leve a camera continua (antes desligava para sempre e nunca mais aparecia)
+  console.info('camera de kart: ' + fps.toFixed(0) + ' FPS no degrau mais leve');
 }
 window.__v3d = V; // testes (tools/check-phone3d.js)
 window.__rwPad = S;

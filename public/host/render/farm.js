@@ -625,7 +625,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     }
     cows.forEach((list, j) => {
       if (!list.length) return;
-      const im = new THREE.InstancedMesh(animalGeo(j === 0 ? 'cow' : 'cowB').near, animalMaterial(j === 0 ? 'cow' : 'cowB').mat, list.length);
+      const im = new THREE.InstancedMesh(animalGeo(j === 0 ? 'cow' : 'cowB').far, /* pastos cercados ficam longe da estrada: modelo simples */ animalMaterial(j === 0 ? 'cow' : 'cowB').mat, list.length);
       const tint = new THREE.Color();
       list.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, animalTint(i, 90 + j, tint)); });
       im.castShadow = !low;

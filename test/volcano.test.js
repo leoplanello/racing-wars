@@ -82,6 +82,7 @@ test('vulcao: transbordo de lava so na ultima volta e so na metade oeste da pont
     lead.locked = false; lead.state = 'run'; lead.alive = true; lead.progress = (lap - 1) * tr.length + 0.2 * tr.length;
     placeCar(c, tr, s, d);
     c.locked = false; c.state = 'run'; c.alive = true; c.vx = c.vz = 0; c.progress = (lap - 1) * tr.length + s;
+    g.hazards.lapBase = 0; // a volta conta a partir do nascer da rodada (progresso zero aqui)
     for (let k = 0; k < 120; k++) { lead.progress = (lap - 1) * tr.length + 0.2 * tr.length; g.step(1 / 120); }
     return { alive: c.alive, phase: g.hazards.list[volcano.hazards.indexOf(hz)].phase, cause: g.events.filter((e) => e.type === 'dead').pop()?.cause };
   };

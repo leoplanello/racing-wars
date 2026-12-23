@@ -114,6 +114,14 @@ export function createFeed({ post, nameOf, hexOf, game }) {
         facade: ['{k} derrubou uma casa', '{k} demoliu a fachada', '{k} mandou o reboco pra pista'],
         tires: ['{k} espalhou pneus na pista', '{k} chutou a pilha de pneus', 'Chuva de pneus, cortesia de {k}'],
         crane: ['{k} soltou o contêiner', '{k} cortou o cabo do guindaste', 'Contêiner na pista! Foi {k}'],
+        // Plano 2.0: tipos dos mapas reais
+        gas: ['{k} explodiu os botijões', '{k} soltou os botijões voando', 'Botijão pelos ares: foi {k}'],
+        rooftank: ['{k} derrubou a caixa d\'água do prédio', '{k} mandou a caixa d\'água do telhado pra pista', 'Choveu caixa d\'água: foi {k}'],
+        shopsign: ['{k} derrubou o letreiro', '{k} fechou a loja na marra', 'Letreiro no chão, cortesia de {k}'],
+        lamppost: ['{k} derrubou o poste de luz', '{k} deixou a rua no escuro', 'Fio solto na pista: foi {k}'],
+        newsstand: ['{k} derrubou a banca de jornal', '{k} espalhou as notícias', 'Jornal voando: foi {k}'],
+        stall: ['{k} derrubou a barraca da feira', '{k} fez salada de fruta na pista', 'Xepa na pista, cortesia de {k}'],
+        parkedcar: ['{k} explodiu um carro estacionado', '{k} achou a vaga e explodiu', 'Carro parado pelos ares: foi {k}'],
       };
       say(lines[e.kind] || lines.tree, e.by, { k: nameOf(e.by) });
     },

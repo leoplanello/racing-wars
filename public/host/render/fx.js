@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { starburstTexture } from './textures.js';
 
-const MAX = 1600;
+const MAX = 2400; // Plano 2.0: barris em cadeia e objetos que caem soltam mais fogo e fumaca
+const CHUNKS = 260; // pedacos solidos (tijolo, chapa, tampa, caixote, jornal) de render/traps.js e dos barris
+const rnd = (a, b) => a + Math.random() * (b - a);
 const SKIDS = 700;
 const VERT = `
 attribute float size; attribute vec4 pcol; varying vec4 vCol; uniform float uScale;
@@ -56,6 +58,93 @@ export class FX {
     this.skidPrev = new Map();
     scene.add(this.skids);
     this.clearSkids();
+    // Plano 2.0: pedacos solidos em dois lotes instanciados (caixa e disco), no scene (fora do Culler do mundo)
+    const chunkMat = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25 });
+    this.chunkMeshes = [new THREE.BoxGeometry(1, 1, 1), new THREE.CylinderGeometry(0.5, 0.5, 1, 14)].map((g) => {
+      const m = new THREE.InstancedMesh(g, chunkMat, CHUNKS);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false; m.castShadow = true;
+      const z = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(1, 1, 1);
+      for (let i = 0; i < CHUNKS; i++) { m.setMatrixAt(i, z); m.setColorAt(i, c); }
+      scene.add(m);
+      return m;
+    });
+    this.chunks = [[], []].map(() => Array.from({ length: CHUNKS }, () => ({ life: 0 })));
+    this.chunkNext = [0, 0];
+    this.burns = [];
+    this.tmp = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), s: new THREE.Vector3(), c: new THREE.Color() };
+    FX.current = this; // render/traps.js usa a instancia da pagina (TV ou celular)
+  }
+
+  /**
+   * Pedaco solido que voa, gira, quica e some: `disc` = tampa/botijao (cilindro), senao caixa. `trail` 'fire' ou 'smoke'
+   * solta particulas enquanto voa; `g` e `drag` deixam papel e lona planando.
+   */
+  chunk(o) {
+    const k = o.disc ? 1 : 0, slot = this.chunkNext[k], p = this.chunks[k][slot];
+    this.chunkNext[k] = (slot + 1) % CHUNKS;
+    p.life = p.max = o.life ?? rnd(2.2, 3.4);
+    p.x = o.x; p.y = o.y; p.z = o.z; p.vx = o.vx || 0; p.vy = o.vy || 0; p.vz = o.vz || 0;
+    p.rx = rnd(0, 6); p.ry = rnd(0, 6); p.rz = rnd(0, 6);
+    const w = o.spin ?? 12;
+    p.wx = rnd(-w, w); p.wy = rnd(-w, w); p.wz = rnd(-w, w);
+    p.sx = o.sx; p.sy = o.sy; p.sz = o.sz; p.gy = o.gy ?? 0; p.g = o.g ?? 28; p.drag = o.drag ?? 0.2;
+    p.trail = o.trail || null; p.tt = 0;
+    this.chunkMeshes[k].setColorAt(slot, this.tmp.c.setHex(o.color));
+    this.chunkMeshes[k].instanceColor.needsUpdate = true;
+  }
+
+  /** Fogo que continua queimando num ponto por `dur` s (devolve o foco; `stop(b)` apaga antes). */
+  burn(x, z, y0 = 0, dur = 6, r = 0.8, rate = 18) {
+    const b = { x, z, y: y0, t: 0, dur, r, rate };
+    this.burns.push(b);
+    if (this.burns.length > 24) this.burns.shift();
+    return b;
+  }
+  stop(b) { if (b) b.t = b.dur; }
+
+  /** Fio de alta tensao arrebentando: estalo azul-branco e gotas de metal laranja que caem. */
+  wireSparks(x, z, y, n = 18) {
+    this.flash(x, z, 0.32, y, 0xbfe0ff);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, s = 3 + Math.random() * 10, blue = i % 3 === 0;
+      this.emit({ x, z, y, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 1 + Math.random() * 7, g: 30, life: 0.3 + Math.random() * 0.5, s0: blue ? 1.1 : 0.7, s1: 0.15, c0: blue ? [0.85, 0.95, 1] : [1, 0.92, 0.55], c1: blue ? [0.3, 0.6, 1] : [1, 0.4, 0.05], a0: 1, a1: 0.2 });
+    }
+  }
+
+  /** Tijolos e reboco caindo de uma parede (dx,dz = para onde ela tomba). */
+  bricks(x, z, y, dx, dz, n = 14, gy = 0, sp = 6) {
+    const pal = [0xa4553a, 0x8f4630, 0xb86a4c, 0xc9c1b3, 0x9a8f80];
+    for (let i = 0; i < n; i++) {
+      const s = rnd(0.3, 1) * sp;
+      this.chunk({ x: x + rnd(-1.5, 1.5), y: y + rnd(-0.5, 0.5), z: z + rnd(-1.5, 1.5), vx: dx * s + rnd(-3, 3), vy: rnd(0, 5), vz: dz * s + rnd(-3, 3),
+        sx: rnd(0.45, 0.6), sy: rnd(0.22, 0.28), sz: rnd(0.25, 0.32), color: pal[i % pal.length], gy, life: rnd(3, 5), spin: 9 });
+    }
+  }
+
+  /**
+   * Barril que explode (Plano 2.0): bola de fogo em cogumelo, tampas e chapas voando alto com rastro, aros, cacos em
+   * brasa, a mancha de combustivel queimando no chao e a coluna de fumaca preta que fica.
+   */
+  barrelBlast(x, z, y0 = 0) {
+    const d = Math.max(0.45, 1 / (1 + (this.burstLoad || 0) * 0.3));
+    for (let i = 0; i < 26 * d; i++) { // cogumelo: coluna que sobe e abre em cima
+      const a = Math.random() * 6.283, s = Math.random() * 3;
+      this.emit({ x: x + Math.cos(a) * 0.6, z: z + Math.sin(a) * 0.6, y: y0 + 1 + Math.random() * 2, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 14 + Math.random() * 12, g: 9, life: 0.7 + Math.random() * 0.5, s0: 3.5, s1: 8, c0: [1, 0.85, 0.35], c1: [0.75, 0.16, 0.03], a0: 1, a1: 0, drag: 2.2 });
+    }
+    for (let i = 0; i < 2; i++) this.chunk({ disc: true, x, y: y0 + 1.6, z, vx: rnd(-6, 6), vy: rnd(20, 30), vz: rnd(-6, 6), sx: 0.85, sy: 0.07, sz: 0.85, color: 0x8c1d16, gy: y0, life: rnd(4, 5), spin: 16, trail: 'smoke' });
+    const plates = [0xc0281f, 0xa8231b, 0xd8402e, 0x3a2a26];
+    for (let i = 0; i < 7; i++) {
+      const a = Math.random() * 6.283, s = rnd(8, 18);
+      this.chunk({ x: x + Math.cos(a) * 0.4, y: y0 + rnd(0.5, 1.6), z: z + Math.sin(a) * 0.4, vx: Math.cos(a) * s, vy: rnd(7, 16), vz: Math.sin(a) * s,
+        sx: rnd(0.5, 0.8), sy: rnd(0.6, 1), sz: 0.05, color: plates[i % 4], gy: y0, life: rnd(3, 4.5), spin: 18, trail: i < 3 ? 'fire' : null });
+    }
+    for (let i = 0; i < 6; i++) { // cacos em brasa que caem acesos
+      const a = Math.random() * 6.283, s = rnd(5, 14);
+      this.chunk({ x, y: y0 + 1, z, vx: Math.cos(a) * s, vy: rnd(10, 20), vz: Math.sin(a) * s, sx: 0.18, sy: 0.18, sz: 0.18, color: 0xff7a20, gy: y0, life: rnd(1.4, 2.2), trail: 'fire' });
+    }
+    this.burn(x, z, y0, 7, 1.3, 26 * d); // combustivel derramado queimando
+    for (let i = 0; i < 10 * d; i++) this.emit({ x: x + rnd(-1, 1), z: z + rnd(-1, 1), y: y0 + 2, vx: rnd(-1, 1), vz: rnd(-1, 1), vy: 6 + Math.random() * 5, life: 2.6 + Math.random() * 1.5, s0: 4, s1: 13, c0: [0.12, 0.11, 0.11], a0: 0.8, a1: 0, drag: 0.8 });
   }
 
   clearSkids() {
@@ -283,19 +372,73 @@ export class FX {
     this.sparks(x, z, 14, 0, 0, y0 + 0.4);
   }
 
+  updateChunks(dt) {
+    const { m, q, e, v, s } = this.tmp;
+    for (let k = 0; k < 2; k++) {
+      const list = this.chunks[k], mesh = this.chunkMeshes[k];
+      let dirty = false;
+      for (let i = 0; i < CHUNKS; i++) {
+        const p = list[i];
+        if (p.life <= 0) {
+          if (p.drawn) { m.makeScale(0, 0, 0); mesh.setMatrixAt(i, m); p.drawn = false; dirty = true; }
+          continue;
+        }
+        p.life -= dt;
+        const f = Math.exp(-p.drag * dt);
+        p.vx *= f; p.vz *= f; p.vy = p.vy * (p.drag > 1 ? f : 1) - p.g * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
+        const floor = p.gy + Math.min(p.sx, p.sy, p.sz) * 0.5;
+        if (p.y < floor) {
+          p.y = floor;
+          p.vy = p.vy < -2 ? -p.vy * 0.3 : 0;
+          const fr = Math.exp(-6 * dt);
+          p.vx *= fr; p.vz *= fr; p.wx *= 0.8; p.wy *= 0.85; p.wz *= 0.8;
+          if (p.vy === 0) { const fl = (a) => a + (Math.round(a / Math.PI) * Math.PI - a) * Math.min(1, dt * 10); p.rx = fl(p.rx); p.rz = fl(p.rz); }
+        }
+        if (p.trail && p.y > floor + 0.2 && (p.tt -= dt) <= 0) {
+          p.tt = 0.035;
+          if (p.trail === 'fire') this.emit({ x: p.x, z: p.z, y: p.y, vx: 0, vz: 0, vy: 0.5, life: 0.3, s0: 1.3, s1: 0.3, c0: [1, 0.8, 0.3], c1: [0.9, 0.2, 0.03], a0: 0.95, a1: 0 });
+          else this.emit({ x: p.x, z: p.z, y: p.y, vx: 0, vz: 0, vy: 0.6, life: 0.9, s0: 0.9, s1: 2.6, c0: [0.3, 0.29, 0.28], a0: 0.55, a1: 0, drag: 1.5 });
+        }
+        const fade = Math.min(1, p.life / 0.4);
+        e.set(p.rx, p.ry, p.rz); q.setFromEuler(e);
+        m.compose(v.set(p.x, p.y, p.z), q, s.set(p.sx * fade, p.sy * fade, p.sz * fade));
+        mesh.setMatrixAt(i, m);
+        p.drawn = true; dirty = true;
+      }
+      if (dirty) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /** scale = altura do buffer em px / (2 * tan(fov/2)); o tamanho do ponto diminui com a distancia. */
   /** Cria um de cada efeito (para compilar os shaders na carga da pista); `unwarm` apaga tudo em seguida. */
   warm() {
     this.flash(0, 0); this.explosion(0, 0); this.frost(0, 0); this.splash(0, 0);
     this.beam(0, 1, 0, 5, 1, 5); this.beam(0, 1, 0, 5, 1, 5, 0.1, true); this.warp(0, 0); this.clang(0, 0);
     this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0);
+    this.barrelBlast(0, 0); this.wireSparks(0, 0, 1); this.bricks(0, 0, 1, 1, 0, 2); this.chunk({ disc: true, x: 0, y: 1, z: 0, sx: 1, sy: 1, sz: 1, color: 0xffffff });
   }
   unwarm() {
     this.burstLoad = 0;
+    this.burns.length = 0;
+    for (const list of this.chunks) for (const p of list) p.life = 0;
     this.update(60, 1);
     this.clearScorch?.();
   }
   update(dt, scale) {
+    this.updateChunks(dt);
+    for (let i = this.burns.length - 1; i >= 0; i--) {
+      const b = this.burns[i];
+      b.t += dt;
+      if (b.t >= b.dur) { this.burns.splice(i, 1); continue; }
+      const k = 1 - b.t / b.dur, n = b.rate * k * dt;
+      for (let j = 0; j < Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); j++) {
+        const a = Math.random() * 6.283, r = Math.random() * b.r;
+        this.emit({ x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r, y: b.y + 0.3, vx: rnd(-0.6, 0.6), vz: rnd(-0.6, 0.6), vy: 2.5 + Math.random() * 2.5, life: 0.4 + Math.random() * 0.35, s0: 1.6 + b.r, s1: 0.4, c0: [1, 0.82, 0.3], c1: [0.95, 0.25, 0.04], a0: 0.95, a1: 0, drag: 1 });
+      }
+      if (Math.random() < dt * 5 * k) this.emit({ x: b.x, z: b.z, y: b.y + 2, vx: rnd(-0.8, 0.8), vz: rnd(-0.8, 0.8), vy: 3 + Math.random() * 2, life: 2.2, s0: 2.5, s1: 8, c0: [0.16, 0.15, 0.15], a0: 0.6, a1: 0, drag: 0.7 });
+    }
     if (this.rings) for (let i = this.rings.length - 1; i >= 0; i--) {
       const g = this.rings[i];
       g.t += dt;

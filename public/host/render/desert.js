@@ -795,11 +795,37 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     const byGeo = new Map();
     const cover = [];
     track.gunfire = [];
+    // Plano 2.0: o tiro nao pode atravessar predio (antes, na vila, o xerife ficava a 33 u, atras das fachadas a 24 u, e o
+    // risco cruzava o saloon). Testa o arranjo da pista e, se algum tiro bater em colisor solido (ou alguem ficar dentro
+    // de um), poe os dois grupos frente a frente AO LONGO da calcada, do mesmo lado, em varias faixas ate achar um limpo.
+    const solids = (track.scenery?.colliders || []).filter((c) => c.beh?.solid || c.kind === 'house');
+    const inside = (x, z) => solids.some((c) => !c.dead && Math.hypot(c.x - x, c.z - z) < c.r + 0.7);
+    const crosses = (a, b) => solids.some((c) => {
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+      const u = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / l2));
+      return Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) < c.r + 0.3;
+    });
+    const wrap = (f) => ((f % 1) + 1) % 1;
+    const layouts = (gf) => {
+      const out = [(team, k) => atFrac(wrap(gf.at + (k - 1) * 0.0035 + (team ? 0.002 : -0.002)), gf.side * ((team ? gf.b : gf.a) + (k % 2) * 2.5))];
+      for (const lat of [gf.a, gf.a - 1.5, gf.a + 1.5, gf.a + 3, gf.a - 3, track.HW[track.idxAt(gf.at * track.length)] + 1.5]) for (const sep of [0.009, 0.007, 0.011, 0.005]) {
+        out.push((team, k) => atFrac(wrap(gf.at + (team ? sep : -sep) / 2 + (team ? 1 : -1) * k * 0.0011), gf.side * (lat + (k % 2) * 1.8)));
+      }
+      return out;
+    };
     for (const gf of track.def.gunfight) {
-      for (const [lat, team] of [[gf.a, 0], [gf.b, 1]]) {
+      let pos = null;
+      for (const lay of layouts(gf)) {
+        const p = [0, 1].map((team) => [0, 1, 2].map((k) => lay(team, k)));
+        const cov = (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: a.x + ((b.x - a.x) / l) * 2.2, z: a.z + ((b.z - a.z) / l) * 2.2 }; };
+        const ok = [0, 1, 2].every((k) => !crosses(p[0][k], p[1][k]) && !inside(p[0][k].x, p[0][k].z) && !inside(p[1][k].x, p[1][k].z)
+          && !inside(cov(p[0][k], p[1][k]).x, cov(p[0][k], p[1][k]).z) && !inside(cov(p[1][k], p[0][k]).x, cov(p[1][k], p[0][k]).z));
+        if (ok || !pos) pos = p;
+        if (ok) break;
+      }
+      for (const team of [0, 1]) {
         for (let k = 0; k < 3; k++) {
-          const f = gf.at + (k - 1) * 0.0035 + (team ? 0.002 : -0.002);
-          const p = atFrac(((f % 1) + 1) % 1, gf.side * (lat + (k % 2) * 2.5));
+          const p = pos[team][k], foe = pos[1 - team][k];
           const y = gy(p.x, p.z);
           const o = team ? LAW[k % LAW.length] : BANDIT[k % 2];
           const key = team + ':' + (k % 3);
@@ -813,9 +839,9 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
           const sh = { x: p.x, y, z: p.z, team, gf, k, next: 0.5 + k * 0.7 + team * 0.4, pop: 0 };
           byGeo.get(key).list.push(sh);
           shooters.push(sh);
-          // barril/caixote de cobertura entre o atirador e o outro grupo
-          const q = atFrac(((f % 1) + 1) % 1, gf.side * (lat + (team ? -2.2 : 2.2) + (k % 2) * 2.5));
-          cover.push([q.x, gy(q.x, q.z), q.z, k % 2]);
+          // barril/caixote de cobertura entre o atirador e o outro grupo (na linha do tiro, 2,2 u a frente)
+          const l = Math.hypot(foe.x - p.x, foe.z - p.z) || 1, qx = p.x + ((foe.x - p.x) / l) * 2.2, qz = p.z + ((foe.z - p.z) / l) * 2.2;
+          cover.push([qx, gy(qx, qz), qz, k % 2]);
         }
       }
     }

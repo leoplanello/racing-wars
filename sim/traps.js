@@ -30,19 +30,28 @@ export const TRAP_KINDS = {
   billboard: { cover: 0.55, r: 1.1 }, // outdoor
   tank: { cover: 0.5, r: 1.5 }, // caixa d'agua na torre
   scaffold: { cover: 0.55, r: 1.1 }, // andaime de obra
-  facade: { cover: 0.45, r: 1.4 }, // fachada de casa que desaba em entulho
+  facade: { cover: 0.45, r: 1.4, trunk: 2.2 }, // fachada de casa que desaba em entulho
   tires: { cover: 0.5, r: 0.75, scatter: 9 }, // pilha de pneus que estoura e espalha
-  crane: { cover: 0.4, r: 1.6, drop: true }, // guindaste solta o conteiner
+  crane: { cover: 0.4, r: 1.6, drop: true, trunk: 2.2 }, // guindaste solta o conteiner
+  // Plano 2.0 (mapas reais): `boom` = explode no meio do trecho coberto (raio BLAST, acende barris e derruba o vizinho);
+  // `slide` = tomba e escorrega para a pista (o desenho vai da base ate o fim dos circulos)
+  gas: { cover: 0.5, r: 0.8, scatter: 7, boom: true }, // gaiola de botijoes de gas: explode e espalha os botijoes
+  rooftank: { cover: 0.45, r: 1.5, drop: true, trunk: 2.4 }, // caixa d'agua no telhado do predio: despenca na pista
+  shopsign: { cover: 0.55, r: 1.0 }, // letreiro de loja em dois pes
+  lamppost: { cover: 0.6, r: 0.6, trunk: 0.7 }, // poste de luz: os fios arrebentam e ficam soltando faisca
+  newsstand: { cover: 0.42, r: 1.4, slide: true, trunk: 1.8 }, // banca de jornal que tomba e escorrega
+  stall: { cover: 0.5, r: 0.85, scatter: 8, trunk: 1.6 }, // barraca de feira: a lona desaba e os caixotes rolam
+  parkedcar: { cover: 0.4, r: 1.5, slide: true, boom: true, trunk: 1.6 }, // carro estacionado que explode e capota na pista
 };
-/** Sequencia por pista (um tipo por lugar, em ordem); pista sem lista: arvores. */
+/** Sequencia por pista (um tipo por lugar, em ordem; as pistas tem 2 a 8 lugares); pista sem lista: arvores. */
 const KINDS_BY_TRACK = {
-  test: ['pole', 'crane', 'tree', 'tires', 'billboard', 'facade', 'scaffold', 'tank'],
-  mountain: ['tree', 'pole', 'billboard', 'tires', 'tree', 'scaffold', 'tank', 'tree'],
-  farm: ['tree', 'tank', 'pole', 'tires', 'tree', 'scaffold', 'billboard', 'tree'],
-  ice: ['tree', 'pole', 'scaffold', 'tires', 'tree', 'billboard', 'tank', 'tree'],
-  water: ['pole', 'crane', 'billboard', 'tires', 'facade', 'crane', 'scaffold', 'tank'],
-  desert: ['pole', 'tank', 'billboard', 'tires', 'facade', 'scaffold', 'crane', 'pole'],
-  lab: ['crane', 'pole', 'billboard', 'tank', 'scaffold', 'facade', 'tires', 'tree'],
+  test: ['pole', 'crane', 'lamppost', 'tires', 'billboard', 'facade', 'gas', 'stall'],
+  mountain: ['tree', 'gas', 'parkedcar', 'tires', 'pole', 'billboard', 'scaffold', 'tank'],
+  farm: ['tree', 'tank', 'pole', 'gas', 'tree', 'stall', 'billboard', 'tree'],
+  ice: ['tree', 'lamppost', 'scaffold', 'tires', 'tree', 'billboard', 'tank', 'tree'],
+  water: ['pole', 'crane', 'stall', 'tires', 'facade', 'rooftank', 'newsstand', 'shopsign'],
+  desert: ['pole', 'gas', 'billboard', 'parkedcar', 'tires', 'facade', 'scaffold', 'crane'],
+  lab: Object.keys(TRAP_KINDS), // Campo de Provas: um de cada (ganha lugares extras em autoFracs)
 };
 
 export class Traps {
@@ -152,6 +161,8 @@ export class Traps {
         t.state = 'down'; t.t = 0;
         for (const c of t.circles) c.active = true;
         game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by: t.by });
+        // botijao e carro estacionado: explodem no meio do trecho coberto (o mesmo raio de barril e mina)
+        if (TRAP_KINDS[t.kind]?.boom && game.items) game.items.explode(game, t.mx, t.mz, 'barrel', 1, t.by ?? -1);
         // quem esta embaixo do tronco na hora da queda explode
         for (const car of game.cars) {
           if (!car.alive || car.state === 'falling') continue;
@@ -236,15 +247,16 @@ function makeSite(track, s, side, id, kind = 'tree') {
       const u = (Math.sin(id * 12.9898 + k * 78.233) * 43758.5453) % 1, v = (Math.sin(id * 39.346 + k * 11.135) * 24634.6345) % 1;
       at(d0 + (d1 - d0) * Math.abs(u), (Math.abs(v) - 0.5) * 12, K.r);
     }
-  } else if (K.drop) { // conteiner deitado ao longo da pista, no meio do trecho coberto
-    const d = (d0 + d1) / 2 + side * 1.5;
-    for (const a of [-2.4, 0, 2.4]) at(d, a, K.r);
+  } else if (K.drop) { // carga deitada ao longo da pista, no meio do trecho coberto do asfalto (antes caia quase toda na margem)
+    const d = side * hw * (1 - K.cover);
+    for (const a of [-2.4, 0, 2.4]) at(d + a, 0, K.r); // atravessada: a carga gira no ar e cai de lado
   } else { // tomba atravessado pela base
     const n2 = Math.max(2, Math.ceil(Math.abs(d1 - d0) / CIRCLE_GAP));
     for (let k = 0; k <= n2; k++) at(d0 + (d1 - d0) * (k / n2), 0, K.r);
   }
-  const trunk = { x: bx, z: bz, r: kind === 'facade' || kind === 'crane' ? 2.2 : 1.0, y, active: true, trap: true }; // em pe: base solida
-  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 };
+  const trunk = { x: bx, z: bz, r: K.trunk ?? 1.0, y, active: true, trap: true }; // em pe: base solida
+  const mid = p.x + p.nx * (d0 + d1) / 2, miz = p.z + p.nz * (d0 + d1) / 2;
+  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, mx: mid, mz: miz, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {
@@ -258,7 +270,11 @@ function autoFracs(track) {
     for (const b of track.branches || []) if (s > b.sFrom - 40 && s < b.sTo + 40) return true;
     return f < 0.08 || f > 0.95; // longe da largada
   };
-  for (const base of [0.15, 0.26, 0.37, 0.48, 0.59, 0.7, 0.8, 0.9]) { // 1.1.2: mais coisas para derrubar por volta
+  // Campo de Provas: um lugar para cada tipo (grade fina; buildSites mantem 60 u entre eles)
+  const want = track.def.lab ? Object.keys(TRAP_KINDS).length + 2 : 8; // folga: um lugar pode cair em lavoura ou agua
+  const bases = track.def.lab ? Array.from({ length: 40 }, (_, k) => 0.1 + k * 0.022) : [0.15, 0.26, 0.37, 0.48, 0.59, 0.7, 0.8, 0.9];
+  for (const base of bases) { // 1.1.2: mais coisas para derrubar por volta
+    if (out.length >= want) break;
     for (let k = 0; k < 12; k++) {
       const f = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.012;
       if (!bad(f)) { out.push(+f.toFixed(3)); break; }

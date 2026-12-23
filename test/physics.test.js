@@ -106,3 +106,51 @@ test('objetos que caem (1.1.2): cada tipo vira obstaculo na pista, sempre sobra 
   g.traps.reset();
   assert.ok(g.traps.sites.every((t) => t.state === 'idle'), 'tudo volta de pe na rodada nova');
 });
+
+test('Plano 2.0: cada tipo de objeto que cai bloqueia parte da pista e deixa uma faixa livre do comeco ao fim', async () => {
+  const { TRAP_KINDS } = await import('../sim/traps.js');
+  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  for (const kind of Object.keys(TRAP_KINDS)) {
+    const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: [kind] }), seed: 3 });
+    const tr = g.track;
+    for (const t of g.traps.sites) {
+      assert.equal(t.kind, kind);
+      g.traps.start(t, g, -1);
+      for (let i = 0; i < 150; i++) g.traps.update(DT, g);
+      const on = g.traps.obstacles.filter((c) => t.circles.includes(c));
+      assert.ok(on.length >= 3, kind + ' bloqueia a pista');
+      // faixa (distancia d do eixo) livre em todo o trecho: nenhum circulo a menos de r + meia largura do carro
+      const hw = tr.HW[t.idx], lanes = [];
+      for (let d = -hw + 0.5; d <= hw - 0.5; d += 0.5) {
+        let free = true;
+        for (let ds = -9; ds <= 9 && free; ds += 1) {
+          const p = tr.pointAt(t.s + ds), x = p.x + p.nx * d, z = p.z + p.nz * d;
+          if (on.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.2)) free = false;
+        }
+        lanes.push(free);
+      }
+      let run = 0, best = 0;
+      for (const f of lanes) { run = f ? run + 1 : 0; best = Math.max(best, run); }
+      const blocked = lanes.filter((f) => !f).length / lanes.length;
+      assert.ok(best * 0.5 >= 2.5, `${kind} em ${t.s | 0}: passagem continua de so ${best * 0.5} u`);
+      assert.ok(blocked >= 0.3, `${kind} em ${t.s | 0}: bloqueia so ${(blocked * 100) | 0}% da largura`);
+    }
+  }
+});
+
+test('Plano 2.0: botijao e carro estacionado explodem ao cair (raio BLAST no meio do trecho coberto)', async () => {
+  const { BLAST } = await import('../sim/items.js');
+  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  for (const kind of ['gas', 'parkedcar']) {
+    const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: [kind] }), seed: 3 });
+    const t = g.traps.sites[0], [a, b] = g.cars;
+    for (const c of g.cars) { placeCar(c, g.track, t.s, 0); c.locked = false; c.state = 'run'; c.shield = 0; }
+    a.x = t.mx; a.z = t.mz + BLAST - 0.8; a.y = t.y; // dentro do raio, fora dos circulos
+    b.x = t.mx + BLAST + 1; b.z = t.mz + BLAST + 1; b.y = t.y;
+    g.traps.start(t, g, -1);
+    for (let i = 0; i < 150; i++) g.traps.update(DT, g);
+    assert.ok(g.events.some((e) => e.type === 'blast' && e.kind === 'barrel' && Math.hypot(e.x - t.mx, e.z - t.mz) < 0.01), kind + ' explodiu');
+    assert.ok(!a.alive, kind + ': dentro do raio explode');
+    assert.ok(b.alive, kind + ': fora do raio sobrevive');
+  }
+});

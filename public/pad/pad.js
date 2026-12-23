@@ -45,7 +45,8 @@ const buf = new Uint8Array(4);
 // ------------------------------------------------------------------ rede
 // Entrar ou voltar a uma sala tem prazo: sem estado da TV em RESUME_MS (sala fechada, TV fora, servidor mudo), volta a tela de entrar.
 const RESUME_MS = 8000;
-function arm() { clearTimeout(S.dl); S.dl = setTimeout(() => leave('Não deu para voltar à sala. Entre de novo.'), RESUME_MS); }
+// Com o app em segundo plano o prazo nao expulsa: a volta a frente rearma (visibilitychange).
+function arm() { clearTimeout(S.dl); S.dl = setTimeout(() => { S.dl = 0; if (!document.hidden) leave('Não deu para voltar à sala. Entre de novo.'); }, RESUME_MS); }
 const saveRoom = () => { try { if (S.room) sessionStorage.setItem('rw-room', S.room + '|' + Date.now()); } catch {} };
 function leave(msg) {
   clearTimeout(S.dl); clearTimeout(S.rt); S.dl = 0;
@@ -67,7 +68,7 @@ function connect() {
   const cfg = window.RW || {};
   if (cfg.static && !cfg.relay) {
     $('err').textContent = 'Este site não tem servidor para os celulares. Rode o jogo localmente (npm start).';
-    S.room = '';
+    S.room = ''; clearTimeout(S.dl); S.dl = 0;
     return;
   }
   const ws = new WebSocket(wsUrl(document.baseURI, cfg.relay));
@@ -99,9 +100,9 @@ function connect() {
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
         { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
         break;
-      case 'pong': S.pongAt = performance.now(); S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
+      case 'pong': S.pongAt = performance.now(); if (S.live) saveRoom(); S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
       case 'rtc': onRtc(m); break;
-      case 'hostgone': showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
+      case 'hostgone': S.live = false; showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
     }
   };
   ws.onclose = () => {

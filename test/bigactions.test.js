@@ -76,17 +76,15 @@ const placeAt = (g, c, x, z, h, sp = 0) => {
   c.vx = Math.cos(h) * sp; c.vz = Math.sin(h) * sp; c.progress = c.near.s;
 };
 
-test('1.1.3: entulho em pedacos com vaos; so quem esta embaixo de um pedaco explode na queda', () => {
+test('2.0: entulho em pilha fechada (sem vao para um carro); so quem esta embaixo de um pedaco explode na queda', () => {
   const g = mk(3);
   run(g, 5);
   for (const c of g.cars) c.god = false;
   const t = g.big.sites.find((s) => s.kind === 'building');
-  assert.ok(t.rubble.length >= 8 && t.rubble.every((r) => r.r <= 2.01), 'pedacos pequenos, nao uma fileira gigante');
-  // ha vao: algum ponto da largura do trecho fica fora de todos os pedacos
-  const q = g.track.pointAt(t.s), hw = g.track.HW[q.idx];
-  let gap = false;
-  for (let d = -hw; d <= hw && !gap; d += 0.5) { const x = q.x + q.nx * d, z = q.z + q.nz * d; if (t.rubble.every((r) => Math.hypot(r.x - x, r.z - z) > r.r + 1.6)) gap = true; }
-  assert.ok(gap, 'existe vao entre os pedacos');
+  assert.ok(t.rubble.length >= 30, 'muito entulho: ' + t.rubble.length);
+  // nenhum ponto da largura da pista (fileira do meio) fica livre para o carro (raio do casco 0,7)
+  const q = g.track.pointAt(t.s), hw = g.track.HW[q.idx] + g.track.verge;
+  for (let d = -hw; d <= hw; d += 0.25) { const x = q.x + q.nx * d, z = q.z + q.nz * d; assert.ok(t.rubble.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 0.7), `vao em d=${d}`); }
   const [a, b, c] = g.cars;
   const r0 = t.rubble[0];
   // b fica embaixo de um pedaco; c fica longe de todos (no vao, ou fora do trecho)
@@ -157,4 +155,57 @@ test('2.0: viaduto e passarela tem cargas nos pilares dos dois lados da pista; o
   }
   const gas = g.big.sites.find((s) => s.kind === 'gasstation');
   assert.ok(gas.blast > BIG.blast);
+});
+
+const pileEnd = (t) => Math.max(...t.rubble.map((r) => { const n = {}; trackNear(r, n); return n.s + r.r; }));
+const trackNear = (r, n) => track.nearest(r.x, r.z, -1, n);
+
+test('2.0: com a estrutura no chao, ninguem atravessa a pilha pela pista (devagar raspa e para; rapido explode)', () => {
+  for (const kind of ['building', 'highrise', 'tower', 'silo', 'pylon', 'crane', 'billboard', 'gasstation', 'containers', 'overpass', 'footbridge']) {
+    const g = mk(1);
+    run(g, 4.5);
+    const t = g.big.sites.find((s) => s.kind === kind);
+    t.state = 'down';
+    for (const r of t.rubble) { r.active = true; g.big.obstacles.push(r); }
+    const end = pileEnd(t), [car] = g.cars;
+    car.god = true;
+    const q = g.track.pointAt(t.s - 16), hw = g.track.HW[q.idx];
+    for (let d = -hw + 1; d <= hw - 1; d += (hw - 1) / 4) {
+      const h = Math.atan2(q.tz, q.tx);
+      placeAt(g, car, q.x + q.nx * d, q.z + q.nz * d, h, 12);
+      car.alive = true; car.state = 'run';
+      let passed = false;
+      for (let k = 0; k < 360; k++) {
+        car.vx = Math.cos(car.h) * 12; car.vz = Math.sin(car.h) * 12; // insistindo contra a pilha
+        g.update(1 / 120); g.drainEvents();
+        g.track.nearest(car.x, car.z, -1, car.near);
+        if (car.near.s > end + 1 && Math.abs(car.near.d) <= hw + g.track.verge) { passed = true; break; }
+      }
+      assert.ok(!passed, `${kind}: o carro passou pela pilha em d=${d.toFixed(1)}`);
+    }
+  }
+});
+
+test('2.0: ponte no chao: atravessar pela pista em qualquer faixa da largura e queda no vao', () => {
+  const g = mk(1);
+  run(g, 4.5);
+  const t = g.big.sites.find((s) => s.bridge);
+  g.big.arm(t, g, -1);
+  run(g, t.dur + 0.2);
+  assert.equal(t.state, 'down');
+  const q = g.track.pointAt(t.sFrom - 12), hw = g.track.HW[q.idx], [car] = g.cars;
+  for (let d = -hw + 1; d <= hw - 1; d += (hw - 1) / 3) {
+    placeAt(g, car, q.x + q.nx * d, q.z + q.nz * d, Math.atan2(q.tz, q.tx), 30);
+    car.alive = true; car.state = 'run'; car.air = false;
+    let fell = false, crossed = false;
+    for (let k = 0; k < 360 && !fell; k++) {
+      car.vx = Math.cos(car.h) * 30; car.vz = Math.sin(car.h) * 30;
+      g.update(1 / 120);
+      for (const e of g.drainEvents()) if (e.type === 'dead' || e.type === 'fall') fell = true;
+      if (car.state === 'falling' || !car.alive) fell = true;
+      g.track.nearest(car.x, car.z, -1, car.near);
+      if (!fell && car.near.s > t.sTo + 4) crossed = true;
+    }
+    assert.ok(fell && !crossed, `d=${d.toFixed(1)}: caiu=${fell} atravessou=${crossed}`);
+  }
 });

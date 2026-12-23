@@ -191,6 +191,18 @@ class Structure {
         });
       });
     }
+    // 2.0: segunda camada da pilha, so visual e sempre dentro da pegada de um pedaco que bate: da altura ao monte sem
+    // aumentar a area solida (nada de parede invisivel nem de pedaco desenhado onde nao bate)
+    if (this.chunks.length) {
+      const base = this.chunks.slice(), im = this.inst(GEO.rub[1], site.kind === 'containers' ? MAT.metal : MAT.plain, base.length);
+      base.forEach((b, j) => {
+        const sd = ((j * 0.6180339) % 1), a = sd * 6.28, k = 0.5 + sd * 0.25, off = b.sc.x * 0.18;
+        im.setColorAt(j, tmpC.setHex(this.pal[(j + 1) % this.pal.length]));
+        im.setMatrixAt(j, ZERO);
+        const top = b.to.clone(); top.x += Math.cos(a) * off; top.z += Math.sin(a) * off; top.y += b.sc.y * 0.55 + b.sc.x * k * 0.25;
+        this.chunks.push({ im, slot: j, to: top, p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(tmpE.set(sd * 3, sd * 9, sd * 2)), sc: new THREE.Vector3(b.sc.x * k * 0.5, b.sc.y * k * 0.7, b.sc.z * k * 0.5), v: new THREE.Vector3(), t: 0, T: b.T + 0.08, live: false, shown: false, w: (sd - 0.5) * 6 });
+      });
+    }
     // estilhacos: pecas que se partem no chao viram 2 ou 3 menores (sem criar malha nova)
     this.frags = [];
     const fim = this.inst(GEO.box, MAT.plain, FRAGS);

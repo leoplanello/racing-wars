@@ -50,12 +50,15 @@ export const bigDur = (site) => BIG.lead + site.charges.length * BIG.gap + (site
 /** Instante da ultima carga (a estrutura comeca a inclinar). */
 export const bigLast = (site) => BIG.lead + (site.charges.length - 1) * BIG.gap;
 
-// 1.1.3: os escombros sao pedacos de entulho espalhados (sem parede invisivel): cada um e um circulo com o tamanho do pedaco
-// que a TV desenha no mesmo lugar, com vaos entre eles. Bater rapido explode o carro; devagar ele so raspa.
+// 1.1.3: os escombros sao pedacos de entulho (sem parede invisivel): cada um e um circulo com o tamanho do pedaco que a TV
+// desenha no mesmo lugar. Bater rapido explode o carro; devagar ele so raspa.
+// 2.0: o entulho e uma PILHA fechada atravessando a pista inteira: pedacos grandes em fileiras, sobrepostos (a soma dos
+// raios vizinhos passa do passo da grade), entao nao sobra vao por onde um carro passe. O trecho so se atravessa pelo desvio.
 export const RUBBLE = {
-  rMin: 1.1, rMax: 2.0, // raio de cada pedaco
-  along: 6.5, across: 5.6, // passo da grade (ao longo da pista e na largura); o sorteio desloca cada pedaco dentro da celula
-  skip: 0.22, // fracao das celulas vazias (vaos maiores)
+  rMin: 2.0, rMax: 2.6, // raio de cada pedaco
+  along: 3.4, across: 3.4, // passo da grade (ao longo da pista e na largura): menor que 2 * rMin, os pedacos se encostam
+  jitter: 0.35, // deslocamento sorteado de cada pedaco dentro da celula (u)
+  rows: 4, // fileiras ao longo da pista (a pilha tem ~4 x 3,4 = 13,6 u de fundo), centradas na estrutura
   killSpeed: RUBBLE_KILL, // u/s: acima disso, bater num pedaco explode o carro (sim/car.js)
   under: 1.2, // folga (u) alem do raio: quem estiver embaixo de um pedaco quando a estrutura cai explode
 };
@@ -95,18 +98,18 @@ export function bigSites(track) {
       // escombros: pedacos espalhados pelo trecho, numa grade com sorteio fixo e vaos entre eles (so estruturas que caem na pista)
       const rubble = [];
       if (!bridge) {
-        const R = RUBBLE;
+        const R = RUBBLE, rows = Math.max(1, Math.min(R.rows, Math.floor((sTo - sFrom) / R.along) + 1));
         let n = 0;
-        for (let sk = sFrom + 2.5; sk <= sTo - 2.5 || n === 0; sk += R.along) {
-          const q = track.pointAt(sk), h = track.HW[q.idx] + track.verge;
-          for (let dd = -h + R.across / 2; dd <= h; dd += R.across, n++) {
-            if (hash(i * 7919 + 1, n) < R.skip) continue;
+        for (let row = 0; row < rows; row++) {
+          const sk = s + (row - (rows - 1) / 2) * R.along, q = track.pointAt(sk), h = track.HW[q.idx] + track.verge;
+          // a fileira cobre a largura inteira: o primeiro e o ultimo pedaco encostam na borda (a borda do circulo passa dela)
+          const cnt = Math.ceil((2 * h) / R.across) + 1, step = (2 * h) / (cnt - 1);
+          for (let c = 0; c < cnt; c++, n++) {
             const r = R.rMin + (R.rMax - R.rMin) * hash(i * 7919 + 2, n);
-            const ja = (hash(i * 7919 + 3, n) - 0.5) * (R.along - 2 * r) * 0.8, jd = (hash(i * 7919 + 4, n) - 0.5) * (R.across - 2 * r) * 0.8;
-            const qq = track.pointAt(sk + ja);
-            rubble.push({ x: qq.x + qq.nx * (dd + jd), z: qq.z + qq.nz * (dd + jd), r, y: track.elevAt(sk + ja), active: false, rubble: true, deadly: true, seed: hash(i * 7919 + 5, n) });
+            const ja = (hash(i * 7919 + 3, n) - 0.5) * 2 * R.jitter, jd = (c === 0 || c === cnt - 1) ? 0 : (hash(i * 7919 + 4, n) - 0.5) * 2 * R.jitter;
+            const dd = -h + c * step + jd, qq = track.pointAt(sk + ja);
+            rubble.push({ x: qq.x + qq.nx * dd, z: qq.z + qq.nz * dd, r, y: track.elevAt(sk + ja), active: false, rubble: true, deadly: true, seed: hash(i * 7919 + 5, n), row });
           }
-          if (sTo - sFrom < 5) break;
         }
       }
       const br = track.branches[d.branch ?? -1] || null;

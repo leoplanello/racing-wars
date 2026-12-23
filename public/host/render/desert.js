@@ -586,8 +586,8 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
       group.add(im);
       anims.push((t) => {
         hList.forEach((h, i) => {
-          const span = h.f1 - h.f0;
-          const f = h.f0 + ((t * h.sp + h.ph) % 1) * span;
+          const span = (((h.f1 - h.f0) % 1) + 1) % 1; // trecho que passa pela largada (0.97 -> 0.03) e curto, nao a volta inteira ao contrario
+          const f = (h.f0 + ((t * h.sp + h.ph) % 1) * span) % 1;
           const pt = track.pointAt(f * track.length);
           const x = pt.x + pt.nx * h.lat, z = pt.z + pt.nz * h.lat;
           const y = gy(x, z) + Math.abs(Math.sin(t * 4.6 + i)) * 0.12;

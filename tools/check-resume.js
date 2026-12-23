@@ -39,6 +39,10 @@ async function padPage(ctx, mode = '', session = null) {
   await page.setViewport({ width: 800, height: 380, isMobile: true, hasTouch: true });
   await page.evaluateOnNewDocument((mode, session) => {
     if (session) sessionStorage.setItem('rw-room', session.replace('NOW', Date.now()));
+    // segundo plano simulado: __setHidden(true/false) muda document.hidden e avisa a pagina
+    Object.defineProperty(document, 'hidden', { get: () => !!window.__hidden, configurable: true });
+    Object.defineProperty(document, 'visibilityState', { get: () => (window.__hidden ? 'hidden' : 'visible'), configurable: true });
+    window.__setHidden = (h) => { window.__hidden = h; document.dispatchEvent(new Event('visibilitychange')); };
     const W = window.WebSocket;
     window.__ws = []; window.__sent = [];
     if (mode === 'mute') {
@@ -46,7 +50,8 @@ async function padPage(ctx, mode = '', session = null) {
       return;
     }
     window.WebSocket = class extends W {
-      constructor(...a) { super(...a); window.__ws.push(this); }
+      // __block = rede fora: a conexao nova falha (porta fechada)
+      constructor(url, ...a) { super(window.__block ? 'ws://127.0.0.1:9/ws' : url, ...a); window.__ws.push(this); }
       send(d) { window.__sent.push(String(d)); super.send(d); }
     };
   }, mode, session);
@@ -134,6 +139,41 @@ try {
   const ok6 = await until(p6, () => !document.getElementById('join').hidden && /não encontrada/.test(document.getElementById('err').textContent), 3000);
   report(ok6, 'sala inexistente volta a tela de entrar', { ms: Date.now() - t6 });
   await p6.close();
+
+  // 7) app em segundo plano, a TV fecha, o app volta a frente (o icone so retoma a pagina) -> tela de entrar no prazo
+  const h7 = await fakeHost();
+  const p7 = await padPage(ctx);
+  await p7.goto(`${base}?room=${h7.code}`);
+  await until(p7, inLobby, 5000);
+  await p7.evaluate(() => window.__setHidden(true));
+  h7.ws.close();
+  await sleep(1000);
+  const t7 = Date.now();
+  await p7.evaluate(() => window.__setHidden(false));
+  const ok7 = await until(p7, onJoinScreen, 10000);
+  report(ok7, 'volta do segundo plano com a TV fora abre a tela de entrar', { ms: Date.now() - t7 });
+  await p7.close();
+
+  // 8) em segundo plano a rede cai por mais que o prazo; volta a frente com a sala viva -> mesma sala, mesmo jogador
+  const h8 = await fakeHost();
+  const p8 = await padPage(ctx);
+  await p8.goto(`${base}?room=${h8.code}`);
+  await until(p8, inLobby, 5000);
+  await p8.evaluate(() => { window.__setHidden(true); window.__block = true; window.__ws.at(-1).close(); });
+  await sleep(9500);
+  const hid8 = await ui(p8);
+  await p8.evaluate(() => { window.__block = false; window.__setHidden(false); });
+  const ok8 = await until(p8, () => window.__ws.at(-1).readyState === 1, 5000) && await until(p8, inLobby, 4000);
+  const c8 = h8.connects;
+  report(!hid8.join && ok8 && c8.length >= 2 && c8.at(-1).id === c8[0].id, 'rede fora em segundo plano volta a mesma sala', { ids: c8.map((x) => x.id) });
+
+  // 9) a pagina e recarregada no meio de uma partida longa (carimbo antigo): o pong renova e a recarga volta a sala
+  await p8.evaluate(() => sessionStorage.setItem('rw-room', sessionStorage.getItem('rw-room').split('|')[0] + '|' + (Date.now() - 300e3)));
+  await sleep(2600); // um ping/pong (a cada 2 s)
+  await p8.reload();
+  const ok9 = await until(p8, inLobby, 5000);
+  report(ok9, 'recarga no meio da partida volta a sala', { conexoes: h8.connects.length });
+  await p8.close();
 } finally {
   await browser?.close();
   app.close?.();

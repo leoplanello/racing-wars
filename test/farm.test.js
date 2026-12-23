@@ -66,3 +66,22 @@ test('fazenda: lavouras fora da estrada e sem arvores dentro; estruturas solidas
   const b = farm.bridges[0], s = ((b.from + b.to) / 2) * L, p = t.pointAt(s);
   assert.ok(t.terrain.waterAt(p.x + p.nx * 26, p.z + p.nz * 26) && t.terrain.waterAt(p.x - p.nx * 26, p.z - p.nz * 26), 'acude sob a ponte');
 });
+
+test('fazenda: bots dao a volta pelas curvas fechadas sem ficar presos', async () => {
+  const { makeRng } = await import('../sim/rng.js');
+  const { makeBrain, think } = await import('../sim/ai.js');
+  // sem armadilhas: a arvore que cai na estrada e caos de proposito; aqui so o tracado
+  const g = new Game(players(6), { track: buildTrack({ ...farm, traps: [] }), cup: 'fast', seed: 5, mode: 'race' });
+  g.debug.noCut = true;
+  const rng = makeRng(9), br = new Map(g.cars.map((c) => [c.id, makeBrain(rng, 0.8)]));
+  const bad = [];
+  for (let t = 0; t < 480 && g.state !== 'MATCH_END'; t += 1 / 60) {
+    for (const c of g.cars) if (c.alive && c.near) { const r = think(br.get(c.id), c, g, 1 / 60); g.setInput(c.id, r.steer, false, r.rev); }
+    g.update(1 / 60);
+    for (const e of g.drainEvents()) if (e.type === 'dead' && ['offroad', 'stuck'].includes(e.cause)) bad.push(e.cause + '@' + ((g.cars[e.car].progress % L) / L).toFixed(2));
+  }
+  const done = g.cars.filter((c) => c.finished).length;
+  assert.ok(done >= 4, 'bots que terminaram: ' + done + ' (' + bad.join(', ') + ')');
+  assert.ok(bad.filter((d) => d.startsWith('stuck')).length <= 1, 'presos: ' + bad.join(', ')); // 1: carcaca na saida do desvio
+  assert.ok(bad.length <= 3, 'saidas de pista: ' + bad.join(', '));
+});

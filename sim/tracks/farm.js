@@ -66,7 +66,7 @@ const signs = [
 
 // ------------------------------------------------------------------ desvios e acoes grandes
 const branches = [
-  { from: at(520, 110), to: at(520, 372), bow: 46, hw: 7, name: 'desvio do silo pelo pasto' },
+  { from: at(520, 138), to: at(520, 335), bow: 30, hw: 7, name: 'desvio do silo pelo pasto' },
   { from: at(-75, 420), to: at(-425, 420), bow: -48, hw: 7, name: 'desvio do posto pela roca' },
 ];
 const bigActions = [

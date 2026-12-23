@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { personGeo, OUTFITS, SKINS } from './people.js';
+import { animalGeo, animalMaterial, animalMatrix, APOSE } from './animals.js';
 
 const NL = String.fromCharCode(10);
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
@@ -308,16 +309,6 @@ function vultureGeo() {
   ]);
 }
 
-function horseGeo() {
-  return mergeGeometries([
-    colored(box(2.0, 0.85, 0.72).translate(0, 1.25, 0), 0xffffff),
-    colored(box(0.45, 0.95, 0.42).rotateZ(-0.45).translate(1.05, 1.75, 0), 0xffffff),
-    colored(box(0.7, 0.38, 0.36).rotateZ(0.2).translate(1.38, 2.1, 0), 0xffffff),
-    colored(box(0.14, 0.8, 0.14).translate(-1.02, 1.15, 0), 0x241710),
-    ...[[-0.7, 0.24], [-0.7, -0.24], [0.7, 0.24], [0.7, -0.24]].map(([x, z]) => colored(box(0.16, 0.9, 0.16).translate(x, 0.45, z), 0x2b1d14)),
-  ]);
-}
-
 function tumbleGeo() {
   const rings = [];
   for (let i = 0; i < 6; i++) {
@@ -587,22 +578,20 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
       }
     }
     if (hList.length) {
-      const im = new THREE.InstancedMesh(horseGeo(), smoothMat, hList.length);
-      im.frustumCulled = false; im.castShadow = !low;
+      const im = new THREE.InstancedMesh(animalGeo('horse').near, animalMaterial('horse').mat, hList.length); // render/animals.js: galope no shader
+      im.frustumCulled = false; im.castShadow = !low; im.customDepthMaterial = animalMaterial('horse').depth;
       const c = new THREE.Color();
       hList.forEach((h, i) => im.setColorAt(i, c.setHex(h.color)));
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       group.add(im);
       anims.push((t) => {
         hList.forEach((h, i) => {
-          const span = h.f1 - h.f0;
-          const f = h.f0 + ((t * h.sp + h.ph) % 1) * span;
+          const span = (((h.f1 - h.f0) % 1) + 1) % 1; // trecho que passa pela largada (0.97 -> 0.03) e curto, nao a volta inteira ao contrario
+          const f = (h.f0 + ((t * h.sp + h.ph) % 1) * span) % 1;
           const pt = track.pointAt(f * track.length);
           const x = pt.x + pt.nx * h.lat, z = pt.z + pt.nz * h.lat;
-          const y = gy(x, z) + Math.abs(Math.sin(t * 11 + i)) * 0.35;
-          const yaw = Math.atan2(pt.tz, pt.tx);
-          E.set(0, -yaw, Math.sin(t * 11 + i) * 0.08);
-          im.setMatrixAt(i, M4.compose(P.set(x, y, z), Q.setFromEuler(E), SC.setScalar(1.2)));
+          const y = gy(x, z) + Math.abs(Math.sin(t * 4.6 + i)) * 0.12;
+          im.setMatrixAt(i, animalMatrix(M4, x, y, z, Math.atan2(pt.tz, pt.tx), 1.2, APOSE.run));
         });
         im.instanceMatrix.needsUpdate = true;
       });

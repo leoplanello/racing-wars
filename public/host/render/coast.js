@@ -4,6 +4,7 @@
 // pranchas de surfe, toalhas e redes de pesca. Tudo procedural; os bichos ragdoll ficam em critters.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './animals.js';
 
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -300,23 +301,18 @@ export function buildCoastSetPieces(track, { group, anims, rng, gy, atFrac, low 
   {
     const zones = liv.gulls || [];
     const per = low ? 5 : 9;
-    const gull = mergeGeometries([
-      colored(new THREE.SphereGeometry(0.35, 6, 4).scale(1.6, 0.7, 0.7), 0xffffff),
-      colored(box(0.5, 0.06, 2.6).translate(0, 0, 1.3).rotateX(-0.25), 0xeceff1),
-      colored(box(0.5, 0.06, 2.6).translate(0, 0, -1.3).rotateX(0.25), 0xeceff1),
-      colored(box(0.3, 0.07, 0.8).translate(0, 0, 2.4).rotateX(-0.25), 0x37474f),
-      colored(box(0.3, 0.07, 0.8).translate(0, 0, -2.4).rotateX(0.25), 0x37474f),
-    ]);
-    const im = new THREE.InstancedMesh(gull, flatMat, Math.max(1, zones.length * per));
-    im.frustumCulled = false;
+    // a mesma gaivota da areia (render/animals.js), em voo: as asas batem no shader
+    const im = new THREE.InstancedMesh(animalGeo('gull').near, animalMaterial('gull').mat, Math.max(1, zones.length * per));
+    im.frustumCulled = false; im.customDepthMaterial = animalMaterial('gull').depth;
+    const tint = new THREE.Color();
+    for (let i = 0; i < im.count; i++) { im.setColorAt(i, animalTint(i, 77, tint)); im.setMatrixAt(i, M4.makeScale(0, 0, 0)); }
     group.add(im);
     const birds = [];
     zones.forEach((zn) => { for (let k = 0; k < per; k++) { const p = atFrac(zn.from + rng() * (zn.to - zn.from), (rng() - 0.5) * 60); birds.push({ x: p.x, z: p.z, r: 10 + rng() * 25, h: 14 + rng() * 14, sp: 0.3 + rng() * 0.4, ph: rng() * 6.28 }); } });
     anims.push((t) => {
       birds.forEach((b, i) => {
         const a = t * b.sp + b.ph;
-        E.set(Math.sin(t * 5 + b.ph) * 0.25, -(a + Math.PI / 2), -0.35); Q.setFromEuler(E);
-        im.setMatrixAt(i, M4.compose(P.set(b.x + Math.cos(a) * b.r, b.h + Math.sin(t * 0.7 + b.ph) * 2, b.z + Math.sin(a) * b.r), Q, SC.setScalar(1)));
+        im.setMatrixAt(i, animalMatrix(M4, b.x + Math.cos(a) * b.r, b.h + Math.sin(t * 0.7 + b.ph) * 2, b.z + Math.sin(a) * b.r, a + Math.PI / 2, 2.2, APOSE.soar, -0.3));
       });
       im.instanceMatrix.needsUpdate = true;
     });

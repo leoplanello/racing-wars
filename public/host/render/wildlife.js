@@ -3,6 +3,7 @@
 // e pinguins no lago congelado. Tudo procedural.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './animals.js';
 
 const WATER_Y = -1.1;
 
@@ -148,26 +149,6 @@ function makeFrog() {
     colored(new THREE.SphereGeometry(0.022, 5, 4).translate(0.19, 0.25, -0.075), 0x111111),
     colored(new THREE.SphereGeometry(0.08, 6, 4).scale(1.3, 0.55, 0.6).translate(-0.08, 0.06, 0.13), 0x3b8c2f),
     colored(new THREE.SphereGeometry(0.08, 6, 4).scale(1.3, 0.55, 0.6).translate(-0.08, 0.06, -0.13), 0x3b8c2f),
-  ]), smoothMat));
-  return g;
-}
-
-/** Pinguim simpatico para a Geleira. */
-function makePenguin() {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(mergeGeometries([
-    colored(new THREE.SphereGeometry(0.32, 10, 7).scale(0.88, 1.45, 0.85).translate(0, 0.48, 0), 0x1d2330),
-    colored(new THREE.SphereGeometry(0.27, 9, 7).scale(0.65, 1.25, 0.72).translate(0.12, 0.44, 0), 0xf4f7fb),
-    colored(new THREE.SphereGeometry(0.21, 10, 7).translate(0.02, 0.98, 0), 0x1d2330),
-    colored(new THREE.ConeGeometry(0.06, 0.2, 5).rotateZ(-Math.PI / 2).translate(0.24, 0.96, 0), 0xf29324),
-    colored(new THREE.SphereGeometry(0.028, 6, 4).translate(0.16, 1.03, 0.11), 0xffffff),
-    colored(new THREE.SphereGeometry(0.028, 6, 4).translate(0.16, 1.03, -0.11), 0xffffff),
-    colored(new THREE.SphereGeometry(0.015, 5, 4).translate(0.18, 1.03, 0.125), 0x0e1015),
-    colored(new THREE.SphereGeometry(0.015, 5, 4).translate(0.18, 1.03, -0.125), 0x0e1015),
-    colored(new THREE.SphereGeometry(0.1, 6, 5).scale(0.55, 2.2, 0.28).rotateX(0.25).translate(0, 0.52, 0.29), 0x1d2330),
-    colored(new THREE.SphereGeometry(0.1, 6, 5).scale(0.55, 2.2, 0.28).rotateX(-0.25).translate(0, 0.52, -0.29), 0x1d2330),
-    colored(new THREE.BoxGeometry(0.22, 0.05, 0.12).translate(0.06, 0.03, 0.11), 0xf29324),
-    colored(new THREE.BoxGeometry(0.22, 0.05, 0.12).translate(0.06, 0.03, -0.11), 0xf29324),
   ]), smoothMat));
   return g;
 }
@@ -419,21 +400,23 @@ export function buildExtraBiomeDetails(track, { group, anims, rng, low, gy, side
       for (let k = 0; k < 3; k++) {
         const x = base.x + (rng() - 0.5) * 4.5, z = base.z + (rng() - 0.5) * 4.5;
         const y = Math.max(WATER_Y, gy(x, z));
-        const pg = makePenguin();
-        pg.position.set(x, y, z);
-        const yaw0 = rng() * 6.28;
-        pg.rotation.y = yaw0;
-        pg.scale.setScalar(0.95 + rng() * 0.35);
-        group.add(pg);
-        penguins.push({ pg, yaw0, ph: rng() * 6.28 });
+        const yaw0 = rng() * 6.28, s = (0.95 + rng() * 0.35) * 0.85;
+        penguins.push({ x, y, z, yaw0, s, ph: rng() * 6.28 });
       }
     }
-    if (penguins.length) {
+    if (penguins.length) { // o pinguim de render/animals.js: olha em volta e alisa as penas, gingando no lugar
+      const im = new THREE.InstancedMesh(animalGeo('penguin').near, animalMaterial('penguin').mat, penguins.length);
+      im.castShadow = !low; im.customDepthMaterial = animalMaterial('penguin').depth;
+      const tint = new THREE.Color(), M = new THREE.Matrix4();
+      im.frustumCulled = false; // as matrizes andam no quadro: a esfera da malha nao vale
+      penguins.forEach((p, i) => { im.setColorAt(i, animalTint(i, 55, tint)); im.setMatrixAt(i, animalMatrix(M, p.x, p.y, p.z, -p.yaw0, p.s, APOSE.stand)); });
+      group.add(im);
       anims.push((t) => {
-        for (const p of penguins) {
-          p.pg.rotation.z = Math.sin(t * 3.6 + p.ph) * 0.08;
-          p.pg.rotation.y = p.yaw0 + Math.sin(t * 0.9 + p.ph) * 0.25;
-        }
+        penguins.forEach((p, i) => {
+          const pose = Math.sin(t * 0.3 + p.ph) > 0.35 ? APOSE.graze : APOSE.stand;
+          im.setMatrixAt(i, animalMatrix(M, p.x, p.y, p.z, -(p.yaw0 + Math.sin(t * 0.9 + p.ph) * 0.25), p.s, pose, Math.sin(t * 3.6 + p.ph) * 0.08));
+        });
+        im.instanceMatrix.needsUpdate = true;
       });
     }
   }

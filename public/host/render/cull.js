@@ -71,6 +71,7 @@ export class Culler {
 
   attach(o, p) {
     p.castShadow = o.castShadow; p.receiveShadow = o.receiveShadow; p.renderOrder = o.renderOrder;
+    p.customDepthMaterial = o.customDepthMaterial; // sombra com o mesmo shader (bichos de render/animals.js mexem as patas)
     p.matrixAutoUpdate = false;
     p.userData.mirror = true;
     o.layers.set(HIDDEN);

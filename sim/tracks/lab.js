@@ -53,10 +53,11 @@ export default {
     { from: 0.235, to: 0.255, type: 7 }, // gelo liso curto (Geleira), numa reta
     { from: LAB.coast[0], to: LAB.coast[1], type: 8 },
   ],
-  // acoes grandes: o trecho bloqueado e o desvio pronto ao lado (ponte sobre a ravina; predio, torre, silo e conteineres caem na pista)
+  // acoes grandes: o trecho bloqueado e o desvio pronto ao lado (ponte sobre a ravina; viaduto e passarela por cima da pista;
+  // predio, edificio, torres, silo, posto, outdoor, guindaste e conteineres caem atravessados nela)
   bridges: [{ from: 0.48, to: 0.505 }],
   branches: [
-    { from: 0.44, to: 0.545, bow: 140, hw: 8, name: 'desvio da ponte' },
+    { from: 0.44, to: 0.545, bow: 140, hw: 8, name: 'desvio da ponte, do viaduto e da passarela' },
     { from: 0.555, to: 0.595, bow: -44, hw: 7, name: 'desvio do predio' },
     { from: 0.605, to: 0.645, bow: -44, hw: 7, name: 'desvio da torre' },
     { from: 0.655, to: 0.695, bow: -44, hw: 7, name: 'desvio do silo' },
@@ -64,11 +65,21 @@ export default {
   ],
   bigActions: [
     { kind: 'bridge', name: 'Ponte', from: 0.48, to: 0.505, branch: 0 },
-    { kind: 'building', name: 'Predio', from: 0.57, to: 0.58, branch: 1, side: 1, d: 12 },
-    { kind: 'tower', name: 'Caixa d\'agua', from: 0.62, to: 0.63, branch: 2, side: 1, d: 8 },
-    { kind: 'silo', name: 'Silo', from: 0.67, to: 0.68, branch: 3, side: 1, d: 8 },
-    { kind: 'containers', name: 'Conteineres', from: 0.72, to: 0.73, branch: 4, side: 1, d: 6 },
+    { kind: 'building', name: 'Predio', from: 0.5642, to: 0.5717, branch: 1, side: 1, d: 12 },
+    { kind: 'tower', name: 'Caixa d\'agua', from: 0.6143, to: 0.6218, branch: 2, side: 1, d: 8 },
+    { kind: 'silo', name: 'Silo', from: 0.6644, to: 0.6719, branch: 3, side: 1, d: 8 },
+    { kind: 'containers', name: 'Conteineres', from: 0.7143, to: 0.7218, branch: 4, side: 1, d: 6 },
+    // 2.0: estruturas dos mapas reais, dividindo os desvios (cada desvio cobre duas ou quatro); nos desvios curtos as duas
+    // ficam onde o desvio passa a mais de 28 u da pista, para o entulho nunca encostar nele
+    { kind: 'overpass', name: 'Viaduto', from: 0.451, to: 0.458, branch: 0 },
+    { kind: 'footbridge', name: 'Passarela', from: 0.515, to: 0.521, branch: 0 },
+    { kind: 'crane', name: 'Guindaste', from: 0.465, to: 0.472, branch: 0, side: 1, d: 9 },
+    { kind: 'highrise', name: 'Edificio', from: 0.5782, to: 0.5857, branch: 1, side: 1, d: 14 },
+    { kind: 'pylon', name: 'Torre de transmissao', from: 0.6282, to: 0.6357, branch: 2, side: 1, d: 9 },
+    { kind: 'gasstation', name: 'Posto de gasolina', from: 0.6781, to: 0.6856, branch: 3, side: 1, d: 10 },
+    { kind: 'billboard', name: 'Outdoor', from: 0.7281, to: 0.7356, branch: 4, side: 1, d: 7 },
   ],
+
   hills: [
     { from: 0.2, to: 0.2, height: 3.4, rise: 20, fall: 0, rails: false }, // rampa de salto no fim da galeria
   ],

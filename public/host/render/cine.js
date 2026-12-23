@@ -1,41 +1,64 @@
-// Cena da acao grande (1.1.0): camera de cinema ao vivo na TV e nos celulares.
-// Fase 1 (tempo da simulacao, em camera lenta): gira devagar em volta da estrutura enquanto as cargas explodem e ela cai.
-// Fase 2 (tempo real): sobe e vira para a entrada do desvio, para todo mundo ver por onde seguir.
-import { BIG } from '/sim/bigactions.js';
+// Cena da acao grande (1.1.0, refeita na 2.0): camera de cinema ao vivo na TV e nos celulares.
+// Fase 1 (tempo da simulacao, em camera lenta): vista de tres quartos do outro lado da pista, para a queda cruzar o quadro.
+//   Enquanto as cargas explodem, olha a estrutura inteira; da ultima carga ao impacto, o olhar desce da estrutura para o
+//   ponto da pista onde ela cai e a camera se aproxima e baixa. Ponte: de lado, sobre o rio. Viaduto e passarela: da pista,
+//   antes deles, olhando o tabuleiro ceder.
+// Fase 2 (tempo real): voa para a pista principal antes da entrada do desvio e olha para dentro dele.
+import { bigDur, bigLast } from '/sim/bigactions.js';
 
 export const CINE = {
   slow: 0.5, // escala de tempo da simulacao durante a fase 1
-  after: 0.8, // s (simulacao) depois do desabamento ainda olhando a estrutura
-  detour: 1.8, // s (reais) da fase 2
+  after: 0.9, // s (simulacao) depois do impacto ainda olhando o entulho
+  detour: 2.2, // s (reais) da fase 2
   blendIn: 0.45, blendOut: 0.6, // s reais de transicao com a camera do jogo
 };
 
 /** Duracao da fase 1 em tempo de simulacao. */
-export function cineSimDur(site) { return BIG.lead + site.charges.length * BIG.gap + BIG.fall + CINE.after; }
+export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + CINE.after; }
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lerp = (a, b, k) => a + (b - a) * k;
 
 /**
  * Pose da camera. `simT`: tempo de simulacao desde o inicio; `realD`: s reais na fase 2 (0 enquanto na fase 1).
  * Devolve { x, y, z, lx, ly, lz } (posicao e ponto olhado).
  */
 export function cinePose(site, simT, realD, out = {}) {
-  const tall = site.bridge ? 3 : site.kind === 'tower' ? 14 : site.kind === 'silo' ? 12 : site.kind === 'building' ? 8 : 3;
-  const R = site.bridge ? 62 : 46, cx = site.x, cz = site.z, cy = site.y + tall * 0.5;
-  const d1 = cineSimDur(site), u = Math.min(1, simT / d1);
-  // do lado de fora da pista, girando ~50 graus durante a demolicao
-  const side = site.side || 1, base = Math.atan2(site.nz ?? 0, site.nx ?? 1);
-  const a = base + (side > 0 ? 0.55 : Math.PI + 0.55) - u * 0.9;
-  const h = 26 - 8 * u;
-  let x = cx + Math.cos(a) * R, y = cy + h, z = cz + Math.sin(a) * R;
-  let lx = cx, ly = cy, lz = cz;
-  if (realD > 0 && site.detourAt) {
-    const k = smooth(0, CINE.detour, realD);
-    const [dx, dz] = site.detourAt, dy = site.y;
-    // acima e atras da entrada do desvio, olhando para ela
-    const bx = dx - (dx - cx) * 0.15, bz = dz - (dz - cz) * 0.15;
-    x += (bx + (cx - dx) * 0.6 - x) * k; y += (dy + 30 - y) * k; z += (bz + (cz - dz) * 0.6 - z) * k;
-    lx += (dx - lx) * k; ly += (dy - ly) * k; lz += (dz - lz) * k;
+  const tall = site.tall ?? 10, td = site.dur ?? bigDur(site), tl = bigLast(site);
+  const u = smooth(0, td + CINE.after, simT), k = smooth(tl - 0.15, td + 0.15, simT);
+  const tx = site.tx ?? -(site.nz ?? 0), tz = site.tz ?? (site.nx ?? 1), nx = site.nx ?? 1, nz = site.nz ?? 0, side = site.side || 1;
+  const hw = site.hw ?? 18, y0 = site.y;
+  let x, y, z, lx, ly, lz;
+  if (site.bridge) {
+    // de lado, fora do rio, baixo: o tabuleiro cede, se parte e cai na agua
+    const back = 16 - 10 * u, R = 50 - 8 * u;
+    x = site.x + nx * R - tx * back; z = site.z + nz * R - tz * back; y = y0 + 9 - 3 * u;
+    lx = site.x; lz = site.z; ly = lerp(y0, y0 - 4, k);
+  } else if (site.over) {
+    // na pista, antes do viaduto e um pouco ao lado: o tabuleiro sobre a cabeca cede e despenca na pista
+    const back = 36 - 10 * u;
+    x = site.x - tx * back + nx * 12; z = site.z - tz * back + nz * 12; y = y0 + tall * 0.55 + 2 - 1.5 * u;
+    lx = site.x; lz = site.z; ly = lerp(y0 + tall, y0 + 1.5, k);
+  } else {
+    // ao lado: do outro lado da pista, recuado ao longo dela (tres quartos); a estrutura cai na direcao da camera
+    const vx = nx * side, vz = nz * side, rx = site.x - vx * Math.abs(site.off ?? 0), rz = site.z - vz * Math.abs(site.off ?? 0);
+    // a camera fica sobre a borda de la da pista: a pista corta o quadro na diagonal, na frente da estrutura
+    const back = 24 + tall * 0.7 - 8 * u, across = hw - 3;
+    x = rx - vx * across - tx * back; z = rz - vz * across - tz * back;
+    y = y0 + tall * 0.3 + 4 - (tall * 0.12 + 1) * u;
+    // o olhar sai da estrutura (um pouco abaixo do meio, com a pista embaixo) e desce ate a pista onde ela cai
+    lx = lerp(site.x - vx * 4, (site.x + rx) / 2, k); lz = lerp(site.z - vz * 4, (site.z + rz) / 2, k); ly = lerp(y0 + tall * 0.33, y0 + 1.5, k);
+  }
+  if (realD > 0 && site.detour) {
+    // fase 2: sobe num arco e para na pista principal, antes da entrada do desvio, olhando para dentro dele
+    const d = site.detour, m = smooth(0, CINE.detour * 0.75, realD);
+    const cy = (d.cy ?? y0) + 8;
+    x = lerp(x, d.cx, m); z = lerp(z, d.cz, m); y = lerp(y, cy, m) + Math.sin(Math.PI * m) * 10;
+    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, (d.cy ?? y0) + 1, m);
+  } else if (realD > 0 && site.detourAt) {
+    const [dx, dz] = site.detourAt, m = smooth(0, CINE.detour, realD);
+    x = lerp(x, dx - (dx - site.x) * 0.4, m); z = lerp(z, dz - (dz - site.z) * 0.4, m); y = lerp(y, y0 + 30, m);
+    lx = lerp(lx, dx, m); lz = lerp(lz, dz, m); ly = lerp(ly, y0, m);
   }
   out.x = x; out.y = y; out.z = z; out.lx = lx; out.ly = ly; out.lz = lz;
   return out;

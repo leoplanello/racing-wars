@@ -7,6 +7,56 @@ import { Culler } from './cull.js';
 
 const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
 
+// Sombra: o Three desenha tudo que projeta sombra com um unico MeshDepthMaterial. Alternar entre malha comum, instancias
+// e instancias com cor troca o programa dele a cada desenho (getParameters + chave do shader, ~20 vezes por quadro, caro
+// na CPU de TV e celular). Cada variante de instancias ganha um material de profundidade fixo; o programa e o mesmo
+// (a chave nao depende do material), entao nada recompila. Quem precisa do recorte (alphaTest com textura,
+// deslocamento, planos de corte) segue no caminho do Three, que ja guarda uma copia por material.
+const FAR = 1400; // plano de corte da camera da TV (u)
+const FOG_END = FAR - 60; // a nevoa fecha antes do corte: nada some de repente no horizonte
+
+/**
+ * Ceu preso ao mundo (equirretangular): a cor do horizonte fica sempre na linha do horizonte, seja qual for a inclinacao
+ * da camera, e e a mesma cor da nevoa; abaixo do horizonte tambem, para o que sai da nevoa sumir sem marca. Veus claros
+ * perto do horizonte, como no degrade antigo. Desenhado uma vez por pista.
+ */
+function worldSky([top, mid, hor]) {
+  const W = 1024, H = 512, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), y0 = H / 2, deg = H / 180; // linha 0 = zenite, H/2 = horizonte
+  const gr = g.createLinearGradient(0, 0, 0, y0);
+  gr.addColorStop(0, top); gr.addColorStop(1 - 50 / 90, top); gr.addColorStop(1 - 16 / 90, mid); gr.addColorStop(1, hor);
+  g.fillStyle = gr; g.fillRect(0, 0, W, y0);
+  g.fillStyle = hor; g.fillRect(0, y0, W, H - y0);
+  // veu de luz baixo (some ate ~8 graus) e riscos finos de neblina, repetidos nas emendas da textura
+  const glow = g.createLinearGradient(0, y0 - 9 * deg, 0, y0);
+  glow.addColorStop(0, 'rgba(255,255,255,0)'); glow.addColorStop(1, 'rgba(255,255,255,0.18)');
+  g.fillStyle = glow; g.fillRect(0, y0 - 9 * deg, W, 9 * deg);
+  let s = 54;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = hor;
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * W, y = y0 - (1.5 + rnd() * 12) * deg, rx = 30 + rnd() * 140, ry = 0.6 + rnd() * 2;
+    g.globalAlpha = 0.04 + rnd() * 0.08;
+    for (const dx of [-W, 0, W]) { g.beginPath(); g.ellipse(x + dx, y, rx, ry, 0, 0, 7); g.fill(); }
+  }
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const DEPTH = { I: new THREE.MeshDepthMaterial(), C: new THREE.MeshDepthMaterial() };
+const ownDepth = (m) => Array.isArray(m) || !m || (m.alphaTest > 0 && (m.map || m.alphaMap)) || (m.displacementMap && m.displacementScale !== 0) || m.alphaToCoverage || m.clippingPlanes?.length;
+if (!Object.getOwnPropertyDescriptor(THREE.InstancedMesh.prototype, 'customDepthMaterial')) {
+  Object.defineProperty(THREE.InstancedMesh.prototype, 'customDepthMaterial', {
+    configurable: true,
+    get() { return this._depth !== undefined ? this._depth : this.morphTexture || ownDepth(this.material) ? undefined : this.instanceColor ? DEPTH.C : DEPTH.I; },
+    set(v) { this._depth = v; }, // o construtor do Object3D grava undefined aqui: fica no automatico
+  });
+}
+
 /**
  * Um material usado ao mesmo tempo por malhas com e sem instancias (ou instancias com e sem cor propria) faz o Three
  * trocar de programa a cada desenho e refazer a chave do shader: caro em CPU fraca (celular, TV). Cada variante
@@ -106,7 +156,8 @@ export function createScene(canvas, quality = 'high') {
   scene.add(sun, sun.target);
 
   const sunOff = { x: -45, y: 90, z: 30 };
-  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : 1400);
+  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : FAR);
+  let fogEnd = FOG_END; // onde a nevoa da pista fecha (applyTheme)
   const size = { w: 1, h: 1, aspect: 16 / 9 };
   const shakeV = { x: 0, y: 0, z: 0 };
 
@@ -207,15 +258,19 @@ export function createScene(canvas, quality = 'high') {
     setSkyImage.gen = (setSkyImage.gen || 0) + 1;
     scene.background?.dispose?.();
 
-    const sk = theme.sky;
-    scene.background = sk ? skyTexture(sk[0], sk[1], sk[2]) : skyTexture();
+    const sk = theme.sky || ['#2f7fe0', '#7cc4ff', '#dff3ff'];
     const f = theme.fog || [0xcfeaff, 190, 820];
     // no modo de gravacao do video (?capture), renderiza o mapa inteiro nitido sem nevoa embacando o fundo
+    if (capture) scene.background = skyTexture(sk[0], sk[1], sk[2]);
+    else scene.background = worldSky(sk);
     if (scene.fog) {
-      scene.fog.color.set(f[0]);
-      scene.fog.near = capture ? 2800 : f[1];
-      scene.fog.far = capture ? 8500 : f[2];
+      // a nevoa termina na cor do ceu no horizonte (mesmo hex: nevoa e fundo saem sem tone mapping), entao o que se
+      // afasta derrete no ceu sem faixa; e acaba antes do plano de corte da camera, para nada sumir de repente
+      scene.fog.color.set(capture ? f[0] : sk[2]);
+      scene.fog.far = capture ? 8500 : Math.min(f[2], FOG_END);
+      scene.fog.near = capture ? 2800 : Math.min(f[1], scene.fog.far * 0.6);
     }
+    fogEnd = scene.fog.far;
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
     hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];

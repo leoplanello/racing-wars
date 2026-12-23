@@ -665,6 +665,7 @@ async function prepareGame(entry, opts, stage) {
   game.seed = seed; // o celular com camera de kart refaz os perigos com a mesma semente
   for (const c of game.cars) { const p = list.find((q) => q.id === c.id); c.paint = p?.paint ?? c.color; c.body = p?.body ?? null; }
   S.game = game;
+  game.critterAt = (x, z, r) => world?.living?.grab(x, z, r) ?? null; // 1.1.2: a garra pega pessoa ou bicho (bonecos da TV)
   S.geysers = [];
   S.paused = false;
   audio.setPaused(false);
@@ -695,8 +696,17 @@ async function prepareGame(entry, opts, stage) {
   trapsView = buildTraps(game, world.group, {
     land: (t) => { // o tronco bateu no chao: tremor, poeira ao longo dele e o estalo
       if (!onScreen(t.bx, t.y + 2, t.bz, 16)) return;
-      audio.play('treeFall'); S.game.camera.shake = Math.max(S.game.camera.shake, 2.2);
-      for (const m of t.circles) if (Math.random() < 0.7) { fx.dust(m.x, m.z, [0.55, 0.45, 0.32], t.y); if (Math.random() < 0.4) fx.leaves(m.x, m.z, 0.6, false, t.y); }
+      const k = t.kind || 'tree';
+      // 1.1.2: som e poeira de acordo com o que caiu
+      if (k === 'tree') audio.play('treeFall');
+      else if (k === 'facade' || k === 'crane') { audio.boom('collapse'); audio.hit('wall', 1); }
+      else if (k === 'tires') audio.hit('can', 0.8);
+      else audio.hit('metal', 1);
+      S.game.camera.shake = Math.max(S.game.camera.shake, k === 'tires' ? 0.8 : 2.2);
+      const dust = k === 'facade' ? [0.62, 0.5, 0.42] : k === 'tank' ? [0.75, 0.82, 0.9] : [0.55, 0.45, 0.32];
+      for (const m of t.circles) if (Math.random() < 0.7) { fx.dust(m.x, m.z, dust, t.y); if (k === 'tree' && Math.random() < 0.4) fx.leaves(m.x, m.z, 0.6, false, t.y); }
+      if (k === 'tank') for (const m of t.circles) fx.splash(m.x, m.z); // a agua da caixa espalha
+      if (k === 'facade') for (const m of t.circles) for (let i = 0; i < 3; i++) debris.piece({ x: m.x + (Math.random() - 0.5) * 3, y: t.y + 1 + Math.random() * 2, z: m.z + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 8, vy: 2 + Math.random() * 5, vz: (Math.random() - 0.5) * 8, sx: 0.6, sy: 0.4, sz: 0.5, color: i % 2 ? 0xa4553a : 0xb8b2a6, gy: t.y });
     },
   });
   sc.scene.add(world.group);
@@ -837,7 +847,7 @@ function handleEvents(events) {
   for (const e of events) {
     switch (e.type) {
       case 'countdown':
-        if (e.n === 3) { debris.clear(); ui.fadeDeltas(); }
+        if (e.n === 3) { debris.clear(); ui.fadeDeltas(); world?.living?.releaseAll(); actors.clearHoles(); }
         world?.gantry.countdown(e.n);
         ui.banner(trafficLight(e.n), 1100);
         audio.play('count');
@@ -883,12 +893,22 @@ function handleEvents(events) {
         break;
       }
       case 'hit': vib(e.car, [250]); break;
-      case 'clawHit': fx.clang(e.x, e.z, e.y); audio.play('clawHit'); vib(e.target, [80, 40, 160]); vib(e.car, [40]); cam.shake = Math.max(cam.shake, 1.2); break;
+      case 'clawHit': if (e.what === 'prop') world?.hideScenery(e.prop, e.idx);
+        fx.clang(e.x, e.z, e.y); audio.play('clawHit'); vib(e.target, [80, 40, 160]); vib(e.car, [40]); cam.shake = Math.max(cam.shake, 1.2); break;
       case 'clawMiss': audio.play('clawDrop'); break;
+      // 1.1.2: garra pega objeto/pessoa/bicho, leva no teto e arremessa
+      case 'clawLoad': audio.play('clawDrop'); vib(e.car, [30]); break;
+      case 'clawThrow': audio.hit('metal', 0.35); fx.dust(e.x, e.z, undefined, e.y - 2); vib(e.car, [60]); break;
+      case 'clawSmash': fx.clang(e.x, e.z, e.y); fx.sparks(e.x, e.z, 14, 0, 0, e.y); audio.hit(e.what === 'box' || e.what === 'prop' ? 'wood' : 'metal', 1); vib(e.target, [120, 60, 160]); cam.shake = Math.max(cam.shake, 1.2); break;
+      case 'throwLand':
+        if (e.what === 'critter') world?.living?.fling(e.critter, e.vx, 5, e.vz);
+        else { fx.dust(e.x, e.z, undefined, e.y); audio.hit(e.what === 'box' || ['hay', 'trough', 'hitchrail', 'tent'].includes(e.prop) ? 'wood' : 'metal', 0.6); }
+        break;
       case 'clawDrop': fx.clang(e.x, e.z, e.y); fx.dust(e.x, e.z, undefined, e.y); audio.play('clawDrop'); cam.shake = Math.max(cam.shake, 0.8); break;
       case 'laser': fx.beam(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break;
       case 'laserSwap': fx.warp(e.ax, e.az, e.ay); fx.warp(e.bx, e.bz, e.by); audio.play('laserSwap'); vib(e.car, [60]); vib(e.target, [60, 30, 60]); break;
       case 'blast': {
+        if (e.kind === 'mine' || e.kind === 'missile' || e.kind === 'pump' || e.kind === 'barrel') fx.shockRing(e.x, e.z, e.radius, gnd(e.x, e.z));
         // poderes quebram as cercas no raio
         for (const b of world?.breakFencesIn(e.x, e.z, e.radius) || []) {
           debris.fence(b.x, b.z, b.dx, b.dz, b.speed, b.y, b.kind);
@@ -1001,7 +1021,7 @@ function handleEvents(events) {
         if (!onScreen(e.x0, e.y0, e.z0, 6) && !onScreen(e.x, gy0, e.z, 6)) break;
         fx.beam(e.x0, e.y0, e.z0, e.x, gy0 + 1, e.z, 0.12, true);
         fx.flash(e.x0, e.z0, 0.35, e.y0, 0xffd27a);
-        if (e.hit) fx.sparks(e.x, e.z, 10, 0, 0, gy0); else for (let i = 0; i < 3; i++) fx.dust(e.x, e.z, [0.8, 0.66, 0.48], gy0);
+        if (e.hit) { fx.sparks(e.x, e.z, 14, 0, 0, gy0 + 1.2); actors.bulletHole(e.car); } else for (let i = 0; i < 4; i++) fx.dust(e.x + (Math.random() - 0.5) * 1.5, e.z + (Math.random() - 0.5) * 1.5, [0.8, 0.66, 0.48], gy0);
         audio.play('gunshot', e.hit ? 1 : 0.6);
         break;
       }
@@ -1055,7 +1075,8 @@ function handleEvents(events) {
           const gy = g.track.terrain?.contains(t.bx, t.bz) ? g.track.terrain.heightAt(t.bx, t.bz) : t.y;
           fx.explosion(t.bx, t.bz, 0.55, gy + 1.2); fx.flash(t.bx, t.bz, 0.7, gy + 1.4, 0xffaa55);
           const c0 = t.circles[0], c1 = t.circles[t.circles.length - 1], L = Math.hypot(c1.x - c0.x, c1.z - c0.z) || 1;
-          fx.woodChips(t.bx, t.bz, (c1.x - c0.x) / L, (c1.z - c0.z) / L, 16, gy + 1.3); fx.woodChips(t.bx, t.bz, -(c1.z - c0.z) / L, (c1.x - c0.x) / L, 10, gy + 1.3);
+          if (!t.kind || t.kind === 'tree') { fx.woodChips(t.bx, t.bz, (c1.x - c0.x) / L, (c1.z - c0.z) / L, 16, gy + 1.3); fx.woodChips(t.bx, t.bz, -(c1.z - c0.z) / L, (c1.x - c0.x) / L, 10, gy + 1.3); }
+          else fx.sparks(t.bx, t.bz, 18, (c1.x - c0.x) / L, (c1.z - c0.z) / L, gy + 1.3);
           fx.smoke(t.bx, t.bz, 0.8, gy + 1);
           audio.boom('charge');
           cam.shake = Math.max(cam.shake, 1.2);
@@ -1264,6 +1285,7 @@ function tick(dt, now, runAi = true) {
     const split = splitViews(g, S.paused ? 0 : dt * dbg.timeScale);
     dbg.updateHitboxes(g, HULL, CAR.circleR);
     actors.update(g, now / 1000, dt);
+    for (const o of actors.cargoNow) if (o.kind === 'critter') world?.living?.hold(o.critter, o.x, o.y, o.z, o.yaw, now / 1000);
     if (!S.paused) for (const c of g.cars) if (c.alive && c.draft > 0.25 && Math.random() < c.draft * 0.9) fx.draftWind(c, c.draft); // vacuo
     g.track.hzLive = g.hazards; // render dos set-pieces (ponte bamba, cowboys, tunel) le o estado vivo do sim
     g.track.kartView = !!split; // camera de kart: teto do tunel fica opaco (o carro entra no escuro)

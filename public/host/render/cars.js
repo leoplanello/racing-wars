@@ -35,6 +35,8 @@ export class Actors {
     this.wheelViews = [];
     this.mortarViews = [];
     this.clawViews = [];
+    this.cargoViews = [];
+    this.cargoNow = []; // 1.1.2: cargas da garra neste quadro (main.js segura pessoas e bichos com living.hold)
     this.laserViews = [];
     this.oilViews = [];
     this.hulkLots = new Map();
@@ -161,6 +163,19 @@ export class Actors {
     }
   }
 
+  /** Furo de bala num lado da lataria (ate 10 por carro). */
+  bulletHole(id) {
+    const h = this.cars.get(id)?.holes;
+    if (!h || h.count >= 10) return;
+    const side = Math.random() < 0.5 ? -1 : 1, o = new THREE.Object3D();
+    o.position.set(-2.2 + Math.random() * 4.4, 1.3 + Math.random() * 0.9, side * 1.56);
+    o.rotation.y = side < 0 ? Math.PI : 0;
+    o.updateMatrix();
+    h.setMatrixAt(h.count++, o.matrix);
+    h.instanceMatrix.needsUpdate = true;
+  }
+  clearHoles() { for (const v of this.cars.values()) if (v.holes) v.holes.count = 0; }
+
   setup(game) {
     this.clear();
     this.track = game.track;
@@ -187,8 +202,12 @@ export class Actors {
         beam.position.set(11, 0.22, 0);
         truck.group.add(beam);
       }
+      // 1.1.2: furos de bala na lataria (tiroteio do deserto); somem na rodada nova
+      const holes = new THREE.InstancedMesh(this.holeGeo ||= new THREE.CircleGeometry(0.2, 8), this.holeMat ||= new THREE.MeshBasicMaterial({ color: 0x0c0c0c }), 10);
+      holes.count = 0; holes.frustumCulled = false;
+      truck.group.add(holes);
       truck.group.traverse(sleepHidden);
-      this.cars.set(c.id, { truck, blob, cube, beam, bounce: Math.random() * 6 });
+      this.cars.set(c.id, { truck, blob, cube, beam, holes, bounce: Math.random() * 6 });
     }
     const warm = new THREE.Mesh(this.oilGeo, this.oilMat); // escondida: so para o shader do oleo compilar na carga (warmShaders)
     warm.visible = false;
@@ -377,6 +396,34 @@ export class Actors {
       u.spark.position.copy(tip);
       u.spark.material.opacity = k.phase === 'pull' ? 0.5 + Math.random() * 0.4 : 0;
     }, (g) => this.root.remove(g));
+    // 1.1.2: carga da garra (no cabo, no teto do dono, em voo ou caixa no chao). Pessoas e bichos sao os proprios bonecos.
+    const now = this.cargoNow;
+    now.length = 0;
+    for (const k of game.items.claws) if (k.cargo) now.push({ ...k.cargo, x: k.x, y: k.y - 1.1, z: k.z, yaw: k.h, spin: 0 });
+    for (const c of game.cars) if (c.cargo && c.cargo.kind !== 'car') now.push({ ...c.cargo, x: c.x, y: c.y + 2.7, z: c.z, yaw: c.h, spin: 0 });
+    for (const p of game.items.throws || []) if (p.kind !== 'car') now.push({ ...p, yaw: Math.atan2(p.vz, p.vx), spin: p.loot ? 0 : p.age * 9 });
+    const shown = now.filter((o) => o.kind !== 'critter');
+    sync(this.cargoViews, shown, () => {
+      const g = new THREE.Group();
+      const crate = new THREE.Mesh(this.boxGeo, this.boxMat);
+      crate.scale.setScalar(0.62);
+      const prop = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0), std(0xffffff, { roughness: 0.6 }));
+      crate.castShadow = prop.castShadow = true;
+      g.add(crate, prop);
+      g.userData = { crate, prop };
+      this.root.add(g);
+      return g;
+    }, (g, o) => {
+      const u = g.userData, isBox = o.kind === 'box';
+      u.crate.visible = isBox; u.prop.visible = !isBox;
+      if (!isBox) {
+        const P = CARGO_LOOK[o.prop] || CARGO_LOOK.other;
+        u.prop.scale.set(P[1], P[2], P[1]);
+        u.prop.material.color.setHex(o.boom ? 0xc8241c : P[0]);
+      }
+      g.position.set(o.x, o.y + (o.loot ? 0.75 : 0), o.z);
+      g.rotation.set(o.spin, -o.yaw, o.spin * 0.6);
+    }, (g) => this.root.remove(g));
     // misseis
     sync(this.missiles, game.items.missiles, () => {
       const g = new THREE.Group();
@@ -463,6 +510,9 @@ export class Actors {
     }, (grp) => this.root.remove(grp));
   }
 }
+
+/** 1.1.2: forma simples de cada objeto que a garra carrega: [cor, raio, altura]. */
+const CARGO_LOOK = { cone: [0xff6a1a, 0.45, 1], sign: [0xd3221f, 0.3, 2.4], hydrant: [0xd8392b, 0.5, 1.1], hay: [0xd6b264, 1.1, 1.7], barrel: [0x2f6fb0, 0.65, 1.3], fuelbarrel: [0xc8241c, 0.7, 1.7], umbrella: [0xf25c54, 0.4, 2.2], skull: [0xe8e0cc, 0.7, 1.2], trough: [0x6b4a2e, 0.7, 0.8], busstop: [0x9bd8ff, 1.1, 2.6], tent: [0xe6d6b0, 1.6, 2.2], hitchrail: [0x6b4a2e, 0.6, 1.2], other: [0x8d8f94, 0.7, 1.4] };
 
 function sync(views, data, create, update, remove) {
   while (views.length < data.length) views.push(create());

@@ -329,6 +329,9 @@ export class Hazards {
       const pt = this.track.pointAt(s);
       w.x = pt.x + pt.nx * d; w.z = pt.z + pt.nz * d; w.y = this.track.elevAt(s);
       if (!game || game.state !== 'RACING') continue;
+      // 1.1.2: arranca o cenario leve por onde passa (cercas, placas, barris, arvores pequenas, bichos); casas resistem
+      w.rip = (w.rip || 0) + 1 / 120;
+      if (w.rip >= 0.25) { w.rip = 0; game.items.blastWorld(game, w.x, w.z, w.r * 0.55, 'tornado'); }
       for (const c of game.cars) {
         if (!c.alive || c.state !== 'run' || c.air || c.god || c.shield > 0) continue;
         const dx = c.x - w.x, dz = c.z - w.z, dist = Math.hypot(dx, dz);

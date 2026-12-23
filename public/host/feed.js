@@ -103,7 +103,20 @@ export function createFeed({ post, nameOf, hexOf, game }) {
 
     big(e, site) { const what = site?.name || 'a estrutura'; if (e.by != null && e.by >= 0) say([`{k} vai mandar ${what} pelos ares`, `{k} vai redesenhar o mapa: adeus, ${what}`, `{k} chamou a demolição: ${what}`], e.by, { k: nameOf(e.by) }); else say([`${what} vai cair!`], -1); },
     bomb(e) { if (e.by != null && e.by >= 0) say(e.kind === 'dynamite' ? ['{k} acendeu a dinamite', '{k} achou que era fogos de artificio'] : e.kind === 'pump' ? ['{k} explodiu o posto', '{k} não vai pagar a gasolina'] : ['{k} detonou um barril', '{k} chutou o barril errado', 'O barril não gostou do {k}'], e.by, { k: nameOf(e.by) }); },
-    trap(e) { if (e.by != null && e.by >= 0) say(['{k} derrubou uma árvore', '{k} gritou madeira!', '{k} abriu caminho na marra'], e.by, { k: nameOf(e.by) }); },
+    trap(e) {
+      if (e.by == null || e.by < 0) return;
+      const lines = { // 1.1.2: frase de acordo com o que caiu
+        tree: ['{k} derrubou uma árvore', '{k} gritou madeira!', '{k} abriu caminho na marra'],
+        pole: ['{k} derrubou um poste', '{k} cortou a luz do bairro', '{k} jogou um poste na pista'],
+        billboard: ['{k} derrubou o outdoor', '{k} acabou com a propaganda', 'Outdoor no chão, cortesia de {k}'],
+        tank: ['{k} derrubou a caixa d\'água', '{k} lavou a pista', 'Caixa d\'água no chão: foi {k}'],
+        scaffold: ['{k} derrubou o andaime', '{k} embargou a obra', 'Obra parada por culpa de {k}'],
+        facade: ['{k} derrubou uma casa', '{k} demoliu a fachada', '{k} mandou o reboco pra pista'],
+        tires: ['{k} espalhou pneus na pista', '{k} chutou a pilha de pneus', 'Chuva de pneus, cortesia de {k}'],
+        crane: ['{k} soltou o contêiner', '{k} cortou o cabo do guindaste', 'Contêiner na pista! Foi {k}'],
+      };
+      say(lines[e.kind] || lines.tree, e.by, { k: nameOf(e.by) });
+    },
 
     /** A cada quadro: lider que nao larga e quem saiu do ultimo para o primeiro. */
     tick(g, dt) {

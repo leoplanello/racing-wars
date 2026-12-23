@@ -43,7 +43,7 @@ export const PROPS = {
   windpump: { r: 1.5, top: 12, solid: true, immune: true },
   minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
   dynamite: { r: 0.95, top: 1.8, explosive: true },
-  fuelbarrel: { r: 0.75, top: 1.8, explosive: true, radius: 4.5, respawn: true }, // barril vermelho (todas as pistas): volta na rodada nova
+  fuelbarrel: { r: 0.75, top: 1.8, explosive: true, respawn: true }, // barril vermelho (todas as pistas): volta na rodada nova
   skull: { r: 0.85, top: 1.4, knock: true, soft: 0.06 },
   // vulcao (Vulcano): colunas hexagonais de basalto e estacao vulcanologica
   mossRock: { r: 1.65, top: 2.8, solid: true, immune: true },

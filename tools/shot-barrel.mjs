@@ -21,7 +21,7 @@ try {
     for (let c = 0; c < 4; c++) state.bots.set(c, { color: c });
     await window.__start();
     const g = state.game, bar = g.track.scenery.pumps.filter((p) => p.type === 'fuelbarrel'), site = bar[i];
-    g.startRound(g.track.nearest(site.x, site.z, -1, g.track.newNear()).s - 40);
+    g.startRound(g.track.nearest(site.x, site.z, -1, g.track.newNear()).s - Number(process.env.BACK || 40));
     g.timer = 0.5;
     const frame = () => new Promise(requestAnimationFrame);
     while (g.state === 'COUNTDOWN') await frame();

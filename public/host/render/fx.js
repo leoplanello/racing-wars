@@ -191,6 +191,21 @@ export class FX {
     }
     this.sparks(x, z, 22, 0, 0, y0);
   }
+  /**
+   * 1.1.2: anel da onda de choque no chao, do tamanho exato da area que mata (BLAST): abre em 0,3 s ate r e some em 0,5 s.
+   */
+  shockRing(x, z, r, y0 = 0) {
+    if (!this.ringGeo) {
+      this.ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
+      this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -8 });
+      this.rings = [];
+    }
+    const m = new THREE.Mesh(this.ringGeo, this.ringMat.clone());
+    m.position.set(x, y0 + 0.25, z);
+    m.renderOrder = 9;
+    this.scene.add(m);
+    this.rings.push({ m, r, t: 0 });
+  }
   /** Impacto do gelo: anel de geada, nevoa branca e cristais subindo. */
   frost(x, z, y0 = 0, r = 9) {
     this.flash(x, z, 1.1, y0 + 1.5, 0x9fe6ff);
@@ -281,6 +296,14 @@ export class FX {
     this.clearScorch?.();
   }
   update(dt, scale) {
+    if (this.rings) for (let i = this.rings.length - 1; i >= 0; i--) {
+      const g = this.rings[i];
+      g.t += dt;
+      if (g.t >= 0.8) { this.scene.remove(g.m); g.m.material.dispose(); this.rings.splice(i, 1); continue; }
+      const k = Math.min(1, g.t / 0.3);
+      g.m.scale.setScalar(g.r * (1 - (1 - k) ** 3));
+      g.m.material.opacity = g.t < 0.3 ? 0.85 : 0.85 * (1 - (g.t - 0.3) / 0.5);
+    }
     if (this.burstLoad) this.burstLoad = Math.max(0, this.burstLoad - dt * 5);
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const fl = this.flashes[i];

@@ -68,3 +68,41 @@ test('barril que explode detona os barris vizinhos em cadeia, e o barril isolado
   if (far) assert.ok(!far.burnt, 'barril longe nao explode');
   assert.ok(booms.length >= group.length, 'cada barril gera sua explosao');
 });
+
+test('raio unico: mina e missil matam quem esta a menos de 7 m, e quem esta fora sobrevive', async () => {
+  const { BLAST } = await import('../sim/items.js');
+  for (const kind of ['mine', 'missile']) {
+    const g = new Game([0, 1, 2].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack(farm), seed: 3 });
+    const [a, b, c] = g.cars;
+    for (const car of g.cars) { placeCar(car, g.track, 300, 0); car.locked = false; car.state = 'run'; }
+    b.x = a.x + BLAST - 0.5; b.z = a.z; c.x = a.x + BLAST + 0.5; c.z = a.z;
+    g.items.explode(g, a.x, a.z, kind, 1, -1, null);
+    assert.ok(!a.alive && !b.alive, kind + ': dentro do raio explode');
+    assert.ok(c.alive, kind + ': fora do raio sobrevive');
+  }
+});
+
+test('objetos que caem (1.1.2): cada tipo vira obstaculo na pista, sempre sobra passagem, e some na rodada nova', async () => {
+  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack(test0), seed: 3 });
+  const kinds = new Set(g.traps.sites.map((t) => t.kind));
+  for (const k of ['pole', 'crane', 'tires', 'billboard', 'facade']) assert.ok(kinds.has(k), 'a Ponte do Rio tem ' + k);
+  const tr = g.track;
+  for (const t of g.traps.sites) {
+    g.traps.start(t, g, 0);
+    for (let i = 0; i < 150; i++) g.traps.update(DT, g);
+    assert.equal(t.state, 'down', t.kind + ' caiu');
+    const on = g.traps.obstacles.filter((c) => t.circles.includes(c));
+    assert.ok(on.length >= 3, t.kind + ' bloqueia a pista');
+    // passagem: em algum ponto da largura nao ha circulo
+    const hw = tr.HW[t.idx], p = tr.pointAt(t.s);
+    let free = 0;
+    for (let d = -hw + 1; d <= hw - 1; d += 0.5) {
+      const x = p.x + p.nx * d, z = p.z + p.nz * d;
+      if (!on.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1.4)) free++;
+    }
+    assert.ok(free >= 8, t.kind + ': sobra passagem de ' + free * 0.5 + ' u');
+  }
+  g.traps.reset();
+  assert.ok(g.traps.sites.every((t) => t.state === 'idle'), 'tudo volta de pe na rodada nova');
+});

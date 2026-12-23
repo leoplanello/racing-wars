@@ -4,8 +4,8 @@ import { DRAFT } from './draft.js';
 import { makeCar, placeCar, stepCar, updateProgress, collideCars, startFall, impulseCar, hullPos, HULL, DT, CAR } from './car.js';
 import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
 import { ChaseCamera } from './camera.js';
-import { Items } from './items.js';
-import { buildScenery, PUMP, PROPS } from './scenery.js';
+import { Items, BLAST } from './items.js';
+import { buildScenery, PUMP } from './scenery.js';
 import { Traps } from './traps.js';
 import { BigActions } from './bigactions.js';
 import { makeRng } from './rng.js';
@@ -326,12 +326,12 @@ export class Game {
       const by = p.by; p.by = undefined;
       for (const c of p.cols) c.dead = true;
       const cause = p.type === 'dynamite' ? 'dynamite' : p.type === 'fuelbarrel' ? 'barrel' : 'pump';
-      const radius = PROPS[p.type].radius ?? PUMP.radius;
+      const radius = BLAST; // 1.1.2: raio unico
       this.events.push({ type: 'pumpBoom', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z });
       this.items.blastWorld(this, p.x, p.z, PUMP.chain, 'pump'); // derruba cenario leve e acende as bombas vizinhas
       for (const c of this.cars) {
         if (!c.alive || c.state === 'falling' || Math.abs(c.y - p.y) > 5) continue;
-        if (Math.hypot(c.x - p.x, c.z - p.z) < radius + 1) this.explodeCar(c, cause, by ?? -1, p.x, p.z); // detonado pela acao: conta para quem acionou
+        if (Math.hypot(c.x - p.x, c.z - p.z) < radius) this.explodeCar(c, cause, by ?? -1, p.x, p.z); // detonado pela acao: conta para quem acionou
       }
     }
   }
@@ -640,7 +640,8 @@ export class Game {
 
   /** Botao de acao: usa o poder; sem poder, derruba a arvore a frente se a barra deixar. */
   useAction(c) {
-    if (c.item) this.items.use(c, this);
+    if (c.cargo) this.items.throwCargo(c, this); // 1.1.2: segundo toque da garra arremessa o que esta no teto
+    else if (c.item) this.items.use(c, this);
     else if (this.big.canTrigger(c)) this.big.trigger(c, this);
     else if (this.traps.canTrigger(c)) this.traps.trigger(c, this);
   }

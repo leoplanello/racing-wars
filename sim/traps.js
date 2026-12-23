@@ -19,6 +19,32 @@ export const TRAP = {
 
 const CIRCLE_R = 1.15, CIRCLE_GAP = 1.6;
 
+/**
+ * 1.1.2: o que cai na pista, alem da arvore. `cover` = fracao da largura que fica bloqueada, `r` = raio dos circulos de
+ * colisao. Quase todos tombam atravessados pela base (como a arvore); `scatter` = pilha que se espalha em pedacos soltos;
+ * `drop` = carga que despenca de cima (guindaste) no meio da faixa do lado dele. Sempre sobra passagem.
+ */
+export const TRAP_KINDS = {
+  tree: { cover: 0.62, r: 1.15 },
+  pole: { cover: 0.6, r: 0.7 }, // poste com fiacao
+  billboard: { cover: 0.55, r: 1.1 }, // outdoor
+  tank: { cover: 0.5, r: 1.5 }, // caixa d'agua na torre
+  scaffold: { cover: 0.55, r: 1.1 }, // andaime de obra
+  facade: { cover: 0.45, r: 1.4 }, // fachada de casa que desaba em entulho
+  tires: { cover: 0.5, r: 0.75, scatter: 9 }, // pilha de pneus que estoura e espalha
+  crane: { cover: 0.4, r: 1.6, drop: true }, // guindaste solta o conteiner
+};
+/** Sequencia por pista (um tipo por lugar, em ordem); pista sem lista: arvores. */
+const KINDS_BY_TRACK = {
+  test: ['pole', 'crane', 'tree', 'tires', 'billboard', 'facade', 'scaffold', 'tank'],
+  mountain: ['tree', 'pole', 'billboard', 'tires', 'tree', 'scaffold', 'tank', 'tree'],
+  farm: ['tree', 'tank', 'pole', 'tires', 'tree', 'scaffold', 'billboard', 'tree'],
+  ice: ['tree', 'pole', 'scaffold', 'tires', 'tree', 'billboard', 'tank', 'tree'],
+  water: ['pole', 'crane', 'billboard', 'tires', 'facade', 'crane', 'scaffold', 'tank'],
+  desert: ['pole', 'tank', 'billboard', 'tires', 'facade', 'scaffold', 'crane', 'pole'],
+  lab: ['crane', 'pole', 'billboard', 'tank', 'scaffold', 'facade', 'tires', 'tree'],
+};
+
 export class Traps {
   constructor(track) {
     this.track = track;
@@ -111,7 +137,7 @@ export class Traps {
 
   start(t, game, by) {
     t.state = 'warn'; t.t = 0; t.by = by;
-    game.events.push({ type: 'trapWarn', id: t.id, x: t.bx, z: t.bz, by });
+    game.events.push({ type: 'trapWarn', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by });
   }
 
   update(dt, game) {
@@ -125,7 +151,7 @@ export class Traps {
       if (t.state === 'warn' && t.t >= TRAP.warn) {
         t.state = 'down'; t.t = 0;
         for (const c of t.circles) c.active = true;
-        game.events.push({ type: 'trapFall', id: t.id, x: t.bx, z: t.bz, by: t.by });
+        game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by: t.by });
         // quem esta embaixo do tronco na hora da queda explode
         for (const car of game.cars) {
           if (!car.alive || car.state === 'falling') continue;
@@ -184,7 +210,8 @@ function buildSites(track) {
     for (let k = 0; k < 9; k++) {
       const at = at0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.006;
       for (const side of [pref, -pref]) {
-        const site = makeSite(track, at * L, side, sites.length);
+        const kinds = def.trapKinds || KINDS_BY_TRACK[def.id] || ['tree'];
+        const site = makeSite(track, at * L, side, sites.length, (typeof spec === 'object' && spec.kind) || kinds[sites.length % kinds.length]);
         if (blocked(site.bx, site.bz) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
         if (sites.some((o) => Math.abs(o.s - site.s) < 60)) continue;
         sites.push(site);
@@ -195,20 +222,29 @@ function buildSites(track) {
   return sites;
 }
 
-function makeSite(track, s, side, id) {
+function makeSite(track, s, side, id, kind = 'tree') {
+  const K = TRAP_KINDS[kind] || TRAP_KINDS.tree;
   const p = track.pointAt(s), i = p.idx;
   const hw = track.HW[i], edge = hw + track.verge;
   const bx = p.x + p.nx * side * (edge + 4), bz = p.z + p.nz * side * (edge + 4), y = track.ELEV[i] || 0;
-  // tronco: do pe da arvore atravessando a pista ate cobrir TRAP.cover da largura
-  const d0 = side * (edge + 3), d1 = side * (edge - 2 * hw * TRAP.cover);
+  const tx = -p.nz, tz = p.nx; // ao longo da pista
+  const d0 = side * (edge + 3), d1 = side * (edge - 2 * hw * K.cover);
   const circles = [];
-  const n2 = Math.max(2, Math.ceil(Math.abs(d1 - d0) / CIRCLE_GAP));
-  for (let k = 0; k <= n2; k++) {
-    const d = d0 + (d1 - d0) * (k / n2);
-    circles.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, r: CIRCLE_R, y, active: false, trap: true, log: true });
+  const at = (d, a, r) => circles.push({ x: p.x + p.nx * d + tx * a, z: p.z + p.nz * d + tz * a, r, y, active: false, trap: true, log: true });
+  if (K.scatter) { // pneus espalhados: posicoes fixas por lugar (deterministico), do pe da pilha ate cobrir `cover`
+    for (let k = 0; k < K.scatter; k++) {
+      const u = (Math.sin(id * 12.9898 + k * 78.233) * 43758.5453) % 1, v = (Math.sin(id * 39.346 + k * 11.135) * 24634.6345) % 1;
+      at(d0 + (d1 - d0) * Math.abs(u), (Math.abs(v) - 0.5) * 12, K.r);
+    }
+  } else if (K.drop) { // conteiner deitado ao longo da pista, no meio do trecho coberto
+    const d = (d0 + d1) / 2 + side * 1.5;
+    for (const a of [-2.4, 0, 2.4]) at(d, a, K.r);
+  } else { // tomba atravessado pela base
+    const n2 = Math.max(2, Math.ceil(Math.abs(d1 - d0) / CIRCLE_GAP));
+    for (let k = 0; k <= n2; k++) at(d0 + (d1 - d0) * (k / n2), 0, K.r);
   }
-  const trunk = { x: bx, z: bz, r: 1.0, y, active: true, trap: true }; // arvore em pe: o tronco e solido
-  return { id, s, idx: i, side, bx, bz, y, trunk, len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 };
+  const trunk = { x: bx, z: bz, r: kind === 'facade' || kind === 'crane' ? 2.2 : 1.0, y, active: true, trap: true }; // em pe: base solida
+  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {
@@ -222,7 +258,7 @@ function autoFracs(track) {
     for (const b of track.branches || []) if (s > b.sFrom - 40 && s < b.sTo + 40) return true;
     return f < 0.08 || f > 0.95; // longe da largada
   };
-  for (const base of [0.18, 0.36, 0.52, 0.7, 0.86]) {
+  for (const base of [0.15, 0.26, 0.37, 0.48, 0.59, 0.7, 0.8, 0.9]) { // 1.1.2: mais coisas para derrubar por volta
     for (let k = 0; k < 12; k++) {
       const f = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.012;
       if (!bad(f)) { out.push(+f.toFixed(3)); break; }

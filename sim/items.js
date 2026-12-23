@@ -1,11 +1,13 @@
 // Caixas de item, minas, misseis e ondas Whomp.
 import { ITEMS } from '../shared/protocol.js';
-import { CAR, HULL, hullPos, impulseCar } from './car.js';
+import { CAR, HULL, hullPos, impulseCar, hitCar } from './car.js';
 import { orient } from './body.js';
 
 // parametros gerais dos poderes (editaveis no F4). speedScale multiplica a velocidade de missil, onda whomp e morteiro
 export const POWER = { boxRadius: 2.3, boxRespawn: 6, mineRadius: 1.0, mineTouch: 0.4, mineReachY: 2.2, speedScale: 1 };
 export const MISSILE = { speed: 90, life: 4, hit: 1.6, blast: 3.2 };
+/** 1.1.2: raio unico de todas as explosoes (missil, mina, barril, posto, dinamite): quem esta dentro explode. */
+export const BLAST = 7;
 // rastro do nitro: segmentos de fogo que explodem quem passar (menos o dono)
 // curto e colado no carro: ~0,3 s de fogo (uns 15 u a 52 u/s)
 export const TRAIL = { gap: 0.8, life: 0.3, radius: 1.5, grace: 0.06, back: 1.5 };
@@ -18,7 +20,11 @@ export const WHOMP = { radius: 30, speed: 55, push: 160, lambda: 8, lift: 14, li
 export const ICE = { range: 45, flight: 0.02, radius: 13, time: 4, gravity: 200, lob: 14 };
 
 // garra: dispara presa ao cabo; se pega um carro, arrasta ele pelo ar ate `behind` u ATRAS de quem atirou em `pull` s
-export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, behind: 7, lift: 5, back: 2.2 };
+export const CLAW = { range: 60, speed: 150, hit: 1.8, pull: 0.6, behind: 7, lift: 5, back: 2.2,
+  // 1.1.2: pega tambem caixa, objeto solto, pessoa e bicho (alcance `grab`), leva no teto (`carry` acima do dono) e o segundo
+  // toque arremessa para a frente. O que acerta um rival da tranco forte; a caixa arremessada vira poder para quem passar.
+  // Sozinho: carro preso sai em `autoCar` s (ninguem fica muito tempo fora do jogo), o resto em `auto` s.
+  grab: 2.8, carry: 2.7, throwSpeed: 40, throwUp: 8, gravity: 30, smash: 3.4, smashPow: 1.25, autoCar: 3, auto: 9, loot: 18 };
 // laser: raio veloz que viaja a frente (um pouco mais lento que instantaneo); o primeiro carro atingido troca de lugar com quem atirou
 export const LASER = { range: 140, speed: 190, width: 3, dy: 4, beam: 0.4 };
 
@@ -113,6 +119,7 @@ export class Items {
     this.mortars = [];
     this.trails = [];
     this.claws = [];
+    this.throws = []; // cargas da garra arremessadas (1.1.2)
     this.lasers = [];
     this.oils = [];
     this.lastTrail = new Map();
@@ -174,6 +181,7 @@ export class Items {
     this.mortars.length = 0;
     this.trails.length = 0;
     this.claws.length = 0;
+    this.throws = [];
     this.lasers.length = 0;
     this.oils.length = 0;
     this.lastTrail.clear();
@@ -282,6 +290,7 @@ export class Items {
       }
     }
     this.updateClaws(dt, game);
+    this.updateCargo(dt, game);
     this.updateLasers(dt, game);
     this.updateOil(dt, game);
     // rastro do nitro: quem aciona deixa fogo no chao; outros carros que cruzarem explodem
@@ -357,6 +366,7 @@ export class Items {
       // dono morreu: o cabo solta (o alvo cai onde esta e volta a dirigir)
       if (!o || !o.alive || o.state === 'falling' || o.state === 'wreck') {
         if (tgt) this.releaseClaw(k, tgt, game, false);
+        if (k.cargo) this.dropCargo(k.cargo, k.x, k.y, k.z, 0, 0, game, k.owner);
         this.claws.splice(i, 1);
         continue;
       }
@@ -379,6 +389,12 @@ export class Items {
           game.events.push({ type: 'clawHit', car: k.owner, target: hit.id, x: hit.x, y: hit.y, z: hit.z });
           continue;
         }
+        const got = this.clawGrab(k, game);
+        if (got) {
+          k.phase = 'pull'; k.cargo = got; k.t = 0; k.sx = k.x; k.sy = k.y; k.sz = k.z;
+          game.events.push({ type: 'clawHit', car: k.owner, target: -1, what: got.kind, prop: got.prop, idx: got.idx, critter: got.critter, x: k.x, y: k.y, z: k.z });
+          continue;
+        }
         let miss = k.dist > CLAW.range;
         if (!miss && tr.scenery) for (const s of tr.scenery.query(k.x, k.z, 4, this._sq || (this._sq = []))) if (Math.hypot(s.x - k.x, s.z - k.z) < s.r + 0.4) { miss = true; break; }
         if (!miss && tr.edgeAt && Math.abs(k.near.d) > tr.edgeAt(k.near.idx) + 6) miss = true;
@@ -388,15 +404,27 @@ export class Items {
         const step = CLAW.speed * CLAW.back * dt;
         if (d <= step + 1.5) { this.claws.splice(i, 1); continue; }
         k.x += (dx / d) * step; k.z += (dz / d) * step; k.y += (o.y + 2.4 - k.y) * Math.min(1, dt * 8);
+      } else if (k.cargo) {
+        // pull de caixa, objeto, pessoa ou bicho: o cabo traz ate o teto do dono
+        k.t = Math.min(1, k.t + dt / CLAW.pull);
+        const e = smooth(k.t);
+        k.x = k.sx + (o.x - k.sx) * e; k.z = k.sz + (o.z - k.sz) * e;
+        k.y = k.sy + (o.y + CLAW.carry - k.sy) * e + Math.sin(Math.PI * k.t) * CLAW.lift;
+        if (k.t >= 1) {
+          o.cargo = { ...k.cargo, t: 0 };
+          game.events.push({ type: 'clawLoad', car: o.id, what: k.cargo.kind });
+          this.claws.splice(i, 1);
+        }
       } else {
-        // pull: o alvo voa num arco do lugar dele ate a frente do dono (destino recalculado a cada passo: o dono continua andando)
+        // pull: o alvo voa num arco do lugar dele ate o teto do dono (destino recalculado a cada passo: o dono continua andando)
         if (!tgt || !tgt.alive || tgt.state === 'falling' || tgt.state === 'wreck') {
           if (tgt) tgt.hooked = false;
           k.phase = 'back'; k.target = -1;
           continue;
         }
         k.t = Math.min(1, k.t + dt / CLAW.pull);
-        const dst = this.clawDest(o, tgt, game);
+        const dst = this._roof || (this._roof = { x: 0, y: 0, z: 0 });
+        dst.x = o.x; dst.y = o.y + CLAW.carry; dst.z = o.z;
         const e = smooth(k.t);
         const nx = k.sx + (dst.x - k.sx) * e, nz = k.sz + (dst.z - k.sz) * e;
         const ny = k.sy + (dst.y - k.sy) * e + Math.sin(Math.PI * k.t) * CLAW.lift;
@@ -405,7 +433,8 @@ export class Items {
         tgt.air = true; tgt.grounded = false;
         k.x = nx; k.y = ny + 1.2; k.z = nz;
         if (k.t >= 1) {
-          this.releaseClaw(k, tgt, game, true, dst);
+          o.cargo = { kind: 'car', id: tgt.id, t: 0 }; // fica preso no teto ate o arremesso
+          game.events.push({ type: 'clawLoad', car: o.id, what: 'car', target: tgt.id });
           this.claws.splice(i, 1);
         }
       }
@@ -441,6 +470,135 @@ export class Items {
     out.y = tr.groundAt(x, z, n.idx, gp).y;
     if (tr.map) out.y = Math.max(out.y, o.y); // pistas de mapa: o chao do ponto pode ser outro andar
     return out;
+  }
+
+  /**
+   * 1.1.2: o que a garra pega alem de carro, no alcance `CLAW.grab`: caixa de poder no chao, objeto solto do cenario (cone,
+   * placa, barril, feno...; o barril de combustivel explode onde cair) e, so na TV, pessoa ou bicho (`game.critterAt`, a
+   * simulacao guarda so o numero). Nada encontrado: null.
+   */
+  clawGrab(k, game) {
+    for (const b of this.boxes) {
+      if (!b.active || b.h || Math.hypot(b.x - k.x, b.z - k.z) > CLAW.grab) continue;
+      b.active = false; b.timer = POWER.boxRespawn;
+      return { kind: 'box' };
+    }
+    const sc = this.track.scenery;
+    if (sc) for (const s of sc.query(k.x, k.z, CLAW.grab + 2, this._sq || (this._sq = []))) {
+      const beh = s.beh;
+      if (!beh || !(beh.knock || beh.explosive) || beh.immune || beh.solid || s.ref.lit || Math.hypot(s.x - k.x, s.z - k.z) > CLAW.grab + s.r) continue;
+      s.dead = s.ref.dead = true;
+      return { kind: 'prop', prop: s.kind, idx: s.idx, boom: !!beh.explosive };
+    }
+    const cr = game.critterAt?.(k.x, k.z, CLAW.grab + 1.5);
+    if (cr) return { kind: 'critter', critter: cr.id, person: cr.person };
+    return null;
+  }
+
+  /** Carga no teto: segue o dono, sai sozinha depois de um tempo; bots arremessam quando ha um rival a frente. */
+  updateCargo(dt, game) {
+    for (const o of game.cars) {
+      const g = o.cargo;
+      if (!g) continue;
+      const tgt = g.kind === 'car' ? game.carById(g.id) : null;
+      if (!o.alive || o.state === 'falling' || o.state === 'wreck' || (g.kind === 'car' && (!tgt || !tgt.alive || tgt.state === 'falling' || tgt.state === 'wreck'))) {
+        o.cargo = null;
+        if (tgt) { tgt.hooked = false; tgt.vx = o.vx * 0.5; tgt.vz = o.vz * 0.5; }
+        else if (g.kind !== 'car') this.dropCargo(g, o.x, o.y + CLAW.carry, o.z, o.vx * 0.5, o.vz * 0.5, game, o.id);
+        continue;
+      }
+      g.t += dt;
+      if (tgt) {
+        tgt.vx = o.vx; tgt.vz = o.vz; tgt.vy = 0;
+        relocate(tgt, this.track, o.x, o.y + CLAW.carry, o.z, o.h, o.near ? o.near.idx : -1);
+        tgt.air = true; tgt.grounded = false;
+      }
+      const fx = Math.cos(o.h), fz = Math.sin(o.h);
+      const aim = o.isBot && g.t > 0.8 && game.cars.some((c) => c !== o && c !== tgt && c.alive && (() => { const dx = c.x - o.x, dz = c.z - o.z, ah = dx * fx + dz * fz; return ah > 8 && ah < 45 && Math.abs(dx * fz - dz * fx) < 5; })());
+      if (aim || g.t > (g.kind === 'car' ? CLAW.autoCar : CLAW.auto)) this.throwCargo(o, game);
+    }
+    this.updateThrows(dt, game);
+  }
+
+  /** Segundo toque: arremessa a carga para a frente, por cima do capo, na velocidade do dono mais `throwSpeed`. */
+  throwCargo(o, game) {
+    const g = o.cargo;
+    if (!g) return false;
+    o.cargo = null;
+    const fx = Math.cos(o.h), fz = Math.sin(o.h);
+    const vx = o.vx + fx * CLAW.throwSpeed, vz = o.vz + fz * CLAW.throwSpeed;
+    const x = o.x + fx * 2.5, y = o.y + CLAW.carry + 0.4, z = o.z + fz * 2.5;
+    game.events.push({ type: 'clawThrow', car: o.id, what: g.kind, critter: g.critter, target: g.id ?? -1, x, y, z, vx, vy: CLAW.throwUp, vz });
+    if (g.kind === 'car') {
+      const tgt = game.carById(g.id);
+      if (!tgt) return true;
+      tgt.hooked = false;
+      relocate(tgt, this.track, x, y, z, o.h, o.near ? o.near.idx : -1);
+      tgt.vx = vx; tgt.vz = vz; tgt.vy = CLAW.throwUp; tgt.air = true; tgt.grounded = false;
+      tgt.destab = Math.max(tgt.destab || 0, 0.6);
+      this.throws.push({ kind: 'car', id: tgt.id, owner: o.id, age: 0 });
+      return true;
+    }
+    this.throws.push({ ...g, owner: o.id, age: 0, x, y, z, vx, vy: CLAW.throwUp, vz });
+    return true;
+  }
+
+  /** Larga a carga sem arremesso (dono morreu): cai no chao onde esta. */
+  dropCargo(g, x, y, z, vx, vz, game, owner) {
+    this.throws.push({ ...g, owner, age: 0, x, y, z, vx, vy: 0, vz });
+  }
+
+  /** Carga em voo: acerta rival (tranco forte), cai no chao (caixa vira poder no chao; barril explode). */
+  updateThrows(dt, game) {
+    const tr = this.track, gp = this._tg || (this._tg = { y: 0, nx: 0, ny: 1, nz: 0 });
+    for (let i = this.throws.length - 1; i >= 0; i--) {
+      const p = this.throws[i];
+      p.age += dt;
+      if (p.kind === 'car') { // o proprio carro voa pela fisica; aqui so vale o tranco em quem ele acertar
+        const t = game.carById(p.id);
+        if (!t || !t.alive || p.age > 1.6) { this.throws.splice(i, 1); continue; }
+        for (const c of game.cars) {
+          if (c === t || c.id === p.owner || !c.alive || c.state === 'falling' || Math.abs(c.y - t.y) > 3) continue;
+          if (Math.hypot(c.x - t.x, c.z - t.z) < CLAW.smash) {
+            hitCar(c, CLAW.smashPow, (c.x - t.x) * Math.sin(t.h) - (c.z - t.z) * Math.cos(t.h) > 0 ? -1 : 1);
+            game.events.push({ type: 'clawSmash', car: p.owner, target: c.id, x: c.x, y: c.y, z: c.z });
+            this.throws.splice(i, 1);
+            break;
+          }
+        }
+        continue;
+      }
+      if (p.loot) { // caixa no chao: o primeiro sem poder que passar leva (o dono so depois de 1 s)
+        if (p.age > CLAW.loot) { this.throws.splice(i, 1); game.events.push({ type: 'lootGone', x: p.x, z: p.z }); continue; }
+        for (const c of game.cars) {
+          if (!c.alive || c.item || c.state === 'falling' || (c.id === p.owner && p.age < 1) || Math.hypot(c.x - p.x, c.z - p.z) > POWER.boxRadius) continue;
+          c.item = this.randomItem();
+          game.events.push({ type: 'pickup', car: c.id, item: c.item, x: p.x, z: p.z });
+          this.throws.splice(i, 1);
+          break;
+        }
+        continue;
+      }
+      p.vy -= CLAW.gravity * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      let hit = null;
+      for (const c of game.cars) {
+        if (c.id === p.owner || !c.alive || c.state === 'falling' || Math.abs(c.y + 0.8 - p.y) > 2.5) continue;
+        if (Math.hypot(c.x - p.x, c.z - p.z) < CLAW.smash) { hit = c; break; }
+      }
+      const near = p.near = tr.nearest(p.x, p.z, p.near ? p.near.idx : -1, p.near || tr.newNear());
+      const gy = tr.groundAt(p.x, p.z, near.idx, gp).y;
+      if (!hit && p.y > gy + 0.3 && p.age < 6) continue;
+      if (hit) {
+        hitCar(hit, CLAW.smashPow, (hit.x - p.x) * p.vz - (hit.z - p.z) * p.vx > 0 ? -1 : 1);
+        game.events.push({ type: 'clawSmash', car: p.owner, target: hit.id, what: p.kind, x: hit.x, y: hit.y, z: hit.z });
+      }
+      p.y = Math.max(p.y, gy);
+      if (p.boom) { this.throws.splice(i, 1); this.explode(game, p.x, p.z, 'barrel', 1, -1, hit); continue; }
+      game.events.push({ type: 'throwLand', what: p.kind, prop: p.prop, critter: p.critter, x: p.x, y: p.y, z: p.z, vx: p.vx * 0.5, vz: p.vz * 0.5 });
+      if (p.kind === 'box') { p.loot = true; p.age = 0; p.y = gy; continue; }
+      this.throws.splice(i, 1);
+    }
   }
 
   /** Solta o carro preso. `landed` = chegou ao destino: pousa no rumo e na velocidade do dono. */
@@ -537,8 +695,8 @@ export class Items {
 
   /** Explosao de mina/missil: o carro atingido (e vizinhos no raio) EXPLODE e vira carcaca. */
   explode(game, x, z, kind, power, owner, direct) {
-    const radius = kind === 'missile' ? MISSILE.blast : 2.6;
-    this.blastWorld(game, x, z, radius + 0.5, kind);
+    const radius = BLAST;
+    this.blastWorld(game, x, z, radius, kind);
     game.traps?.blast(x, z, game, owner); // explosao perto de uma arvore derruba ela
     let any = false;
     for (const c of game.cars) {

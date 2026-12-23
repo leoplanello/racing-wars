@@ -1027,6 +1027,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   return {
     group,
     gantry,
+    living, // 1.1.2: a garra pega pessoas e bichos (grab/hold/fling)
     /** Poder (explosao, whomp, missil, gelo) quebra todas as cercas no raio. Retorna os trechos quebrados. */
     breakFencesIn(x, z, r) {
       living?.blast(x, z, r);

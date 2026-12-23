@@ -79,9 +79,8 @@ export function buildHazardsView(track, parent) {
     if (ws) for (let i = 0; i < windViews.length; i++) {
       const w = ws[i], vw = windViews[i];
       if (!w || !vw) continue;
-      vw.funnel.position.set(w.x, w.y, w.z);
-      vw.funnel.rotation.y = t * 7.5 + i;
-      vw.funnel.scale.set(w.r / 9, w.lift ? 1.7 : w.r / 9, w.r / 9); // tornado que levanta: funil mais alto
+      windUpdate(vw, w, t, Math.min(0.05, Math.max(0, t - (vw.t0 ?? t))), fx, i);
+      vw.t0 = t;
     }
     const gs = game?.hazards?.geysers;
     if (gs) for (let i = 0; i < geyserViews.length; i++) if (gs[i]) geyserUpdate(geyserViews[i], gs[i], t);
@@ -223,19 +222,92 @@ function herdUpdate(v, h, track, gy, t) {
   v.dust.instanceMatrix.needsUpdate = true;
 }
 
+/** Faixas de poeira para o funil: listras verticais tortas, mais densas no meio, bordas transparentes (rola em x = gira). */
+function swirlTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const x = c.getContext('2d');
+  for (let k = 0; k < 140; k++) {
+    const px = Math.random() * 256, w = 3 + Math.random() * 14, a = 0.08 + Math.random() * 0.22;
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, `rgba(255,255,255,${a * 0.4})`); g.addColorStop(0.5, `rgba(255,255,255,${a})`); g.addColorStop(1, `rgba(255,255,255,${a * 0.6})`);
+    x.fillStyle = g;
+    x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + 30, 90, px - 30, 170, px + 12, 256); x.lineTo(px + 12 + w, 256); x.bezierCurveTo(px - 30 + w, 170, px + 30 + w, 90, px + w, 0); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/**
+ * 1.1.2: tornado de verdade. Funil de nuvem e poeira em tres cascas que giram em velocidades diferentes (estreito embaixo,
+ * largo em cima), nuvem escura no topo, anel de poeira no chao e detritos (galhos, telhas, feno, tabuas) circulando.
+ */
 function windMeshes(group) {
   const funnel = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: 0xe3a872, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(8.5, 19, 14, 1, true).rotateX(Math.PI).translate(0, 9.5, 0), mat);
-  funnel.add(cone);
-  for (let k = 0; k < 4; k++) {
-    const r = 2.4 + k * 1.8, y = 1.8 + k * 4.2;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.35, 5, 16).rotateX(Math.PI / 2), mat);
-    ring.position.set(Math.cos(k * 1.7) * 0.4, y, Math.sin(k * 1.7) * 0.4);
-    funnel.add(ring);
+  const tex = swirlTexture();
+  const shells = [];
+  const H = 30;
+  for (const [r0, r1, col, op, sp] of [[1.6, 13, 0x7a6450, 0.78, 1.9], [2.4, 15.5, 0x9a8062, 0.52, -1.3], [3.4, 18, 0xbfa684, 0.3, 0.8]]) {
+    const geo = new THREE.CylinderGeometry(r1, r0, H, 28, 6, true).translate(0, H / 2, 0);
+    // cintura torta: cada anel desloca um pouco para o lado (o funil nao e um cone perfeito)
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / H; pos.setX(i, pos.getX(i) + Math.sin(y * 3.2) * 1.6 * y); pos.setZ(i, pos.getZ(i) + Math.cos(y * 2.6) * 1.1 * y); }
+    geo.computeVertexNormals();
+    const t = tex.clone(); t.needsUpdate = true; t.repeat.set(3, 1);
+    const mat = new THREE.MeshBasicMaterial({ color: col, map: t, alphaMap: t, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: true });
+    const m = new THREE.Mesh(geo, mat);
+    funnel.add(m); shells.push({ m, t, sp });
   }
-  group.add(funnel);
-  return { funnel };
+  // nuvem no topo: bolhas escuras achatadas
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0x5b5550, roughness: 1, transparent: true, opacity: 0.85, flatShading: true });
+  const cloud = new THREE.Group();
+  for (let k = 0; k < 9; k++) {
+    const a = (k / 9) * Math.PI * 2, r = 9 + (k % 3) * 4;
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(4.5 + (k % 4), 1), cloudMat);
+    b.position.set(Math.cos(a) * r, H + 1 + (k % 2) * 1.5, Math.sin(a) * r); b.scale.y = 0.45;
+    cloud.add(b);
+  }
+  funnel.add(cloud);
+  // poeira no chao: anel largo que gira
+  const dustT = tex.clone(); dustT.needsUpdate = true; dustT.repeat.set(4, 1);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 9, 32, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb69a76, map: dustT, alphaMap: dustT, transparent: true, opacity: 0.6, depthWrite: false }));
+  ring.position.y = 0.3;
+  funnel.add(ring);
+  // detritos circulando
+  const N = 30;
+  const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
+  const debris = new THREE.InstancedMesh(debrisGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), N);
+  const cols = [0x6b4a2c, 0x8b2f22, 0xd6b264, 0x7a5a3a, 0x4f7a32, 0x9a9a9a];
+  const parts = [];
+  for (let k = 0; k < N; k++) {
+    debris.setColorAt(k, new THREE.Color(cols[k % cols.length]));
+    parts.push({ a: Math.random() * 6.28, y: 1 + Math.random() * 24, w: 2.5 + Math.random() * 2.5, sx: 0.3 + Math.random() * 1.3, sy: 0.12 + Math.random() * 0.25, sz: 0.3 + Math.random() * 0.8, sp: 3 + Math.random() * 4 });
+  }
+  debris.instanceColor.needsUpdate = true;
+  debris.frustumCulled = false; debris.castShadow = true;
+  group.add(funnel, debris);
+  return { funnel, shells, ring, dustT, debris, parts, cloud, H };
+}
+
+function windUpdate(vw, w, t, dt, fx, i) {
+  const s = w.r / 9;
+  vw.funnel.position.set(w.x, w.y, w.z);
+  vw.funnel.scale.set(s, w.lift ? 1 : 0.7, s);
+  for (const sh of vw.shells) sh.t.offset.x = (t * sh.sp * 0.25) % 1;
+  vw.dustT.offset.x = (-t * 0.6) % 1;
+  vw.ring.rotation.y = t * 2;
+  vw.cloud.rotation.y = t * 0.3;
+  const hs = w.lift ? 1 : 0.7;
+  vw.parts.forEach((p, k) => {
+    const a = p.a + t * p.sp, h = p.y * hs, r = (2 + h * 0.45) * s + Math.sin(t * 2 + k) * 0.6; // mais longe do eixo la em cima
+    E.set(t * p.sp * 1.3 + k, t * p.sp + k, t * 2 + k);
+    Q.setFromEuler(E);
+    vw.debris.setMatrixAt(k, M4.compose(P.set(w.x + Math.cos(a) * r, w.y + h, w.z + Math.sin(a) * r), Q, SC.set(p.sx, p.sy, p.sz)));
+  });
+  vw.debris.instanceMatrix.needsUpdate = true;
+  vw.acc = (vw.acc || 0) + dt;
+  if (fx && vw.acc > 0.12) { vw.acc = 0; const a = Math.random() * 6.28, r = (3 + Math.random() * 6) * s; fx.dust(w.x + Math.cos(a) * r, w.z + Math.sin(a) * r, [0.62, 0.52, 0.4], w.y); }
 }
 
 // ---- geiser da Geleira: piscina turquesa com borda de pedra; borbulha no aviso e jorra uma coluna d'agua com vapor

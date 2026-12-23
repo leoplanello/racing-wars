@@ -26,7 +26,11 @@ function riderGeo(v) {
   const [shirt, pants, hatC, hat] = OUTFITS.cowboy[v % 3];
   const person = personGeo(shirt, pants, hatC, hat, SKINS[v % SKINS.length]);
   person.rotateY(0).translate(-0.1, 1.15, 0); // sentado no lombo (pernas pendem dos lados)
-  return mergeGeometries([horseGeo(...COATS[(v * 3) % COATS.length]), person]);
+  // 1.1.2: braco estendido com o revolver para o lado da pista (+z) e rifle atravessado nas costas
+  const arm = colored(new THREE.BoxGeometry(0.14, 0.14, 0.55).translate(-0.05, 2.62, 0.42), shirt);
+  const gun = colored(new THREE.BoxGeometry(0.1, 0.1, 0.5).translate(-0.05, 2.66, 0.86), 0x26262a);
+  const rifle = colored(new THREE.BoxGeometry(0.1, 0.1, 1.3).rotateX(0.8).translate(-0.32, 2.5, 0), 0x3a2a1c);
+  return mergeGeometries([horseGeo(...COATS[(v * 3) % COATS.length]), person, arm, gun, rifle]);
 }
 
 function locoGeo() {

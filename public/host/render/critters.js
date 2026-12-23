@@ -383,8 +383,28 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   const species = []; // { im, list, dirty }
   const ragGrid = new Map(); // cellKey -> array of ragdoll items
   const allRagdolls = [];
+  // 1.1.2: o bicho nao nasce dentro de arvore, pedra ou casa, e o circulo em que anda para antes de encostar nelas
+  const near = [];
+  const clearHome = (r) => {
+    const sc = track.scenery;
+    if (!sc?.query) return;
+    for (let pass = 0; pass < 3; pass++) {
+      let moved = false;
+      for (const c of sc.query(r.homeX, r.homeZ, r.walkR + 2, near)) {
+        const dx = r.homeX - c.x, dz = r.homeZ - c.z, d = Math.hypot(dx, dz) || 0.01, need = c.r + 0.8 * r.s;
+        if (d < need) { r.homeX = c.x + (dx / d) * need; r.homeZ = c.z + (dz / d) * need; moved = true; }
+      }
+      if (!moved) break;
+    }
+    for (const c of sc.query(r.homeX, r.homeZ, r.walkR + 2, near)) {
+      const room = Math.hypot(r.homeX - c.x, r.homeZ - c.z) - c.r - 0.8 * r.s;
+      if (room < r.walkR) r.walkR = Math.max(0, room);
+    }
+    r.x = r.homeX; r.z = r.homeZ; r.y = gy(r.x, r.z);
+  };
   const registerSpecies = (geo, mat, items) => {
     if (!items.length) return;
+    for (const r of items) if (!r.person) clearHome(r);
     const im = new THREE.InstancedMesh(geo, mat, items.length);
     im.frustumCulled = false;
     im.castShadow = !low && items.length <= 35;
@@ -891,6 +911,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
     people.update(time, dt, cars, bx0, bx1, bz0, bz1);
     for (const r of allRagdolls) {
+      if (r.state === 'held') continue; // na garra: quem move e hold() (1.1.2)
       if (r.state === 'idle') {
         if (r.person) continue;
         if (r.walkR > 0 && r.homeX > bx0 && r.homeX < bx1 && r.homeZ > bz0 && r.homeZ < bz1) {
@@ -974,5 +995,43 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     }
   }
 
-  return { group, update, blast, hits };
+  // 1.1.2: a garra pega pessoa ou bicho. grab() marca o mais perto como preso e devolve um numero; hold() poe o boneco onde a
+  // simulacao manda (cabo, teto do carro, voo do arremesso); fling() solta com velocidade e o boneco cai pela fisica de sempre.
+  const held = new Map();
+  let heldN = 0;
+  function grab(x, z, rad) {
+    let best = null, bd = rad * rad;
+    const look = (r) => {
+      if (r.state !== 'idle' && r.state !== 'down') return;
+      const d = (r.x - x) ** 2 + (r.z - z) ** 2;
+      if (d < bd) { bd = d; best = r; }
+    };
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const r of ragGrid.get(cellKey(cx + a, cz + b)) || []) look(r);
+    for (const r of people.crossers) look(r);
+    if (!best) return null;
+    best.state = 'held';
+    held.set(++heldN, best);
+    return { id: heldN, person: !!best.person, heavy: !!best.heavy };
+  }
+  function hold(id, x, y, z, yaw, time = 0) {
+    const r = held.get(id);
+    if (!r) return;
+    r.x = x; r.y = y; r.z = z;
+    E.set(Math.sin(time * 9) * 0.35, -yaw, r.person ? Math.PI / 2 + Math.sin(time * 11) * 0.3 : Math.sin(time * 8) * 0.4); // se debatendo
+    Q.setFromEuler(E);
+    r.sp.im.setMatrixAt(r.idx, M4.compose(P.set(x, y, z), Q, SC.set(r.s, r.s, r.s)));
+    r.sp.dirty = true;
+  }
+  function fling(id, vx = 0, vy = 0, vz = 0) {
+    const r = held.get(id);
+    if (!r) return;
+    held.delete(id);
+    r.vx = vx; r.vy = vy; r.vz = vz;
+    r.wx = (rng() - 0.5) * 18; r.wy = (rng() - 0.5) * 18; r.wz = (rng() - 0.5) * 18;
+    r.state = 'fly'; r.t = 0; r.landed = false;
+  }
+  function releaseAll() { for (const id of [...held.keys()]) fling(id); }
+
+  return { group, update, blast, hits, grab, hold, fling, releaseAll };
 }

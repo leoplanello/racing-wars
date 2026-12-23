@@ -803,7 +803,13 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
           const y = gy(p.x, p.z);
           const o = team ? LAW[k % LAW.length] : BANDIT[k % 2];
           const key = team + ':' + (k % 3);
-          if (!byGeo.has(key)) byGeo.set(key, { geo: personGeo(o[0], o[1], o[2], o[3], SKINS[(k + team) % SKINS.length]), list: [] });
+          if (!byGeo.has(key)) {
+            // 1.1.2: arma visivel na mao (rifle com coronha de madeira ou revolver), cano para a frente (+x)
+            const gun = team ? [colored(box(1.25, 0.1, 0.1).translate(0.72, 1.48, 0.18), 0x26262a), colored(box(0.45, 0.16, 0.12).translate(0.12, 1.44, 0.18), 0x6b4423)]
+              : [colored(box(0.55, 0.09, 0.09).translate(0.62, 1.5, 0.2), 0x2a2a2e), colored(box(0.14, 0.22, 0.1).translate(0.38, 1.4, 0.2), 0x5a3a22)];
+            const arm = colored(box(0.5, 0.14, 0.14).translate(0.28, 1.5, 0.2), o[0]);
+            byGeo.set(key, { geo: mergeGeometries([personGeo(o[0], o[1], o[2], o[3], SKINS[(k + team) % SKINS.length]), arm, ...gun]), list: [] });
+          }
           const sh = { x: p.x, y, z: p.z, team, gf, k, next: 0.5 + k * 0.7 + team * 0.4, pop: 0 };
           byGeo.get(key).list.push(sh);
           shooters.push(sh);
@@ -833,8 +839,13 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
     const flashes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.95, 7, 5), flashMat, shooters.length);
     const tracers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.26, 0.26), new THREE.MeshBasicMaterial({ color: 0xfff4b0, toneMapped: false, transparent: true, opacity: 0.95 }), shooters.length);
     const smokes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.85, 6, 5), new THREE.MeshBasicMaterial({ color: 0xefe7d8, transparent: true, opacity: 0.55, depthWrite: false }), shooters.length);
-    flashes.frustumCulled = tracers.frustumCulled = smokes.frustumCulled = false;
-    group.add(flashes, tracers, smokes);
+    // 1.1.2: capsulas de latao saltando, poeira e lascas no barril do outro lado quando o tiro chega
+    const shells = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.22, 5).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: 0.8, roughness: 0.3 }), shooters.length);
+    const hits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: 0xc9a27a, transparent: true, opacity: 0.7, depthWrite: false }), shooters.length * 3);
+    const chips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.06, 0.1), flatMat, shooters.length * 2);
+    for (let i = 0; i < shooters.length * 2; i++) chips.setColorAt(i, new THREE.Color(0x7a4a24));
+    flashes.frustumCulled = tracers.frustumCulled = smokes.frustumCulled = shells.frustumCulled = hits.frustumCulled = chips.frustumCulled = false;
+    group.add(flashes, tracers, smokes, shells, hits, chips);
     anims.push((t, dt) => {
       for (let idx = 0; idx < shooters.length; idx++) {
         const sh = shooters[idx];
@@ -864,7 +875,33 @@ export function buildDesertSetPieces(track, { group, anims, rng, gy, atFrac, low
           const sk = 0.6 + since * 3.2;
           smokes.setMatrixAt(idx, M4.compose(P.set(mx + Math.cos(sh.yaw) * (0.4 + since * 2.2), my + since * 2.4, mz + Math.sin(sh.yaw) * (0.4 + since * 2.2)), Q.identity(), SC.setScalar(sk * (1 - since / 0.55))));
         } else smokes.setMatrixAt(idx, ZERO);
+        // capsula: sai pelo lado direito do atirador, sobe e cai rodando
+        if (since >= 0 && since < 0.7) {
+          const rx = -Math.sin(sh.yaw), rz = Math.cos(sh.yaw);
+          const h = Math.max(0, 1.5 + since * 3.2 - 9.8 * since * since);
+          E.set(since * 30, since * 12, 0); Q.setFromEuler(E);
+          shells.setMatrixAt(idx, M4.compose(P.set(sh.x + rx * (0.3 + since * 1.6), sh.y + h, sh.z + rz * (0.3 + since * 1.6)), Q, SC.setScalar(1)));
+        } else shells.setMatrixAt(idx, ZERO);
+        // impacto no barril do outro grupo: poeira subindo e lascas de madeira
+        const ht = since - 0.06;
+        const cx = sh.foe.x - Math.cos(sh.yaw) * 2.2, cz = sh.foe.z - Math.sin(sh.yaw) * 2.2;
+        for (let q = 0; q < 3; q++) {
+          if (ht >= 0 && ht < 0.55) {
+            const a = q * 2.1 + sh.k, r = 0.3 + ht * 2.2;
+            hits.setMatrixAt(idx * 3 + q, M4.compose(P.set(cx + Math.cos(a) * r * 0.6, sh.foe.y + 0.6 + ht * 2.5 + q * 0.2, cz + Math.sin(a) * r * 0.6), Q.identity(), SC.setScalar((0.5 + ht * 2.6) * (1 - ht / 0.6))));
+          } else hits.setMatrixAt(idx * 3 + q, ZERO);
+        }
+        for (let q = 0; q < 2; q++) {
+          if (ht >= 0 && ht < 0.5) {
+            const a = sh.yaw + Math.PI + (q ? 0.7 : -0.7), d = 0.4 + ht * 4;
+            E.set(ht * 20, ht * 14 + q, 0); Q.setFromEuler(E);
+            chips.setMatrixAt(idx * 2 + q, M4.compose(P.set(cx + Math.cos(a) * d, sh.foe.y + 0.8 + ht * 3 - 9.8 * ht * ht, cz + Math.sin(a) * d), Q, SC.setScalar(1)));
+          } else chips.setMatrixAt(idx * 2 + q, ZERO);
+        }
       }
+      shells.instanceMatrix.needsUpdate = true;
+      hits.instanceMatrix.needsUpdate = true;
+      chips.instanceMatrix.needsUpdate = true;
       for (const im of ims) im.instanceMatrix.needsUpdate = true;
       flashes.instanceMatrix.needsUpdate = true;
       tracers.instanceMatrix.needsUpdate = true;

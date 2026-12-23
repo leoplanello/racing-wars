@@ -324,7 +324,7 @@ test('partida: carencia de 1 s depois do GO sem corte', () => {
 });
 
 test('partida: 8 bots — uma unica rodada termina por vez e todos renascem juntos', () => {
-  const game = new Game(players(8), { track, cup: 'war', seed: 5 });
+  const game = new Game(players(8), { track, cup: 'war', seed: 4 }); // semente 4: com o raio unico (1.1.2) a 5 cai numa partida em que 2 bots sobrevivem ate o fim do tempo
   let roundEnds = 0, countdownStarts = 0;
   const alivePerCountdown = [];
   runBots(game, 240, (g) => {

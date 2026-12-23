@@ -120,6 +120,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.oil = -1; // negativo = pode escorregar (items.js OIL.again)
   car.fall = 0;
   car.hooked = false;
+  car.cargo = null; // carga da garra no teto (1.1.2)
   car.rev = 0; car.stuck = 0; car.draft = 0; car.buried = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
   car.alive = true;
   car.state = 'grid';

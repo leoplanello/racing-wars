@@ -161,6 +161,11 @@ export class Traps {
         t.state = 'down'; t.t = 0;
         for (const c of t.circles) c.active = true;
         game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by: t.by });
+        // o que cai arrebenta o que esta no caminho: cerca, placa, arbusto, arvore pequena (e acende barril)
+        if (game.items) {
+          game.items.blastWorld(game, t.fx, t.fz, 4, 'trapFall'); // onde a queda cruza a cerca da beira (o trecho e marcado pelo meio)
+          for (const c of t.circles) game.items.blastWorld(game, c.x, c.z, c.r + 0.8, 'trapFall');
+        }
         // botijao e carro estacionado: explodem onde estao, na beira (o mesmo raio de barril e mina); quem esta embaixo
         // do que se espalhou na pista morre esmagado logo abaixo, como nos outros tipos
         if (TRAP_KINDS[t.kind]?.boom && game.items) game.items.explode(game, t.bx, t.bz, t.kind === 'gas' ? 'gas' : 'carbomb', 1, t.by ?? -1);
@@ -257,7 +262,8 @@ function makeSite(track, s, side, id, kind = 'tree') {
   }
   const trunk = { x: bx, z: bz, r: K.trunk ?? 1.0, y, active: true, trap: true }; // em pe: base solida
   const mid = p.x + p.nx * (d0 + d1) / 2, miz = p.z + p.nz * (d0 + d1) / 2;
-  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, mx: mid, mz: miz, state: 'idle', t: 0 };
+  const fx = p.x + p.nx * side * (edge + 0.45), fz = p.z + p.nz * side * (edge + 0.45); // cerca da beira (render/world.js)
+  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {

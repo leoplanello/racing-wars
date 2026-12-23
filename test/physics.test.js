@@ -155,3 +155,15 @@ test('Plano 2.0: botijao e carro estacionado explodem ao cair (raio BLAST na bas
     assert.ok(b.alive, kind + ': fora do raio sobrevive');
   }
 });
+
+test('objeto que cai arrebenta o que esta no caminho (cerca e cenario leve: evento blast ao longo da queda)', async () => {
+  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: ['pole'] }), seed: 3 });
+  const t = g.traps.sites[0];
+  g.traps.start(t, g, -1);
+  for (let i = 0; i < 150; i++) g.traps.update(DT, g);
+  const blasts = g.events.filter((e) => e.type === 'blast' && e.kind === 'trapFall');
+  assert.equal(blasts.length, t.circles.length + 1, 'um golpe na cerca e um por circulo da queda');
+  assert.ok(blasts.some((e) => Math.hypot(e.x - t.fx, e.z - t.fz) < 0.01 && e.radius >= 4), 'golpe largo onde a queda cruza a cerca');
+  assert.ok(blasts.some((e) => Math.hypot(e.x - t.circles[0].x, e.z - t.circles[0].z) < 0.01), 'comeca no pe, na beira (onde fica a cerca)');
+});

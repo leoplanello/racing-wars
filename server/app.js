@@ -310,6 +310,8 @@ export function start(port = 3000, opts = {}) {
         if (r.masterId < 0 || !r.devices.get(r.masterId)?.ws) r.masterId = -1;
         pickMaster(r);
         send(ws, { t: 'joined', id: d.id, master: d.id === r.masterId, room: r.code });
+        // sala sem TV (fechada ha pouco ou recarregando): o celular sabe na hora que nao ha jogo, em vez de ficar em "Conectado!"
+        if (!r.host || r.host.readyState !== 1) send(ws, { t: 'hostgone' });
         send(r.host, { t: 'connect', id: d.id, name: d.name, avatar: d.avatar, paint: d.paint, body: d.body, clientId: d.clientId });
         send(r.host, { t: 'master', id: r.masterId });
         return;
@@ -385,7 +387,11 @@ export function start(port = 3000, opts = {}) {
           send(r.host, { t: 'disconnect', id, gone: true });
         }
       }
-      if (!r.host && r.hostGone && now - r.hostGone > 10 * 60 * 1000) rooms.delete(code);
+      if (!r.host && r.hostGone && now - r.hostGone > 10 * 60 * 1000) {
+        // a sala acabou: quem ainda estiver preso nela volta para a tela de entrar
+        for (const d of r.devices.values()) send(d.ws, { t: 'err', reason: 'noroom' });
+        rooms.delete(code);
+      }
     }
   }, 15000);
   timer.unref();

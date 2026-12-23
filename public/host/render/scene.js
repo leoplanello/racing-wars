@@ -47,6 +47,25 @@ function worldSky([top, mid, hor]) {
   return tex;
 }
 
+// Perspectiva aerea (1.2.1): a nevoa linear dava ao longe a mesma cor e contraste do perto, com corte seco no horizonte.
+// Agora ela cresce em exponencial quadrada, e mais densa abaixo da camera (vales e chao distante) que acima (cumes, que
+// ficam como silhuetas mais claras). Fecha de vez em fog.far, onde o Culler corta. Vale para todo shader com o trecho
+// de nevoa do Three; a altura sai da propria matriz de vista (vale tambem para sprites e shaders proprios).
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying float vFogH;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvFogH = ( mvPosition.xyz * mat3( viewMatrix ) ).y;\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+	#ifdef FOG_EXP2
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+	#else
+		float fogK = vFogDepth * ( 1.6 / fogFar ) * ( 0.75 + 0.45 * smoothstep( -30.0, 60.0, - vFogH ) );
+		float fogFactor = max( 1.0 - exp( - fogK * fogK ), smoothstep( fogFar * 0.8, fogFar, vFogDepth ) );
+	#endif
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`;
+
+const COOL_SKY = new THREE.Color(0x9ab8ff), WARM_SUN = new THREE.Color(0xffc98a), SUN_EL = (35 * Math.PI) / 180;
+
 const DEPTH = { I: new THREE.MeshDepthMaterial(), C: new THREE.MeshDepthMaterial() };
 const ownDepth = (m) => Array.isArray(m) || !m || (m.alphaTest > 0 && (m.map || m.alphaMap)) || (m.displacementMap && m.displacementScale !== 0) || m.alphaToCoverage || m.clippingPlanes?.length;
 if (!Object.getOwnPropertyDescriptor(THREE.InstancedMesh.prototype, 'customDepthMaterial')) {
@@ -271,10 +290,22 @@ export function createScene(canvas, quality = 'high') {
       scene.fog.near = capture ? 2800 : Math.min(f[1], scene.fog.far * 0.6);
     }
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
-    hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];
+    // Luz com direcao (1.2.1): sol mais baixo (35 graus, mesmo rumo do tema) e mais quente, ceu mais frio e mais fraco,
+    // para cada objeto ter um lado claro e um lado escuro e sombras longas. A gravacao do video fica com a luz do tema.
+    const look = !capture;
+    hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     sun.color.set(s[0]); sun.intensity = s[1]; sunOff.x = s[2]; sunOff.y = s[3]; sunOff.z = s[4];
+    if (look) {
+      hemi.color.lerp(COOL_SKY, 0.4); hemi.intensity *= 0.8;
+      sun.color.lerp(WARM_SUN, 0.5); sun.intensity *= 1.25;
+      const len = Math.hypot(sunOff.x, sunOff.y, sunOff.z), flat = Math.hypot(sunOff.x, sunOff.z) || 1, el = SUN_EL;
+      sunOff.x *= (len * Math.cos(el)) / flat; sunOff.z *= (len * Math.cos(el)) / flat; sunOff.y = len * Math.sin(el);
+    }
     renderer.toneMappingExposure = theme.exposure ?? 1.05;
+    // Geleira: a neve estourava em branco e a pista sumia. Exposicao mais baixa e a luz do ceu (o que ilumina a sombra)
+    // bem azul: a neve ganha relevo, com sombra azulada e o lado do sol claro
+    if (look && theme.kind === 'snow') { renderer.toneMappingExposure *= 0.85; hemi.color.set(0x7fa6ff); }
   }
 
   /**

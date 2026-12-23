@@ -561,15 +561,20 @@ addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so conce
 // camera de kart no celular: carrega quieta na largada e so aparece quando o piloto some da TV
 // (fora da pista, para tras do quadro ou no atalho); ?no3d desliga
 const FORCE3D = /[?&]3d\b/.test(location.search); // teste: camera sempre visivel
-// opcao do perfil (1.1.1): 'auto' = so fora da pista, no atalho ou muito atras; 'always' = sempre na corrida
+// opcao do perfil (1.1.1): 'auto' = so quando o carro some da TV (o host decide: sim/kartshow.js); 'always' = sempre na corrida
 let KART = store('rw-kart') === 'always' ? 'always' : 'auto';
-const kartLabel = () => { $('kartcam').textContent = 'Câmera de kart: ' + (KART === 'always' ? 'sempre ligada' : 'só fora da pista'); };
+const kartLabel = () => { $('kartcam').textContent = 'Câmera de kart: ' + (KART === 'always' ? 'sempre ligada' : 'quando sumir da TV'); };
 kartLabel();
 $('kartcam').addEventListener('click', () => { KART = KART === 'always' ? 'auto' : 'always'; store('rw-kart', KART); kartLabel(); if (V.view && S.last) view3d(S.last); });
 const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0 };
 function view3dOff(reason) {
-  if (V.view) { try { V.view.dispose(); } catch {} }
-  V.view = null; V.on = false; V.key = ''; V.shown = false; clearTimeout(V.hideT);
+  if (V.view) {
+    try { V.view.dispose(); } catch {}
+    // 1.2: o dispose perde o contexto WebGL de proposito; a proxima corrida precisa de um canvas novo (no mesmo pegaria o perdido e falharia)
+    const old = $('v3d'), fresh = old.cloneNode(false);
+    old.replaceWith(fresh);
+  }
+  V.view = null; V.on = false; V.key = ''; V.shown = false; clearTimeout(V.hideT); V.hideT = 0;
   document.body.classList.remove('v3d');
   $('v3d').hidden = true;
   send({ t: 'view3d', on: false });
@@ -590,7 +595,7 @@ function view3d(m) {
       cv.addEventListener('webglcontextlost', () => { if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
       V.view = mod.createPhoneView(cv);
       V.scale = 1; V.test = 0;
-      view3d(m);
+      view3d(S.last || m); // o ultimo estado (o `m` de quando comecou a carregar pode estar velho)
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
@@ -604,22 +609,23 @@ function view3d(m) {
   V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV
   show3d(!!show || !!cine || FORCE3D || (KART === 'always' && m.mode === 'drive'));
 }
-/** Mostra ou esconde a camera (esconde 0,8 s depois, para nao piscar na borda). */
+/** Mostra ou esconde a camera. O host ja tem histerese; aqui so um respiro curto antes de esconder. */
 function show3d(want) {
-  clearTimeout(V.hideT);
+  if (want) { clearTimeout(V.hideT); V.hideT = 0; }
   if (want && !V.shown) {
     V.shown = true; V.shownAt = Date.now();
     V.view.start();
     $('v3d').hidden = false;
     document.body.classList.add('v3d');
     if (!V.test) { V.test = 1; V.t0 = performance.now(); setTimeout(qualityTest, 1500); }
-  } else if (!want && V.shown) {
+  } else if (!want && V.shown && !V.hideT) { // 1.2: arma uma vez (antes cada mensagem nova reiniciava o prazo e ela podia nunca sumir)
     V.hideT = setTimeout(() => {
-      V.shown = false;
+      V.hideT = 0;
+      V.shown = false; V.hiddenAt = Date.now();
       V.view?.stop();
       $('v3d').hidden = true;
       document.body.classList.remove('v3d');
-    }, 800);
+    }, 250);
   }
 }
 // teste de FPS antes da largada: resolucao cheia -> 75% -> 55%, depois menos detalhe e sombra (escada da TV);

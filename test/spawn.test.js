@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import { Game, gridSlot } from '../sim/game.js';
-import circuit from '../sim/tracks/testcircuit.js';
+import circuit from './fixtures/testcircuit.js';
 import mountain from '../sim/tracks/mountain.js';
 import water from '../sim/tracks/water.js';
 import farm from '../sim/tracks/farm.js';

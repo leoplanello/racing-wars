@@ -36,7 +36,9 @@ for (const [a, b, n] of [[0.285, 0.4, 12], [0.652, 0.712, 8]]) for (let k = 0; k
 // margem do mar: acompanha o lado esquerdo da pista (praia leste, cabo, praia oeste e cais) e sai do mapa nas pontas
 const SHORE = [[1150,284], [582,284], [565,303], [546,319], [526,332], [506,342], [485,351], [465,359], [446,366], [426,372], [405,378], [383,383], [362,387], [342,390], [321,392], [301,394], [281,396], [259,398], [238,399], [218,399], [197,399], [178,399], [159,400], [140,401], [120,402], [100,404], [81,405], [63,408], [46,411], [32,415], [19,421], [6,430], [-5,440], [-15,451], [-23,463], [-35,474], [-45,488], [-48,506], [-50,525], [-51,544], [-52,564], [-44,584], [-47,603], [-49,622], [-48,642], [-48,661], [-46,681], [-45,700], [-43,720], [-41,737], [-37,755], [-32,775], [-28,795], [-25,818], [-24,842], [-27,865], [-31,887], [-38,909], [-46,931], [-55,954], [-69,978], [-90,998], [-113,1010], [-136,1018], [-161,1024], [-186,1027], [-213,1026], [-238,1021], [-262,1013], [-284,1003], [-306,990], [-326,973], [-345,950], [-354,923], [-358,898], [-363,876], [-366,855], [-368,835], [-370,816], [-372,794], [-373,772], [-373,751], [-374,731], [-374,712], [-375,694], [-366,674], [-368,654], [-370,634], [-372,615], [-375,596], [-379,578], [-378,559], [-385,541], [-392,524], [-401,509], [-411,495], [-427,491], [-444,491], [-460,488], [-476,484], [-494,481], [-513,479], [-532,477], [-549,476], [-567,477], [-586,478], [-606,479], [-626,481], [-647,482], [-669,482], [-689,481], [-710,481], [-730,480], [-752,478], [-774,476], [-796,471], [-817,459], [-832,441], [-852,432], [-870,423], [-887,408], [-903,394], [-918,380], [-932,363], [-944,345], [-952,326], [-960,306], [-966,287], [-971,267], [-975,247], [-979,227], [-981,206], [-983,186], [-984,165], [-984,145], [-984,125], [-985,105], [-1300,65]];
 
-export default {
+import { blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+
+const def = {
   id: 'water',
   name: 'Water Hill',
   scale: S,
@@ -179,3 +181,41 @@ export default {
     exposure: 1.05,
   },
 };
+
+// ------------------------------------------------------------------ 2.0: ruas da cidade de praia
+// O tracado (orla, dunas, praias, cabo do farol, pier submerso, porto, vila e mangue) fica como estava: os testes cobrem ele.
+// Por cima entram as ruas retas do bairro, do lado de dentro (o mar fica a esquerda): onde a rota desce para a areia a rua
+// segue reta e esta fechada (obra na saida da avenida, feira no fim da praia leste), e uma rua lateral da avenida tem cones.
+// No porto uma pilha de conteineres desaba no corredor e no fim da vila o posto da orla cai na estrada; cada um tem desvio
+// pelas ruas de dentro (bots so entram com a estrutura no chao: na areia aberta um atalho a mais espalha o pelotao).
+const streets = [
+  { name: 'Rua das Dunas', pts: [[306, -447], [578, -271]], hw: 8, surf: 'asphalt' },
+  { name: 'Rua do Mercado', pts: [[623, 61], [466, 320]], hw: 8, surf: 'asphalt' },
+  { name: 'Travessa da Orla', pts: [[-3, -449], [-3, -280]], hw: 6, surf: 'asphalt' },
+];
+const blocks = [
+  { kind: 'works', at: [370, -406], dir: [0.84, 0.54], hw: 8, arrow: 'R' },
+  { kind: 'market', at: [583, 128], dir: [-0.52, 0.85], hw: 8, arrow: 'R' },
+  { kind: 'cones', at: [-3, -432], dir: [0, 1], hw: 6 },
+];
+const route = [];
+for (let i = 0; i < def.points.length; i++) {
+  const [ax, az] = def.points[i], [bx, bz] = def.points[(i + 1) % def.points.length];
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) * S / 5);
+  for (let k = 0; k < n; k++) route.push([(ax + ((bx - ax) * k) / n) * S, (az + ((bz - az) * k) / n) * S]);
+}
+const decor = roadsideDecor({ streets, route, blocks, seed: 41, every: [36, 70], clear: 26 });
+Object.assign(def, {
+  streets, blocks, decor,
+  objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
+  branches: [
+    { from: 0.7095, to: 0.763, bow: 1, hw: 7, botChance: 0, name: 'desvio do porto pela rua dos armazens' },
+    { from: 0.8797, to: 0.9485, bow: 1, hw: 8, botChance: 0, name: 'desvio do posto pela rua do mangue' },
+  ],
+  bigActions: [
+    { kind: 'containers', name: 'Pilha de conteineres do porto', from: 0.742, to: 0.747, branch: 0, side: -1, d: 10 },
+    { kind: 'gasstation', name: 'Posto da orla', from: 0.928, to: 0.933, branch: 1, side: -1, d: 13 },
+  ],
+});
+
+export default def;

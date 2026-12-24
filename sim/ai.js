@@ -395,7 +395,7 @@ export function think(brain, car, game, dt) {
   } else { brain.slow = false; brain.slowH = false; }
   car.throttle = brain.slowH ? d.rubber.humanThrottle : brain.slow ? d.rubber.throttle : 1;
   // pistas de mapa: freia nas curvas fechadas (velocidade segura pela curvatura)
-  if (track.map && !jumpNear && !AI.off.plan) {
+  if ((track.map || track.def.brakePlan) && !jumpNear && !AI.off.plan) { // 2.0: pistas de ruas reais com curvas fechadas tambem (def.brakePlan)
     const plan = speedPlan(track), N = track.N;
     const vp = plan[(near.idx + Math.round(car.speed * AI.planLead / track.ds)) % N];
     const mu = SURF_MU[car.surf || 0] ?? 1; // terra/grama: menos aderencia lateral

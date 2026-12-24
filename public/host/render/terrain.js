@@ -36,7 +36,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const [x0, z0, x1, z1] = T.box;
   let pk = 1;
   for (let i = 0; i < H.length; i++) if (H[i] > pk && H[i] < 200) pk = H[i];
-  if (track.theme?.kind === 'farm') pk = 400; // fazenda: so pasto e capim (sem floresta, rocha nem neve nos morros baixos)
+  if (track.theme?.kind === 'farm' || track.def.terrain?.lowland) pk = 400; // fazenda e vilas (2.0, `terrain.lowland`): so pasto e capim (sem floresta, rocha nem neve nos morros baixos)
 
   const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), rockA = new Float32Array(nx * nz);
   const c = new THREE.Color();

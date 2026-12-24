@@ -1,154 +1,261 @@
-// Farm Jump (compacta e viva): ~5,4 mil u (~2 min/volta), meio-dia de sol forte.
-// Maior parte fora de estrada marcada: atravessa campo de girassóis derrubáveis, pasto largo com galinhas ragdoll,
-// campo de flores silvestres, milharal alto com música de órgão, ponte estreita de tábuas sobre o açude e corredores
-// apertados de feno (1-2 carros). Celeiro e estruturas ficam ao lado do terreiro (sem atravessar o celeiro).
-const S = 2.25; // escala compacta (antes 3.1)
-const SC = S / 3.1;
-const scPt = (p) => [Math.round(p[0] * SC), Math.round(p[1] * SC)];
+// Farm Jump 2.0: estradas rurais de verdade (municipal de asfalto, estradas de terra e de cascalho em grade, como os
+// acessos de um bairro rural). A rota anda pelas estradas e, em cada trecho, um bloqueio visivel fecha a estrada (carga
+// derramada, obra, trator tombado, porteira fechada, arvore caida, carroca de feno tombada) e obriga uma curva fechada
+// para dentro de uma lavoura ou do terreiro: trigo, girassol, flores, milharal e o terreiro da sede com o curral. A
+// estrada continua do outro lado e a rota volta para ela. Cruzamentos e ruas laterais fechados com cones e cavaletes.
+// Coordenadas de mundo (scale 1); fracoes da volta saem de `at(x, z)` (sim/streetkit.js), entao mudar a rota nao
+// desloca nada. Desenho das ruas, bloqueios, setas, cercas e postes em public/host/render/streetkit.js.
+import { makeRoute, blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+import { makeRng } from '../rng.js';
 
-// estruturas solidas da fazenda ao lado da pista + slalom de tratores nas curvas fechadas (sem celeiro atravessavel)
-const yard = [
-  { type: 'barn', at: [0.598, -40] },
-  { type: 'silo', at: [0.613, -36] },
-  { type: 'silo', at: [0.619, -42] },
-  { type: 'windmill', at: [0.553, -34] },
-  { type: 'farmhouse', at: [0.575, 42] },
-  { type: 'tractor', at: [0.6, 28], yaw: 0.5 },
-  { type: 'tractor', at: [0.168, 36], yaw: -0.3 },
-  // area de tratores ao redor das curvas fechadas (0.46..0.54 e 0.84..0.89)
-  { type: 'tractor', at: [0.465, -24], yaw: 0.35 },
-  { type: 'tractor', at: [0.482, 24], yaw: -0.4 },
-  { type: 'tractor', at: [0.505, -25], yaw: 0.25 },
-  { type: 'tractor', at: [0.525, 25], yaw: -0.55 },
-  { type: 'tractor', at: [0.845, -24], yaw: 0.4 },
-  { type: 'tractor', at: [0.872, 24], yaw: -0.35 },
+// ------------------------------------------------------------------ rota: [x, z, raio da curva]
+// sentido horario na tela (z para baixo): municipal para o leste, S2 para o sul, S3 para o oeste, S4 para o norte
+const ROUTE = [
+  [-170, -400], // largada na estrada municipal, em frente a venda
+  [60, -400, 28], [60, -540, 30], [260, -540, 30], [260, -400, 28], // carga derramada: volta pelo trigal
+  [520, -400, 30], // obra no cruzamento: vira para o sul na estrada de terra
+  [520, -150, 28], [380, -150, 30], [380, 60, 30], [520, 60, 28], // trator tombado: volta pelo girassol
+  [520, 420, 35], // cruzamento: estrada de terra para o oeste
+  [180, 420, 26], [180, 330, 26], [-20, 330, 26], [-20, 420, 26], // porteira fechada: atravessa o plantio de flores
+  [-480, 420, 35], // cruzamento com a estrada de cascalho: para o norte
+  [-480, 280, 28], [-620, 280, 30], [-620, -60, 30], [-480, -60, 28], // arvore caida: volta pelo milharal
+  [-480, -160, 26], [-360, -160, 26], // carroca de feno tombada: entra no terreiro da sede
+  [-360, -400, 30], // sai do terreiro pela porteira aberta e volta a municipal
 ];
-// fardos de feno: barreiras nas curvas + corredor estreito quebravel
-const bales = [];
-const baleRow = (from, to, side, n) => { for (let i = 0; i < n; i++) bales.push({ type: 'hay', at: [from + ((to - from) * i) / Math.max(1, n - 1), side], inset: 1 }); };
-baleRow(0.118, 0.134, 'L', 6);
-baleRow(0.296, 0.326, 'L', 7);
-baleRow(0.455, 0.485, 'L', 5); // corredor estreito de feno (lado esquerdo)
-baleRow(0.455, 0.485, 'R', 5); // corredor estreito de feno (lado direito)
-baleRow(0.656, 0.676, 'L', 6);
-baleRow(0.885, 0.9, 'L', 5);
-for (const [f, d] of [[0.59, -26], [0.592, -26], [0.594, -26], [0.606, 25], [0.608, 25], [0.562, 27]]) bales.push({ type: 'hay', at: [f, d] });
+const R = makeRoute(ROUTE);
+const at = R.at;
+
+// ------------------------------------------------------------------ ruas (o que a rota nao cobre continua desenhado)
+const streets = [
+  { name: 'Estrada Municipal', pts: [[-1150, -400], [1150, -400]], hw: 9, surf: 'asphalt' },
+  { name: 'Estrada do Leste', pts: [[520, -1050], [520, 950]], hw: 8, surf: 'dirt' },
+  { name: 'Estrada do Acude', pts: [[-1150, 420], [1150, 420]], hw: 8, surf: 'dirt' },
+  { name: 'Estrada do Cascalho', pts: [[-480, -1050], [-480, 950]], hw: 8, surf: 'gravel' },
+  { name: 'Ramal do Norte', pts: [[-60, -400], [-60, -1050]], hw: 6, surf: 'dirt' },
+  { name: 'Ramal do Vizinho', pts: [[60, 420], [60, 950]], hw: 6, surf: 'dirt' },
+];
+
+// ------------------------------------------------------------------ bloqueios (dir = sentido de quem chega)
+const E = [1, 0], W = [-1, 0], S = [0, 1], N = [0, -1];
+const blocks = [
+  { kind: 'spill', at: [86, -400], dir: E, hw: 9, arrow: 'L' }, // caminhao de feno tombado: entra no trigal
+  { kind: 'works', at: [546, -400], dir: E, hw: 9, arrow: 'R' }, // obra na municipal depois do cruzamento
+  { kind: 'tractor', at: [520, -124], dir: S, hw: 8, arrow: 'R' }, // trator tombado: entra no girassol
+  { kind: 'gate', at: [154, 420], dir: W, hw: 8, arrow: 'R' }, // porteira fechada: entra nas flores
+  { kind: 'tree', at: [-480, 254], dir: N, hw: 8, arrow: 'L' }, // arvore caida: entra no milharal
+  { kind: 'wagon', at: [-480, -186], dir: N, hw: 8, arrow: 'R' }, // carroca de feno tombada: entra no terreiro
+  // ruas laterais e continuacoes dos cruzamentos
+  { kind: 'cones', at: [520, -462], dir: N, hw: 8 },
+  { kind: 'cones', at: [-60, -452], dir: N, hw: 6 },
+  { kind: 'cones', at: [520, 482], dir: S, hw: 8 },
+  { kind: 'cones', at: [585, 420], dir: E, hw: 8 },
+  { kind: 'cars', at: [-548, 420], dir: W, hw: 8 },
+  { kind: 'cones', at: [-480, 485], dir: S, hw: 8 },
+  { kind: 'cones', at: [-425, -400], dir: W, hw: 9 },
+  { kind: 'cones', at: [60, 470], dir: S, hw: 6 },
+];
+// placas de seta uns 100 u antes de cada curva fechada (no acostamento, do lado de dentro da curva)
+const signs = [
+  { at: [-20, -414], dir: E, arrow: 'L' },
+  { at: [420, -414], dir: E, arrow: 'R' },
+  { at: [534, -245], dir: S, arrow: 'R' },
+  { at: [290, 406], dir: W, arrow: 'R' },
+  { at: [-466, 360], dir: N, arrow: 'L' },
+  { at: [-466, -100], dir: N, arrow: 'R' },
+];
+
+// ------------------------------------------------------------------ desvios e acoes grandes
+const branches = [
+  { from: at(520, 138), to: at(520, 335), bow: 30, hw: 7, name: 'desvio do silo pelo pasto' },
+  { from: at(-100, 420), to: at(-395, 420), bow: -42, hw: 7, name: 'desvio do posto pela roca' },
+];
+const bigActions = [
+  { kind: 'silo', name: 'Silo da cooperativa', from: at(520, 226), to: at(520, 252), branch: 0, side: -1, d: 11 },
+  { kind: 'gasstation', name: 'Posto da estrada', from: at(-238, 420), to: at(-268, 420), branch: 1, side: 1, d: 12 },
+];
+
+// ------------------------------------------------------------------ construcoes, carros parados, arvores
+const route = R.points;
+const nearRoute = (x, z) => { let m = Infinity; for (const [px, pz] of route) m = Math.min(m, Math.hypot(x - px, z - pz)); return m; };
+const objects = [
+  // terreiro da sede (a rota sobe por ele de z -160 a -400 em x -360)
+  { type: 'barn', x: -420, z: -300, yaw: Math.PI / 2 },
+  { type: 'silo', x: -318, z: -238 }, { type: 'silo', x: -312, z: -262 },
+  { type: 'windmill', x: -425, z: -195 },
+  { type: 'farmhouse', x: -300, z: -335, yaw: Math.PI / 2 },
+  { type: 'tractor', x: -398, z: -360, yaw: 0.4 }, { type: 'tractor', x: -326, z: -192, yaw: -1.2 },
+  // venda e posto na largada
+  { type: 'store', x: -240, z: -428 },
+  { type: 'gasstation', x: -5, z: -373 },
+  { type: 'oldcar', x: -205, z: -384, yaw: 0.05 }, { type: 'jeep', x: -276, z: -385, yaw: -0.08 },
+  { type: 'oldcar', x: -160, z: -415.5, yaw: Math.PI }, { type: 'oldcar', x: 8, z: -357, yaw: Math.PI / 2 },
+  // carros parados nas estradas
+  { type: 'oldcar', x: 536, z: 600, yaw: Math.PI / 2 }, { type: 'jeep', x: 506, z: -620, yaw: -Math.PI / 2 },
+  { type: 'oldcar', x: -700, z: 404, yaw: 0 }, { type: 'oldcar', x: 820, z: -386, yaw: Math.PI },
+  { type: 'tractor', x: 498, z: 700, yaw: Math.PI / 2 }, { type: 'oldcar', x: -464, z: -640, yaw: -Math.PI / 2 },
+  // casas dos vizinhos (de frente para a estrada)
+  ...[[-640, -436, 0], [-800, -440, 0], [-930, -436, 0], [700, -436, 0], [880, -440, 0], [-660, 456, 0], [-860, 452, 0], [760, 456, 0],
+    [940, 456, 0], [562, -720, Math.PI / 2], [558, 760, Math.PI / 2], [-520, 700, Math.PI / 2], [-522, -760, Math.PI / 2], [96, 640, Math.PI / 2],
+    [-100, -740, Math.PI / 2], [24, 760, Math.PI / 2]].map(([x, z, yaw]) => ({ type: 'house', x, z, yaw })),
+  { type: 'farmhouse', x: 700, z: 130, yaw: 0 }, { type: 'barn', x: 720, z: 60, yaw: 0 }, { type: 'silo', x: 760, z: 110 },
+  { type: 'farmhouse', x: -760, z: 120, yaw: Math.PI / 2 }, { type: 'barn', x: -790, z: 40, yaw: Math.PI / 2 },
+  { type: 'farmhouse', x: 210, z: -700, yaw: 0 }, { type: 'barn', x: 290, z: -720, yaw: 0 }, { type: 'windmill', x: 160, z: -660 },
+  ...blockObjects(blocks),
+];
+// eucaliptos e arvores enfileirados na beira das estradas, fora da rota, dos bloqueios e das construcoes
+{
+  const rng = makeRng(2027);
+  const busy = objects.filter((o) => o.type !== 'container').map((o) => [o.x, o.z]);
+  for (const s of streets) {
+    const [[ax, az], [bx, bz]] = s.pts, len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    for (let d = 10; d < len; d += 13 + rng() * 16) {
+      const sg = rng() < 0.5 ? -1 : 1, lat = sg * (s.hw + 8 + rng() * 6);
+      const x = ax + ux * d - uz * lat, z = az + uz * d + ux * lat;
+      if (nearRoute(x, z) < 30 || busy.some(([px, pz]) => Math.hypot(px - x, pz - z) < 16)) continue;
+      if (blocks.some((b) => Math.hypot(b.at[0] - x, b.at[1] - z) < 26)) continue;
+      objects.push({ type: 'tree', x, z, s: 0.9 + rng() * 0.6, sy: 1.1 + rng() * 0.7, yaw: rng() * 6.28 });
+    }
+  }
+}
+// construcoes miudas da beira da estrada (galpoes, casebres, caixas d'agua, lenha), com colisao
+const FIELDS = [
+  { x: 160, z: -470, w: 140, d: 76, crop: 'wheat' }, { x: 160, z: -640, w: 280, d: 120, crop: 'wheat' },
+  { x: -185, z: -500, w: 180, d: 106, crop: 'wheat' }, { x: 380, z: -480, w: 170, d: 100, crop: 'plowed' },
+  { x: 450, z: -45, w: 76, d: 150, crop: 'sunflower' }, { x: 290, z: -60, w: 104, d: 156, crop: 'sunflower' },
+  { x: 430, z: -275, w: 96, d: 150, crop: 'sunflower' }, { x: 310, z: -275, w: 100, d: 150, crop: 'corn' },
+  { x: 80, z: 225, w: 200, d: 90, crop: 'plowed' }, { x: -230, z: 280, w: 280, d: 160, crop: 'corn' },
+  { x: -770, z: 110, w: 130, d: 300, crop: 'corn' }, { x: -240, z: -250, w: 90, d: 130, crop: 'pasture' },
+  { x: 680, z: -240, w: 200, d: 200, crop: 'pasture' }, { x: 680, z: 260, w: 200, d: 220, crop: 'wheat' },
+];
+const decor = roadsideDecor({
+  streets, route, blocks, seed: 77, rects: FIELDS,
+  avoid: [
+    ...objects.filter((o) => o.type !== 'container' && o.type !== 'tree').map((o) => [o.x, o.z, o.type === 'house' || o.type === 'barn' || o.type === 'farmhouse' ? 16 : 8]),
+    [330, 560, 60], [300, 655, 70], // corrego e acude
+    // desvios das acoes grandes (corda com barriga): nada construido em cima
+    ...Array.from({ length: 9 }, (_, k) => [520 - 46 * Math.sin((Math.PI * k) / 8), 110 + (262 * k) / 8, 22]),
+    ...Array.from({ length: 9 }, (_, k) => [-75 - (350 * k) / 8, 420 + 48 * Math.sin((Math.PI * k) / 8), 22]),
+  ],
+});
+objects.push(...decorObjects(decor));
+for (let k = objects.length - 1; k >= 0; k--) { // arvores enfileiradas nao ficam dentro das construcoes miudas
+  const o = objects[k];
+  if (o.type === 'tree' && decor.some((d) => Math.hypot(d.x - o.x, d.z - o.z) < 9)) objects.splice(k, 1);
+}
+// fardos de feno no terreiro e na beira do trigal (quebram)
+for (const [x, z] of [[-338, -215], [-341, -222], [-382, -330], [-385, -336], [-379, -342], [40, -455], [34, -462], [290, -470]]) objects.push({ type: 'hay', x, z });
+
+const flowerZone = { from: at(150, 330), to: at(10, 330) };
 
 export default {
   id: 'farm',
   name: 'Farm Jump',
-  scale: S,
-  halfWidth: 14,
+  scale: 1,
+  halfWidth: 9,
   verge: 1.5,
   boundary: 'wall',
   baseSurface: 2,
   openLand: true,
   wallStyle: 'none',
-  points: [
-    [-60, -160], [20, -160], [100, -160], [180, -160], [245, -152], [288, -118], [300, -60], [300, 0],
-    [300, 60], [300, 120], [290, 190], [250, 245], [180, 270], [110, 272], [40, 272], [-30, 272],
-    [-100, 272], [-160, 262], [-200, 225], [-200, 172], [-160, 134], [-100, 130], [-40, 130], [20, 130],
-    [70, 115], [100, 72], [85, 22], [30, 0], [-35, 15], [-90, -10], [-135, -22], [-185, -5],
-    [-232, 12], [-275, -10], [-292, -60], [-282, -112], [-240, -150], [-170, -162], [-110, -161],
-  ],
+  brakePlan: true, // bots freiam antes das curvas fechadas (sim/ai.js)
+  points: R.points,
+  streets,
+  blocks,
+  signs,
+  decor,
   surfaces: [
-    { from: 0.55, to: 0.635, type: 3 }, // terreiro de cascalho
-    { from: 0.87, to: 0.94, type: 3 }, // cascalho no morro oeste
+    { from: at(-345, -400), to: at(45, -400), type: 0 }, // municipal de asfalto (largada)
+    { from: at(275, -400), to: at(505, -400), type: 0 }, // municipal depois do trigal
   ],
-  // maior parte da fazenda sem estrada marcada: girassois, pasto com galinhas, flores silvestres e milharal
+  // lavouras e terreiro invadidos: sem estrada marcada (o chao e a lavoura)
   unmarked: [
-    { from: 0.095, to: 0.355 },
-    { from: 0.425, to: 0.545 },
-    { from: 0.64, to: 0.865 },
+    { from: at(60, -400), to: at(260, -400) },
+    { from: at(520, -150), to: at(520, 60) },
+    { from: at(180, 420), to: at(-20, 420) },
+    { from: at(-480, 280), to: at(-480, -60) },
+    { from: at(-480, -160), to: at(-360, -400) }, // terreiro de chao batido
   ],
-  bridges: [{ from: 0.401, to: 0.418 }], // ponte estreita de madeira sobre o acude
+  bridges: [{ from: at(362, 420), to: at(298, 420) }], // ponte estreita de tabuas sobre o corrego
   hills: [
-    { from: 0.075, to: 0.075, height: 3.4, rise: 18, fall: 0, rails: true }, // rampa 1
-    { from: 0.126, to: 0.14, height: 4.5, rise: 50, fall: 50, rails: false },
-    { from: 0.205, to: 0.205, height: 3.4, rise: 18, fall: 0, rails: true }, // rampa 2
-    { from: 0.262, to: 0.276, height: 6, rise: 58, fall: 58, rails: false },
-    { from: 0.365, to: 0.365, height: 3.4, rise: 18, fall: 0, rails: true }, // rampa 3
-    { from: 0.47, to: 0.478, height: 3.5, rise: 42, fall: 42, rails: false },
-    { from: 0.585, to: 0.585, height: 3.4, rise: 18, fall: 0, rails: true }, // rampa 4
-    { from: 0.662, to: 0.69, height: 7, rise: 65, fall: 65, rails: false },
-    { from: 0.8, to: 0.82, height: 7.5, rise: 72, fall: 65, rails: false },
-    { from: 0.905, to: 0.912, height: 4.5, rise: 50, fall: 50, rails: false },
+    { from: at(398, -400), to: at(398, -400), height: 3.4, rise: 18, fall: 0, rails: true }, // rampa na municipal
+    { from: at(520, -282), to: at(520, -282), height: 3.4, rise: 18, fall: 0, rails: true }, // rampa na estrada de terra
+    { from: at(-140, 420), to: at(-140, 420), height: 3.4, rise: 18, fall: 0, rails: true }, // rampa na estrada do acude, antes do posto
+    { from: at(380, -90), to: at(380, -60), height: 3.5, rise: 40, fall: 40, rails: false }, // lombada no girassol
+    { from: at(-620, 150), to: at(-620, 150), height: 3.4, rise: 18, fall: 0, rails: true }, // rampa de terra no meio do milharal
+    { from: at(150, -540), to: at(170, -540), height: 3, rise: 35, fall: 35, rails: false }, // lombada no trigal
   ],
-  // variedade forte de largura: pastos/campos bem largos (24-26 u) + gargalos estreitos (6.5-7.5 u)
   widths: [
-    { from: 0.10, to: 0.19, hw: 24 }, // campo largo de girassois
-    { from: 0.22, to: 0.34, hw: 26 }, // pasto aberto com vacas/porcos + trigo
-    { from: 0.401, to: 0.418, hw: 7.5 }, // ponte estreita sobre o acude (1-2 carros)
-    { from: 0.45, to: 0.49, hw: 6.5 }, // corredor estreito de fardos de feno (1-2 carros)
-    { from: 0.635, to: 0.685, hw: 24 }, // plantio de flores enfileiradas em terra molhada
-    { from: 0.69, to: 0.84, hw: 24 }, // milharal longo e aberto
-    { from: 0.845, to: 0.88, hw: 8.5 }, // estreitamento nos tratores
+    { from: at(-330, -400), to: at(20, -400), hw: 11, blend: 30 }, // largada larga (grade de 2 colunas)
+    { from: at(60, -470), to: at(260, -470), hw: 13, blend: 25 }, // trigal
+    { from: at(450, -150), to: at(450, 60), hw: 13, blend: 25 }, // girassol
+    { from: at(362, 420), to: at(298, 420), hw: 7, blend: 15 }, // ponte estreita
+    { from: at(180, 380), to: at(-20, 380), hw: 11, blend: 20 }, // flores
+    { from: at(-550, 280), to: at(-550, -60), hw: 13, blend: 25 }, // milharal
+    { from: at(-420, -160), to: at(-360, -260), hw: 8, blend: 20 }, // portao do terreiro (aperta)
+    // cruzamentos e entradas das lavouras: a curva fechada ganha largura (boca da estrada e acostamento batido)
+    ...ROUTE.filter((p) => p[2]).map(([x, z, r]) => {
+      const f = at(x, z), d = (r * 0.7 + 4) / R.length;
+      return { from: (f - d + 1) % 1, to: (f + d) % 1, hw: 12, blend: 14 };
+    }),
   ],
-  boxGroups: [0.035, 0.115, 0.175, 0.25, 0.33, 0.445, 0.53, 0.63, 0.705, 0.785, 0.86, 0.94],
-  objects: [...yard, ...bales],
-  scenery: { trees: 380, rocks: 55, houses: 0 },
+  branches,
+  bigActions,
+  boxGroups: [at(-100, -400), at(160, -540), at(400, -400), at(520, -280), at(380, -80), at(520, 160), at(420, 420), at(80, 330), at(-150, 420), at(-620, 60), at(-360, -260)].sort((a, b) => a - b),
+  objects,
+  scenery: { trees: 260, rocks: 45, houses: 0 },
   living: {
-    sunflowers: [{ from: 0.10, to: 0.19, extra: 16, gap: 2.3 }], // campo bem denso de girassois apontados para o sol
-    // pastos lotados: vacas, porcos e ovelhas no meio do caminho
+    sunflowers: [{ from: at(452, -150), to: at(452, 60), extra: 16, gap: 2.3 }],
+    wheat: [{ from: at(60, -470), to: at(260, -470), extra: 16 }],
+    flowerFarm: [{ ...flowerZone, extra: 8, along: 0.55 }],
     pasture: [
-      { from: 0.205, to: 0.29, cows: 70, pigs: 80, sheep: 80 },
-      { from: 0.49, to: 0.545, cows: 18, pigs: 26, sheep: 36 },
-      { from: 0.555, to: 0.63, cows: 10, pigs: 22, sheep: 18 },
+      { from: at(-360, -200), to: at(-360, -380), cows: 14, pigs: 16, sheep: 10 }, // curral e terreiro
     ],
-    wheat: [{ from: 0.285, to: 0.355, extra: 10 }], // plantacao de trigo dourado sem cercas
-    flowerFarm: [{ from: 0.635, to: 0.685, extra: 8, along: 0.55 }], // plantio de flores: fileiras densas em terra molhada
     chickens: [
-      { from: 0.035, to: 0.075, count: 24 },
-      { from: 0.205, to: 0.29, count: 90 },
-      { from: 0.49, to: 0.545, count: 50 },
-      { from: 0.555, to: 0.635, count: 60 },
+      { from: at(-360, -170), to: at(-360, -390), count: 40 },
+      { from: at(-300, -400), to: at(-120, -400), count: 14 },
     ],
     scarecrows: [
-      { from: 0.11, to: 0.19, count: 4 },
-      { from: 0.29, to: 0.35, count: 4 },
+      { from: at(60, -480), to: at(260, -480), count: 3 },
+      { from: at(400, -130), to: at(400, 40), count: 3 },
     ],
-    // fazendeiros e visitantes na beira da pista (pulam quando os carros passam)
     people: [
-      { from: 0.3, to: 0.48, count: 16, outfit: 'farmer', d0: 2, d1: 9 }, // 0.6.7: mais gente na roca
-      { crowd: true, from: 0.7, to: 0.8, count: 16, outfit: 'tourist', d0: 2, d1: 8 },
-      { crowd: true, from: 0.02, to: 0.1, count: 16, outfit: 'townsfolk', d0: 2, d1: 8 },
-      { from: 0.49, to: 0.54, count: 18, outfit: 'farmer' },
-      { from: 0.96, to: 0.06, count: 14, outfit: 'farmer', d0: 2, d1: 9 },
-      { from: 0.11, to: 0.19, count: 8, outfit: 'farmer', d0: 2, d1: 8 },
-      { from: 0.205, to: 0.29, count: 8, outfit: 'farmer', d0: 3, d1: 10 },
-      { crowd: true, from: 0.635, to: 0.685, count: 10, outfit: 'tourist', d0: 2, d1: 8 },
-      { from: 0.82, to: 0.93, count: 10, outfit: 'townsfolk', d0: 2, d1: 9 },
+      { crowd: true, from: at(-300, -400), to: at(-120, -400), count: 18, outfit: 'townsfolk', d0: 3, d1: 9 }, // venda da largada
+      { from: at(-360, -180), to: at(-360, -390), count: 12, outfit: 'farmer', d0: 3, d1: 10 }, // terreiro
+      { from: at(500, -400), to: at(520, -360), count: 6, outfit: 'miner', d0: 4, d1: 10 }, // operarios da obra
+      { from: at(150, 420), to: at(-10, 330), count: 8, outfit: 'farmer', d0: 3, d1: 9 }, // colhendo flores
+      { from: at(-150, 420), to: at(-350, 420), count: 8, outfit: 'townsfolk', d0: 4, d1: 10 }, // posto
+      { from: at(520, 100), to: at(520, 380), count: 6, outfit: 'farmer', d0: 4, d1: 12 }, // cooperativa
     ],
   },
   breakables: [
-    { from: 0.7, to: 0.82, count: 30, types: ['haybale', 'smallcrate', 'tires', 'woodfence'], d0: 0.8, d1: 6 }, // 0.6.7
-    { from: 0.18, to: 0.63, count: 45, types: ['smallcrate', 'pot', 'tires'], d0: 0.8, d1: 5 },
-    { from: 0.96, to: 0.06, count: 30, types: ['woodfence', 'mailbox', 'smallcrate', 'tires', 'pot'], d0: 0.8, d1: 5 },
-    { from: 0.10, to: 0.19, count: 18, types: ['woodfence', 'woodsign', 'smallcrate'], d0: 0.8, d1: 4 },
-    { from: 0.29, to: 0.48, count: 30, types: ['woodfence', 'smallcrate', 'tires', 'woodsign', 'mailbox'], d0: 0.8, d1: 6 },
-    { from: 0.635, to: 0.685, count: 16, types: ['pot', 'smallcrate', 'woodsign'], d0: 0.8, d1: 4 },
-    { from: 0.82, to: 0.95, count: 30, types: ['woodfence', 'smallcrate', 'tires', 'trashcan', 'mailbox'], d0: 0.8, d1: 6 },
+    { from: at(-330, -400), to: at(40, -400), count: 22, types: ['mailbox', 'trashcan', 'smallcrate', 'pot', 'woodsign'], d0: 1, d1: 6 },
+    { from: at(290, -400), to: at(500, -400), count: 14, types: ['woodsign', 'tires', 'smallcrate'], d0: 1, d1: 5 },
+    { from: at(520, 90), to: at(520, 390), count: 18, types: ['haybale', 'smallcrate', 'tires', 'mailbox'], d0: 1, d1: 6 },
+    { from: at(500, 420), to: at(200, 420), count: 14, types: ['mailbox', 'woodsign', 'haybale'], d0: 1, d1: 5 },
+    { from: at(-45, 420), to: at(-450, 420), count: 20, types: ['tires', 'trashcan', 'smallcrate', 'mailbox'], d0: 1, d1: 6 },
+    { from: at(-480, 400), to: at(-480, 300), count: 8, types: ['mailbox', 'haybale', 'woodsign'], d0: 1, d1: 5 },
+    { from: at(-360, -180), to: at(-360, -390), count: 18, types: ['haybale', 'smallcrate', 'tires', 'pot'], d0: 1, d1: 7 },
   ],
   terrain: {
-    box: [-1100, -840, 1140, 1060],
-    cell: 5.5,
-    reach: 72,
+    box: [-1300, -1150, 1300, 1100],
+    cell: 6,
+    reach: 60,
     noise: 2,
     rolling: { amp: 5, scale: 230 },
     zones: [{ from: 0, to: 1, mode: 'hill', slope: 0.3 }],
     rivers: [
-      { points: [[30, 770], [80, 760]].map(scPt), width: 74, bank: 20, depth: 2.6 },
-      { points: [[180, 610], [130, 680], [95, 760], [70, 800]].map(scPt), width: 34, bank: 18, depth: 2.4 },
-      { points: [[40, 890], [30, 960], [90, 1060], [60, 1180], [120, 1320], [100, 1450]].map(scPt), width: 22, bank: 12, depth: 2 },
+      { points: [[350, 120], [335, 300], [330, 420], [312, 560], [300, 700], [330, 860], [320, 1050]], width: 30, bank: 14, depth: 2.4 }, // corrego
+      { points: [[230, 640], [300, 660], [380, 650]], width: 90, bank: 22, depth: 2.8 }, // acude
+      { points: [[336, 370], [326, 470]], width: 64, bank: 16, depth: 2.6 }, // poco largo sob a ponte
     ],
   },
   farm: {
-    cornfield: { from: 0.7, to: 0.81, width: 58 }, // encurtado: cada passagem cabe com folga na faixa (cornfield.mp3, ~84 s), sem repetir
-    fields: [],
+    cornfield: { from: at(-620, 250), to: at(-620, -30), width: 58 },
+    // lavouras fixas em volta das invasoes (a rota passa nas plantas que caem; estas ficam paradas a 30 u dela)
+    fields: FIELDS,
   },
   theme: {
     kind: 'farm',
-    // meio-dia: ceu azul limpo, sol alto e branco, sombras curtas
     sky: ['#2f79d0', '#79b6ec', '#dcefff'],
     fog: [0xcfe4f4, 300, 1500],
     hemi: [0xeaf4ff, 0x6f8f4a, 1.2],

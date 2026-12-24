@@ -5,7 +5,9 @@
 const SC = 0.74; // fator de compactacao em relacao ao tracado original (2.5 -> 1.85)
 const scPt = (p) => [Math.round(p[0] * SC), Math.round(p[1] * SC)];
 
-export default {
+import { blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+
+const def = {
   id: 'ice',
   name: 'Geleira',
   scale: 1.85,
@@ -180,3 +182,50 @@ export default {
     exposure: 1.0,
   },
 };
+
+// ------------------------------------------------------------------ 2.0: estradas da estacao de esqui
+// O tracado (neve aberta, lago, canion de seracs, ponte, geleira, gêiseres e avalanches) fica como estava: os testes cobrem ele.
+// Por cima entram as estradas limpas pelo removedor de neve, retas, que a rota deixa: as quatro estao fechadas por um monte
+// de neve com o removedor atolado, e a rota segue pela neve aberta (colonia de pinguins, termas, encosta das avalanches e descida
+// final). Na vila alpina caem a torre do teleferico e o hotel da estacao; o desvio passa pelo estacionamento. Coordenadas de mundo; fracoes medidas em buildTrack.
+const streets = [
+  { name: 'Estrada do Lago', pts: [[109, -555], [433, -439]], hw: 8, surf: 'asphalt' },
+  { name: 'Estrada das Termas', pts: [[480, 124], [327, 409]], hw: 8, surf: 'asphalt' },
+  { name: 'Estrada da Encosta', pts: [[-558, -868], [-319, -1117]], hw: 8, surf: 'asphalt' },
+  { name: 'Estrada da Vila', pts: [[-268, -752], [-207, -567]], hw: 8, surf: 'asphalt' },
+];
+const blocks = [
+  { kind: 'snowbank', at: [231, -511], dir: [0.94, 0.34], hw: 8, arrow: 'R' }, // estrada do lago fechada: a rota contorna a colonia de pinguins
+  { kind: 'snowbank', at: [422, 232], dir: [-0.47, 0.88], hw: 8, arrow: 'L' },
+  { kind: 'snowbank', at: [-507, -921], dir: [0.69, -0.72], hw: 8, arrow: 'L' },
+  { kind: 'snowbank', at: [-249, -694], dir: [0.31, 0.95], hw: 8, arrow: 'R' },
+];
+const route = [];
+for (let i = 0; i < def.points.length; i++) {
+  const [ax, az] = def.points[i], [bx, bz] = def.points[(i + 1) % def.points.length], S = def.scale;
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) * S / 5);
+  for (let k = 0; k < n; k++) route.push([(ax + ((bx - ax) * k) / n) * S, (az + ((bz - az) * k) / n) * S]);
+}
+const decor = roadsideDecor({ streets, route, blocks, seed: 31, every: [40, 80], clear: 26, kinds: ['shed', 'shack', 'woodpile'] });
+Object.assign(def, {
+  streets, blocks, decor,
+  signs: [ // curvas fechadas do canion e da descida
+    { at: [-310, 607], dir: [-0.91, -0.41], arrow: 'R' },
+    { at: [-291, 412], dir: [0.75, -0.66], arrow: 'L' },
+    { at: [-55, -1064], dir: [0.7, 0.71], arrow: 'R' },
+  ],
+  objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
+  // 2.0: estrada de neve batida marcada na volta toda; sem estrada so onde a rota sai da estrada fechada e corta pela neve
+  unmarked: [{ from: 0.0453, to: 0.1013 }, { from: 0.2157, to: 0.268 }, { from: 0.749, to: 0.805 }, { from: 0.9469, to: 0.9772 }],
+  wallStyle: 'none', // sem cerca de pista: balizas e montes de neve na beira
+  branches: [
+    { from: 0.552, to: 0.605, bow: 30, hw: 7, botChance: 0, name: 'desvio da vila pelo estacionamento' }, // bots so entram com a estrutura no chao,
+  ],
+  // um desvio so: na neve aberta um segundo atalho espalhava os bots pela planicie (40 resgates contra 28 em 6 sementes)
+  bigActions: [
+    { kind: 'pylon', name: 'Torre do teleferico', from: 0.561, to: 0.564, branch: 0, side: -1, d: 10 },
+    { kind: 'building', name: 'Hotel da estacao', from: 0.578, to: 0.583, branch: 0, side: -1, d: 14 },
+  ],
+});
+
+export default def;

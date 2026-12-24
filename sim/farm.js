@@ -1,6 +1,7 @@
 // Lavouras do Farm Jump: retangulos determinísticos (mesma semente na simulacao e no render) nas areas abertas perto da
 // estrada. A simulacao so usa para manter arvores e pedras fora delas; o render (public/host/render/farm.js) planta.
 import { makeRng } from './rng.js';
+import { onStreet } from './streetkit.js';
 
 const CROPS = [['corn', 0.3], ['wheat', 0.28], ['sunflower', 0.14], ['plowed', 0.12], ['pasture', 0.16]];
 
@@ -27,13 +28,16 @@ export function farmFields(track, dist) {
     const p = track.pointAt(o.at[0] * L);
     return [p.x + p.nx * o.at[1], p.z + p.nz * o.at[1]];
   });
+  for (const o of track.def.decor || []) yard.push([o.x, o.z]); // 2.0: galpoes e casebres da beira da estrada
   const near = (x, z) => { let m = Infinity; for (let i = 0; i < N; i += 16) m = Math.min(m, Math.hypot(x - X[i], z - Z[i])); return m; };
+  const fixed = (track.def.farm?.fields || []).map((f) => ({ ...f })); // 2.0: lavouras declaradas (miolo e volta das invasoes)
   const ok = (cx, cz, w, d) => {
     if (near(cx, cz) > 640) return false; // so perto da estrada (o resto e pasto sob a nevoa)
+    for (const f of fixed) if (Math.abs(f.x - cx) < (f.w + w) / 2 + 9 && Math.abs(f.z - cz) < (f.d + d) / 2 + 9) return false;
     for (const [yx, yz] of yard) if (Math.abs(yx - cx) < w / 2 + 30 && Math.abs(yz - cz) < d / 2 + 30) return false;
     for (let a = 0; a <= 6; a++) for (let b = 0; b <= 5; b++) {
       const x = cx - w / 2 - 4 + ((w + 8) * a) / 6, z = cz - d / 2 - 4 + ((d + 8) * b) / 5;
-      if (dist(x, z) < edge + 14 || inCornfield(track, x, z)) return false;
+      if (dist(x, z) < edge + 14 || inCornfield(track, x, z) || (track.def.streets && onStreet(track, x, z, 22))) return false; // faixa de capim, arvores e cerca entre a rua e a lavoura
       const h = T.heightAt(x, z);
       if (h < -0.15 || h > 6.5) return false;
       if (Math.hypot(T.heightAt(x + 6, z) - T.heightAt(x - 6, z), T.heightAt(x, z + 6) - T.heightAt(x, z - 6)) / 12 > 0.22) return false;
@@ -41,7 +45,7 @@ export function farmFields(track, dist) {
     return true;
   };
   const pick = () => { let r = rng(); for (const [c, p] of CROPS) { if ((r -= p) < 0) return c; } return 'pasture'; };
-  const out = [];
+  const out = [...fixed];
   const [x0, z0, x1, z1] = T.box;
   const TW = 132, TD = 96, GAP = 9;
   for (let z = z0 + 60; z + TD < z1 - 60; z += TD + GAP) {

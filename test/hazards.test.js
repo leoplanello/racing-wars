@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
-import testCircuit from '../sim/tracks/testcircuit.js';
+import testCircuit from './fixtures/testcircuit.js';
 import { Hazards, HAZARD } from '../sim/hazards.js';
 import { Game } from '../sim/game.js';
 import { placeCar } from '../sim/car.js';

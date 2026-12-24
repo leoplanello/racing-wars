@@ -5,7 +5,10 @@
 // ate a largada. As rampas de salto ficam sempre em reta: o carro decola reto e pousa na estrada.
 // A volta e horaria; a espiral curva a esquerda. O relevo (`terrain`) e a altura do piso (`profile`) sao coerentes: a estrada fica
 // em cima da montanha (ver sim/terrain.js).
-export default {
+import { blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+import { makeRng } from '../rng.js';
+
+const def = {
   id: 'mountain',
   name: 'Passo da Montanha',
   scale: 2.3,
@@ -41,7 +44,7 @@ export default {
   surfaces: [
     { from: 0.3695, to: 0.4254, type: 8 }, // praia: areia
     { from: 0.1856, to: 0.2621, type: 3 }, // trecho de pedra nos grampos
-    { from: 0.4713, to: 0.9494, type: 3 }, // pedra na montanha
+    { from: 0.4713, to: 0.7751, type: 3 }, // pedra na espiral da montanha A (2.0: a descida da B e estrada de terra)
   ],
   bridges: [
     { from: 0.9911, to: 0.0442 }, // ponte de madeira sobre o desfiladeiro, passa pela largada
@@ -107,3 +110,84 @@ export default {
     exposure: 1.05,
   },
 };
+
+// ------------------------------------------------------------------ 2.0: estrada de serra de verdade
+// O tracado (pontos, perfil, espiral, ponte alta, praia) fica como estava: os testes de test/mountain.test.js cobrem ele.
+// Por cima entram as ruas que a rota deixa: nas duas curvas fechadas do fim da volta a estrada reta segue em frente e um
+// deslizamento a fecha; a rota contorna pelo mato do acampamento (trecho sem estrada marcada, com capim alto). A Estrada
+// da Pedreira, reta no fim da praia, e o atalho e o desvio do guindaste da pedreira; a torre de alta tensao do lado do mar
+// cai na estrada depois da segunda rampa e o desvio sobe o morro. Ruas laterais fechadas com cones e uma vila serrana
+// na descida para a largada. Coordenadas de mundo (scale 2.3 ja aplicado); fracoes medidas com tools (tmp) em buildTrack.
+const S = def.scale;
+const E = (x, z, ux, uz, a, b) => [[x + ux * a, z + uz * a], [x + ux * b, z + uz * b]];
+const streets = [
+  { name: 'Estrada do Cume', pts: [[492, -766], [394, -628]], hw: 8, surf: 'dirt' }, // fechada pelo deslizamento
+  { name: 'Estrada Velha', pts: [[-49, -502], [-178, -355]], hw: 8, surf: 'dirt' }, // fechada pelo deslizamento
+  { name: 'Rua do Mirante', pts: E(21, 531, 0.09, -1, 12, 190), hw: 6, surf: 'dirt' },
+  { name: 'Rua da Garganta', pts: E(478, -196, -0.49, 0.87, 12, 180), hw: 6, surf: 'dirt' },
+  { name: 'Rua da Vila', pts: E(-116, -267, -0.43, 0.9, 12, 200), hw: 7, surf: 'asphalt' },
+];
+const blocks = [
+  { kind: 'slide', at: [475, -741], dir: [-0.58, 0.82], hw: 8, arrow: 'L' }, // deslizamento no cume: contorna pelo mato
+  { kind: 'slide', at: [-83, -463], dir: [-0.66, 0.75], hw: 8, arrow: 'R' }, // deslizamento na estrada velha: acampamento
+  { kind: 'cones', at: [24, 501], dir: [0.09, -1], hw: 6 },
+  { kind: 'cones', at: [463, -170], dir: [-0.49, 0.87], hw: 6 },
+  { kind: 'cones', at: [-129, -240], dir: [-0.43, 0.9], hw: 7 },
+];
+const signs = [
+  { at: [490, 159], dir: [-0.9, 0.44], arrow: 'L' }, // grampo de raio 22 antes da subida
+  { at: [504, 331], dir: [0.76, 0.65], arrow: 'R' },
+];
+// rota densa (linear entre os pontos de controle) para afastar a decoracao da estrada
+const route = [];
+for (let i = 0; i < def.points.length; i++) {
+  const [ax, az] = def.points[i], [bx, bz] = def.points[(i + 1) % def.points.length];
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) * S / 5);
+  for (let k = 0; k < n; k++) route.push([(ax + ((bx - ax) * k) / n) * S, (az + ((bz - az) * k) / n) * S]);
+}
+const nearRoute = (x, z) => { let m = Infinity; for (const [px, pz] of route) m = Math.min(m, Math.hypot(x - px, z - pz)); return m; };
+const objects = [...blockObjects(blocks)];
+{ // vila serrana: casas dos dois lados da Rua da Vila e na beira da Estrada Velha
+  const rng = makeRng(5150);
+  for (const s of streets.slice(1)) {
+    const [[ax, az], [bx, bz]] = s.pts, len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len;
+    for (let d = 20; d < len; d += 30 + rng() * 16) for (const sg of [-1, 1]) {
+      const lat = sg * (s.hw + 16 + rng() * 4), x = ax + ux * d - uz * lat, z = az + uz * d + ux * lat;
+      if (nearRoute(x, z) < 30 || blocks.some((b) => Math.hypot(b.at[0] - x, b.at[1] - z) < 24)) continue;
+      if (objects.some((o) => o.type === 'house' && Math.hypot(o.x - x, o.z - z) < 18)) continue;
+      objects.push({ type: 'house', x, z, yaw: Math.atan2(uz, ux) });
+    }
+  }
+}
+const decor = roadsideDecor({
+  streets, route, blocks, seed: 23, every: [40, 90], clear: 26,
+  avoid: objects.filter((o) => o.type === 'house').map((o) => [o.x, o.z, 15]),
+});
+objects.push(...decorObjects(decor));
+
+Object.assign(def, {
+  streets, blocks, signs, decor, objects,
+  brakePlan: true,
+  ruralRoad: true, // terra de estrada com trilhas de pneu e asfalto gasto (render/streetkit.js) no lugar da terra de pista
+  wallStyle: 'none', // estrada de serra: sem cerca dos dois lados...
+  walls: [{ from: 0.4713, to: 0.7675, style: 'fence' }], // ...so o guard-rail na espiral, a beira da queda
+  // as duas curvas fechadas cortadas pela estrada reta: a rota passa pelo mato (sem estrada marcada)
+  unmarked: [{ from: 0.8619, to: 0.8813 }, { from: 0.9458, to: 0.9677 }],
+  branches: [
+    { from: 0.27, to: 0.3, bow: 10, hw: 7, name: 'desvio da torre pelo morro' },
+    { from: 0.4283, to: 0.4664, bow: 1, hw: 8, name: 'Estrada da Pedreira' },
+  ],
+  bigActions: [
+    { kind: 'pylon', name: 'Torre de alta tensao', from: 0.276, to: 0.279, branch: 0, side: -1, d: 10 },
+    { kind: 'crane', name: 'Guindaste da pedreira', from: 0.445, to: 0.449, branch: 1, side: -1, d: 9 },
+  ],
+});
+def.living.people.push(
+  { from: 0.8619, to: 0.8813, count: 10, outfit: 'camper', d0: 4, d1: 14 }, // acampamento no cume
+  { from: 0.9458, to: 0.9677, count: 12, outfit: 'camper', d0: 4, d1: 14 }, // acampamento da estrada velha
+  { from: 0.975, to: 0.995, count: 10, outfit: 'townsfolk', d0: 4, d1: 10 }, // vila
+  { from: 0.43, to: 0.466, count: 6, outfit: 'miner', d0: 6, d1: 14 }, // pedreira
+);
+def.breakables.push({ from: 0.8619, to: 0.8813, count: 14, types: ['tent', 'smallcrate', 'pot'], d0: 0.5, d1: 6, road: 0.3 }, { from: 0.9458, to: 0.9677, count: 16, types: ['tent', 'smallcrate', 'tires'], d0: 0.5, d1: 6, road: 0.3 });
+
+export default def;

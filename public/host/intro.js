@@ -2,9 +2,9 @@
 // Um corte troca de assunto. Dentro de cada tomada o drone percorre um arco.
 const routes = {
   test: [
-    ['Ponte de madeira', .055, 0, 1, 94, 42, -1.25, -.55],
-    ['À beira da pista', .15, 0, 1.3, 9, 8, -.8, .15, 'tourist'],
-    ['Pastagem', .42, 0, 1.1, 10, 10, 1, .1, 'goat'],
+    ['Ponte velha', .99, 0, 1, 94, 42, -1.25, -.55], // 2.0: fracoes da vila nova (sim/tracks/testcircuit.js)
+    ['Feira na praça', .075, 0, 1.3, 9, 8, -.8, .15, 'townsfolk'],
+    ['Pasto das cabras', .447, 0, 1.1, 10, 10, 1, .1, 'goat'],
   ],
   mountain: [
     ['Travessia do desfiladeiro', .813, 0, 1, 110, 48, 1.75, .94],
@@ -32,9 +32,9 @@ const routes = {
     ['Trânsito', .62, 0, 1.5, 22, 5, -.12, .12, 'traffic'],
   ],
   farm: [
-    ['Voo sobre os girassóis', .137, 0, 14, 22, 8, .92, .15, 'plane'],
-    ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],
-    ['Celeiro', .598, -40, 7, 48, 18, 1.25, 2.08],
+    ['Voo sobre os girassóis', .31, 0, 14, 22, 8, .92, .15, 'plane'], // 2.0: fracoes da rota nova (sim/tracks/farm.js)
+    ['No curral', .932, 0, 1.3, 24, 10, -.76, .16, 'cow'],
+    ['Celeiro', .937, -60, 7, 48, 18, 1.25, 2.08],
   ],
 };
 

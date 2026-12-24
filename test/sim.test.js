@@ -2,7 +2,7 @@ import test from 'node:test';
 import { DRAFT } from '../sim/draft.js';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
-import testCircuit from '../sim/tracks/testcircuit.js';
+import testCircuit from './fixtures/testcircuit.js';
 import { makeCar, placeCar, stepCar, updateProgress, hitCar, collideCars, hullPos, HULL, DT, CAR } from '../sim/car.js';
 import { Game, scoreRound, RULES } from '../sim/game.js';
 import { whompFactor, WHOMP, TRAIL, ICE, POWER } from '../sim/items.js';

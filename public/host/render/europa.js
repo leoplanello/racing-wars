@@ -100,6 +100,14 @@ const bench = () => join([P(box(2.2, 0.1, 0.6), 0x7a4e2e, 0, 0.5, 0), P(box(2.2,
 const cypress = () => { const f = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 7); return join([P(cyl(0.16, 0.24, 1.4, 4), 0x5a4030, 0, 0.7, 0), P(f([[0.05, 0.8], [1.02, 2], [1.28, 4.2], [1.12, 6]]), 0x3d6b30, 0, 0, 0), P(f([[1.14, 5.9], [0.8, 8.2], [0.36, 10.4], [0, 11.8]]), 0x558a3e, 0, 0, 0)]); };
 const tuft = () => join([P(new THREE.IcosahedronGeometry(3.6, 0).scale(1.2, 1, 1.2), 0xd8d8c0, 0, 6.2, 0), P(new THREE.IcosahedronGeometry(2.4, 0), 0xffffff, 1.2, 8.6, 0.6)]);
 const vine = () => { const parts = [P(cyl(0.06, 0.08, 1.2, 4), 0x6a4a30, 0, 0.6, 0)], r = makeRng(3); for (let k = 0; k < 3; k++) parts.push(P(new THREE.IcosahedronGeometry(0.66 + r() * 0.15, 0).scale(1.6, 0.95, 0.76), [0xb4d24c, 0x9cc044, 0xc6de5e][k], -1.02 + k * 1.02, 1.15 + (k % 2) * 0.16, 0)); return join(parts); };
+/** Canteiro de 20 x 10: meio-fio de pedra, grama em dois tons, cerca viva baixa nas pontas e flores no meio. */
+const lawnModel = () => {
+  const r = makeRng(23), parts = [P(box(20.6, 0.3, 10.6), 0xe9dfcd, 0, 0.08, 0), P(box(19.6, 0.36, 9.6), 0x7fa548, 0, 0.1, 0)];
+  for (let k = 0; k < 5; k++) parts.push(P(box(2, 0.02, 9.6), 0x91b655, -7.9 + k * 3.95, 0.3, 0));
+  for (const x of [-9, 9]) parts.push(P(box(1.1, 0.95, 8.8), 0x4c7a36, x, 0.7, 0), P(box(0.9, 0.12, 8.6), 0x6b9a48, x, 1.2, 0));
+  for (let k = 0; k < 34; k++) { const a = r() * 6.28, q = Math.sqrt(r()); parts.push(P(new THREE.IcosahedronGeometry(0.34 + r() * 0.2, 0), [0xe2558c, 0xf6c945, 0xffffff, 0xd8356c, 0x5a8f3c, 0xf08ab0][k % 6], Math.cos(a) * q * 4.6, 0.5, Math.sin(a) * q * 2.4)); }
+  return join(parts);
+};
 const stall = () => { // banca do mercado: caixotes de flores e frutas sob lona listrada
   const parts = [], r = makeRng(14); for (const x of [-1.9, 1.9]) for (const z of [-1.1, 1.1]) parts.push(P(box(0.1, 2.6, 0.1), 0x6a4a30, x, 1.3, z));
   for (let k = 0; k < 8; k++) parts.push(P(box(0.52, 0.08, 2.9).rotateX(0.16), k % 2 ? 0xffffff : 0xf0e6d4, -1.82 + k * 0.52, 2.75, 0)); parts.push(P(box(3.9, 0.8, 1.3), 0x9a6c42, 0, 0.45, 0));
@@ -148,7 +156,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   const kit = { track, root, T, L, gy, inst, mesh, unit, loc, V, V2, PL, wall, slate, tiles, glow, lampMat, free, near, rng, low, city, halo, C, mansard };
 
   // ---------------------------------------------------------------- quarteirões
-  const TONE = { hotel: [0xffffff, 0xfff2dc, 0xf6e8d0, 0xfffaf0], palazzo: [0xffe3b0, 0xf6cfa0, 0xffeed2, 0xf0c49a, 0xf7dcc0, 0xe8d2b0, 0xffd9b8], enxaimel: [0xffffff, 0xfff0d6, 0xffe2c0, 0xf4e6d8], porto: [0xffffff, 0xf0d8c8, 0xe0c4b4, 0xd8c8c0] };
+  const TONE = { hotel: [0xffffff, 0xfff0d4, 0xf6e4c4, 0xf2f4fa, 0xffe6d6], palazzo: [0xffe0a0, 0xf4b79a, 0xfff2da, 0xf2c878, 0xcfe0d8, 0xf7d3c4, 0xe8b088, 0xd4dcec, 0xffeccc], enxaimel: [0xffffff, 0xfff0d6, 0xffe2c0, 0xf4e6d8], porto: [0xffffff, 0xffd8b8, 0xf6b8a0, 0xd8d4cc, 0xffe8c8] };
   const by = { hotel: [], palazzo: [], enxaimel: [], porto: [] }, trim = [], mans = [], hips = [], gab = [], ends = [], dorm = [], chim = [], shop = [], awn = [];
   for (const b of city.buildings) {
     const v = b.seed, top = b.y + b.h, tone = pick(TONE[b.kind], v), at = { x: b.x, z: b.z, yaw: b.yaw }; track.nearest(b.x, b.z, -1, near); const d = near.dist;
@@ -215,6 +223,17 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
       const v = frac(x * 0.173 + z * 0.291), q = Math.hypot(x + 110, z + 455); if (q < 15 || v > 0.62 || !free(x, z, 8) || Math.abs(gy(x, z)) > 0.4) continue;
       const o = { x: x + (v - 0.3) * 6, z: z + (frac(v * 37) - 0.5) * 6, y: gy(x, z), yaw: v * 6 }; if (v < 0.2) pots.push(o); else if (v < 0.36) benches.push(o); else if (v < 0.52) tables.push({ ...o, c: pick([0xfff6e4, 0xc22f40, 0x2f7a5a, 0xf2b04a], frac(v * 31)) }); else lamps.push(o);
     }
+    // canteiros gramados onde sobra calcada: margem do rio, praca e largos
+    const lawns = [], heavy = city.buildings.filter((b) => track.nearest(b.x, b.z, -1, near).dist < 130), clear = (x, z, r) => !onStreet(track, x, z, r) && !heavy.some((b) => Math.hypot(b.x - x, b.z - z) < b.radius + r * 0.8);
+    const lawn = (x, z, yaw) => {
+      const c = Math.cos(yaw), s = Math.sin(yaw), y = gy(x, z); if (y > 8 || y < -0.4 || lawns.some((l) => Math.hypot(l.x - x, l.z - z) < 17) || Math.hypot(x - 151, z - 47) < 58 || Math.hypot(x + 90, z + 462) < 20 || !clear(x, z, 8)) return;
+      for (const a of [-9, 0, 9]) for (const b of [-4.6, 4.6]) { const px = x + a * c - b * s, pz = z + a * s + b * c; if (!free(px, pz, 2.6) || Math.abs(gy(px, pz) - y) > 0.25) return; }
+      lawns.push({ x, z, y, yaw, sx: 1, sy: 1, sz: 1 });
+    };
+    for (let x = -890; x < 1370; x += 23) for (const z of [-42, -29, -335, -350]) lawn(x, z, 0);
+    for (let x = -240; x < 60; x += 27) for (const z of [-486, -470, -440, -424]) lawn(x, z, 0);
+    for (let s = 0; s < L; s += 7) { const p = track.pointAt(s); for (const sg of [-1, 1]) for (const o of [15, 28, 41]) { const d = sg * (track.edgeAt(p.idx) + o); lawn(p.x + p.nx * d, p.z + p.nz * d, Math.atan2(p.tz, p.tx)); } }
+    inst(lawnModel(), V, lawns, { detail: 640, cast: false });
     inst(lampPost(), V, lamps, { detail: 420 }); inst(lampGlow(), lampMat, lamps, { cast: false }); kit.lamps = lamps;
     inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool, lamps.map((l) => ({ x: l.x, z: l.z, y: l.y + 0.16, sx: 19, sz: 19, sy: 1 })), { cast: false });
     inst(cafe(), V, tables, { detail: 300, cast: false }); inst(new THREE.ConeGeometry(1.8, 0.7, 6).translate(0, 2.84, 0), V, tables, { detail: 300 }); inst(planter(), V, pots, { detail: 280, cast: false }); inst(bench(), V, benches, { detail: 240, cast: false });
@@ -224,7 +243,21 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
 
   // ---------------------------------------------------------------- árvores, vinhedos e colinas do horizonte
   if (!fast) {
-    const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), pl = [[], []], cy = [], far = [];
+    const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    leaf.onBeforeCompile = (sh) => { // folhas: celulas de 0,55 u com tom proprio e vao escuro entre elas; ao longe vira cor lisa (sem cintilar)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vLeaf;
+        vec3 lh(vec3 p) { return fract(sin(vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)))) * 43758.5); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float lk = 1.0 - smoothstep(45.0, 120.0, vViewPosition.z);
+        if (lk > 0.0 && vLeaf.y > 2.0) {
+          vec3 q = vLeaf * 1.8, c0 = floor(q), f = fract(q); float d1 = 9.0, id = 0.0;
+          for (int i = 0; i < 8; i++) { vec3 o = vec3(i & 1, (i >> 1) & 1, i >> 2) + step(0.5, f) - 1.0, h = lh(c0 + o); float d = length(o + 0.2 + h * 0.6 - f); if (d < d1) { d1 = d; id = h.x; } }
+          diffuseColor.rgb *= mix(1.0, (0.72 + 0.62 * id) * (1.12 - 0.75 * smoothstep(0.3, 0.75, d1)), lk);
+        }`);
+    };
+    const pl = [[], []], cy = [], far = [];
     for (const t of city.trees) {
       const o = { x: t.x, z: t.z, y: t.y - 0.3, yaw: t.seed * 6.28, s: t.s };
       if (t.kind === 'cipreste') cy.push(o); else if (t.kind === 'platano') pl[t.seed < 0.5 ? 0 : 1].push({ ...o, s: t.s * 0.95, c: C.setHSL(0.13 + frac(t.seed * 37) * 0.1, 0.62, 0.42 + frac(t.seed * 11) * 0.1).getHex() }); else far.push({ ...o, c: C.setHSL(0.18 + frac(t.seed * 37) * 0.12, 0.45, 0.27 + frac(t.seed * 11) * 0.12).getHex() });
@@ -258,7 +291,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     const g = new THREE.Group(), roof = new THREE.Group(), S = [], under = [], arc = [], R = []; root.add(g); g.add(roof);
     if (b.deck && b.float) { // balsas: pontões que sobem com a água
       const im = new THREE.InstancedMesh(join([P(box(5.6, 0.35, b.hw * 2 + 1.6), 0xffffff, 0, -0.18, 0), P(box(5.2, 1.5, 2), 0x8a4a34, 0, -1, b.hw * 0.6), P(box(5.2, 1.5, 2), 0x8a4a34, 0, -1, -b.hw * 0.6), ...[-1, 1].flatMap((s) => [P(box(0.18, 1.2, 0.18), 0x5a4030, -2.6, 0.6, s * (b.hw + 0.7)), P(box(5.8, 0.12, 0.12), 0xe8dcc0, 0, 1.15, s * (b.hw + 0.7)), P(cyl(0.5, 0.5, 0.35, 10).rotateX(Math.PI / 2), 0xd83a2c, 0, 0.6, s * (b.hw + 0.9))])]), V, 200);
-      im.userData.noCull = true; im.frustumCulled = false; im.receiveShadow = true; g.add(im); floats.push({ b, im, at: [] }); along(b, 5.8, (q) => { if (q.out || q.j > 4) floats[floats.length - 1].at.push(q); });
+      im.userData.noCull = true; im.frustumCulled = false; im.receiveShadow = true; g.add(im); floats.push({ b, im, at: [], all: [] }); along(b, 5.8, (q) => floats[floats.length - 1].all.push(q));
     } else if (b.deck) {
       const pos = [], uv = [], idx = [], P0 = b.pts; let v = 0;
       const W = 10; // colunas: sobre a rua o tabuleiro afunda, e a emenda segue a borda da calcada
@@ -335,7 +368,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
       if (!gates.length) placeGates(R);
       if (R.level !== lvl) {
         lvl = R.level; water.level = lvl;
-        for (const f of floats) { f.im.count = f.at.length; f.at.forEach((q, i) => { const y = f.b.y[q.j], n = f.at[i + 1] || q, o = f.at[i - 1] || q, e = Math.hypot(n.x - o.x, n.z - o.z) || 1; f.im.setMatrixAt(i, M4.compose(pv.set(q.x, y + 0.02, q.z), Q.setFromEuler(E.set(0, -q.yaw, Math.atan2(f.b.y[n.j] - f.b.y[o.j], e), 'YXZ')), one)); f.im.setColorAt(i, C.set([0xc9a274, 0xb88f62, 0xd4b088][i % 3])); }); f.im.instanceMatrix.needsUpdate = true; if (f.im.instanceColor) f.im.instanceColor.needsUpdate = true; }
+        for (const f of floats) { f.at = f.all.filter((q) => (q.z < -54 && q.z > -308) || (R.level > 1 && q.out)); f.im.count = f.at.length; /* sobre a agua; na rua, so com a cidade alagada */ f.at.forEach((q, i) => { const y = f.b.y[q.j], n = f.at[i + 1] || q, o = f.at[i - 1] || q, e = Math.hypot(n.x - o.x, n.z - o.z) || 1; f.im.setMatrixAt(i, M4.compose(pv.set(q.x, y + 0.02, q.z), Q.setFromEuler(E.set(0, -q.yaw, Math.atan2(f.b.y[n.j] - f.b.y[o.j], e), 'YXZ')), one)); f.im.setColorAt(i, C.set([0xc9a274, 0xb88f62, 0xd4b088][i % 3])); }); f.im.instanceMatrix.needsUpdate = true; if (f.im.instanceColor) f.im.instanceColor.needsUpdate = true; }
       }
       const k = R.d.map(Number).join('') + [...R.doors].map(([n]) => n + R.doorOpen(n)).join();
       if (k === key) return; key = k;

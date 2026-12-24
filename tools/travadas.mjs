@@ -40,9 +40,11 @@ try {
       // quem pediu cada shader novo: a malha desenhada quando o material ganhou um programa que ele ainda nao tinha
       const rb = sc.renderer.renderBufferDirect, seen = new WeakMap(); let asked = [];
       for (const pr of info.programs) seen.set(pr, 1);
+      // campos da chave em que o shader novo difere do mais parecido que ja existia
+      const near = (P) => { const k = P.at(-1).cacheKey.split(','); let best = null; for (const q of P.slice(0, -1)) { const z = q.cacheKey.split(','); if (z.length !== k.length) continue; const d = k.map((v, i) => (v === z[i] ? 0 : `${i}:${z[i].slice(0, 30)}>${v.slice(0, 30)}`)).filter(Boolean); if (!best || d.length < best.length) best = d; } return best ? ' dif ' + best.join(' ') : ''; };
       sc.renderer.renderBufferDirect = function (cam, scn, geo, mat, o) {
         const n = info.programs.length, r = rb.apply(this, arguments);
-        if (info.programs.length > n) { let q = o, path = []; while (q && path.length < 4) { path.push(q.name || q.userData.src || q.type); q = q.parent; } asked.push(`${scn ? 'tela' : 'SOMBRA'} ${mat.type}${mat.name ? ':' + mat.name : ''}${mat.transparent ? ' transp' : ''}${mat.map ? ' map' : ''}${mat.side === 2 ? ' 2lados' : ''}${mat.vertexColors ? ' cores' : ''} ${geo.type} inst=${!!o.isInstancedMesh} cor=${!!o.instanceColor} sombra=${o.receiveShadow} em ${path.join('<')}`); }
+        if (info.programs.length > n) { let q = o, path = []; while (q && path.length < 4) { path.push(q.name || q.userData.src || q.type); q = q.parent; } asked.push(`${scn ? 'tela' : 'SOMBRA'} ${mat.type}${mat.name ? ':' + mat.name : ''}${mat.transparent ? ' transp' : ''}${mat.map ? ' map' : ''}${mat.side === 2 ? ' 2lados' : ''}${mat.vertexColors ? ' cores' : ''} ${geo.type} inst=${!!o.isInstancedMesh} cor=${!!o.instanceColor} sombra=${o.receiveShadow} em ${path.join('<')}${near(info.programs)}`); }
         return r;
       };
       L.gl = {}; L.js = 0;

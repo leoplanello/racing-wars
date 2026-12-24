@@ -104,6 +104,13 @@ export class Actors {
     }
     this.fleet = [...lots.values()].flat();
     this.fleet.push(batch(trucks[0], trucks[0].wheels[0].tire, 4 * n + WRECKS.wheels));
+    // sombra da roda: um cilindro com a medida do pneu e dos cravos (os 2.816 triangulos do pneu nao cabem num texel da sombra)
+    const tires = this.fleet[this.fleet.length - 1], shade = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.86, 0.86, 0.84, 16).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(), 4 * n + WRECKS.wheels);
+    shade.castShadow = tires.castShadow; tires.castShadow = shade.frustumCulled = false;
+    shade.instanceMatrix = tires.instanceMatrix; shade.count = 0; // so existe no passe de sombra
+    shade.onBeforeShadow = () => { shade.count = tires.count; };
+    shade.onAfterShadow = () => { shade.count = 0; };
+    tires.add(shade);
     this.wheelMatrix = new THREE.Matrix4();
     this.wheelPose = new THREE.Object3D();
     this.wheelPose.scale.setScalar(CAR_SCALE);

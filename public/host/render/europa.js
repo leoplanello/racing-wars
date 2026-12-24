@@ -6,7 +6,7 @@ import { makeRng } from '/sim/rng.js';
 import { europaCity, PLACES, styleAt } from '/sim/europaCity.js';
 import { onStreet } from '/sim/streetkit.js';
 import { Routes } from '/sim/routes.js';
-import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, shopMat, carModel, taxiModel, hipRoof, crownModel, arrowModel, instancer } from './rio.js';
+import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, shopMat, carModel, farOf, taxiModel, hipRoof, crownModel, arrowModel, instancer } from './rio.js';
 import { buildMarks } from './europaMarks.js';
 import { buildSky, buildWater } from './europaSky.js';
 
@@ -181,7 +181,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   }
   for (const [k, items] of Object.entries(by)) inst(unit, wall(k), items);
   inst(unit, PL, trim, { cast: false }); inst(mansard(), slate, mans); inst(hipRoof(), tiles, hips); inst(gable(), Object.assign(tiles.clone(), { side: THREE.DoubleSide }), gab); inst(gableEnd(), glow(new THREE.MeshStandardMaterial({ map: gableTex(), roughness: 0.9 }), 0, 0), ends, { cast: false });
-  inst(dormer(), V, dorm, { cast: false, detail: 260 }); inst(chimney(), V, chim, { detail: 340, cast: false });
+  inst(dormer(), V, dorm, { far: farOf(dormer), cast: false, detail: 260 }); inst(chimney(), V, chim, { far: farOf(chimney), detail: 340, cast: false });
   inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), glow(shopMat(SHOP, 'eu-shop', '#efe2ca'), 0.4, 1.1), shop, { cast: false }); inst(awning(), V, awn);
 
   // ---------------------------------------------------------------- cais, muros e parapeitos
@@ -235,11 +235,11 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     for (let x = -240; x < 60; x += 27) for (const z of [-486, -470, -440, -424]) lawn(x, z, 0);
     for (let s = 0; s < L; s += 7) { const p = track.pointAt(s); for (const sg of [-1, 1]) for (const o of [15, 28, 41]) { const d = sg * (track.edgeAt(p.idx) + o); lawn(p.x + p.nx * d, p.z + p.nz * d, Math.atan2(p.tz, p.tx)); } }
     inst(lawnModel(), V, lawns, { detail: 300, cast: false });
-    inst(lampPost(), V, lamps, { detail: 420 }); inst(lampGlow(), lampMat, lamps, { cast: false }); kit.lamps = lamps;
+    inst(lampPost(), V, lamps, { far: farOf(lampPost), detail: 420 }); inst(lampGlow(), lampMat, lamps, { cast: false }); kit.lamps = lamps;
     inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool, lamps.map((l) => ({ x: l.x, z: l.z, y: l.y + 0.16, sx: 19, sz: 19, sy: 1 })), { cast: false });
-    inst(cafe(), V, tables, { detail: 300, cast: false }); inst(new THREE.ConeGeometry(1.8, 0.7, 6).translate(0, 2.84, 0), V, tables, { detail: 300 }); inst(planter(), V, pots, { detail: 280, cast: false }); inst(bench(), V, benches, { detail: 240, cast: false });
+    inst(cafe(), V, tables, { far: farOf(cafe), detail: 300, cast: false }); inst(new THREE.ConeGeometry(1.8, 0.7, 6).translate(0, 2.84, 0), V, tables, { detail: 300 }); inst(planter(), V, pots, { detail: 280, cast: false }); inst(bench(), V, benches, { detail: 240, cast: false });
     const cars = [], taxi = []; for (const c of city.cars) (c.seed > 0.82 ? taxi : cars).push({ ...c, c: c.seed > 0.82 ? 0xf2f2ee : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0x9a2430, 0x2a4a78, 0xe8dcc4, 0x4f6a5a], frac(c.seed * 917)) });
-    const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }); inst(carModel(), carMat, cars, { detail: 420 }); inst(taxiModel(), carMat, taxi, { detail: 420 });
+    const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }); inst(carModel(), carMat, cars, { far: farOf(carModel), detail: 420 }); inst(taxiModel(), carMat, taxi, { far: farOf(taxiModel), detail: 420 });
   }
 
   // ---------------------------------------------------------------- árvores, vinhedos e colinas do horizonte
@@ -278,7 +278,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   }
 
   const marks = buildMarks(kit);
-  inst(stall(), V, kit.stalls); inst(lampPost(), V, kit.bridgeLamps); inst(lampGlow(), lampMat, kit.bridgeLamps, { cast: false });
+  inst(stall(), V, kit.stalls, { far: farOf(stall) }); inst(lampPost(), V, kit.bridgeLamps, { far: farOf(lampPost) }); inst(lampGlow(), lampMat, kit.bridgeLamps, { cast: false });
   const sky = buildSky(root), water = buildWater(track, root, def.flood || 0);
 
   // ---------------------------------------------------------------- desvios e atalhos

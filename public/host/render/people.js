@@ -130,18 +130,18 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
       add(cyl(0.118, 0.1, cut - KNEE).translate(0, (cut + KNEE) / 2, lz), ...skinT, sg, 0, lz);
     }
     const shinT = legs === 'pants' && !skirt ? pantsT : skinT;
-    add(ball(0.1, 5, 3).translate(0, KNEE, lz), ...shinT, sg, 1, lz); // joelho: fecha a dobra
+    if (!lite) add(ball(0.1, 5, 3).translate(0, KNEE, lz), ...shinT, sg, 1, lz); // joelho: fecha a dobra
     add(cyl(0.1, 0.072, KNEE - 0.1).translate(0, (KNEE + 0.1) / 2, lz), ...shinT, sg, 1, lz);
     if (shoes === 'boot') {
       add(cyl(0.095, 0.098, 0.24).translate(0, 0.17, lz), 0x4a3020, 0, sg, 1, lz);
       add(ball(0.12, 6, 3).scale(1.5, 0.62, 0.86).translate(0.07, 0.08, lz), 0x4a3020, 0, sg, 1, lz);
-      add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.06, 0.022, lz), 0x2a1c12, 0, sg, 1, lz);
+      if (!lite) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.06, 0.022, lz), 0x2a1c12, 0, sg, 1, lz);
     } else if (shoes === 'flip' || shoes === 'bare') {
       add(ball(0.1, 5, 3).scale(1.55, 0.5, 0.8).translate(0.06, 0.06, lz), ...skinT, sg, 1, lz);
       if (shoes === 'flip') add(new THREE.BoxGeometry(0.32, 0.03, 0.15).translate(0.06, 0.015, lz), sg > 0 ? 0x2f80ed : 0xffd23a, 0, sg, 1, lz);
     } else {
       add(ball(0.12, 6, 3).scale(1.5, 0.66, 0.84).translate(0.065, 0.09, lz), 0x2b2320, 0, sg, 1, lz);
-      add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.065, 0.022, lz), 0xeceae4, 0, sg, 1, lz);
+      if (!lite) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.065, 0.022, lz), 0xeceae4, 0, sg, 1, lz);
     }
     // ---- braco: ombro + braco (seg 0) e antebraco + mao (seg 1, gira no cotovelo). Sem rig: erguidos (cavaleiro, atirador)
     const az = sg * armZ;
@@ -240,7 +240,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   return rig ? mergeVertices(body) : body; // indexada: ~1/4 dos vertices; a sem `rig` ainda e juntada a outras pecas
 }
 
-/** Corpo da sombra (~160 triangulos): blocos com os mesmos pivos, uma malha para todas as roupas. */
+/** Corpo da sombra (~100 triangulos): blocos com os mesmos pivos, uma malha para todas as roupas. */
 function farGeo() {
   const parts = [];
   const add = (geo, hex, tone, limb = 0, seg = 0, pz = 0) => {
@@ -250,16 +250,15 @@ function farGeo() {
     parts.push(g);
   };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const T = (w, h, d) => new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4).scale(w, h, d); // caixa sem tampas: as pontas ficam dentro de outra peca
   for (const sg of [1, -1]) {
-    add(B(0.22, HIP - 0.08, 0.22).translate(0, (HIP + 0.08) / 2 + 0.02, sg * 0.125), 0x3a4f6e, 2, sg, 0, sg * 0.125);
+    add(T(0.22, HIP - 0.08, 0.22).translate(0, (HIP + 0.08) / 2 + 0.02, sg * 0.125), 0x3a4f6e, 2, sg, 0, sg * 0.125);
     add(B(0.3, 0.1, 0.18).translate(0.05, 0.05, sg * 0.125), 0x2b2320, 0, sg, 0, sg * 0.125);
-    add(B(0.15, SHOULDER - 0.89, 0.15).translate(0, (SHOULDER + 0.89) / 2, sg * 0.3), 0xffffff, 1, sg * 2, 0, sg * 0.3);
-    add(B(0.13, 0.13, 0.13).translate(0, 0.86, sg * 0.3), 0xf1c7a0, 3, sg * 2, 0, sg * 0.3);
+    add(T(0.15, SHOULDER - 0.8, 0.15).translate(0, (SHOULDER + 0.8) / 2, sg * 0.3), 0xffffff, 1, sg * 2, 0, sg * 0.3); // braco e mao
   }
-  add(B(0.32, 0.26, 0.42).translate(0, HIP + 0.02, 0), 0x3a4f6e, 2, 0, 0);
+  add(T(0.32, 0.26, 0.42).translate(0, HIP + 0.02, 0), 0x3a4f6e, 2, 0, 0);
   add(B(0.38, 0.5, 0.52).translate(0, 1.36, 0), 0xffffff, 1, 0, 1);
-  add(new THREE.IcosahedronGeometry(0.24, 0).scale(0.95, 1.05, 0.92).translate(0.01, 1.92, 0), 0xf1c7a0, 3, 0, 1);
-  add(new THREE.IcosahedronGeometry(0.2, 0).scale(1, 0.7, 1.15).translate(-0.04, 2.05, 0), HAIR, 4, 0, 1);
+  add(new THREE.IcosahedronGeometry(0.25, 0).scale(0.98, 1.12, 0.95).translate(0, 1.945, 0), 0xf1c7a0, 3, 0, 1); // cabeca e cabelo
   return mergeVertices(mergeGeometries(parts));
 }
 

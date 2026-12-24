@@ -7,13 +7,16 @@ import { cityBlocks } from '/sim/cityBlocks.js';
 import { bigSites } from '/sim/bigactions.js';
 import { buildSites } from '/sim/traps.js';
 import { colored } from './colored.js';
-import { tileInstances, weldColors } from './tiles.js';
+import { tileInstances, farShape } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
 import { FX } from './fx.js';
 import { buildRioLife } from './riolife.js';
 
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+let lite = false;
+/** O mesmo modelo para longe: cilindros com ate 5 lados e, nos compridos, sem tampas. */
+export const farOf = (make) => { lite = true; try { return make(); } finally { lite = false; } };
+export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, 5) : n, 1, lite && h > 3 * Math.max(a, b));
 export const P = (g, hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
   const c = colored(g, hex);
   if (rz) c.rotateZ(rz); if (rx) c.rotateX(rx); if (ry) c.rotateY(ry);
@@ -246,12 +249,17 @@ export function slabTexture() {
   });
 }
 
+const shapes = new WeakMap();
+const shapeOf = (geo, down) => { const k = down ? 'a' : 'b', s = shapes.get(geo) || {}; shapes.set(geo, s); return (s[k] ||= farShape(geo, down)); };
 /** Ferramentas de montagem de um grupo: `inst` (malhas instanciadas por setor) e `mesh` (avulsa). */
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
   const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root, far = null } = {}) => {
     if (!items.length) return [];
+    // versao de longe automatica quando o lote pesa (cada uma e mais uma chamada de desenho)
+    const painted = geo.getAttribute('color'), tris = (geo.index || geo.attributes.position).count / 3;
+    if (far || (far === null && painted && tris >= 40 && tris * items.length > 15000 && !mat.transparent)) far = shapeOf(far || geo, !cast);
     const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
     items.forEach((o, i) => {
       im.setMatrixAt(i, M4.compose(new THREE.Vector3(o.x, o.y, o.z), Q.setFromEuler(E.set(o.rx || 0, -(o.yaw || 0), o.rz || 0, 'YXZ')), new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1)));
@@ -467,7 +475,7 @@ if (uChar > 0.0) {
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra
     for (const t of city.trees) { const o = { x: t.x, z: t.z, y: t.y - 0.4, yaw: t.seed * 6.28, s: t.s, c: C.setHSL(0.25 + frac(t.seed * 37) * 0.1, 0.45 + frac(t.seed * 11) * 0.2, 0.25 + frac(t.seed * 71) * 0.15).getHex() }; if (t.d > 44) back.push(o); else if (frac(t.seed * 7) < 0.13) wild.push({ ...o, s: t.s * 1.05, c: undefined }); else lots[Math.floor(t.seed * 3)].push(o); }
     const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    const crowns = (g, list, o) => inst(g, leaf, list, { size: 130, detail: 420, far: weldColors(g), ...o }); // de longe: a mesma copa, com os vértices unidos
+    const crowns = (g, list, o) => inst(g, leaf, list, { size: 130, detail: 420, ...o });
     crowns(crownModel(40, 4), back, { cast: false });
     lots.forEach((l, k) => crowns(crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
   }

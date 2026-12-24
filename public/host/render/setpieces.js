@@ -3,6 +3,7 @@
 // trator arando lavoura e bandos de passaros levantando voo. Tudo procedural.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cropDusterModel, sprayCloud } from './aircraft.js';
 
 function colored(geo, hex) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -332,23 +333,14 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
   // ---- 2b. Aviao agricola: quando o pelotao chega numa lavoura passa voando baixo por cima dele (vem de tras, ultrapassa e some a frente),
   // soltando um rastro de pulverizacao. Fica sempre perto da camera, que segue os carros.
   {
+    // modelo em render/aircraft.js: biplano com helice girando e nuvem de pulverizacao que fica no ar
     const plane = new THREE.Group();
-    plane.add(new THREE.Mesh(mergeGeometries([
-      colored(new THREE.CylinderGeometry(0.55, 0.4, 5.2, 8).rotateZ(Math.PI / 2), 0xf2c230), // fuselagem
-      colored(new THREE.BoxGeometry(1.4, 0.12, 9.5).translate(0.4, 0.55, 0), 0xf2c230),      // asa de cima
-      colored(new THREE.BoxGeometry(1.3, 0.12, 8.6).translate(0.4, -0.35, 0), 0xd9a820),    // asa de baixo
-      colored(new THREE.BoxGeometry(0.9, 0.1, 3.2).translate(-2.4, 0.1, 0), 0xf2c230),      // estabilizador
-      colored(new THREE.BoxGeometry(0.9, 1.3, 0.1).translate(-2.4, 0.7, 0), 0xc0392b),      // leme
-      colored(new THREE.BoxGeometry(0.7, 0.6, 0.8).translate(0.3, 0.75, 0), 0x2b3648),      // cabine
-      colored(new THREE.BoxGeometry(0.1, 2.6, 0.25).translate(2.7, 0, 0), 0x30343d),        // helice
-      colored(new THREE.BoxGeometry(5.4, 0.15, 0.15).translate(0, -0.6, 0), 0x30343d),      // barra de pulverizar
-    ]), flatMat));
-    plane.children[0].castShadow = true;
+    const duster = cropDusterModel(flatMat);
+    plane.add(duster.group);
+    plane.rotation.order = 'YZX'; // rola e arfa no proprio eixo, depois aponta o rumo
     plane.visible = false;
     group.add(plane);
-    const spray = new THREE.Mesh(new THREE.ConeGeometry(4.5, 26, 10, 1, true).rotateZ(Math.PI / 2).translate(-14, -2, 0),
-      new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
-    plane.add(spray);
+    const spray = sprayCloud(group);
     if (typeof window !== 'undefined') window.__plane = plane; // gancho de teste (tools/hazcheck.js plane)
     // so voa quando o lider entra numa lavoura (girassol, trigo, flores), no maximo uma vez por volta
     const L = track.length, FLY = 8, SPEED = 72;
@@ -364,7 +356,7 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
         if (crops.some(([a0, a1]) => sL >= a0 && sL <= a1)) { base = sL - 110; t0 = t; lastLap = lap; }
       }
       const tc = t - t0;
-      if (!preview && (base === null || tc > FLY || tc < 0)) { plane.visible = false; if (tc > FLY || tc < 0) base = null; return; }
+      if (!preview && (base === null || tc > FLY || tc < 0)) { plane.visible = false; spray.emit(t, Math.min(0.05, dt || 0.016), plane, false); if (tc > FLY || tc < 0) base = null; return; }
       const s = preview ? track.tourShot.s : base + tc * SPEED;
       const sw = ((s % L) + L) % L;
       const p = track.pointAt(sw, {});
@@ -374,8 +366,10 @@ export function buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }
       plane.visible = true;
       plane.position.set(x, Math.max(gy(x, z), track.elevAt(sw)) + 14 + Math.sin(t * 1.3) * 1.5, z);
       if (preview) track.tourPlane = plane.position;
-      plane.rotation.set(Math.sin(t * 0.8) * 0.18, -Math.atan2(p2.z - p.z, p2.x - p.x), 0);
-      spray.material.opacity = 0.12 + 0.08 * Math.sin(t * 9);
+      // inclina para o lado da curva (o zigue-zague lateral) e levanta o nariz ao subir
+      plane.rotation.set(Math.cos(t * 0.4) * 0.42 + Math.sin(t * 2.1) * 0.03, -Math.atan2(p2.z - p.z, p2.x - p.x), Math.cos(t * 1.3) * 0.09);
+      duster.prop.rotation.x = t * 47;
+      spray.emit(t, Math.min(0.05, dt || 0.016), plane, !preview || track.tourShot?.spray !== false);
     });
   }
 

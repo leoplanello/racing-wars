@@ -122,6 +122,7 @@ export class Game {
     this.time = 0; // tempo dentro da rodada racing
     this.round = 0;
     this.acc = 0;
+    this.badSpots = []; // progresso (na volta) onde alguem morreu logo depois de nascer
     this.deaths = [];
     this.survivorId = -1;
     this.lastDelta = null;
@@ -133,20 +134,6 @@ export class Game {
     // modo debug (so o host liga): corrida infinita, sem corte, carros imortais
     this.debug = { infinite: false, noCut: false };
     this.track.scenery.restore?.(); // partida nova: o cenario volta inteiro (a pista pode vir de uma partida anterior)
-    this.startRound(-4);
-  }
-
-  /**
-   * Reiniciar corrida (menu de pausa): placar, rodadas e carcacas voltam ao comeco, mas o cenario destruido (estruturas, arvores,
-   * objetos, barris) e a barra de estilo continuam: so uma partida nova reconstroi.
-   */
-  restart() {
-    this.points = new Map(this.cars.map((c) => [c.id, this.mode === 'race' ? 0 : RULES.startPoints]));
-    this.round = 0;
-    this.hulks = []; this.wheels = []; this.solids = this.cars;
-    this.winner = null; this.endReason = null; this.pendingWinner = null; this.results = null; this.lastDelta = null;
-    this.finishCount = 0; this.firstFinishAt = -1; this.regrouping = false; this.sinceGo = 0;
-    for (const c of this.cars) { c.item = null; c.finished = false; c.deadT = 0; c.respawns = 0; c.safes = []; c.lostT = c.stuckT = c.safeT = 0; c.watchP = undefined; }
     this.startRound(-4);
   }
 
@@ -340,8 +327,8 @@ export class Game {
     if (!(by >= 0) && car.killBy >= 0) by = car.killBy; // despencou de uma ponte que alguem derrubou
     car.killBy = -1;
     const credit = creditKill(this, car, cause, by); // quem eliminou ganha ponto de estilo
+    if (this.time < RULES.respawnLoop && (cause === 'fall' || cause === 'chasm' || cause === 'stuck' || cause === 'lava' || cause === 'big')) this.badSpots.push(this.track.wrapS(car.progress));
     car.alive = false;
-    car.bar = 0; // a barra de estilo so zera na morte
     car.item = null;
     if (car.freeze > 0) { this.events.push({ type: 'unfreeze', car: car.id, x: car.x, y: car.y, z: car.z, shatter: true }); car.freeze = 0; }
     this.deaths.push(car.id);
@@ -407,7 +394,7 @@ export class Game {
     const dx = car.x - ex, dz = car.z - ez, d = Math.hypot(dx, dz);
     const nx = d > 0.05 ? dx / d : Math.cos(car.h), nz = d > 0.05 ? dz / d : Math.sin(car.h);
     const lat = (this.rng() - 0.5) * 2.2;
-    impulseCar(car, nx * 13, 9, nz * 13, -nx * 1.1 - nz * lat, -0.5, -nz * 1.1 + nx * lat, CAR.wreckMass * 0.5);
+    impulseCar(car, nx * 13, 9, nz * 13, -nx * 1.1 - nz * lat, -0.5, -nz * 1.1 + nx * lat, 1.25);
     car.asleep = false;
     this.spawnWheels(car, nx, nz);
   }
@@ -637,7 +624,6 @@ export class Game {
     this.big.update(dt, this);
     this.routes.update(dt);
     if (this.state === 'RACING') styleTick(this, dt);
-    this.botTraps(dt);
     this.updatePumps(dt);
 
     this.frameCamera(false, dt);
@@ -688,7 +674,6 @@ export class Game {
     this.big.update(dt, this);
     this.routes.update(dt);
     if (this.state === 'RACING') styleTick(this, dt);
-    this.botTraps(dt);
     this.frameCamera(false, dt);
     this.sinceGo += dt;
     // sair da area da camera explode o carro (o lider nunca e cortado)
@@ -709,18 +694,6 @@ export class Game {
     else if (c.item) this.items.use(c, this);
     else if (this.big.canTrigger(c)) this.big.trigger(c, this);
     else if (this.traps.canTrigger(c)) this.traps.trigger(c, this);
-  }
-
-  /** Bots acionam armadilhas quando um rival a frente vai passar embaixo. */
-  botTraps(dt) {
-    this._botTrapT = (this._botTrapT || 0) + dt;
-    if (this._botTrapT < 0.25) return;
-    this._botTrapT = 0;
-    for (const c of this.cars) {
-      if (!c.isBot || !c.alive) continue;
-      if (this.big.botWants(c, this)) this.big.trigger(c, this);
-      else if (this.traps.botWants(c, this)) this.traps.trigger(c, this);
-    }
   }
 
   /** Obstaculos fisicos: pedregulhos dos perigos + troncos das armadilhas. */
@@ -885,6 +858,13 @@ export class Game {
     return false;
   }
 
+  /** Agua em (x,z) na altura y: rio, mar ou enchente (nao vale em cima de ponte nem dentro de tunel). */
+  wetAt(x, z, y) {
+    const T = this.track;
+    if (this.routes.on && y < this.routes.level + 0.3) return true;
+    return !!T.terrain && y <= 0.3 && T.terrain.waterAt(x, z) && T.terrain.heightAt(x, z) < y - 0.6;
+  }
+
   /** A grade inteira de `n` carros com frente em `front` esta em chao firme e sem obstaculo a frente? */
   gridClear(front, n) {
     for (let i = 0; i < n; i++) {
@@ -892,7 +872,8 @@ export class Game {
       const p = this.track.pointAt(prog), d = this.gridSide(prog, slot.side), y = this.track.elevAt(prog);
       const x = p.x + p.nx * d, z = p.z + p.nz * d;
       if (n > 16 && this.track.hwAt(p.idx) < 9) return false;
-      if (!this.groundOk(x, z, y) || this.blockedAhead(x, z, Math.atan2(p.tz, p.tx), y)) return false;
+      if (!this.groundOk(x, z, y) || this.wetAt(x, z, y) || this.blockedAhead(x, z, Math.atan2(p.tz, p.tx), y)) return false;
+      if (this.badSpots.some((b) => { const g = this.track.wrapS(prog - b); return Math.min(g, this.track.length - g) < 45; })) return false; // alguem ja morreu ao nascer aqui
       if (this.big?.blockedAt(prog) || this.routes.closed(prog)) return false; // ninguem nasce no trecho de uma estrutura derrubada
     }
     return true;
@@ -901,7 +882,7 @@ export class Game {
   /** Frente da grade mais proxima de `front` (primeiro para a frente) em que nenhum carro nasce de cara para um objeto. */
   clearFront(front, n) {
     for (const off of [0, 5, 10, 15, 20, 26, 32, 40, 48, 58, 70, 85, 100, 120, -6, -12, -20, -30]) if (this.gridClear(front + off, n)) return front + off;
-    if (n > 16 || this.routes.on) {
+    { // 1.5.0: em qualquer pista, procura na volta inteira antes de desistir
       for (let off = 40; off < this.track.length; off += 10) {
         if (this.gridClear(front - off, n)) return front - off;
         if (off > 120 && this.gridClear(front + off, n)) return front + off;
@@ -982,7 +963,7 @@ export class Game {
       // sempre de frente para o sentido da pista (nunca renasce andando de re nem virado ao contrario)
       const tp = this.track.pointAt(sp.progress), th = Math.atan2(tp.tz, tp.tx);
       const h = Math.cos(sp.h - th) < 0.8 ? th : sp.h;
-      if (sp.y > this.routes.level - 0.3 && this.groundOk(sp.x, sp.z, sp.y) && !this.blockedAhead(sp.x, sp.z, h, sp.y)) { at = { x: sp.x, z: sp.z, y: sp.y + 0.15, h }; prog = sp.progress; d = sp.d; break; }
+      if (sp.y > this.routes.level - 0.3 && !this.routes.closed(sp.progress) && !this.wetAt(sp.x, sp.z, sp.y) && this.groundOk(sp.x, sp.z, sp.y) && !this.blockedAhead(sp.x, sp.z, h, sp.y)) { at = { x: sp.x, z: sp.z, y: sp.y + 0.15, h }; prog = sp.progress; d = sp.d; break; }
       list.pop();
     }
     // sem ponto seguro: a linha central (validada na geracao) um pouco atras do progresso do carro, sem objeto a frente
@@ -991,7 +972,7 @@ export class Game {
       if (p0 !== prog) { prog = p0; d = 0; }
       for (const off of [0, 6, 12, 18, 26, 34, 44, 56, 70, -8, -16]) {
         const q = this.track.pointAt(prog + off), y = this.track.elevAt(prog + off);
-        if (this.groundOk(q.x, q.z, y) && !this.blockedAhead(q.x, q.z, Math.atan2(q.tz, q.tx), y)) { prog += off; break; }
+        if (this.groundOk(q.x, q.z, y) && !this.wetAt(q.x, q.z, y) && !this.routes.closed(prog + off) && !this.blockedAhead(q.x, q.z, Math.atan2(q.tz, q.tx), y)) { prog += off; break; }
       }
     }
     // nao nascer em cima de outro carro: recua ao longo do rumo

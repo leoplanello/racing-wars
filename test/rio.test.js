@@ -25,13 +25,13 @@ test('Rio: bots completam 3 voltas de 85 a 115 s', () => {
   for (let k = 0; k < 3; k++) { const s = best[k] - (best[k - 1] || 3); assert.ok(s > 85 && s < 115, `volta ${k + 1}: ${s.toFixed(1)} s`); }
 });
 
-test('Rio: 32 ações pequenas com nome, no trecho certo, caem e deixam passagem', () => {
+test('Rio: 31 ações pequenas com nome, no trecho certo, caem e deixam passagem', () => {
   const g = new Game(bots(2), { track: buildTrack(rio), seed: 3 }), sites = g.traps.sites, tr = g.track;
-  assert.equal(sites.length, 32);
-  assert.equal(new Set(sites.map((s) => s.name)).size, 32);
+  assert.equal(sites.length, 31);
+  assert.equal(new Set(sites.map((s) => s.name)).size, 31);
   const count = {};
   for (const s of sites) { const f = s.s / tr.length, z = f >= rio.baile.from && f <= rio.baile.to ? 'baile' : zoneOf(f); count[z] = (count[z] || 0) + 1; }
-  assert.deepEqual(count, { orla: 8, centro: 6, morro: 8, baile: 4, mata: 6 });
+  assert.deepEqual(count, { orla: 7, centro: 6, morro: 8, baile: 4, mata: 6 });
   for (const t of sites) {
     g.traps.start(t, g, -1);
     for (let i = 0; i < 180; i++) g.traps.update(DT, g);

@@ -52,6 +52,8 @@ test('death mountain: a rampa da borda joga o carro no fundo do canion e ele pou
     run(c, v);
     let flew = false;
     for (let k = 0; k < 120 * 14 && c.near.idx / tr.N < 0.44; k++) {
+      const e = Math.atan2(c.near.tz, c.near.tx) - c.h; // piloto que segura o meio da pista
+      c.steer = Math.max(-1, Math.min(1, Math.atan2(Math.sin(e), Math.cos(e)) * 2 - c.near.d * 0.05 - c.w * 0.1));
       g.step(1 / 120);
       if (c.air && c.y > tr.ELEV[c.near.idx] + 3) flew = true;
       assert.ok(c.alive && c.state === 'run', `v=${v}: ${c.state} em ${(c.near.idx / tr.N).toFixed(3)}`);

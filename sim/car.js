@@ -547,7 +547,7 @@ function driveStep(car, surf, dt, boost, ease = 1) {
 
 /** Impulso de um contato estatico (muro, arvore...) com normal (nx,nz) para FORA do carro. */
 function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall') {
-  if (nx * Math.cos(car.h) + nz * Math.sin(car.h) > 0.5) car.front = true; // parede na frente: so assim a re automatica engata
+  if (nx * Math.cos(car.h) + nz * Math.sin(car.h) > 0.3) car.front = true; // parede na frente: so assim a re automatica engata
   const rx = cx - car.x + nx * R, rz = cz - car.z + nz * R;
   const rvx = car.vx - car.w * rz, rvz = car.vz + car.w * rx;
   const vn = rvx * nx + rvz * nz;

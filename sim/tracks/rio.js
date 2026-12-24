@@ -49,7 +49,7 @@ const blocks = [
 const TR = (name, x, z, kind, side) => ({ at: at(x, z), name, kind, side });
 const traps = [
   // orla
-  TR('Banca de jornal', -62, 0, 'newsstand', 1), TR('Coqueiro', 62, 0, 'palm', -1), TR('Barraca de praia', 215, -46, 'beachtent', -1),
+  TR('Banca de jornal', -62, 0, 'newsstand', 1), TR('Barraca de praia', 215, -46, 'beachtent', -1),
   TR('Quiosque', 300, -46, 'kiosk', 1), TR('Poste da orla', 432, 0, 'lamppost', -1), TR('Carro estacionado', 545, 0, 'parkedcar', 1),
   TR('Letreiro do hotel', 690, 0, 'shopsign', 1), TR('Andaime', 806, 0, 'scaffold', 1),
   // Lapa
@@ -108,6 +108,7 @@ export default {
       { x: -550, z: 90, h: 226, plateau: 46, r1: 175, power: 0.8 }, { x: -690, z: 420, h: 250, r1: 330 }, { x: 60, z: 980, h: 210, r1: 330 }, { x: 900, z: 1000, h: 180, r1: 330 },
     ],
   },
+  music: '05.mp3', // Floral Fury (Cuphead)
   landing: { from: LIP, to: at(-160, -46), limit: 118 },
   streets, blocks, traps, branches,
   signs: [{ at: [94, 18], dir: [1, 0], arrow: 'L' }, { at: [842, -18], dir: [1, 0], arrow: 'R' }, { at: [897, 470], dir: [0, 1], arrow: 'R' }],

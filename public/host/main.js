@@ -685,7 +685,8 @@ async function prepareGame(entry, opts, stage) {
   if (participants().length < 2) while (participants().length < 4 && freeColor() >= 0) addBot();
   const list = participants();
   let track;
-  if (entry.remote) {
+  if (opts.track) track = opts.track; // reinicio: a pista ja montada (o Game novo restaura o cenario dela)
+  else if (entry.remote) {
     const data = await fetchTrackData(entry);
     if (!await stage('Montando o circuito…')) return;
     track = buildMapTrack(data);
@@ -766,7 +767,7 @@ async function prepareGame(entry, opts, stage) {
   if (!await stage('Tudo pronto!')) return;
   if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
-  audio.setMusic(true);
+  audio.setMusic(true, track.def.music);
   if (!capture && !opts.skipIntro && hasTour(entry.id)) {
     S.phase = 'intro';
     tourTime = 0;
@@ -826,16 +827,9 @@ function pausePick() {
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
 function restartRace() {
   clearTimeout(S.resultsTimer);
-  if (S.game && !S.game.track.map) { // pistas de curva: mesma partida do comeco, com o cenario destruido e a barra de estilo de cada um
-    S.paused = false;
-    audio.setPaused(false);
-    ui.clear();
-    debris?.clear();
-    S.cine = null;
-    S.game.restart();
-    beginCountdown();
-    return;
-  }
+  // 1.5.0: tudo volta ao comeco (cenario, placar, estilo, introducao) com a MESMA musica desde o inicio
+  const track = S.game && !S.game.track.map ? S.game.track : null;
+  audio.repeatTrack();
   audio.setMusic(false);
   audio.motors?.stop();
   actors?.clear();
@@ -844,7 +838,7 @@ function restartRace() {
   S.paused = false;
   audio.setPaused(false);
   ui.clear();
-  startGame({ next: true });
+  startGame({ next: true, track });
 }
 
 function quitToLobby(destination = 'lobby') {

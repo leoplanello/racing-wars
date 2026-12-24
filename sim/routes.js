@@ -85,7 +85,7 @@ export class Routes {
 
   /** Trecho da pista onde ninguem deve nascer: alagado ou pulado por um desvio obrigatorio (de la so se sai pela agua ou pelo entulho). */
   closed(s) {
-    if (!this.on) return false;
+    if (!this.on) return this.bypassed(s);
     const L = this.track.length, q = ((s % L) + L) % L;
     return this.flooded(q) || this.track.branches.some((b) => b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo);
   }
@@ -94,7 +94,7 @@ export class Routes {
     if (!this.closed(p)) return p;
     const L = this.track.length, q = ((p % L) + L) % L;
     let best = p;
-    for (const b of this.track.branches) if (b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo) best = Math.min(best, p - (q - b.sFrom) - 24);
+    for (const b of this.detours([])) if ( q > b.sFrom - 6 && q < b.sTo) best = Math.min(best, p - (q - b.sFrom) - 24);
     return best;
   }
   /** O trecho da pista principal em `s` esta (ou vai ficar) debaixo d'agua? */

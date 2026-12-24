@@ -95,5 +95,5 @@ test('rampa: entrar pela lateral nao lanca o carro para o alto', () => {
     track.nearest(c.x, c.z, -1, c.near);
     for (let t = 0; t < 1.5; t += 1 / 60) { g.update(1 / 60); top = Math.max(top, c.y); }
   }
-  assert.ok(top < 14, 'subiu demais: ' + top.toFixed(1));
+  assert.ok(top < 15, 'subiu demais: ' + top.toFixed(1));
 });

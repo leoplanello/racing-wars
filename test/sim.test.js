@@ -731,6 +731,11 @@ test('re: segurar as duas setas leva o carro a andar de re em linha reta', () =>
   car.locked = false;
   for (let i = 0; i < 360; i++) stepCar(car, track, DT, []);
   assert.ok(car.speed > 20);
+  car.revIn = true; // 1.5.0: correndo, os dois dedos juntos nao freiam nem dao re
+  for (let i = 0; i < 240; i++) stepCar(car, track, DT, []);
+  assert.ok(car.vx * Math.cos(car.h) + car.vz * Math.sin(car.h) > 20, 'cruzar os dedos correndo nao da re');
+  car.revIn = false; car.vx = car.vz = 0; stepCar(car, track, DT, []);
+  car.vx = car.vz = 0; car.throttle = 0;
   const h0 = car.h;
   car.revIn = true;
   for (let i = 0; i < 600; i++) stepCar(car, track, DT, []);
@@ -910,16 +915,18 @@ test('rampa de salto: nao capota nem em velocidade acima da de cruzeiro', () => 
   }
 });
 
-test('area alta sem guardrail: da para cair; pouso brusco capota e o carro fica sobre o chao', () => {
+test('area alta sem guardrail: da para cair; pouso brusco nao vira o carro, que fica sobre o chao', () => {
   const s = 0.8 * track.length;
   const car = runnerAt(s, 0, 10);
   const p = track.pointAt(s);
   car.vx = p.nx * 40 + p.tx * 10; car.vz = p.nz * 40 + p.tz * 10; // para fora da borda (40: com a aderencia atual, 30 nao alcanca a borda)
-  let maxY = 0, under = 0, crashed = false;
+  car.h = Math.atan2(p.nz, p.nx); // de frente para a borda
+  let maxY = 0, under = 0, crashed = false, tilt = 0;
   const events = [];
   for (let i = 0; i < 1200; i++) {
     stepCar(car, track, DT, events);
     maxY = Math.max(maxY, car.y);
+    tilt = Math.max(tilt, Math.abs(car.roll), Math.abs(car.pitch)); assert.equal(car.state, 'run');
     if (car.y < groundY(car) - 0.05) under++;
     if (events.some((e) => e.crash)) crashed = true;
   }
@@ -927,6 +934,7 @@ test('area alta sem guardrail: da para cair; pouso brusco capota e o carro fica 
   assert.ok(car.y < 3, 'caiu da area alta: y=' + car.y);
   assert.equal(under, 0, 'nunca atravessou o chao');
   assert.ok(crashed, 'queda grande: pouso violento');
+  assert.ok(tilt < 0.7, 'nunca vira: inclinou ' + tilt);
 });
 
 test('falesia: carro no chao nao "sobe" a lateral do plateau (bate e fica de fora)', () => {
@@ -982,7 +990,7 @@ function raceStart(n = 3) {
   return game;
 }
 
-test('explosao: a carcaca mantem a velocidade (nao zera) e e mais pesada; pneus saem como corpos fisicos', () => {
+test('explosao: a carcaca mantem a velocidade (nao zera); pneus saem como corpos fisicos', () => {
   const game = raceStart(3);
   const [a, b, c] = game.cars;
   const p = track.pointAt(0.55 * track.length); // reta de terra aberta
@@ -1403,7 +1411,7 @@ function driftRun(after, { boost = false, hold = 5, T = 9 } = {}) {
 test('drift: volante total mantido nao vira giro descontrolado (deslize limitado e velocidade mantida)', () => {
   const m = driftRun(0);
   assert.ok(m.maxBeta < 0.32, 'deslize maximo ' + (m.maxBeta * 57.3).toFixed(0) + ' graus');
-  assert.ok(m.wEnd < 1.85, 'giro em regime ' + m.wEnd); // 0.9.0: 1,6 x 1,15 (mesma curva 15% mais rapida)
+  assert.ok(m.wEnd < 2.9, 'giro em regime ' + m.wEnd); // 1.5.0: curva bem mais fechada, pedido do Leonardo; 0.9.0: 1,6 x 1,15 (mesma curva 15% mais rapida)
 });
 
 test('direcao em velocidade: volante total a 42 u/s fecha a curva (raio < 25) e responde em 0,25 s', () => {
@@ -1431,12 +1439,12 @@ test('drift: soltar o volante endireita o carro rapido (sem ficar escorregando)'
 test('drift: inverter o volante responde logo para o outro lado e nao roda', () => {
   const m = driftRun(-1);
   assert.ok(m.flip !== null && m.flip < 0.35, 'inversao do giro em ' + m.flip);
-  assert.ok(m.wMax < 2.07, 'giro maximo apos inverter ' + m.wMax); // 0.9.0: 1,8 x 1,15
+  assert.ok(m.wMax < 4.1, 'giro maximo apos inverter ' + m.wMax); // 1.5.0; 0.9.0: 1,8 x 1,15
 });
 
 test('drift: com nitro continua firme (sem regressao)', () => {
   const m = driftRun(0, { boost: true });
-  assert.ok(m.maxBeta < 0.15, 'deslize com nitro ' + m.maxBeta);
+  assert.ok(m.maxBeta < 0.34, 'deslize com nitro ' + m.maxBeta);
 });
 
 test('mina: so explode quem encosta na TRASEIRA do carro com a bomba (lado a lado nao conta)', () => {

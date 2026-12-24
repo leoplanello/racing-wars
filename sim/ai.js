@@ -22,6 +22,7 @@ export const DIFFICULTY = {
 export const AI = {
   lookBase: 12, // antecipacao fixa (u)
   lookSpeed: 0.5, // + por unidade de velocidade
+  steerGain: 0.8, yawDamp: 0.12, // 1.5.0: volante mais direto pede ganho menor e amortecimento pelo giro
   spawnTime: 3.2, // s depois do GO em que o bot segura a faixa da vaga
   racingLine: 0.55, // quanto corta por dentro das curvas
   edgeMargin: 4, // distancia da borda em que comeca a corrigir
@@ -130,7 +131,7 @@ export function think(brain, car, game, dt) {
   const near = car.near, hw = track.hwAt(near0idx(car)); 
   brain.wobbleT += dt;
   // renasceu: o volante, a faixa e os erros de antes nao valem mais
-  if (brain.rc !== (car.respawns || 0) || brain.rr !== game.round) { brain.rr = game.round; brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.blockT = 0; brain.revT = 0; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
+  if (brain.rc !== (car.respawns || 0) || brain.rr !== game.round) { brain.brLap = undefined; brain.rr = game.round; brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.blockT = 0; brain.revT = 0; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
   if (car.freeze > 0 || car.hooked || (car.state !== 'run' && car.state !== 'grid')) { brain.steerCmd = 0; return { steer: 0, fire: false }; }
   const racing = game.state === 'RACING';
   if (!racing) { brain.steerCmd = 0; if (brain.round !== game.round) { brain.round = game.round; brain.spawnT = AI.spawnTime; brain.lane = clamp(near.d / hw, -0.7, 0.7); brain.mistake = null; } return { steer: 0, fire: false }; } // na grade/contagem fica parado
@@ -265,7 +266,7 @@ export function think(brain, car, game, dt) {
     }
   }
   brain.clear = clearBest;
-  let steer = clamp(angDiff(aim, car.h) * (1.7 + skill), -1, 1);
+  let steer = clamp(angDiff(aim, car.h) * (1.7 + skill) * AI.steerGain - (car.w || 0) * AI.yawDamp, -1, 1);
 
   const steerLine = steer;
   // desvios: empurra o volante para longe do obstaculo a frente (peso maior perto)
@@ -333,7 +334,7 @@ export function think(brain, car, game, dt) {
   const margin = track.map && AI.edgeNarrow > 0 ? Math.min(margin0, Math.max(1.2, hw * AI.edgeNarrow)) : margin0;
   const edge = hw + track.verge - Math.abs(near.d);
   if (edge < margin && !onBr && !brain.br) {
-    let k = side * (risky ? 1 : 0.7) * (1 - Math.max(0, edge) / margin) * (edge < 0 ? 1.5 : 1);
+    let k = side * (risky ? 1 : 0.7) * (1 - Math.max(0, edge) / margin) * (edge < 0 ? 1.5 : 1) * clamp((fx * near.tx + fz * near.tz) * 3, -1, 1); // virado ao contrario, a borda fica do outro lado do volante
     if (track.map && !AI.off.edge) {
       // pistas de mapa: fora da estrada o alvo da linha ja manda de volta (empurrar para o lado contrario so anula o volante e o carro
       // segue reto para o campo); dentro dela o empurrao so vale se o carro aponta para a borda
@@ -370,7 +371,7 @@ export function think(brain, car, game, dt) {
       const aligned = ((best.x - car.x) * best.dx + (best.z - car.z) * best.dz) / (bd || 1) > 0.5;
       const back = aligned ? clamp(bd * 0.4, 0, 8) : 0; // longe e alinhado: mira um pouco antes, para chegar no rumo; em cotovelo, direto no gatilho
       const ax = best.x - best.dx * back, az = best.z - best.dz * back;
-      steer = clamp(angDiff(Math.atan2(az - car.z, ax - car.x), car.h) * (1.7 + skill), -1, 1);
+      steer = clamp(angDiff(Math.atan2(az - car.z, ax - car.x), car.h) * (1.7 + skill) * AI.steerGain - (car.w || 0) * AI.yawDamp, -1, 1);
       brain.assist = best;
     } else brain.assist = null;
   }
@@ -421,10 +422,13 @@ export function think(brain, car, game, dt) {
     const mu = SURF_MU[car.surf || 0] ?? 1; // terra/grama: menos aderencia lateral
     car.throttle = Math.min(car.throttle, clamp(vp * Math.sqrt(Math.min(1, mu)) / CAR.cruise, 0.2, 1));
   }
-  if (near.br && track.def.routes) { // nos desvios com curvas fechadas: velocidade pela curva a frente
-    const b = near.br, a = track.branchPoint(b, near.brF, {}), v = car.speed;
+  const det = brain.br && game.big?.sites.some((t) => t.br === brain.br && t.state !== 'ready') ? brain.br : null; // desvio que virou a rota
+  if (det && !near.br && (!onBr || !track.def.routes)) car.throttle = Math.min(car.throttle, 0.75); // entra na boca do desvio sem passar reto
+  const bNow = near.br && track.def.routes ? near.br : onBr ? det : null;
+  if (bNow) { // nos desvios com curvas fechadas: velocidade pela curva a frente
+    const b = bNow, bf = near.br ? near.brF : brain.brHit.f, a = track.branchPoint(b, bf, {}), v = car.speed;
     for (const d of [8, 18, 30]) {
-      const f = near.brF + d / b.len; // passou da saida: a curva para entrar na pista tambem conta
+      const f = bf + d / b.len; // passou da saida: a curva para entrar na pista tambem conta
       const q = f > 1 ? track.pointAt(b.sTo + (f - 1) * b.len + 6) : track.branchPoint(b, f, {}), k = Math.abs(angDiff(Math.atan2(q.tz, q.tx), Math.atan2(a.tz, a.tx))) / (d + 4);
       car.throttle = Math.min(car.throttle, clamp((Math.sqrt(AI.latAccel / Math.max(k, 1e-4)) + (d - 8) * 0.35) / CAR.cruise, 0.35, 1));
     }

@@ -134,7 +134,12 @@ try {
   const f0 = await host.evaluate(() => window.__kc.frames || 0); await sleep(2000);
   console.log('  TV a ' + (((await host.evaluate(() => window.__kc.frames || 0)) - f0) / 2).toFixed(0) + ' FPS');
   await dark('pack'); await dark('behind'); await off();
-  if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) await dark('branch');
+  if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) {
+    await hold('branch'); await sleep(1500);
+    const v = await look();
+    ok(v.cam && v.dim < 0.05 && !v.red, `branch: no atalho a camera fica clara, sem borda ${JSON.stringify(v)}`);
+    await shot('branch');
+  }
   else console.log('  (pista sem atalho: caso do atalho pulado)');
   ok((await pad.evaluate(() => window.__off.hid)) === 0, 'a camera nao sumiu nenhuma vez durante a corrida');
 

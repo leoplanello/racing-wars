@@ -25,6 +25,7 @@ import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
+import { V1 } from '/sim/tracks/v1.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
@@ -69,6 +70,12 @@ const TRACKS = [
   { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
+// 1.2.5: cada pista tem a versao antiga guardada sem alteracao (V1, sim/tracks/v1.js) e a nova (V2), lado a lado no menu
+for (const [id, def] of Object.entries(V1)) {
+  const i = TRACKS.findIndex((t) => t.id === def.id), v2 = TRACKS[i];
+  TRACKS.splice(i, 0, { ...v2, id, name: v2.name + ' V1', subtitle: 'Versão original', def });
+  v2.name += ' V2'; v2.subtitle = 'Ruas reais';
+}
 
 // 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
 // a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
@@ -247,20 +254,10 @@ const S = {
   champLen: 1, // pistas do proximo campeonato (CHAMP_LENS)
   champ: null, // Championship em andamento (so corridas)
   preload: null, // { id, p } proxima pista ja baixando
-  camMode: loadCamMode(), // 'classic' (camera compartilhada de sempre) | 'split' (tela dividida, camera de kart por jogador)
+  camMode: 'classic', // a TV mostra sempre a camera compartilhada (1.2.5); 'split' so nas ferramentas de medicao (tools/)
   kcams: new Map(), // id -> KartCamera (so visual)
 };
 
-function loadCamMode() {
-  try { return localStorage.getItem('rw-camera-mode') === 'split' ? 'split' : 'classic'; } catch { return 'classic'; }
-}
-/** Alterna a camera (menu ou tecla C) e lembra a escolha. */
-function toggleCam() {
-  S.camMode = S.camMode === 'split' ? 'classic' : 'split';
-  try { localStorage.setItem('rw-camera-mode', S.camMode); } catch {}
-  ui.toast(S.camMode === 'split' ? 'Câmera: tela dividida (kart)' : 'Câmera: estilo atual');
-  if (S.phase === 'lobby') refresh();
-}
 
 // ---------------------------------------------------------------- jogadores
 const phoneName = (d) => d.name || `Jogador ${d.id + 1}`;
@@ -357,8 +354,8 @@ function phoneView(id) {
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
     // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
-    const off = !!d?.kart?.off;
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    const off = !!d?.kart?.off, lit = !off && !!d?.kart?.sc?.off; // `lit` (atalho): clara, sem borda
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, lit, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -407,11 +404,11 @@ function kartTick() {
   if (S.paused) return; // pausado: congela
   const live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state);
   for (const d of S.devices.values()) {
-    const st = d.kart || (d.kart = newKartOff()), was = st.off;
+    const st = d.kart || (d.kart = Object.assign(newKartOff(), { sc: newKartOff() })), sc = st.sc, was = st.off + 2 * sc.off;
     const c = live && g.carById(d.id);
-    if (!c || !c.alive || c.state === 'falling') { st.off = false; st.t = 0; }
-    else kartOffStep(st, c.offT > 0 || g.isOff(c), dt);
-    if (st.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
+    if (!c || !c.alive || c.state === 'falling') { st.off = sc.off = false; st.t = sc.t = 0; }
+    else { const cut = g.onShortcut(c); kartOffStep(sc, cut, dt); kartOffStep(st, !cut && (c.offT > 0 || g.isOff(c)), dt); }
+    if (st.off + 2 * sc.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
 // estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
@@ -494,7 +491,7 @@ function refresh() {
     const m = S.devices.get(S.masterId);
     ui.lobby({
       qr: S.code ? qrSvg(p.url) : '', code: S.code || '····', padUrl: `${p.base}/pad`,
-      slots: slots(), bots: S.bots.size, difficulty: DIFFICULTY_LABEL[S.difficulty], kbd: S.kbd !== null, cam: S.camMode, masterName: m ? phoneName(m) : '',
+      slots: slots(), bots: S.bots.size, difficulty: DIFFICULTY_LABEL[S.difficulty], kbd: S.kbd !== null, masterName: m ? phoneName(m) : '',
       ips: S.ips.length, ipIdx: S.ipIdx,
     });
   } else if (S.phase === 'cups') ui.cups(CUPS, S.cupIdx);
@@ -533,7 +530,6 @@ function nav(k, idx, fromPhone = false) {
       if (k === 'right') { if (participants().length < MAX_PLAYERS) addBot(); refresh(); }
       else if (k === 'left') { removeBot(); refresh(); }
       else if (k === 'up' || k === 'down') cycleDifficulty(k === 'up' ? 1 : -1);
-      else if (k === 'cam') toggleCam();
       else if (k === 'ok') goto('cups');
       else if (k === 'back') goto('splash');
       break;
@@ -606,7 +602,6 @@ kbd.onKey = (ch) => {
     else if (ch === 'g') cycleDifficulty(1);
     else if (ch === 'i') { S.ipIdx = (S.ipIdx + 1) % Math.max(1, S.ips.length); refresh(); }
   }
-  if (ch === 'c' && (S.phase === 'lobby' || S.phase === 'game')) toggleCam();
   if (S.phase === 'game' && ch === 'p') nav('back');
 };
 

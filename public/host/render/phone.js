@@ -26,8 +26,9 @@ import { BigView } from './bigactions.js';
 import { bigSites } from '/sim/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './cine.js';
 import lab from '/sim/tracks/lab.js';
+import { V1 } from '/sim/tracks/v1.js';
 
-const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, lab };
+const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, lab, ...V1 };
 export const phoneTracks = Object.keys(DEFS);
 // 1.2: interpolacao com buffer. O celular desenha um pouco no passado (DELAY) entre dois pacotes de verdade: o movimento
 // fica liso mesmo com os pacotes chegando a 20 Hz e com tremor de rede (antes perseguia o ultimo pacote e dava trancos).

@@ -247,7 +247,6 @@ export class UI {
             <span class="hint">Bots: <b>${o.bots}</b> <button class="btn sm" data-nav="left">−</button> <button class="btn sm" data-nav="right">+</button></span>
             <span class="hint">Teclado (<b>K</b>): <b>${o.kbd ? 'ligado · V cor · X modelo' : 'off'}</b></span>
             <span class="hint">IA (<b>G</b>): <button class="btn sm" data-nav="up">${o.difficulty} ▸</button></span>
-            <span class="hint">Câmera (<b>C</b>): <button class="btn sm" data-nav="cam">${o.cam === 'split' ? icon('gamepad') + ' Dividida ▸' : icon('video') + ' Atual ▸'}</button></span>
           </div>
           <button class="btn go-lobby" data-nav="ok">ESCOLHER COPA ${icon('right')}</button>
           <div class="hint">${o.masterName ? `<b>${esc(o.masterName)}</b> (Master) controla os menus pelo celular.` : 'Conecte um celular para ser o Master, ou aperte Enter.'}</div>

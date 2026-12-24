@@ -58,7 +58,7 @@ function leave(msg) {
   if (V.view || V.on) view3dOff();
   showMode('join');
   $('pad').hidden = true; $('join').hidden = false;
-  document.body.classList.remove('landscape', 'offtrack', 'cine');
+  document.body.classList.remove('landscape', 'offtrack', 'cine', 'shortcut');
   document.body.style.background = ''; document.documentElement.style.removeProperty('--bg');
   $('err').textContent = msg || '';
 }
@@ -604,6 +604,7 @@ function view3d(m) {
   // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
   document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
   document.body.classList.toggle('cine', !!m.v3d?.cine);
+  document.body.classList.toggle('shortcut', m.mode === 'drive' && !!m.v3d?.lit); // atalho: camera clara, sem borda
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
   if (!S.dc) return; // so com canal direto: o estado nunca passa pelo servidor
@@ -622,7 +623,7 @@ function view3d(m) {
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
-  const { off, cine, big, ...race } = m.v3d;
+  const { off, lit, cine, big, ...race } = m.v3d;
   const key = JSON.stringify(race);
   if (key !== V.key) {
     try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }

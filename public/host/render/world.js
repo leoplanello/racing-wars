@@ -318,7 +318,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const pos = [], uv = [], col = [], idx = [], w = cols + 1;
     for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
       const p = at(i / rows, j / cols);
-      pos.push(p[0], p[1], p[2]); uv.push(p[3], p[4]); col.push(1, 1, 1, fadeA(i / rows, p[0], p[2]) * (p[5] ?? 1));
+      pos.push(p[0], p[1], p[2]); uv.push(p[3], p[4]); col.push(1, 1, 1, fadeA(i / rows, p[0], p[2]) * (p[5] ?? 1) + (p[6] ?? 0));
       if (i && j) { const a = (i - 1) * w + j - 1; idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
     }
     const g = new THREE.BufferGeometry();
@@ -327,11 +327,12 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (g.getAttribute('normal').getY(w + 1) < 0) { g.setIndex(idx.reverse()); g.computeVertexNormals(); } // de costas o piso sai preto
     return g;
   };
+  if (rio) M.vao = new THREE.MeshStandardMaterial({ color: 0x48484e, roughness: 0.88, side: THREE.DoubleSide }); // tom do tabuleiro do viaduto (render/bigactions.js)
   if (rio) for (let q = 1; q < runs.length; q++) {
-    const A = runs[q - 1], B = runs[q], back = A.cls === 'unmarked', src = back ? B : A, dst = back ? A : B; // na praia, a rua se desfaz sobre a areia
-    if (src.cls === 'unmarked' || A.cls === 'vao' || B.cls === 'vao') continue;
+    const A = runs[q - 1], B = runs[q], back = A.cls === 'unmarked' || B.cls === 'vao', src = back ? B : A, dst = back ? A : B; // na praia, a rua se desfaz sobre a areia
+    if (src.cls === 'unmarked') continue;
     const len = Math.min(72, (dst.b - dst.a) * ds * 0.8), i0 = B.a, dir = back ? -1 : 1, vSc = src.cls === 'cobble' ? 12.8 : 6.4, uSc = /dirt|cobble/.test(src.cls) ? 12.8 : 6.4;
-    const berm = src.cls === 'dirt' ? M.dirt : M.verge;
+    const berm = src.cls === 'dirt' ? M.dirt : src.cls === 'vao' ? M.vao : M.verge;
     for (const [m, o0, o1, us] of [[M[src.cls], (k) => -HWf(k), HWf, uSc], [berm, HWf, EDGEf, 12.8], [berm, (k) => -EDGEf(k), (k) => -HWf(k), 12.8]]) add(fadeGeo(Math.ceil(len / 2), us === 12.8 && m === berm ? 2 : 10, (t, c) => {
       const f = i0 + (dir * t * len) / ds, k = ((Math.round(f) % N) + N) % N, d = o0(k) + (o1(k) - o0(k)) * c;
       return [X[k] + NX[k] * d, ELEV[k] + 0.09, Z[k] + NZ[k] * d, d / us, (Math.round(f) * ds) / vSc, Math.abs(d) > EDGEf(k) - 0.1 ? Math.max(0, 1 - t * 4) : 1];
@@ -361,11 +362,22 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     g.computeVertexNormals();
     const nrm = g.getAttribute('normal');
     for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
-    if (rio) for (const end of [0, 1]) { // boca do desvio: o piso da rua entra uns metros e some
-      const s = end ? b.sTo : b.sFrom, cls = classOf(((Math.round(s / ds) % N) + N) % N), W = across + 1;
-      if (!M[cls]) continue;
-      let n = 1; for (let l = 0; n < P.length - 1 && l < 58; n++) { const i = end ? P.length - 1 - n : n, j = end ? i + 1 : i - 1; l += Math.hypot(P[i].x - P[j].x, P[i].z - P[j].z); }
-      add(fadeGeo(n, across, (t, c) => { const i = ((end ? P.length - 1 - Math.round(t * n) : Math.round(t * n)) * W + Math.round(c * across)); return [pos[i * 3], pos[i * 3 + 1] + 0.05, pos[i * 3 + 2], uv[i * 2] * 2, uv[i * 2 + 1] * 2]; }), fadeMat(M[cls]));
+    if (rio) for (const end of [0, 1]) { // boca do desvio: o piso da rua entra uns metros e some; onde os dois se encostam, a rua cobre
+      const sE = end ? b.sTo : b.sFrom, clsE = classOf(((Math.round(sE / ds) % N) + N) % N), W = across + 1, nr = track.newNear(), over = [], id = (i, j) => (end ? P.length - 1 - i : i) * W + j;
+      let n = 1, l = 0;
+      for (; n < P.length * 0.45; n++) {
+        const i = end ? P.length - 1 - n : n, j = end ? i + 1 : i - 1; l += Math.hypot(P[i].x - P[j].x, P[i].z - P[j].z);
+        track.nearest(P[i].x, P[i].z, -1, nr);
+        if (l > 58 && nr.dist > EDGEf(nr.idx) + b.hw + 5) break;
+      }
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= across; j++) { const v0 = id(i, j) * 3; track.nearest(pos[v0], pos[v0 + 2], -1, nr); over.push([classOf(nr.idx), Math.min(1, Math.max(0, 1 - (nr.dist - EDGEf(nr.idx)) / 5))]); }
+      for (const cls of new Set([clsE, ...over.map((o) => o[0])])) {
+        if (!M[cls]) continue;
+        add(fadeGeo(n, across, (t, c) => {
+          const i = Math.round(t * n), j = Math.round(c * across), v0 = id(i, j), o = over[i * W + j];
+          return [pos[v0 * 3], pos[v0 * 3 + 1] + 0.05, pos[v0 * 3 + 2], uv[v0 * 2] * 2, uv[v0 * 2 + 1] * 2, cls === clsE ? 1 : 0, o[0] === cls ? o[1] : 0];
+        }), fadeMat(M[cls]));
+      }
     }
     add(g, rio ? ({ casas: BR.dirt, escada: BR.cobble, tunel: BR.cement }[b.cover] || BR.asphalt) : M.dirt);
   }

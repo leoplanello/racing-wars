@@ -151,8 +151,9 @@ export default {
     { from: at(880, 50), to: at(880, 440), count: 120, outfit: 'resident', d0: 0.8, d1: 4.5 }, { from: at(880, 50), to: at(880, 510), count: 60, outfit: 'tourist', d0: 0.8, d1: 4.5 }, { from: at(880, 100), to: at(880, 510), count: 12, outfit: 'police', d0: 0.8, d1: 3 },
     // morro e baile
     { from: at(850, 522), to: at(620, 778), count: 150, outfit: 'resident', d0: 0.6, d1: 3 }, { from: at(850, 522), to: at(620, 778), count: 16, outfit: 'vendor', d0: 0.6, d1: 3 },
-    { from: at(588, 778), to: at(262, 780), count: 260, outfit: 'dancer', d0: -11.6, d1: -0.5, act: 'dance', street: true }, { from: at(588, 778), to: at(262, 780), count: 140, outfit: 'clubber', d0: -11.6, d1: -0.5, act: 'dance', street: true },
-    { from: at(552, 778), to: at(452, 779), count: 660, outfit: 'dancer', d0: -11.6, d1: -0.4, act: 'dance', street: true }, { from: at(552, 778), to: at(452, 779), count: 240, outfit: 'clubber', d0: -11.6, d1: -0.4, act: 'dance', street: true }, // ombro a ombro em volta da caminhonete
+    { from: at(588, 778), to: at(262, 780), count: 260, outfit: 'dancer', d0: -16, d1: -0.5, act: 'dance', street: true }, { from: at(588, 778), to: at(262, 780), count: 140, outfit: 'clubber', d0: -16, d1: -0.5, act: 'dance', street: true },
+    { from: at(558, 778), to: at(496, 779), count: 470, outfit: 'dancer', d0: -16, d1: -0.4, act: 'dance', street: true }, { from: at(558, 778), to: at(496, 779), count: 170, outfit: 'clubber', d0: -16, d1: -0.4, act: 'dance', street: true },
+    { from: at(496, 779), to: at(476, 779), count: 110, outfit: 'dancer', d0: -13, d1: -0.4, act: 'dance', street: true }, { from: at(476, 779), to: at(425, 779), count: 400, outfit: 'dancer', d0: -16, d1: -0.4, act: 'dance', street: true }, // ombro a ombro em volta da caminhonete
     // mirante e chegada
     { from: at(-499, 60), to: at(-497, 0), count: 45, outfit: 'tourist', d0: 1.5, d1: 11, side: 1, act: 'cheer' }, { from: at(60, 610), to: at(-480, 160), count: 26, outfit: 'tourist', d0: 0.6, d1: 3 },
   ] },

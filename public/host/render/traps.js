@@ -284,7 +284,13 @@ export function buildTraps(game, parent, hooks = {}) {
   const TOMB = new Set(['tree', 'pole', 'billboard', 'tank', 'scaffold', 'facade', 'shopsign', 'lamppost', 'palm', 'pine', 'gate', 'hoarding', 'spotlight', 'truss', 'railing']);
 
   for (const t of sites) {
-    const gy = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
+    const gT = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
+    const gy = track.theme?.kind === 'rio' ? t.y : gT; // no morro o chao ao lado fica bem abaixo da rua: preso nele, o objeto cairia enterrado
+    if (gy - gT > 0.4) { // base de alvenaria do chao ate o nivel da rua
+      const pl = new THREE.Mesh(box(3.4, gy - gT + 1, 3.4), M.plaster);
+      pl.position.set(t.bx, (gy + gT - 1) / 2, t.bz); pl.rotation.y = -Math.atan2(t.nz, t.nx); pl.castShadow = pl.receiveShadow = true;
+      parent.add(pl);
+    }
     const kindT = t.kind || 'tree';
     if (!TOMB.has(kindT)) { items.push(specialTrap(t, gy)); continue; }
     const H = Math.max(10, t.len + 1.5);

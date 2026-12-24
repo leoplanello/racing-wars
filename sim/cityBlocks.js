@@ -87,6 +87,8 @@ export function cityBlocks(track) {
   for (let z = -90; z < 1160; z += 10.5) for (let x = -950; x < 330; x += 10.5) {
     const px = x + (hash(x, z) - 0.5) * 8, pz = z + (hash(z, x) - 0.5) * 8, y = ground(px, pz);
     if (y < 9 || crowded(px, pz, 3) || !clear(px, pz, 3.2, 1) || blocks(px, pz, 4, y + 9)) continue;
+    const dc = Math.hypot(px - cp.x - cp.nx * cr.d, pz - cp.z - cp.nz * cr.d), gx2 = (ground(px + 5, pz) - ground(px - 5, pz)) / 10, gz2 = (ground(px, pz + 5) - ground(px, pz - 5)) / 10;
+    if (dc < 42 || (dc < 230 && Math.hypot(gx2, gz2) > 0.42)) continue; // paredão de pedra do Cristo à mostra, como na foto
     trees.push({ x: px, z: pz, y, s: 0.8 + hash(px, z) * 0.75, seed: hash(px, pz), d: near.dist });
   }
   // carros parados junto ao meio-fio (sólidos) e nas ruas que seguem depois dos bloqueios

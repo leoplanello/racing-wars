@@ -13,6 +13,18 @@ export const CINE = {
   blendIn: 0.45, blendOut: 0.6, // s reais de transicao com a camera do jogo
 };
 
+/**
+ * Rio: missil do submarino (`site.launch`). Escreve a posicao em `out` e devolve a fracao do voo (< 0 antes de sair).
+ * Sai na vertical da agua e desce sobre a laje no instante da primeira carga.
+ */
+export const LAUNCH = 0.55;
+export function missileAt(site, t, out) {
+  const [x0, z0] = site.launch, k = (t - LAUNCH) / ((site.lead ?? 0) - LAUNCH), q = Math.min(1, Math.max(0, k)), e = q * q * (1.6 - 0.6 * q), y1 = site.y + 7;
+  out.x = lerp(x0, site.x, e); out.z = lerp(z0, site.z, e); out.y = lerp(0, y1, Math.min(1, q * 1.6)) + Math.sin(Math.PI * Math.min(1, q)) * 62;
+  return k >= 1 ? 1 : k;
+}
+const mA = {}, mB = {};
+
 /** Duracao da fase 1 em tempo de simulacao. */
 export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + CINE.after; }
 
@@ -48,6 +60,19 @@ export function cinePose(site, simT, realD, out = {}) {
     y = y0 + tall * 0.3 + 4 - (tall * 0.12 + 1) * u;
     // o olhar sai da estrutura (um pouco abaixo do meio, com a pista embaixo) e desce ate a pista onde ela cai
     lx = lerp(site.x - vx * 4, (site.x + rx) / 2, k); lz = lerp(site.z - vz * 4, (site.z + rz) / 2, k); ly = lerp(y0 + tall * 0.33, y0 + 1.5, k);
+  }
+  if (site.launch && simT < site.lead) {
+    if (simT < 1.05) { // o submarino emerge na baia e dispara, com a orla e o morro ao fundo
+      const [sx, sz] = site.launch, u2 = simT / 1.05; missileAt(site, simT, mA);
+      out.x = sx - 34 + u2 * 6; out.z = sz - 46 + u2 * 8; out.y = 9 + u2 * 3; out.lx = sx + 3; out.lz = sz; out.ly = 7 + Math.max(0, mA.y) * 0.45;
+      return out;
+    }
+    if (simT < site.lead - 0.55) { // atras do missil, passando sobre Copacabana rumo ao morro
+      missileAt(site, simT, mA); missileAt(site, simT + 0.25, mB);
+      const dx = mB.x - mA.x, dz = mB.z - mA.z, l = Math.hypot(dx, dz) || 1;
+      out.x = mA.x - (dx / l) * 30 + (dz / l) * 9; out.z = mA.z - (dz / l) * 30 - (dx / l) * 9; out.y = mA.y + 9; out.lx = mA.x + (dx / l) * 50; out.lz = mA.z + (dz / l) * 50; out.ly = mA.y - 10;
+      return out;
+    }
   }
   if (realD > 0 && site.detour) {
     // fase 2: sobe num arco e para na pista principal, antes da entrada do desvio, olhando para dentro dele

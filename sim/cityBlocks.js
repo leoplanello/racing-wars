@@ -27,6 +27,11 @@ export function cityBlocks(track) {
   const cr = track.def.landmarks.find((a) => a.kind === 'cristo'), cp = track.pointAt(cr.at * L);
   track._bigFoot.push({ x: cp.x + cp.nx * cr.d, z: cp.z + cp.nz * cr.d, r: 24 });
 
+  // por onde a câmera da TV passa, atrás do pelotão: nada mais alto que a linha de visão ali
+  const eye = [];
+  for (let s = 0; s < L; s += 5) { const p = track.pointAt(s); for (const b of [10, 17, 24, 31]) eye.push([p.x - p.tx * b, p.z - p.tz * b, track.elevAt(s) + 1 + b * 0.45]); }
+  const blocks = (x, z, r, top) => eye.some((e) => Math.abs(e[0] - x) < r + 2 && Math.abs(e[1] - z) < r + 2 && top > e[2] && Math.hypot(e[0] - x, e[1] - z) < r + 2);
+
   /** Lote: yaw = direção da rua; w ao longo dela, depth para dentro. */
   function lot(x, z, yaw, w, depth, h, kind, slack) {
     const radius = Math.hypot(w, depth) / 2, r = Math.max(w, depth) / 2;
@@ -35,6 +40,7 @@ export function cityBlocks(track) {
     let lo = Infinity, hi = -Infinity;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const y = ground(...at((a * w) / 2, (b * depth) / 2)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (lo < -0.5 || hi - lo > (kind === 'casa' ? 7 : 5)) return null;
+    if (kind !== 'predio' && blocks(x, z, radius, hi + h)) return null;
     const b = { x, z, y: lo, base: hi - lo, yaw, w, depth, h: h + hi - lo, radius, kind, seed: hash(x, z) };
     buildings.push(b);
     (grid.get(key(x, z)) || grid.set(key(x, z), []).get(key(x, z))).push(b);

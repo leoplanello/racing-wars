@@ -45,7 +45,7 @@ export const KINDS = {
   // Rio: `lead` = s ate a primeira carga (na laje, o voo do missil do submarino)
   worksite: { place: 'side', style: 'pancake', tall: 36, foot: [20, 14], charges: 6, fall: 1.55, d: 16, tilt: 0.42 },
   landslide: { place: 'side', style: 'slide', tall: 24, foot: [30, 12], charges: 3, fall: 1.4, d: 8, tilt: 0.25 },
-  laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 4.6, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
+  laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 2.6, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
 };
 export const kindOf = (k) => KINDS[k] || KINDS.building;
 

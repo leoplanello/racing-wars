@@ -127,7 +127,8 @@ export function createFeed({ post, nameOf, hexOf, game }) {
         stall: ['{k} derrubou a barraca da feira', '{k} fez salada de fruta na pista', 'Xepa na pista, cortesia de {k}'],
         parkedcar: ['{k} explodiu um carro estacionado', '{k} achou a vaga e explodiu', 'Carro parado pelos ares: foi {k}'],
       };
-      say(lines[e.kind] || lines.tree, e.by, { k: nameOf(e.by) });
+      const name = game().traps?.sites[e.id]?.name; // Rio: cada acao tem nome proprio
+      say(lines[e.kind] || (name ? [`${name} no chão: foi {k}`, `{k} acabou com: ${name.toLowerCase()}`] : lines.tree), e.by, { k: nameOf(e.by) });
     },
 
     /** A cada quadro: lider que nao larga e quem saiu do ultimo para o primeiro. */

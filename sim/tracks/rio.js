@@ -112,7 +112,7 @@ export default {
     big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1 }),
     big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1),
     big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1 }),
-    big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1 }),
+    big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190] }), // de onde sai o missil do submarino
   ],
   boxGroups: [at(20, 0), at(250, -46), at(500, 0), at(880, 40), at(850, 370), at(720, 535), at(560, 675), at(480, 779), at(20, 608), at(-180, 354), at(-410, 184)],
   boxes,
@@ -133,9 +133,23 @@ export default {
     { kind: 'laje', from: at(570, 778), to: at(262, 780), side: 0 }, { kind: 'mirante', from: at(-452, 60), to: LIP - u(2), side: 0 },
   ],
   baile: { from: at(590, 778), to: at(262, 780), action: 3 },
-  living: { people: [] },
+  living: { people: [
+    // praia e calçadão
+    { from: LIP + u(170), to: at(-10, 0), count: 70, outfit: 'bather', d0: 1, d1: 26, side: -1 }, { from: at(-60, 0), to: at(100, 0), count: 60, outfit: 'tourist', d0: 1, d1: 14, side: -1, act: 'cheer' },
+    { from: at(-60, 0), to: at(100, 0), count: 55, outfit: 'resident', d0: 1, d1: 9, side: 1, act: 'cheer' }, { from: at(160, -40), to: at(345, -46), count: 90, outfit: 'bather', d0: 2, d1: 26, side: -1 },
+    { from: at(160, -40), to: at(345, -46), count: 40, outfit: 'surfer', d0: 1, d1: 16, side: -1 }, { from: at(395, 0), to: at(850, 0), count: 110, outfit: 'bather', d0: 14, d1: 60, side: -1 },
+    { from: at(395, 0), to: at(850, 0), count: 80, outfit: 'tourist', d0: 1, d1: 13, side: -1 }, { from: at(395, 0), to: at(850, 0), count: 80, outfit: 'resident', d0: 1, d1: 8, side: 1 },
+    { from: at(395, 0), to: at(850, 0), count: 18, outfit: 'vendor', d0: 1, d1: 6 }, { from: at(560, 0), to: at(680, 0), count: 14, outfit: 'worker', d0: 1, d1: 6, side: 1 },
+    // Lapa
+    { from: at(880, 50), to: at(880, 440), count: 120, outfit: 'resident', d0: 0.8, d1: 4.5 }, { from: at(880, 50), to: at(880, 510), count: 60, outfit: 'tourist', d0: 0.8, d1: 4.5 }, { from: at(880, 100), to: at(880, 510), count: 12, outfit: 'police', d0: 0.8, d1: 3 },
+    // morro e baile
+    { from: at(850, 522), to: at(620, 778), count: 150, outfit: 'resident', d0: 0.6, d1: 3 }, { from: at(850, 522), to: at(620, 778), count: 16, outfit: 'vendor', d0: 0.6, d1: 3 },
+    { from: at(588, 778), to: at(262, 780), count: 190, outfit: 'dancer', d0: -2.6, d1: -0.6, act: 'dance', street: true }, { from: at(470, 779), to: at(330, 779), count: 40, outfit: 'clubber', d0: -3, d1: -0.6, act: 'dance', street: true },
+    // mirante e chegada
+    { from: at(-452, 60), to: at(-440, 0), count: 45, outfit: 'tourist', d0: 1.5, d1: 11, side: 1, act: 'cheer' }, { from: at(60, 610), to: at(-430, 160), count: 26, outfit: 'tourist', d0: 0.6, d1: 3 },
+  ] },
   theme: {
-    kind: 'rio', sky: ['#3f8fd0', '#a9d3ea', '#ffe2b0'], fog: [0xf0dcbc, 260, 1700], hemi: [0xdcecff, 0xb89a74, 1.15],
+    kind: 'rio', sky: ['#2f7fcb', '#8fc6ea', '#ffe3bb'], fog: [0xe6dccb, 520, 3400], hemi: [0xdcecff, 0xb89a74, 1.15],
     sun: [0xffdfa8, 3.1, -110, 95, -60], exposure: 1,
   },
 };

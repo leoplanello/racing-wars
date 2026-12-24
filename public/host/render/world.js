@@ -1,7 +1,7 @@
 import { tileInstances } from './tiles.js';
 // Mundo 3D: ponte/estrada com texturas, rio, muros por trecho, largada e cenario (tudo procedural).
 import * as THREE from 'three';
-import { buildDistricts } from './districts.js';
+import { buildRio } from './rio.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { buildScenery } from '/sim/scenery.js';
@@ -198,7 +198,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (!fast) group.add(decor);
   const rng = makeRng(99);
   if (!track.scenery && !fast) track.scenery = buildScenery(track);
-  const districts = (track.def.districts || track.def.landmarks) && buildDistricts(track, group);
+  const rio = track.theme?.kind === 'rio' ? buildRio(track, group, { fast, low }) : null;
   const breakables = []; // trechos de cerca que quebram quando um carro passa
   const onBranch = (x, z, m = 0) => (track.branches?.length ? !!track.branchAt(x, z, m) : false);
   const meshes = {};
@@ -235,7 +235,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     iron: new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: 0.45, metalness: 0.6 }),
     steel: new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4 }),
     logs: new THREE.MeshStandardMaterial({ map: TX.woodTexture(), roughness: 0.9, color: 0xd9b48a }),
-    verge: new THREE.MeshStandardMaterial({ map: city || track.def.junctions ? TX.sidewalkTexture() : TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide }),
+    verge: new THREE.MeshStandardMaterial({ map: city || rio ? TX.sidewalkTexture() : TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide }),
     paint: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
@@ -251,7 +251,9 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // ------------------------------------------------------------ faixas (pista)
   const HSK = track.HSKIN;
   const UNM = track.UNMARKED;
-  const classOf = (i) => (BRIDGE[i] === 2 ? 'cobble' : BRIDGE[i] ? (volcano ? 'cobble' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const onLaje = (i) => rio && i / N >= track.def.baile.from && i / N <= track.def.baile.to;
+  if (rio) M.laje = new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), color: 0xd8cabb, roughness: 0.95, side: THREE.DoubleSide });
+  const classOf = (i) => (onLaje(i) ? 'laje' : BRIDGE[i] === 2 ? 'cobble' : BRIDGE[i] ? (volcano ? 'cobble' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -302,24 +304,26 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       add(strip(r.a, r.b, (k) => -EDGEf(k), (k) => -HWf(k), 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : M.verge);
     }
     // linhas laterais brancas (a estrada de terra/areia/cascalho/gelo e pontes de deserto/vulcao nao tem)
-    if (r.cls === 'dirt' || r.cls === 'gravel' || r.cls === 'steel' || r.cls === 'sand' || r.cls === 'ice' || ((desert || volcano) && (r.cls === 'wood' || r.cls === 'cobble'))) continue;
+    if (r.cls === 'laje' || r.cls === 'dirt' || r.cls === 'gravel' || r.cls === 'steel' || r.cls === 'sand' || r.cls === 'ice' || ((desert || volcano) && (r.cls === 'wood' || r.cls === 'cobble'))) continue;
     add(strip(r.a, r.b, (k) => HWf(k) - 1.3, (k) => HWf(k) - 0.8, 0.06, 1, 1, 2), M.paint, { receive: false });
     add(strip(r.a, r.b, (k) => -HWf(k) + 0.8, (k) => -HWf(k) + 1.3, 0.06, 1, 1, 2), M.paint, { receive: false });
   }
+  const BR = rio ? { cobble: M.cobble.clone(), asphalt: M.asphalt.clone() } : null; // desvio colado no relevo: ganha do terreno, perde da pista
+  if (rio) for (const m of Object.values(BR)) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; }
   // atalhos (track.branches): faixa de terra sobre o chao, um pouco abaixo do asfalto (nos cruzamentos o asfalto aparece por cima)
   for (const b of track.branches || []) {
-    const pos = [], uv = [], idx = [], P = b.pts, ter = track.terrain;
+    const pos = [], uv = [], idx = [], P = b.pts, ter = track.terrain, across = rio ? 8 : 1; // Rio: segue o relevo da ladeira na largura
     let v = 0;
     for (let k = 0; k < P.length; k++) {
       const p = P[k], q = P[Math.min(P.length - 1, k + 1)], o = P[Math.max(0, k - 1)];
       const tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1, nx = -tz / l, nz = tx / l;
       if (k) v += Math.hypot(p.x - P[k - 1].x, p.z - P[k - 1].z);
-      for (const sg of [-1, 1]) {
-        const x = p.x + nx * sg * b.hw, z = p.z + nz * sg * b.hw;
-        pos.push(x, (ter && ter.contains(x, z) ? ter.heightAt(x, z) : 0) + 0.012, z);
+      for (let j = 0; j <= across; j++) {
+        const sg = (2 * j) / across - 1, x = p.x + nx * sg * b.hw, z = p.z + nz * sg * b.hw;
+        pos.push(x, (ter && ter.contains(x, z) ? ter.heightAt(x, z) : 0) + (rio ? 0.1 : 0.012), z);
         uv.push(sg * b.hw / 12.8, v / 12.8);
       }
-      if (k) { const a = (k - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      if (k) for (let j = 0; j < across; j++) { const w = across + 1, a = (k - 1) * w + j; idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -328,7 +332,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     g.computeVertexNormals();
     const nrm = g.getAttribute('normal');
     for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
-    add(g, track.def.junctions ? M.asphalt : M.dirt);
+    add(g, rio ? (b.cover === 'casas' || b.cover === 'escada' ? BR.cobble : BR.asphalt) : M.dirt);
   }
   // tracejado central (so asfalto/terra)
   {
@@ -336,7 +340,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     let vi = 0;
     for (let s = 0; s < L; s += 12) {
       const i0 = Math.floor(s / ds) % N;
-      if (BRIDGE[i0] || SURFACE[i0] !== 0) continue;
+      if (BRIDGE[i0] || SURFACE[i0] !== 0 || onLaje(i0)) continue;
       const i1 = (i0 + 5) % N;
       const w = 0.3;
       for (const [k, sg] of [[i0, 1], [i1, 1]]) {
@@ -678,7 +682,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // montanhas: malha do terreno (sim/terrain.js) cobrindo o mapa + agua (mar, rios, desfiladeiro) + vegetacao decorativa
   let terrainView = null;
   if (useTerrain) {
-    terrainView = buildTerrainView(track, { low, fast: fast || snow || desert || volcano || !!track.def.junctions });
+    terrainView = buildTerrainView(track, { low, fast: fast || snow || desert || volcano || !!rio });
     if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
     if (desert) { terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); track.terrainMat = terrainView.mesh.material; track.terrainMesh = terrainView.mesh; } // arenito; a capa do tunel usa o mesmo material
     if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
@@ -843,7 +847,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
 
   // ------------------------------------------------------------ largada: linha, vagas e portico
   let gantry = null;
-  if (!track.def.junctions) {
+  {
     const p0 = track.pointAt(0);
     const ang = Math.atan2(p0.tz, p0.tx);
     const y0 = track.elevAt(0);
@@ -890,7 +894,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
   const farmView = !fast && (theme.kind === 'farm' || track.def.lab) ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
   if (!fast && track.def.streets) buildStreetKit(track, decor, { low }); // 2.0: ruas, bloqueios, setas, cercas e postes
-  if (!fast && !city && !track.def.junctions) {
+  if (!fast && !city && !rio) {
   // montanhas rochosas laranja ao fundo
   {
     let cx = 0, cz = 0;
@@ -986,7 +990,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   }
 
   // detalhes de cenario (so visuais): fauna, flores, bandeirinhas, placas de curva...
-  const details = fast || city || track.def.junctions ? null : buildDetails(track, { low });
+  const details = fast || city || rio ? null : buildDetails(track, { low });
   if (details) group.add(details.group);
   const living = fast ? null : buildLivingWorld(track, group, { low });
   const hazardsView = fast ? null : buildHazardsView(track, group); // onda/lava/pedras com aviso (render/hazards.js)
@@ -1007,8 +1011,12 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     }
   }
 
+  if (rio) { // grade do mirante: rompe no salto
+    group.add((meshes.wlip = instanced(rio.lipGeo, rio.mat, rio.lip.map((r) => matrix(r.x, r.y, r.z, r.yaw, 1, 1, 1)))));
+    rio.lip.forEach((r, i) => breakables.push({ x: r.x, z: r.z, y: r.y, kind: 'wood', broken: false, parts: [['wlip', i]] }));
+  }
   const fenceSlots = {};
-  for (const tag of ['wposts', 'wrailsA', 'wrailsB']) {
+  for (const tag of ['wposts', 'wrailsA', 'wrailsB', 'wlip']) {
     const source = meshes[tag];
     if (!source) continue;
     const slots = fenceSlots[tag] = [];
@@ -1033,9 +1041,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   return {
     group,
     gantry,
-    setBaileDown(down) {
-      districts?.(down);
-      living?.endDance(down);
+    /** Rio: estruturas ja derrubadas (portoes dos desvios abertos, baile em ruinas). */
+    setBigDown(down) {
+      rio?.setDown(down);
+      if (track.def.baile) living?.endDance(down.includes(track.def.baile.action));
     },
     living, // 1.1.2: a garra pega pessoas e bichos (grab/hold/fling)
     /** Poder (explosao, whomp, missil, gelo) quebra todas as cercas no raio. Retorna os trechos quebrados. */
@@ -1103,6 +1112,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       propsView?.update(t);
       farmView?.update(t, cars);
       clubView?.update(t, cars);
+      rio?.update(t, cars);
       cityView?.update(t, cars, !!clubView?.occupied);
       living?.update(t, cars);
       const broke = [];
@@ -1175,7 +1185,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   };
   const desert = track.theme?.kind === 'desert';
   const volcano = track.theme?.kind === 'volcano';
-  const barren = desert || volcano || !!track.def.junctions;
+  const barren = desert || volcano || track.theme?.kind === 'rio';
   const mtn = track.theme?.kind === 'mountain' || track.theme?.kind === 'snow' || track.theme?.kind === 'coast';
   const gy = (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0); // altura do chao (montanhas)
   const f = low ? 0.4 : 1;
@@ -1300,7 +1310,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   }
 
   // cercas brancas dos dois lados (so em terra)
-  if (!city && !mtn && !barren && !track.def.districts && !track.def.streets) { // 2.0: ruas reais tem cerca de arame da propriedade (render/streetkit.js)
+  if (!city && !mtn && !barren && !track.def.streets) { // 2.0: ruas reais tem cerca de arame da propriedade (render/streetkit.js)
     const posts = [], railsA = [], railsB = [];
     const step = Math.round(2.2 / track.ds) || 2;
     for (const sg of [-1, 1]) {

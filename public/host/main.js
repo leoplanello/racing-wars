@@ -65,7 +65,7 @@ const TRACKS = [
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Rio e Campo de Provas', desc: 'Explore o Rio de Janeiro e o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
-  { id: 'rio', group: 'testes', icon: 'edit', name: 'Rio de Janeiro', desc: 'Área livre • Copacabana, Arcos da Lapa, baile de rua e salto do Corcovado. Protótipo em construção.', def: rio },
+  { id: 'rio', group: 'testes', icon: 'edit', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
   { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
@@ -1325,7 +1325,7 @@ function tick(dt, now, runAi = true) {
         }
       }
       const gd = dbg.flags;
-      const isLab = !!(g.track.def.lab || g.track.def.freeDrive); // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
+      const isLab = !!g.track.def.lab; // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
       dbg.lab = isLab;
       g.debug.infinite = gd.infinite || isLab;
       g.debug.noCut = gd.noCut || isLab;
@@ -1368,7 +1368,7 @@ function tick(dt, now, runAi = true) {
     if (!S.paused) {
       const zone = g.track.def.baile;
       const ended = zone && g.big.sites[zone.action]?.state === 'down';
-      if (zone) world?.setBaileDown(ended);
+      world?.setBigDown(g.big.sites.filter((s) => s.state === 'down').map((s) => s.i));
       const funk = zone && !ended && g.cars.some(c => {
         const f = g.track.wrapS(c.progress) / g.track.length;
         return c.alive && f >= zone.from && f <= zone.to;
@@ -1541,7 +1541,7 @@ function debugActions(g) {
   for (const a of dbg.takeActions()) {
     const humans = g.cars.filter((c) => S.kinds.get(c.id) !== 'bot');
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
-    else if (a.type === 'respawn' && (g.track.def.lab || g.track.def.freeDrive)) { // Campo de Provas: reconstroi tudo e todo mundo renasce
+    else if (a.type === 'respawn' && g.track.def.lab) { // Campo de Provas: reconstroi tudo e todo mundo renasce
       g.big.rebuild(g);
       if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }
       for (const c of g.cars) if (!c.alive) c.wreckT = 9;

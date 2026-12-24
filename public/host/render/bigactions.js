@@ -7,7 +7,8 @@
 // exatamente em site.dur, no lugar e no tamanho que a simulacao usa. A TV e o celular (render/phone.js) rodam a mesma
 // linha do tempo; quem entra no meio recebe so o tempo decorrido.
 import * as THREE from 'three';
-import { BIG, bigSites, bigLast } from '/sim/bigactions.js';
+import { bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
+import { missileAt } from './cine.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
 const WATER_Y = -1.1; // nivel da agua desenhada (render/world.js)
@@ -27,6 +28,7 @@ function shared() {
   GEO.cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 18);
   GEO.cone = new THREE.ConeGeometry(0.5, 1, 18);
   GEO.dome = new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  GEO.rock = new THREE.DodecahedronGeometry(0.62, 0);
   GEO.rub = [GEO.box, new THREE.DodecahedronGeometry(1, 0)]; // lajes e blocos angulosos
   const std = (o) => new THREE.MeshStandardMaterial({ color: 0xffffff, ...o });
   MAT.plain = std({ roughness: 0.88, metalness: 0.03 });
@@ -34,6 +36,7 @@ function shared() {
   MAT.facade = std({ roughness: 0.82, metalness: 0.04, map: canvasTex(bayTexture) });
   MAT.curtain = std({ roughness: 0.35, metalness: 0.35, map: canvasTex(curtainTexture) });
   MAT.ad = std({ roughness: 0.6, metalness: 0.05, map: canvasTex(adTexture, 512, 256) });
+  MAT.neon = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   MAT.charge = new THREE.MeshStandardMaterial({ color: 0xd22c1f, emissive: 0xff2a10, emissiveIntensity: 0.6, roughness: 0.6 });
 }
 function canvasTex(draw, w = 128, h = 128) {
@@ -93,6 +96,9 @@ const PAL = {
   crane: [0xe8b51a, 0xc99a12, 0x55606b, 0xa8a39a],
   billboard: [0xff6a00, 0x55606b, 0xe3122b, 0x2b2f36],
   gasstation: [0xf2f2f0, 0xd2261f, 0x55606b, 0xa8a39a],
+  worksite: [0xa8a39a, 0x8f8a82, 0xc9744e, 0xf2b51a],
+  landslide: [0x8a7468, 0x75624f, 0x5f4a38, 0x4f7a3a],
+  laje: [0xc9744e, 0xa55a3c, 0xa8a39a, 0x2a2a32],
   containers: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0xd4ac0d],
 };
 const DUST = { bridge: [0.62, 0.56, 0.48], containers: [0.6, 0.56, 0.5], crane: [0.66, 0.62, 0.55], pylon: [0.66, 0.62, 0.55], billboard: [0.66, 0.62, 0.55] };
@@ -345,6 +351,7 @@ class Structure {
 
   reset() {
     this.t = -1; this.k = 0; this.down = false; this.released = false; this.burns.length = 0;
+    if (this.missile) this.missile.visible = false;
     for (const pc of this.pieces) {
       pc.p.copy(pc.rest.p); pc.q.copy(pc.rest.q); pc.sc.copy(pc.rest.s);
       pc.live = false; pc.settled = false; pc.gone = false; pc.broke = false; pc.splashed = false; pc.burn = 0;
@@ -479,9 +486,18 @@ class Structure {
     if (this.t < 0) return null;
     const out = [], s = this.site, n = s.charges.length, fx = quiet ? null : ctx?.fx, debris = quiet ? null : ctx?.debris;
     this.t += dt;
+    if (this.missile) { // voo do submarino ate a laje, com rastro de fumaca (a cena segue o mesmo caminho, render/cine.js)
+      const k = missileAt(s, this.t, tmpV), next = missileAt(s, this.t + 0.03, tmpW);
+      this.missile.visible = !quiet && k >= 0 && k < 1;
+      if (this.missile.visible) {
+        this.missile.position.copy(tmpV); this.missile.lookAt(next >= 0 ? tmpW : tmpV);
+        if (fx) for (let i = 0; i < 3; i++) FX.smoke(fx, tmpV.x, tmpV.y - 1, tmpV.z, 0.7, 0.82);
+        if (fx && k < 0.06) FX.splash(fx, s.launch[0], s.launch[1], 1.6);
+      }
+    }
     // cargas piscando ate explodir
     if (this.k < n) this.chargeMat.emissiveIntensity = 0.4 + 0.6 * (Math.sin(this.t * 18) > 0 ? 1 : 0);
-    while (this.k < n && this.t >= BIG.lead + this.k * BIG.gap) {
+    while (this.k < n && this.t >= chargeAt(s, this.k)) {
       const c = s.charges[this.k];
       this.cim.setMatrixAt(this.k, ZERO); this.cim.instanceMatrix.needsUpdate = true;
       if (fx) {
@@ -637,7 +653,7 @@ const BUILD = {
     for (let sk = s.sFrom; sk < s.sTo; sk += step) {
       const q = track.pointAt(sk + step / 2), y = track.elevAt(sk + step / 2), hw = track.HW[q.idx] + 1.2, yaw = -Math.atan2(q.tz, q.tx);
       tmpQ.setFromEuler(tmpE.set(0, yaw, 0));
-      S.put('box', 'plain', (sk / step) % 2 < 1 ? C.wood : 0x7d5f40, step + 0.05, 0.55, hw * 2, q.x, y - 0.28, q.z, tmpQ);
+      S.put('box', 'plain', track.theme?.kind === 'rio' ? ((sk / step) % 2 < 1 ? 0x5c5d61 : 0x66676a) : (sk / step) % 2 < 1 ? C.wood : 0x7d5f40, step + 0.05, 0.55, hw * 2, q.x, y - 0.28, q.z, tmpQ);
       for (const sg of [-1, 1]) {
         S.put('box', 'plain', C.woodD, step, 0.9, 0.5, q.x + q.nx * sg * hw, y - 0.9, q.z + q.nz * sg * hw, tmpQ); // longarina
         S.put('box', 'plain', C.woodD, 0.35, 1.3, 0.35, q.x + q.nx * sg * (hw - 0.2), y + 0.65, q.z + q.nz * sg * (hw - 0.2), tmpQ); // poste
@@ -827,6 +843,48 @@ const BUILD = {
     S.box('plain', C.white, 2.6, 1, 0.55, 9.5, g + 8.4, -6);
   },
 
+  // Rio: predio em obras na avenida: esqueleto de concreto, tela, andar sem parede e grua no topo
+  worksite(S, s) {
+    const g = S.g0, W = 20, D = 14, FH = 4, N = 8;
+    for (let f = 0; f < N; f++) {
+      const y = g + f * FH;
+      for (const a of [-W / 4, W / 4]) for (const b of [-D / 4, D / 4]) S.box('plain', f % 2 ? C.concrete : C.concreteD, W / 2, 0.45, D / 2, a, y + FH, b);
+      for (const a of [-9.4, -3.1, 3.1, 9.4]) for (const b of [-6.4, 6.4]) S.box('plain', 0xb8b2a6, 0.9, FH, 0.9, a, y + FH / 2, b);
+      if (f < 4) for (let a = -7.5; a <= 7.5; a += 5) S.box('plain', C.brick, 4.8, FH - 0.5, 0.35, a, y + FH / 2, 6.2); // tijolo ja assentado embaixo
+      if (f > 1) for (let a = -8; a <= 8; a += 4) S.box('plain', f % 2 ? 0x2f8a4a : 0x3a9a55, 3.9, FH - 0.2, 0.12, a, y + FH / 2, -7.4); // tela de protecao
+      for (const b of [-7.2]) S.box('metal', C.yellow, W, 0.12, 0.12, 0, y + 1.2, b);
+    }
+    for (let k = 0; k < 14; k++) S.box('metal', C.steelD, 0.14, 2.4, 0.14, -9 + (k % 7) * 3, g + N * FH + 1.2, k < 7 ? -6 : 6); // vergalhoes
+    for (let k = 0; k < 6; k++) S.box('metal', C.yellow, 1.2, 2, 1.2, 6, g + N * FH + 1 + k * 2, 2);
+    S.box('metal', C.yellow, 24, 0.8, 0.8, 0, g + N * FH + 12.6, 2); S.box('plain', C.concreteD, 2, 1.6, 1.6, 11, g + N * FH + 11.6, 2);
+    S.box('plain', C.white, 12, 2.6, 0.2, 0, g + 18, -7.6);
+  },
+
+  // Rio: encosta do Corcovado: matacoes, barro e arvores presos no barranco ate a dinamite soltar tudo
+  landslide(S, s) {
+    let i = 0;
+    for (let r = 0; r < 6; r++) for (let a = -14; a <= 14; a += 4) {
+      const h = Math.abs(Math.sin(i * 12.989) * 43758.5) % 1, b = r * 2.6 - 4, [x, z] = S.at(a, b), y = Math.max(S.g0, S.ground(x, z)) + r * 2.1 + h;
+      S.box('plain', [0x8a7468, 0x7a665a, 0x6a4f3a, 0x98827a][i++ % 4], 3 + h * 2, 2.6 + h * 1.8, 3 + h * 1.6, a + h * 2, y, b, { geo: 'rock', yaw: h * 6, rx: h });
+      if (h > 0.55) { S.cyl('plain', C.woodD, 0.25, 4.5, a, y + 3.6, b); S.box('plain', 0x3f7a34, 3, 2.6, 3, a, y + 6.6, b, { geo: 'rock', yaw: h * 9 }); }
+    }
+  },
+
+  // Rio: laje do baile: sobrado de tijolo com o palco em cima, telao, treliças e o paredao de som
+  laje(S, s) {
+    const g = S.g0;
+    for (let a = -10; a <= 10; a += 4) for (const b of [-5.4, 5.4]) S.box('facade', [C.brick, 0xd98a62, 0x4fb8b0][Math.abs(a) % 3], 4, 4, 0.5, a, g + 2, b);
+    for (const a of [-6, 6]) S.box('plain', C.concrete, 12, 0.6, 12, a, g + 4.2, 0);
+    for (const a of [-11, 11]) for (const b of [-5, 5]) S.box('metal', 0x9aa3ab, 0.5, 8.6, 0.5, a, g + 8.7, b);
+    for (const b of [-5, 5]) S.box('metal', 0x9aa3ab, 22.5, 0.5, 0.5, 0, g + 13, b);
+    for (const a of [-11, 11]) S.box('metal', 0x9aa3ab, 0.5, 0.5, 10, a, g + 13, 0);
+    for (let k = 0; k < 6; k++) S.box('plain', 0xe8a03a, 3.8, 0.16, 11, -9.6 + k * 3.85, g + 13.4 + (k < 3 ? k : 5 - k) * 0.35, 0); // lona
+    for (let k = 0; k < 8; k++) S.box('neon', [0xb03aff, 0xff3fae, 0x7a3aff][k % 3], 2.3, 5.6, 0.2, -8 + k * 2.32, g + 8.4, 4.4); // telao
+    for (const a of [-9.6, 9.6]) for (let k = 0; k < 3; k++) { S.box('plain', 0x1a1a20, 2.6, 2.2, 1.8, a, g + 5.7 + k * 2.25, -4.4); S.box('neon', 0xb03aff, 1.3, 1.3, 0.1, a, g + 5.7 + k * 2.25, -5.36); }
+    S.box('plain', 0x24242c, 6, 1.5, 1.6, 0, g + 5.3, -1.5); S.box('neon', 0x35d8ff, 5.8, 0.6, 0.1, 0, g + 5.4, -2.36); // mesa do DJ
+    if (s.launch) { S.missile = missileMesh(); S.group.add(S.missile); }
+  },
+
   containers(S, s) {
     const g = S.g0;
     let i = 0;
@@ -837,6 +895,17 @@ const BUILD = {
     }
   },
 };
+
+/** Missil do submarino (laje do baile): so aparece entre o lancamento e o impacto. */
+function missileMesh() {
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.4, metalness: 0.4 }), red = new THREE.MeshStandardMaterial({ color: 0xc8281c, roughness: 0.5 });
+  const m = (geo, mat, z) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; o.castShadow = true; o.userData.noCull = true; g.add(o); };
+  m(new THREE.CylinderGeometry(0.8, 0.8, 7, 14).rotateX(Math.PI / 2), body, 0); m(new THREE.ConeGeometry(0.8, 2.2, 14).rotateX(Math.PI / 2), red, 4.6);
+  m(new THREE.BoxGeometry(3.6, 0.16, 1.6), red, -2.8); m(new THREE.BoxGeometry(0.16, 3.6, 1.6), red, -2.8);
+  m(new THREE.ConeGeometry(0.75, 5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, toneMapped: false }), -6);
+  g.visible = false;
+  return g;
+}
 
 /** Predio de fachada em vaos (um vao = uma janela da textura), com lajes; usado pelo predio e pelo edificio. */
 function facadeTower(S, s, o) {

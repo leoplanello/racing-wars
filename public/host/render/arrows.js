@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 let geo = null;
+/** Geometria pronta e guardada: quem for deformar usa clone(). */
+export const arrowGeo = () => (geo ||= buildArrow());
 /** Seta larga com cauda em V e duas divisas atras; borda escura, aro branco e miolo que vai do laranja ao amarelo. Aponta para +x. */
-function arrowGeo() {
+function buildArrow() {
   const C = new THREE.Color(), A = new THREE.Color(0xff7a00), B = new THREE.Color(0xffe23a);
   const layer = (pts, grow, depth, hex) => {
     const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -23,7 +25,7 @@ function arrowGeo() {
 const mat = () => (mat.m ||= new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
 
 export function routeArrow(x, y, z, dx, dz, s = 1) {
-  const l = Math.hypot(dx, dz) || 1, m = new THREE.Mesh(geo ||= arrowGeo(), mat());
+  const l = Math.hypot(dx, dz) || 1, m = new THREE.Mesh(arrowGeo(), mat());
   m.position.set(x, y, z); m.rotation.y = Math.atan2(-dz, dx); m.scale.setScalar(s);
   m.userData = { noCull: true, x, y, z, dx: dx / l, dz: dz / l, s };
   return m;

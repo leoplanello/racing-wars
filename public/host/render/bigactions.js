@@ -1012,6 +1012,8 @@ export class BigView {
   constructor(track, parent, ground) {
     this.list = [];
     const sites = bigSites(track);
+    this.signs = []; // placas de curva em trecho que fecha (render/streetkit.js)
+    parent.traverse((o) => { if (o.userData.shut) this.signs.push(o); });
     for (const s of sites) {
       const st = new Structure(s, track, ground);
       parent.add(st.group);
@@ -1033,6 +1035,7 @@ export class BigView {
   /** Avanca as demolicoes; devolve [{i, type, ...}] para o som. */
   update(dt, ctx) {
     let out = null;
+    for (const o of this.signs) o.visible = !o.userData.shut.some((i) => this.list[i]?.down);
     for (const st of this.list) {
       if (st.arrow) { st.arrow.visible = st.down; pulseArrow(st.arrow, performance.now() / 1000); }
       const ev = st.advance(dt, ctx);

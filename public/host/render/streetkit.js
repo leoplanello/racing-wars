@@ -15,6 +15,8 @@ import { streetLines } from '/sim/streetkit.js';
 import { asphaltTexture, sidewalkTexture } from './textures.js';
 import { colored } from './colored.js';
 import { busModel } from './rio.js';
+import { arrowGeo } from './arrows.js';
+import { bigSites } from '/sim/bigactions.js';
 
 // ------------------------------------------------------------------ texturas
 function canvas(w, h) {
@@ -179,29 +181,16 @@ function jersey(x, z, len = 3) {
 }
 /** Placa de seta avulsa em todas as pistas: o tamanho vem daqui (a camera da TV fica alta e longe), a posicao do mapa. */
 const SIGN_SCALE = 2.2;
-/** Placa amarela grande com 3 setas (chevrons) apontando para o lado da curva (dir +1 = direita de quem chega). */
-export function arrowBoard(x, z, dir, { w = 7, h = 2.4, y = 1.6, posts = true } = {}) {
-  const parts = [P(box(w + 0.25, h + 0.25, 0.1), 0x1d1d1f, 0, y + h / 2, -0.02), P(box(w, h, 0.12), 0xffc81a, 0, y + h / 2, 0)];
+/** Placa de seta (1.5.0): painel escuro de moldura branca com a mesma seta laranja da rota (dir +1 = direita de quem chega). */
+function arrowBoard(x, z, dir, { w = 7, h = 2.4, y = 1.6, posts = true } = {}) {
+  const parts = [P(box(w + 0.3, h + 0.3, 0.1), 0xf4f4f0, 0, y + h / 2, -0.03), P(box(w, h, 0.12), 0x1d1d1f, 0, y + h / 2, 0)];
   if (posts) for (const s of [-1, 1]) parts.push(P(box(0.14, y + h, 0.14), 0x8a8f96, s * w * 0.35, (y + h) / 2, -0.12));
-  for (let k = -1; k <= 1; k++) {
-    const cx = k * w * 0.28, arm = h * 0.5, th = h * 0.15; // chevron grosso: legivel de longe
-    parts.push(P(box(arm, th, 0.04), 0x1d1d1f, cx - dir * 0.14, y + h / 2 + h * 0.17, 0.08, 0, 0, -dir * Math.PI / 4));
-    parts.push(P(box(arm, th, 0.04), 0x1d1d1f, cx - dir * 0.14, y + h / 2 - h * 0.17, 0.08, 0, 0, dir * Math.PI / 4));
-  }
+  const a = arrowGeo().clone().scale(w / 16.5, h / 11.5, 0.12);
+  parts.push((dir < 0 ? a.rotateY(Math.PI) : a).translate(w * 0.01 * dir, y + h / 2, 0.08));
   return group(parts, x, 0, z);
 }
-/** Placa de aviso de curva (losango amarelo com seta dobrada), num poste. */
-function turnSign(dir) {
-  const y = 2.3, s = 1.5;
-  return [
-    P(box(0.12, y + s, 0.12), 0x8a8f96, 0, (y + s) / 2, -0.1),
-    P(box(s, s, 0.08), 0x1d1d1f, 0, y + s / 2, -0.04, 0, 0, Math.PI / 4),
-    P(box(s * 0.9, s * 0.9, 0.1), 0xffc81a, 0, y + s / 2, 0, 0, 0, Math.PI / 4),
-    P(box(0.16, 0.8, 0.04), 0x1d1d1f, -dir * 0.18, y + s / 2 - 0.12, 0.07), // haste da seta
-    P(box(0.55, 0.16, 0.04), 0x1d1d1f, dir * 0.05, y + s / 2 + 0.22, 0.07), // braco da seta
-    P(new THREE.ConeGeometry(0.22, 0.34, 3).rotateZ(-dir * Math.PI / 2), 0x1d1d1f, dir * 0.38, y + s / 2 + 0.22, 0.07),
-  ];
-}
+/** Placa de aviso de curva: a mesma, menor. */
+const turnSign = (dir) => [arrowBoard(0, 0, dir, { w: 3.6, h: 2.1, y: 1.6 })];
 function tractorGeo() {
   const red = 0x2f7d32, dark = 0x1b1b1d, rim = 0xe8c23a;
   return mergeGeometries([
@@ -569,7 +558,12 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       for (const g of parts) { g.rotateY(th); g.translate(at[0], y, at[1]); geos.push(g); }
     };
     for (const b of def.blocks || []) place(blockParts(b, rng), b.at, b.dir);
-    for (const s of def.signs || []) place(turnSign(s.arrow === 'R' ? 1 : -1).map((g) => g.scale(SIGN_SCALE, SIGN_SCALE, SIGN_SCALE)), s.at, s.dir);
+    const near = track.newNear(), smat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
+    for (const s of def.signs || []) {
+      const at = track.nearest(s.at[0], s.at[1], -1, near).s, shut = bigSites(track).filter((b) => b.br && at > b.br.sFrom - 5 && at < b.br.sTo), own = geos.length;
+      place(turnSign(s.arrow === 'R' ? 1 : -1).map((g) => g.scale(SIGN_SCALE, SIGN_SCALE, SIGN_SCALE)), s.at, s.dir);
+      if (shut.length) { const m = add(mergeGeometries(geos.splice(own)), smat); m.userData.shut = shut.map((b) => b.i); } // trecho que fecha: a placa some quando a estrutura cai (render/bigactions.js)
+    }
     if (geos.length) {
       const m = add(mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true }));
       m.castShadow = !low;

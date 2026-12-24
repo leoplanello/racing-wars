@@ -8,12 +8,13 @@ import { Game } from '../sim/game.js';
 import { makeBrain, think } from '../sim/ai.js';
 import { makeRng } from '../sim/rng.js';
 
+// jogador (isBot = false): volante de setas, tudo ou nada, como no celular
 function race(def, secs, isBot = true) {
   const g = new Game([0, 1, 2, 3].map((id) => ({ id, name: 'P' + id, color: id, isBot })), { track: buildTrack({ ...def, laps: 3 }), cup: 'fast', seed: 5 });
   const rng = makeRng(7), br = new Map(g.cars.map((c) => [c.id, makeBrain(rng, 0.85)]));
   let top = 0;
   for (let t = 0; t < secs; t += 1 / 60) {
-    for (const c of g.cars) if (c.alive && c.near) { const b = think(br.get(c.id), c, g, 1 / 60); g.setInput(c.id, b.steer, b.fire, b.rev); }
+    for (const c of g.cars) if (c.alive && c.near) { const b = think(br.get(c.id), c, g, 1 / 60); g.setInput(c.id, isBot ? b.steer : Math.abs(b.steer) > 0.3 ? Math.sign(b.steer) : 0, b.fire, b.rev); }
     g.update(1 / 60); g.drainEvents();
     top = Math.max(top, ...g.cars.map((c) => c.bar || 0));
   }

@@ -1,7 +1,7 @@
 // Europa: quarteirões de hotéis, centro antigo, casas de enxaimel, vinhedos, cais e tudo o que muda com as rotas. A planta
 // (o que é sólido) vem de sim/europaCity.js; os monumentos ficam em europaMarks.js; céu e água, em europaSky.js.
 import * as THREE from 'three';
-import { pulseArrow, routeArrow } from './arrows.js';
+import { arrowSpot, pulseArrow, routeArrow } from './arrows.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { europaCity, PLACES, styleAt } from '/sim/europaCity.js';
@@ -356,7 +356,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   });
 
   // seta gigante nos bloqueios da rua e na boca da rota obrigatória
-  const arrow = (x, y, z, dx, dz, s, b) => { const m = routeArrow(x, y, z, dx, dz, s); root.add(m); arrows.push({ m, b }); };
+  const arrow = (x0, y, z0, dx, dz, s, b) => { const { x, z } = arrowSpot(track, city.buildings, x0, z0, 6), m = routeArrow(x, y, z, dx, dz, s); root.add(m); arrows.push({ m, b }); };
   for (const b of def.blocks) if (b.arrow) { const l = Math.hypot(...b.dir), fx = b.dir[0] / l, fz = b.dir[1] / l, sg = b.arrow === 'R' ? 1 : -1, dx = -fz * sg, dz = fx * sg, x = b.at[0] - fx * 9 + dx * 5, z = b.at[1] - fz * 9 + dz * 5; arrow(x, gy(x, z) + 6.6, z, dx, dz, 0.85); }
   for (const b of track.branches) if (b.route) { const q = track.branchPoint(b, Math.min(0.5, 26 / b.len), {}), p = track.pointAt(b.sFrom + 34), e = Math.sign((q.x - p.x) * p.nx + (q.z - p.z) * p.nz) || 1; arrow(q.x - p.nx * e * 3, track.elevAt(b.sFrom) + 7, q.z - p.nz * e * 3, p.nx * e * 0.8 + p.tx * 0.6, p.nz * e * 0.8 + p.tz * 0.6, 0.9, b); }
 

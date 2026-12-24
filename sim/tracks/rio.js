@@ -30,9 +30,9 @@ branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[
 
 // Ruas que continuam depois de cada curva, com o motivo do desvio atravessado nelas.
 const streets = [
-  { pts: [[60, 0], [430, 0]], hw: 13, surf: 'asphalt', name: 'Avenida Atlântica' },
-  { pts: [[-300, 0], [-60, 0]], hw: 13, surf: 'asphalt', name: 'Avenida Atlântica' },
-  { pts: [[840, 0], [1160, 0]], hw: 13, surf: 'asphalt', name: 'Avenida Atlântica' },
+  { pts: [[84, 0], [422, 0]], hw: 12, surf: 'asphalt', name: 'Avenida Atlântica' },
+  { pts: [[-300, 0], [-66, 0]], hw: 12, surf: 'asphalt', name: 'Avenida Atlântica' },
+  { pts: [[840, 0], [1160, 0]], hw: 12, surf: 'asphalt', name: 'Avenida Atlântica' },
   { pts: [[880, 480], [880, 760]], hw: 10, surf: 'asphalt', name: 'Rua do Riachuelo' },
   { pts: [[760, 210], [560, 210], [560, 60]], hw: 7, surf: 'asphalt', name: 'Rua da Glória' },
   { pts: [[930, 260], [1160, 260]], hw: 7, surf: 'asphalt', name: 'Avenida Mem de Sá' },
@@ -81,8 +81,8 @@ export default {
     { from: at(-490, -30), to: LIP, hw: 10 }, { from: LIP + u(4), to: at(-160, -46), hw: 17, blend: 12 },
   ],
   dirtVerge: false,
-  surfaces: [{ from: LIP + u(4), to: at(-112, -10), type: 8 }, { from: at(128, -8), to: at(377, -8), type: 8 }, { from: at(846, 522), to: at(590, 778), type: 2 }],
-  unmarked: [{ from: LIP + u(4), to: at(-112, -10) }, { from: at(128, -8), to: at(377, -8) }], // a praia não tem pista: areia, guarda-sóis e gente
+  surfaces: [{ from: LIP + u(4), to: at(-133, -27), type: 8 }, { from: at(147, -27), to: at(357, -27), type: 8 }, { from: at(846, 522), to: at(590, 778), type: 2 }],
+  unmarked: [{ from: LIP + u(4), to: at(-74, 0) }, { from: at(90, 0), to: at(416, 0) }], // a praia não tem pista: o asfalto segue reto na avenida; a rota sobe o meio-fio, cruza o calçadão e entra na areia
   cement: { from: at(262, 780), to: LIP + u(4) }, // a subida ao Cristo é de placas de cimento
   climbEase: 0.35, botReverse: true, // ladeiras de verdade: o motor sente um terço da subida
   // areia fofa: castiga quem pousa na trajetória da fileira externa sem corrigir, e a beira da praia no desvio do ônibus

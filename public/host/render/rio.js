@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { cityBlocks } from '/sim/cityBlocks.js';
 import { bigSites } from '/sim/bigactions.js';
+import { buildSites } from '/sim/traps.js';
 import { colored } from './colored.js';
 import { tileInstances } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
@@ -387,7 +388,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
       const pos = [], uv = [], idx = [], cols = 4, st = 3;
       for (let x = x0; x <= x1; x += st) for (let j = 0; j <= cols; j++) { const z = z0 + ((z1 - z0) * j) / cols; pos.push(x, gy(x, z) + 0.05, z); uv.push(x / du, z / du); }
       for (let i = 0; i < Math.floor((x1 - x0) / st); i++) for (let j = 0; j < cols; j++) {
-        const x = x0 + (i + 0.5) * st, z = z0 + ((z1 - z0) * (j + 0.5)) / cols; if (!free(x, z, -1.5) && !(track.UNMARKED[near.idx] && Math.abs(z) > 13)) continue;
+        const x = x0 + (i + 0.5) * st, z = z0 + ((z1 - z0) * (j + 0.5)) / cols; const ok = free(x, z, -1.5) || (near.dist > track.edgeAt(near.idx) - 1.5 && track.branchAt(x, z, -1.5)?.b.cover === 'galeria'); if (!ok && !(track.UNMARKED[near.idx] && Math.abs(z) > 13)) continue; // o calçadão passa inteiro na frente da galeria
         const a = i * (cols + 1) + j, b = a + 1, c = a + cols + 1, d = c + 1; idx.push(a, b, c, b, d, c);
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -487,8 +488,10 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
     const pool = new THREE.MeshBasicMaterial({ map: glow, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool, spots, { cast: false, to: party }); party.userData.pool = pool;
   }
   {
-    const bulbs = [], pads = [];
-    for (let s = bz.from * L; s < bz.to * L; s += 13) { const p = track.pointAt(s), y = track.elevAt(s), w = track.edgeAt(p.idx) + 1; for (let q = -10; q <= 10; q++) bulbs.push({ x: p.x + (p.nx * q * w) / 10, z: p.z + (p.nz * q * w) / 10, y: y + 8.5 - 2.2 * (1 - (q / 10) ** 2), s: 0.09, c: bz.lights ? [0xffd23a, 0xff3fae, 0x35d8ff, 0x7dff5a][(q + 40) % 4] : 0xfff0cc }); for (const g of [-1, 1]) pads.push({ x: p.x + p.nx * g * w, z: p.z + p.nz * g * w, y, sx: 0.2, sy: 8.6, sz: 0.2, c: 0x33333a }); }
+    const bulbs = [], pads = [], cord = [];
+    for (let s = bz.from * L; s < bz.to * L; s += 13) { const p = track.pointAt(s), y = track.elevAt(s), w = track.edgeAt(p.idx) + 1; for (let q = -10; q <= 10; q++) bulbs.push({ x: p.x + (p.nx * q * w) / 10, z: p.z + (p.nz * q * w) / 10, y: y + 8.5 - 2.2 * (1 - (q / 10) ** 2), s: 0.09, c: bz.lights ? [0xffd23a, 0xff3fae, 0x35d8ff, 0x7dff5a][(q + 40) % 4] : 0xfff0cc }); for (const g of [-1, 1]) { const x = p.x + p.nx * g * w, z = p.z + p.nz * g * w, g0 = Math.min(y, gy(x, z)) - 0.5; pads.push({ x, z, y: g0, sx: 0.2, sy: y + 8.6 - g0, sz: 0.2, c: 0x33333a }); }
+      for (let q = -10; q < 10; q++) for (const j of [q, q + 1]) cord.push(p.x + (p.nx * j * w) / 10, y + 8.6 - 2.2 * (1 - (j / 10) ** 2), p.z + (p.nz * j * w) / 10); }
+    const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cord, 3)); party.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x1c1a1a }))); // o cabo das lâmpadas
     inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbs, { cast: false, to: party }); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.7 }), pads, { cast: false, to: party });
     const o = def.objects.find((q) => q.type === 'djtruck');
     if (o) mesh(djTruck(), V, o.x, track.elevAt(near.s = track.nearest(o.x, o.z, -1, near).s) + 0.02, o.z, o.yaw, party);
@@ -516,12 +519,34 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
     const x = b.at[0] - fx * 9 + dx * 5, z = b.at[1] - fz * 9 + dz * 5, y = gy(x, z) + (first ? 7.6 : 7), m = mesh(arrowModel(), arrowMat, x, y, z, Math.atan2(dz, dx));
     m.castShadow = m.receiveShadow = false; m.userData = { noCull: true, x, y, z, dx, dz, s: first ? 1.25 : 1 }; arrows.push(m);
   }
-  // morro: fios emaranhados de um lado ao outro do beco e entulho encostado nas casas
+  // rede elétrica do morro e da serra: postes de concreto em fila, fio de poste em poste e ramal até as casas; entulho no beco
   {
-    const m = def.districts[2], pts = [], junk = [];
+    const m = def.districts[2], pts = [], junk = [], poles = [], arms = [], lampRange = (f) => buildSites(track).filter((t) => t.kind === 'pole' && t.s > f[0] && t.s < f[1]);
+    const wire = (a, b, sag) => { for (let k = 0; k < 8; k++) for (const j of [k, k + 1]) { const t = j / 8; pts.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * sag, a[2] + (b[2] - a[2]) * t); } };
+    const inHouse = (x, z) => city.buildings.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c + dz * n) < b.w / 2 + 0.5 && Math.abs(-dx * n + dz * c) < b.depth / 2 + 0.5; });
+    for (const [f0, f1, sg] of [[m.from, def.baile.from, -1], [def.districts[3].from, track.nearest(-372, 278, -1, near).s / L, -1]]) {
+      const own = lampRange([f0 * L, f1 * L]).filter((t) => { const p = track.pointAt(t.s); return ((t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz) * sg > 0; }), nodes = [];
+      for (let s = Math.ceil((f0 * L) / 26) * 26 + 13; s < f1 * L; s += 26) if (!own.some((t) => Math.abs(t.s - s) < 34)) nodes.push({ s });
+      for (const t of own) for (const o of [-22, 22]) nodes.push({ s: t.s + o, trap: t, cut: o > 0 }); // os vizinhos do poste que cai já existem: a rede emenda neles
+      nodes.sort((p, q) => p.s - q.s);
+      let prev = null;
+      for (const q of nodes) {
+        const p = track.pointAt(q.s), e = track.edgeAt(p.idx), y = track.elevAt(q.s);
+        let d = q.trap ? e + 4 : [4, 2.6, 1.5].map((o) => e + o).find((o) => { const x = p.x + p.nx * o * sg, z = p.z + p.nz * o * sg; return !inHouse(x, z) && !track.branchAt(x, z, 1) && !track.bigSites?.some((b) => Math.hypot(b.x - x, b.z - z) < 13); });
+        if (d === undefined) continue; // sem lugar: o fio passa direto para o poste seguinte
+        const x = p.x + p.nx * d * sg, z = p.z + p.nz * d * sg, top = y + (q.trap ? Math.max(10, q.trap.len + 1.5) - 1.65 : 8.6), tops = [-1.4, 0, 1.4].map((o) => [x + p.nx * o, top, z + p.nz * o]);
+        if (!q.trap) {
+          const g0 = Math.min(gy(x, z), y) - 0.6;
+          poles.push({ x, z, y: g0, sy: y + 9.4 - g0, sx: 1, sz: 1 }); arms.push({ x, z, y: top - 0.25, yaw: Math.atan2(p.nz, p.nx), sx: 3.2, sy: 0.2, sz: 0.2 });
+          houseRefs.map((h) => [Math.hypot(h.b.x - x, h.b.z - z), h.b]).filter((h) => h[0] < 24 && h[1].y + h[1].h < top + 3).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([l, b], k) => { const w = Math.min(b.w, b.depth) / 2; wire([x, top - 0.4 - k * 0.25, z], [b.x + ((x - b.x) / l) * w, b.y + b.h - 0.4, b.z + ((z - b.z) / l) * w], 0.7); });
+        }
+        if (prev && !(prev.cut === false && q.cut) && Math.hypot(x - prev.x, z - prev.z) < 85) tops.forEach((t, k) => wire(prev.tops[k], t, Math.hypot(x - prev.x, z - prev.z) * 0.03));
+        prev = { x, z, tops, cut: q.trap ? q.cut : undefined };
+      }
+    }
+    inst(cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 }), poles); inst(unit, new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 0.95 }), arms, { cast: false });
     for (let s = m.from * L; s < def.baile.from * L; s += 13) {
-      const p = track.pointAt(s), y = track.elevAt(s), w = track.edgeAt(p.idx) + 1.5, v = frac(Math.sin(s) * 437.5);
-      for (let q = 0; q < (v < 0.55 ? 2 : 0); q++) { const d = (v - 0.5) * 16 + q * 2, h = 7.2 + q * 0.5 + v; for (let k = 0; k < 8; k++) for (const j of [k, k + 1]) { const t = j / 8, o = (t * 2 - 1) * w; pts.push(p.x + p.nx * o + p.tx * d * t, y + h - Math.sin(Math.PI * t) * (0.9 + q * 0.3), p.z + p.nz * o + p.tz * d * t); } }
+      const p = track.pointAt(s), v = frac(Math.sin(s) * 437.5);
       const sg = v < 0.5 ? -1 : 1, o = sg * (track.edgeAt(p.idx) + 0.3), x = p.x + p.nx * o, z = p.z + p.nz * o;
       if (!track.branchAt(x, z, 2)) for (let q = 0; q < 4; q++) junk.push({ x: x + Math.sin(s + q * 2) * 0.9, z: z + Math.cos(s * 2 + q) * 0.9, y: gy(x, z) - 0.05, yaw: s + q, rz: (v - 0.5) * 0.6, sx: 0.5 + frac(v * 7 + q * 0.3), sy: 0.25 + frac(v * 3 + q * 0.4) * 0.7, sz: 0.5 + frac(v * 11 + q * 0.2) * 0.7, c: pick([0x7a5a3c, 0x9a9184, 0xa8573a, 0x4a4a4a, 0x2f6f9a, 0xc9b898], frac(v * 19 + q * 0.17)) });
     }

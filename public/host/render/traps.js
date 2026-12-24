@@ -266,7 +266,7 @@ export function buildTraps(game, parent, hooks = {}) {
     newsFace: std(0xffffff, 0.6, 0, { map: newsTexture() }),
     paper: std(0xece6d6, 0.9),
     car: [0xd8d8d8, 0x2b5fa8, 0xb3261e, 0x23272e, 0xe0c341].map((c) => std(c, 0.35, 0.5)),
-    burnt: std(0x1d1b1a, 0.95, 0.2),
+    burnt: std(0x1d1b1a, 0.95, 0.2), patio: std(0x9c8468, 0.95),
     chrome: std(0x9da3aa, 0.25, 0.9),
     leaf: std(0x4a9a3c, 0.85), leafDark: std(0x2f6a34, 0.9), taxi: std(0xffc928, 0.4, 0.3), taxiBand: std(0x24509c, 0.5), rock: std(0x8a7468, 0.95, 0, { flatShading: true }), black: std(0x17171b, 0.7), pvc: std(0xfaf3e4, 0.9),
   };
@@ -288,8 +288,11 @@ export function buildTraps(game, parent, hooks = {}) {
     const gT = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
     const europe = track.theme?.kind === 'europa', gy = europe || track.theme?.kind === 'rio' ? t.y : gT; // no morro o chao ao lado fica bem abaixo da rua: preso nele, o objeto cairia enterrado
     if (gy - gT > 0.4 && !(europe && gy - gT > 9)) { // base de alvenaria do chao ate o nivel da rua
-      const pl = new THREE.Mesh(box(3.4, gy - gT + 1, 3.4), M.plaster);
-      pl.position.set(t.bx, (gy + gT - 1) / 2, t.bz); pl.rotation.y = -Math.atan2(t.nz, t.nx); pl.castShadow = pl.receiveShadow = true;
+      const p = track.pointAt(t.s), lat = (t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz, sg = Math.sign(lat), e = track.edgeAt(p.idx) - 0.2, w = Math.abs(lat) + 2.2 - e, m = sg * (e + w / 2); // patamar encostado na rua
+      let foot = gT; // o canto mais baixo: na beira do barranco a base continua ate o chao
+      for (const o of [sg * e, sg * (e + w)]) for (const a of [-2.6, 2.6]) { const cx = p.x + p.nx * o + p.tx * a, cz = p.z + p.nz * o + p.tz * a; if (track.terrain.contains(cx, cz)) foot = Math.min(foot, track.terrain.heightAt(cx, cz)); }
+      const pl = new THREE.Mesh(box(w, gy - foot + 1, 5.2), europe ? M.plaster : M.patio);
+      pl.position.set(p.x + p.nx * m, (gy + foot - 1) / 2 + 0.02, p.z + p.nz * m); pl.rotation.y = -Math.atan2(p.nz, p.nx); pl.castShadow = pl.receiveShadow = true;
       parent.add(pl);
     }
     const kindT = t.kind || 'tree';
@@ -372,7 +375,7 @@ export function buildTraps(game, parent, hooks = {}) {
     parent.add(icon);
     const it = { t, pivot, shadow, axis, rest, icon, charge, glow, th: 0, w: 0, bounces: 0, landed: false, H, gy, dir, tan: tan0, prev: 'idle',
       spin: kindT === 'tree' ? (hash(t.id + 3) < 0.5 ? -1 : 1) * (1.6 + hash(t.id) * 0.8) : 0 }; // ~100 a 140 graus: de cima da para ver a copa rodando
-    if (info.wires) it.wires = buildWires(t, gy, H, info.wires, dir0, tan0);
+    if (info.wires && !(track.theme?.kind === 'rio' && kindT === 'lamppost')) it.wires = buildWires(t, gy, H, info.wires, dir0, tan0);
     items.push(it);
   }
 
@@ -383,10 +386,11 @@ export function buildTraps(game, parent, hooks = {}) {
   function buildWires(t, gy, H, list, dir, tan) {
     const SPAN = 22, P0 = track.pointAt(t.s), lat = (t.bx - P0.x) * P0.nx + (t.bz - P0.z) * P0.nz; // vizinhos seguem a curva
     const nb = [-1, 1].map((s) => { const q = track.pointAt(t.s + SPAN * s); return new THREE.Vector3(q.x + q.nx * lat, 0, q.z + q.nz * lat); });
-    const pole = parts();
+    const pole = parts(), wnr = track.newNear();
     for (const p of nb) {
-      p.y = groundY(p.x, p.z);
-      pole.add(cyl(0.3, 0.42, H - 0.6), M.concrete, p.x, p.y + (H - 0.6) / 2, p.z);
+      const g0 = groundY(p.x, p.z), up = track.theme?.kind === 'rio' ? track.elevAt(track.nearest(p.x, p.z, -1, wnr).s) - g0 : 0; // Rio: topo no nivel da rua, pe no barranco
+      p.y = g0 + up;
+      pole.add(cyl(0.3, 0.42, H - 0.6 + Math.max(0, up)), M.concrete, p.x, p.y + (H - 0.6 - Math.max(0, up)) / 2, p.z);
       pole.add(box(3.2, 0.18, 0.18), M.wood, p.x, p.y + H - 1.8, p.z, -Math.atan2(dir.z, dir.x));
     }
     const g = pole.build();

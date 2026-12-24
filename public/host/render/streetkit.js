@@ -11,6 +11,7 @@ import { desertGravelTexture } from './desert.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { streetLines } from '/sim/streetkit.js';
+import { asphaltTexture, sidewalkTexture } from './textures.js';
 import { colored } from './colored.js';
 import { busModel } from './rio.js';
 
@@ -440,8 +441,10 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
     return g;
   };
+  const rio = track.theme?.kind === 'rio'; // cidade: a rua tem o mesmo asfalto da pista e meio-fio de pedra
   const mats = {
-    asphalt: new THREE.MeshStandardMaterial({ map: ruralAsphaltTexture(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    curb: rio && new THREE.MeshStandardMaterial({ map: sidewalkTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    asphalt: new THREE.MeshStandardMaterial({ map: rio ? asphaltTexture() : ruralAsphaltTexture(), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     dirt: new THREE.MeshStandardMaterial({ map: track.theme?.kind === 'desert' ? desertGravelTexture() : dirtRoadTexture(), color: track.theme?.kind === 'desert' ? 0xd8a07a : 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // deserto: terra vermelha, sem a faixa de grama
     gravel: new THREE.MeshStandardMaterial({ map: dirtRoadTexture(), color: 0xc8c0b0, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     shoulder: new THREE.MeshStandardMaterial({ map: shoulderTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -450,7 +453,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     yellow: new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
   };
   const add = (g, m, receive = true) => { const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = receive; root.add(mesh); return mesh; };
-  const shoulders = [], streetGeo = { asphalt: [], dirt: [], gravel: [] }, paint = [], yellow = [];
+  const shoulders = [], curbs = [], streetGeo = { asphalt: [], dirt: [], gravel: [] }, paint = [], yellow = [];
 
   // ---- ruas: so os pedacos fora da rota (onde a rota passa, a pista e a rua)
   const lines = streetLines(track);
@@ -458,13 +461,14 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     const runs = [];
     let cur = null;
     for (const p of s.pts) {
-      const free = !onRoute(p.x, p.z, -0.5);
+      const free = !onRoute(p.x, p.z, -0.5) || (rio && UNMARKED[routeNear(p.x, p.z).i]);
       if (free) { if (!cur) { cur = []; runs.push(cur); } cur.push(p); } else if (cur) { cur.push(p); cur = null; } // 1 ponto a mais entra sob a pista
     }
     for (const run of runs) {
       if (run.length < 2) continue;
-      streetGeo[s.surf || 'dirt'].push(ribbon(run, -s.hw, s.hw, 0.06, s.surf === 'asphalt' ? 12.8 : 12.8, s.surf === 'asphalt' ? 25.6 : 12.8, { across: 4 }));
-      for (const sg of [-1, 1]) shoulders.push(ribbon(run, sg * (s.hw - 1.2), sg * (s.hw + 3.6), 0.09, 0, 18, { across: 2 }));
+      streetGeo[s.surf || 'dirt'].push(ribbon(run, -s.hw, s.hw, 0.06, rio ? 6.4 : 12.8, rio ? 6.4 : s.surf === 'asphalt' ? 25.6 : 12.8, { across: 4 }));
+      if (rio) for (const [a0, a1] of [[-s.hw - 2, -s.hw], [s.hw, s.hw + 2]]) curbs.push(ribbon(run, a0, a1, 0.07, 12.8, 6.4, { across: 1 }));
+      else for (const sg of [-1, 1]) shoulders.push(ribbon(run, sg * (s.hw - 1.2), sg * (s.hw + 3.6), 0.09, 0, 18, { across: 2 }));
       if (s.surf === 'asphalt') {
         for (const sg of [-1, 1]) paint.push(ribbon(run, sg * (s.hw - 1.2), sg * (s.hw - 0.8), 0.1, 0, 4, { across: 1 }));
         // faixa central tracejada
@@ -477,7 +481,16 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       }
     }
   }
+  if (rio) for (const g of [...streetGeo.asphalt, ...curbs, ...paint, ...yellow]) { // o canto da rua larga nao aparece em cima da ladeira
+    const P = g.getAttribute('position'), A = g.getIndex().array, keep = [];
+    for (let t = 0; t < A.length; t += 3) {
+      const T = [A[t], A[t + 1], A[t + 2]];
+      if (!T.some((v) => { const r = routeNear(P.getX(v), P.getZ(v)); return r.i >= 0 && ELEV[r.i] > 1 && r.d < track.edgeAt(r.i); })) keep.push(...T);
+    }
+    g.setIndex(keep);
+  }
   for (const [k, list] of Object.entries(streetGeo)) if (list.length) add(mergeGeometries(list), mats[k]);
+  if (curbs.length) add(mergeGeometries(curbs), mats.curb);
   if (paint.length) add(mergeGeometries(paint), mats.paint, false);
   if (yellow.length) add(mergeGeometries(yellow), mats.yellow, false);
 

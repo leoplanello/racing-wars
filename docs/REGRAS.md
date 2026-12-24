@@ -212,3 +212,5 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 
 Área pública de exploração livre, sem corte, com renascimento. Na TV, a lente abre ao se aproximar dos marcos definidos em `landmarks`. A mudança é visual e não altera as regras de corte. TV, celular e editor compartilham o cenário de `districts` e `landmarks` em `public/host/render/districts.js`.
 O baile ocupa o asfalto, com dançarinos e caminhonete. A batida entra quando há carro no trecho e cessa depois da queda do casario. A volta termina com controle lateral no ar, duas fileiras de caixas e pouso na areia. As quatro estruturas usam as demolições existentes durante os testes.
+
+O protótipo do Rio segue uma avenida curva até seis cruzamentos. Dois ônibus atravessados, duas filas de trânsito e duas obras fecham as continuações das ruas. As placas apontam para a curva. A planta de sim/cityBlocks.js alimenta tanto o desenho quanto as colisões. Na área livre, só os bots usam a recuperação automática quando ficam presos. Para conferir os enquadramentos e gerar a vista aérea, rode node tools/check-rio.mjs com a pasta de saída como argumento.

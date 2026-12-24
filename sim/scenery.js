@@ -1,3 +1,4 @@
+import { cityBlocks } from './cityBlocks.js';
 // Cenario solido determinístico: arvores, pedras e casas viram colisores circulares.
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
@@ -353,7 +354,8 @@ export function buildScenery(track, seed = 99) {
   }
 
   // colisores (circulos) + grade para consulta rapida
-  const colliders = [];
+  const city = track.def.junctions ? cityBlocks(track) : null;
+  const colliders = city?.colliders || [];
   // dead: arvore/pedra destruida por um poder (some do cenario); idx = indice no array do render
   // Geleira: arvores e blocos de gelo/neve tem fisica (tombam e quebram ao toque, tiram um pouco da velocidade) em vez de parede
   const icy = track.def.theme?.kind === 'snow';
@@ -390,7 +392,7 @@ export function buildScenery(track, seed = 99) {
   });
 
   return {
-    trees, rocks, houses, props, pumps, ignite, colliders, dist, inField, iceSeracs, igloos,
+    city, blocks:city?.blocks, trees, rocks, houses, props, pumps, ignite, colliders, dist, inField, iceSeracs, igloos,
     /** Colisores num raio em torno de (x,z). */
     query(x, z, r, out = []) {
       out.length = 0;
@@ -418,7 +420,7 @@ export function buildScenery(track, seed = 99) {
     freeze(x, z, r) {
       const hit = [];
       for (const c of colliders) {
-        if (c.dead || c.ref.frozen) continue;
+        if (c.dead || c.ref.frozen || c.kind === 'traffic' || c.kind === 'facade') continue;
         if (Math.hypot(c.x - x, c.z - z) > r + c.r) continue;
         c.ref.frozen = true;
         hit.push({ kind: c.kind, idx: c.idx, x: c.x, z: c.z });

@@ -56,3 +56,18 @@ test('Rio: controle lateral no ar e pouso na areia sem capotar', () => {
     assert.ok(events.some(e=>e.type==='land'));
   }
 });
+
+test('Rio: bloqueios sólidos nas saídas erradas, trajeto e desvios livres', async () => {
+  const { buildScenery } = await import('../sim/scenery.js');
+  const t = buildTrack(rio), city = buildScenery(t);
+  assert.ok(city.blocks.length >= 5);
+  for (const b of city.blocks) {
+    assert.ok(city.query(b.x,b.z,7).some(c => c.kind==='traffic'));
+  }
+  const n=t.newNear();
+  for(const c of city.colliders.filter(c=>c.kind==='traffic'||c.kind==='facade')) {
+    t.nearest(c.x,c.z,-1,n);
+    assert.ok(n.dist-c.r>t.hwAt(n.idx), c.kind+' na rua '+c.x+' '+c.z);
+    assert.ok(!t.branchAt(c.x,c.z,c.r));
+  }
+});

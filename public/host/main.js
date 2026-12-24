@@ -910,12 +910,12 @@ function handleEvents(events) {
     switch (e.type) {
       case 'countdown':
         if (e.n === 3) { debris.clear(); ui.fadeDeltas(); world?.living?.releaseAll(); actors.clearHoles(); }
-        world?.gantry.countdown(e.n);
+        world?.gantry?.countdown(e.n);
         ui.banner(trafficLight(e.n), 1100);
         audio.play('count');
         break;
       case 'go':
-        world?.gantry.go();
+        world?.gantry?.go();
         ui.banner(trafficLight('go'), 900);
         audio.play('go');
         break;
@@ -1176,7 +1176,7 @@ function handleEvents(events) {
       }
       case 'respawn': if (e.cause !== 'fall') vib(e.car, [40]); break;
       case 'roundEnd': {
-        world?.gantry.off();
+        world?.gantry?.off();
         for (const [id, dv] of Object.entries(e.delta)) ui.showDelta(Number(id), dv);
         const d = e.delta[e.survivor];
         ui.banner(`<div style="position:relative;top:22vh"><div class="mid" style="color:${hexOf(e.survivor)}">${nameOf(e.survivor)} sobreviveu!</div><div class="sub">+${d} pontos</div></div>`, 1100);

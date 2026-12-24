@@ -192,12 +192,13 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const fast = !!opts.fast;
   const low = quality === 'low';
   const group = new THREE.Group();
-  const districts = (track.def.districts || track.def.landmarks) && buildDistricts(track, group);
+
   const decor = new THREE.Group();
   decor.userData.decor = true;
   if (!fast) group.add(decor);
   const rng = makeRng(99);
   if (!track.scenery && !fast) track.scenery = buildScenery(track);
+  const districts = (track.def.districts || track.def.landmarks) && buildDistricts(track, group);
   const breakables = []; // trechos de cerca que quebram quando um carro passa
   const onBranch = (x, z, m = 0) => (track.branches?.length ? !!track.branchAt(x, z, m) : false);
   const meshes = {};
@@ -234,7 +235,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     iron: new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: 0.45, metalness: 0.6 }),
     steel: new THREE.MeshStandardMaterial({ map: TX.steelTexture(), roughness: 0.5, metalness: 0.4 }),
     logs: new THREE.MeshStandardMaterial({ map: TX.woodTexture(), roughness: 0.9, color: 0xd9b48a }),
-    verge: new THREE.MeshStandardMaterial({ map: city ? TX.sidewalkTexture() : TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide }),
+    verge: new THREE.MeshStandardMaterial({ map: city || track.def.junctions ? TX.sidewalkTexture() : TX.dirtTexture(), roughness: 1, side: THREE.DoubleSide }),
     paint: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xffd23a, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
@@ -327,7 +328,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     g.computeVertexNormals();
     const nrm = g.getAttribute('normal');
     for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
-    add(g, M.dirt);
+    add(g, track.def.junctions ? M.asphalt : M.dirt);
   }
   // tracejado central (so asfalto/terra)
   {
@@ -677,7 +678,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // montanhas: malha do terreno (sim/terrain.js) cobrindo o mapa + agua (mar, rios, desfiladeiro) + vegetacao decorativa
   let terrainView = null;
   if (useTerrain) {
-    terrainView = buildTerrainView(track, { low, fast: fast || snow || desert || volcano });
+    terrainView = buildTerrainView(track, { low, fast: fast || snow || desert || volcano || !!track.def.junctions });
     if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
     if (desert) { terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); track.terrainMat = terrainView.mesh.material; track.terrainMesh = terrainView.mesh; } // arenito; a capa do tunel usa o mesmo material
     if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
@@ -842,7 +843,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
 
   // ------------------------------------------------------------ largada: linha, vagas e portico
   let gantry = null;
-  {
+  if (!track.def.junctions) {
     const p0 = track.pointAt(0);
     const ang = Math.atan2(p0.tz, p0.tx);
     const y0 = track.elevAt(0);
@@ -889,7 +890,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
   const farmView = !fast && (theme.kind === 'farm' || track.def.lab) ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
   if (!fast && track.def.streets) buildStreetKit(track, decor, { low }); // 2.0: ruas, bloqueios, setas, cercas e postes
-  if (!fast && !city) {
+  if (!fast && !city && !track.def.junctions) {
   // montanhas rochosas laranja ao fundo
   {
     let cx = 0, cz = 0;
@@ -985,7 +986,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   }
 
   // detalhes de cenario (so visuais): fauna, flores, bandeirinhas, placas de curva...
-  const details = fast || city ? null : buildDetails(track, { low });
+  const details = fast || city || track.def.junctions ? null : buildDetails(track, { low });
   if (details) group.add(details.group);
   const living = fast ? null : buildLivingWorld(track, group, { low });
   const hazardsView = fast ? null : buildHazardsView(track, group); // onda/lava/pedras com aviso (render/hazards.js)
@@ -1174,7 +1175,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   };
   const desert = track.theme?.kind === 'desert';
   const volcano = track.theme?.kind === 'volcano';
-  const barren = desert || volcano;
+  const barren = desert || volcano || !!track.def.junctions;
   const mtn = track.theme?.kind === 'mountain' || track.theme?.kind === 'snow' || track.theme?.kind === 'coast';
   const gy = (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0); // altura do chao (montanhas)
   const f = low ? 0.4 : 1;

@@ -587,7 +587,15 @@ export class Game {
       }
     }
 
-    if (this.debug.infinite) { this.debugRespawn(); return; } // debug: corrida infinita
+    if (this.debug.infinite) {
+      // Na área aberta do Rio um bot pode ficar encurralado entre fachadas.
+      // O jogador continua livre para parar e explorar o cenário.
+      if (this.track.def.freeDrive) for (const c of this.cars) {
+        if (c.isBot && c.alive && c.state === 'run') this.raceKeep(c, dt);
+      }
+      this.debugRespawn();
+      return;
+    } // debug: corrida infinita
     // fim de partida por voltas
     let leader = null;
     for (const c of this.cars) if (c.alive && (!leader || c.progress > leader.progress)) leader = c;

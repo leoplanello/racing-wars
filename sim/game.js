@@ -544,6 +544,17 @@ export class Game {
     car.noRev = Math.max(0, CAR.revGrace - (this.mode === 'race' ? this.sinceGo : this.time));
     stepCar(car, this.track, dt, this.events, this.obstacleList());
     updateProgress(car, this.track);
+    if (car.noRev > 0) this.faceForward(car);
+  }
+
+  /** Largada (1.5.0): nos primeiros segundos uma batida nao deixa ninguem virado para tras nem andando de re. */
+  faceForward(c) {
+    if (c.state !== 'run' || c.air || !c.near) return;
+    const br = this.track.branches.length ? this.track.branchAt(c.x, c.z, 3, this._ff || (this._ff = {}), this.track.live) : null;
+    const p = br ? this.track.branchPoint(br.b, br.f, this._fp || (this._fp = {})) : this.track.pointAt(c.near.s), road = Math.atan2(p.tz, p.tx), e = Math.atan2(Math.sin(c.h - road), Math.cos(c.h - road)), max = 1;
+    if (Math.abs(e) > max) { c.h = road + Math.sign(e) * max; if (c.w * e > 0) c.w = 0; }
+    const hx = Math.cos(c.h), hz = Math.sin(c.h), u = c.vx * hx + c.vz * hz;
+    if (u < 0) { c.vx -= u * hx; c.vz -= u * hz; }
   }
 
   /**

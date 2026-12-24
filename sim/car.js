@@ -553,17 +553,18 @@ function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall
   const vn = rvx * nx + rvz * nz;
   if (vn <= 0) return 0;
   const rn = rx * nz - rz * nx;
-  const j = ((1 + e) * vn) / (1 + (rn * rn) / CAR.inertia);
+  const I = hitInertia(car);
+  const j = ((1 + e) * vn) / (1 + (rn * rn) / I);
   car.vx -= j * nx;
   car.vz -= j * nz;
-  car.w -= (j * rn) / CAR.inertia;
+  car.w -= (j * rn) / I;
   const tx = -nz, tz = nx;
   const vt = rvx * tx + rvz * tz;
   const rt = rx * tz - rz * tx;
-  const jt = Math.max(-mu * j, Math.min(mu * j, -vt / (1 + (rt * rt) / CAR.inertia)));
+  const jt = Math.max(-mu * j, Math.min(mu * j, -vt / (1 + (rt * rt) / I)));
   car.vx += jt * tx;
   car.vz += jt * tz;
-  car.w += (jt * rt) / CAR.inertia;
+  car.w += (jt * rt) / I;
   if (vn > 3 && events) events.push({ type: kind, what, car: car.id, x: cx + nx * R, z: cz + nz * R, nx, nz, strength: Math.min(1, vn / 18) });
   return vn;
 }
@@ -826,6 +827,9 @@ function collideMass(c) {
  * uma batida de topo nao gira o carro.
  */
 const hullB = HULL.map(() => ({ x: 0, z: 0 }));
+/** Batida gira menos que o volante (1.5.0: a direcao ficou bem mais leve); na largada quase nada, para ninguem sair rodando de costas. */
+const hitInertia = (c) => (c.noRev > 0 && c.state === 'run' ? 30 : 2.2);
+
 export function collideCars(a, b, events) {
   if (a.state === 'falling' || b.state === 'falling' || a.state === 'dead' || b.state === 'dead') return;
   if (a.hooked || b.hooked) return; // preso na garra: passa por cima de todos (o cabo o puxa a mais de 100 u/s; bater viraria um tranco)
@@ -833,7 +837,7 @@ export function collideCars(a, b, events) {
   if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 20) return; // longe demais para qualquer circulo se tocar
   const R2 = CAR.circleR * 2;
   const ma = collideMass(a), mb = collideMass(b);
-  const Ia = CAR.inertia * ma, Ib = CAR.inertia * mb;
+  const Ia = hitInertia(a) * ma, Ib = hitInertia(b) * mb;
   for (let k = 0; k < HULL.length; k++) hullPos(b, k, hullB[k]);
   let n = 0, deep = 0, sx = 0, sz = 0;
   for (let i = 0; i < HULL.length; i++) {

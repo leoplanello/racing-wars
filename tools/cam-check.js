@@ -22,7 +22,7 @@ import { makeRng } from '../sim/rng.js';
 import { CAMERA } from '../sim/camera.js';
 
 const FILE = { test: 'testcircuit' };
-export const ALL = ['test', 'mountain', 'farm', 'ice', 'water', 'desert', 'lab', 'rio', ...Object.keys(V1)];
+export const ALL = ['test', 'mountain', 'farm', 'ice', 'water', 'desert', 'lab', 'rio', 'europa', ...Object.keys(V1)];
 const q = (a, p) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : NaN);
 const T = (f) => Math.tan((f * Math.PI) / 360);
 

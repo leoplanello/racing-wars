@@ -1,11 +1,11 @@
-// node tools/shot-art.mjs <pista> [pasta=testes]  -- arte do mapa: foto da selecao e do carregamento (inteira -> destruida)
+// node tools/shot-art.mjs <pista> [pasta]  -- arte do mapa: foto da selecao e do carregamento (inteira -> destruida)
 // Confere: cartao e fundo com a arte, a transicao saindo aos poucos na tela ate a destruida, antes de a pista abrir.
 // Roda com "reduzir movimento" ligado: a transicao tem de acontecer do mesmo jeito. Fotos em tmp/art-<pista>-*.png
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
 
-const [track = 'rio', folder = 'testes'] = process.argv.slice(2);
+const [track = 'rio', folder = ''] = process.argv.slice(2);
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
 const app = await start(0);
@@ -21,10 +21,10 @@ try {
   page.on('response', (r) => { if (/maps\//.test(r.url()) && r.status() >= 400) ok(false, r.status() + ' ' + r.url()); });
   await page.goto(`http://127.0.0.1:${app.port}/?track=${track}`);
   await page.waitForFunction(() => window.__rw?.code && window.__start, { timeout: 60000 });
-  await page.evaluate((folder) => { window.__rw.folder = folder; window.__goto('tracks'); }, folder);
-  await page.waitForSelector('.scr.tracks .tart', { timeout: 5000 }).catch(() => {});
+  await page.evaluate((folder) => { window.__rw.folder = folder || null; window.__goto('tracks'); }, folder);
+  await page.waitForSelector('.scr.pick .pbg img.on', { timeout: 5000 }).catch(() => {});
   await new Promise((r) => setTimeout(r, 800));
-  ok(await page.evaluate(() => [...document.querySelectorAll('.tart, .tcard.art img')].filter((i) => i.naturalWidth > 0).length === 2), 'selecao: arte no fundo e no cartao');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.pbg img, .pcard.sel .pf')].filter((i) => i.naturalWidth > 0).length === 2), 'selecao: arte no fundo e no cartao');
   await page.screenshot({ path: `tmp/art-${track}-selecao.png` });
   // quadros que saem na tela (screencast), e nao o que o JS ve: montar a pista trava a pagina, e a transicao roda no compositor
   const cdp = await page.target().createCDPSession(), frames = [];

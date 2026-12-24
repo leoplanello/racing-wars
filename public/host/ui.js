@@ -75,7 +75,7 @@ export class UI {
   trackLoading(entry, stage) {
     this.setTeaser(false);
     const el = this.loaderEl;
-    if (!el.classList.contains('track-loading')) this.showTip(); // dica nova a cada pista carregando
+    if (!el.classList.contains('track-loading')) this.showTip(!!entry.def?.noStyle); // dica nova a cada pista carregando
     el.classList.add('track-loading');
     el.querySelector('.ld-title').textContent = entry.name;
     const img = el.querySelector(':scope > img');
@@ -123,11 +123,11 @@ export class UI {
   }
 
   /** Dica na tela de carregamento: sorteia uma que nao saiu nas ultimas vezes. */
-  showTip() {
+  showTip(noStyle = false) {
     let el = this.loaderEl.querySelector('.ld-tip');
     if (!el) { el = document.createElement('div'); el.className = 'ld-tip'; this.loaderEl.appendChild(el); }
     this.tipSeen ||= [];
-    const pool = TIPS.map((_, i) => i).filter((i) => !this.tipSeen.includes(i));
+    const pool = TIPS.map((_, i) => i).filter((i) => !this.tipSeen.includes(i) && !(noStyle && /estilo|\d pontos? /i.test(TIPS[i][1] + ' ' + TIPS[i][2]))); // pista sem estilo: sem dica de estilo
     const i = pool[Math.floor(Math.random() * pool.length)];
     this.tipSeen.push(i); if (this.tipSeen.length > TIPS.length - 3) this.tipSeen.shift();
     const [ic, title, text] = TIPS[i];
@@ -262,17 +262,61 @@ export class UI {
       <button class="btn" data-nav="ok">CONFIRMAR</button></div>`;
   }
 
-  /** Seletor de pistas: grade com miniatura que rola; botoes para subir/descer e rodape sempre na tela. */
+  /**
+   * Seletor de pistas (1.2.6): duas fileiras, com e sem pontos de estilo, todas na tela sem rolar. Os mapas ficam pequenos e o
+   * escolhido cresce; a foto dele enche o fundo. A tela so e montada uma vez: mudar a escolha troca classes, para animar.
+   */
   tracks(list, sel, champLen = 1, folder = null) {
+    if (folder) return this.trackFolder(list, sel, champLen, folder);
+    this.setTeaser(false);
+    const cur = list[sel], key = list.map((c) => c.id).join();
+    let scr = this.screen.querySelector('.scr.pick');
+    if (!scr || scr.dataset.key !== key) {
+      const card = (c, i) => `<div class="pcard${c.folder ? ' folder' : ''}" data-nav="pick" data-i="${i}"><img class="pm" src="${esc(c.thumb || '')}" alt=""><div class="pt"><b>${esc(c.name.replace(/ V\d$/, ''))}</b>${/ V\d$/.test(c.name) ? `<i>${c.name.slice(-2)}</i>` : ''}<p>${esc(c.desc)}</p></div></div>`;
+      const row = (r, ic, title, sub) => `<section class="prow r${r}"><h3>${icon(ic)} ${title}<small>${sub}</small></h3><div class="pcards">${list.map((c, i) => ((c.row || 0) === r ? card(c, i) : '')).join('')}</div></section>`;
+      this.screen.innerHTML = `<div class="scr tracks pick"><div class="pbg"></div>
+        <div class="thead"><button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button><h2>Escolha o mapa</h2><span class="pspace"></span></div>
+        <div class="prows">${row(0, 'blast', 'Com pontos de estilo', 'derrube pontes, prédios e árvores')}${row(1, 'flag', 'Sem pontos de estilo', 'os mapas originais, só corrida e poderes')}</div>
+        <div class="tfoot"><span class="hint"><b>${icon('left')}${icon('right')}</b> mapa · <b>${icon('up')}${icon('down')}</b> com ou sem estilo · <b>ESC</b> copas</span><button class="btn" data-nav="ok"></button></div></div>`;
+      scr = this.screen.querySelector('.scr.pick');
+      scr.dataset.key = key;
+    }
+    for (const el of scr.querySelectorAll('.pcard')) {
+      const on = Number(el.dataset.i) === sel;
+      el.classList.toggle('sel', on);
+      const c = list[el.dataset.i];
+      if (on && c.photo && !el.querySelector('.pf')) { // a foto grande so e baixada quando o mapa e escolhido
+        const im = Object.assign(new Image(), { className: 'pf', alt: '' });
+        im.onload = () => im.classList.add('on');
+        im.src = c.photo; el.querySelector('.pm').after(im);
+      }
+    }
+    for (const r of scr.querySelectorAll('.prow')) r.classList.toggle('on', !!r.querySelector('.pcard.sel'));
+    scr.querySelector('.tfoot .btn').textContent = cur.folder ? 'ABRIR ▸' : 'LARGAR!';
+    const bg = scr.querySelector('.pbg'), src = cur.photo || cur.thumb || '';
+    if (bg.dataset.src !== src) {
+      bg.dataset.src = src;
+      const im = Object.assign(new Image(), { alt: '' });
+      im.onload = () => { // cruza com a foto anterior; quem chegou atrasado (a escolha ja mudou) nao entra
+        if (bg.dataset.src !== src) return;
+        const old = [...bg.children]; bg.append(im); im.getBoundingClientRect(); im.classList.add('on');
+        setTimeout(() => old.forEach((o) => o.remove()), 600);
+      };
+      im.src = src;
+    }
+    if (cur.art) new Image().src = cur.art.ruin; // ja baixa a destruida, para o carregamento comecar na hora
+  }
+
+  /** Conteudo de uma pasta (pistas importadas, so no PC): grade com miniatura que rola. */
+  trackFolder(list, sel, champLen, folder) {
     this.setTeaser(true, { captions: false });
     const cur = list[sel];
     const fallback = (icon) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="200" height="120" fill="#20262d"/><g transform="translate(70 30) scale(2.5)" fill="#f0b429">${ICONS[icon] || ''}</g></svg>`);
     const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.art ? 'art' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">' + icon('folder') + ' PASTA</span>' : c.locked ? '<span class="tl tl-lock">' + icon('lock') + ' BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${icon(c.icon)} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
-    if (cur.art) new Image().src = cur.art.ruin; // ja baixa a destruida, para o carregamento comecar na hora
-    this.screen.innerHTML = `<div class="scr tracks${cur.art ? ' has-art' : ''}">${cur.art ? `<img class="tart" src="${esc(cur.art.whole)}" alt="">` : ''}
+    this.screen.innerHTML = `<div class="scr tracks">
       <div class="thead">
         <button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button>
-        <h2>${folder === 'testes' ? 'Circuitos › Testes' : folder ? 'Circuitos › Sonic' : 'Escolha o circuito'}</h2>
+        <h2>Circuitos › Sonic</h2>
         <div class="tnav">
           <button class="btn sm tnav-btn" data-nav="up" title="Subir na lista">${icon('up')}</button>
           <button class="btn sm tnav-btn" data-nav="down" title="Descer na lista">${icon('down')}</button>
@@ -330,6 +374,7 @@ export class UI {
     this.chips.clear();
     const top = this.hud.querySelector('.cards');
     top.classList.toggle('crowded', game.cars.length > 16);
+    top.classList.toggle('nosty', !!game.track.def.noStyle);
     const GLYPH = ['▲', '●', '■', '◆', '★', '✚', '⬢', '✦'];
     for (const c of game.cars) {
       const el = document.createElement('div');

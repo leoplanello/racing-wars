@@ -88,7 +88,7 @@ const KINDS_BY_TRACK = {
 export class Traps {
   constructor(track) {
     this.track = track;
-    this.sites = track.map ? [] : buildSites(track);
+    this.sites = track.map || track.def?.noStyle ? [] : buildSites(track);
     this.reset();
   }
 

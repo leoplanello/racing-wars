@@ -129,7 +129,7 @@ const streets = [
 ];
 const blocks = [
   { kind: 'slide', at: [475, -741], dir: [-0.58, 0.82], hw: 8, arrow: 'L' }, // deslizamento no cume: contorna pelo mato
-  { kind: 'slide', at: [-69, -480], dir: [-0.66, 0.75], hw: 8, arrow: 'R' }, // deslizamento na estrada velha: acampamento
+  { kind: 'slide', at: [-83, -463], dir: [-0.66, 0.75], hw: 8, arrow: 'R' }, // deslizamento na estrada velha: acampamento
   { kind: 'cones', at: [24, 501], dir: [0.09, -1], hw: 6 },
   { kind: 'cones', at: [463, -170], dir: [-0.49, 0.87], hw: 6 },
   { kind: 'cones', at: [-129, -240], dir: [-0.43, 0.9], hw: 7 },

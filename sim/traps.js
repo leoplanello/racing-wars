@@ -7,8 +7,6 @@ import { inCornfield } from './farm.js';
 
 export const TRAP = {
   warn: 1.0, // s de aviso (rangido + sombra no chao)
-  down: 24, // s que o tronco fica na pista
-  rearm: 6, // s ate a arvore poder cair de novo
   cover: 0.62, // fracao da largura da pista coberta pelo tronco (sobra uma passagem)
   reachMin: 25, reachMax: 120, // a arvore precisa estar entre isso a frente de quem aciona (u)
   cost: 1, // partes da barra
@@ -57,7 +55,7 @@ const KINDS_BY_TRACK = {
 export class Traps {
   constructor(track) {
     this.track = track;
-    this.sites = track.map ? [] : buildSites(track);
+    this.sites = track.map || track.def?.noStyle ? [] : buildSites(track);
     this.reset();
   }
 
@@ -156,6 +154,7 @@ export class Traps {
     for (const t of this.sites) {
       if (t.state !== 'down') obs.push(t.trunk); // em pe (ou rangendo): tronco solido na beira
       if (t.state === 'idle') continue;
+      if (t.state === 'down') { t.t = Math.min(30, t.t + dt); for (const c of t.circles) obs.push(c); continue; } // caida ate o fim da partida
       t.t += dt;
       if (t.state === 'warn' && t.t >= TRAP.warn) {
         t.state = 'down'; t.t = 0;
@@ -175,13 +174,16 @@ export class Traps {
           if (car.y > t.y + 3.5) continue;
           for (const c of t.circles) if (Math.hypot(car.x - c.x, car.z - c.z) < c.r + 1.3) { game.explodeCar(car, 'trap', t.by ?? -1); break; }
         }
-      } else if (t.state === 'down' && t.t >= TRAP.down) {
-        t.state = 'rearm'; t.t = 0;
-        for (const c of t.circles) c.active = false;
-        game.events.push({ type: 'trapClear', id: t.id });
-      } else if (t.state === 'rearm' && t.t >= TRAP.rearm) { t.state = 'idle'; t.t = 0; }
+      }
       if (t.state === 'down') for (const c of t.circles) obs.push(c);
     }
+  }
+
+  /** Rodada nova: o que esta caindo termina de cair (nada cai na grade durante a contagem); o que caiu fica. */
+  settle() {
+    for (const t of this.sites) if (t.state === 'warn') { t.state = 'down'; t.t = 30; for (const c of t.circles) c.active = true; }
+    const obs = this.obstacles; obs.length = 0;
+    for (const t of this.sites) { if (t.state !== 'down') obs.push(t.trunk); else for (const c of t.circles) obs.push(c); }
   }
 
   /** Bots: acionam quando tem barra, um rival a frente esta chegando na arvore e ninguem do proprio lado embaixo. */

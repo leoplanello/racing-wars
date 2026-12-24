@@ -110,6 +110,8 @@ test('corrida: carro que sai do quadro da camera explode (exceto o lider)', () =
   const bot = game.cars[2];
   bot.shield = 0;
   game.camera.isCut = (x) => x === bot.x; // so o bot esta fora do quadro
+  const cam = game.camera, target = cam.computeTarget.bind(cam);
+  cam.computeTarget = (...q) => { target(...q); cam.frameSet.delete(bot); }; // 1.2.5: e a camera ja desistiu dele (longe demais do lider)
   bot.input = { steer: 0, fire: false, rev: false }; bot.isBot = false; // parado, para seguir fora do quadro
   game.update(1 / 60);
   events.push(...game.drainEvents());

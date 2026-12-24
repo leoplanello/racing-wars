@@ -10,13 +10,12 @@ import { BigView } from './render/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
-import { newKartShow, tvSight, kartShowStep } from '/sim/kartshow.js';
+import { newKartOff, kartOffStep } from '/sim/kartshow.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
-import { thumbUri } from '/shared/thumb.js';
 import { Championship, playlistFrom } from '/sim/champ.js';
 import { CAR, HULL, placeCar } from '/sim/car.js';
 import { makeBrain, think, DIFFICULTY_LABEL, DIFFICULTY_ORDER } from '/sim/ai.js';
@@ -25,6 +24,7 @@ import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
+import { V1 } from '/sim/tracks/v1.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
@@ -59,18 +59,36 @@ const CUPS = [
   { id: 'war', icon: 'blast', name: 'War Cup', desc: 'Caos total: caixas de item por toda parte. Sobreviva.' },
 ];
 const TRACKS = [
-  { id: 'test', icon: 'bridge', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
+  { id: 'test', icon: 'bridge', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma área alta sem grades.', def: testCircuit },
   { id: 'mountain', icon: 'mountain', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Rio e Campo de Provas', desc: 'Explore o Rio de Janeiro e o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
-  { id: 'rio', group: 'testes', icon: 'edit', name: 'Rio de Janeiro', desc: 'Área livre • Copacabana, Arcos da Lapa, baile de rua e salto do Corcovado. Protótipo em construção.', def: rio },
-  { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
+  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Área livre • Copacabana, Arcos da Lapa, baile de rua e salto do Corcovado. Protótipo em construção.', def: rio },
+  { id: 'lab', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
+// 1.2.5: cada pista tem a versao antiga guardada sem alteracao (V1, sim/tracks/v1.js) e a nova (V2), lado a lado no menu
+for (const [id, def] of Object.entries(V1)) {
+  const i = TRACKS.findIndex((t) => t.id === def.id), v2 = TRACKS[i];
+  TRACKS.splice(i + 1, 0, { ...v2, id, name: v2.name + ' V1', subtitle: 'Versão original', def });
+  v2.name += ' V2'; v2.subtitle = 'Ruas reais';
+}
+// 1.2.6: a selecao mostra duas fileiras: com pontos de estilo e sem (as V1, como eram antes do estilo)
+for (const t of TRACKS) t.row = t.def?.noStyle ? 1 : 0;
 
-for (const t of TRACKS) if (t.def) { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
+// 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
+// a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
+const MAP_ART = new Set(['rio']);
+for (const t of TRACKS) if (t.def) {
+  if (MAP_ART.has(t.id)) {
+    const at = (f) => new URL('./maps/' + t.id + f + '.jpg', import.meta.url).href;
+    t.art = { whole: at(''), ruin: at('-ruina') };
+    t.photo = t.art.whole;
+  } else t.photo = new URL('./maps/' + t.id + '-foto.jpg', import.meta.url).href; // foto tirada no jogo (tools/shot-menu.mjs)
+  t.thumb = new URL('./maps/' + t.id + '-mini.jpg', import.meta.url).href;
+  t.padThumb = '../host/maps/' + t.id + '-mini.jpg'; // relativo a /pad/
+}
 const CHAMP_LENS = [1, 3, 5]; // pistas por campeonato (corrida)
 
 // Pistas importadas do SRB2Kart (opcionais): tools/srb2kart/build.js gera public/tracks/srb2kart/index.json a partir do jogo instalado.
@@ -102,7 +120,7 @@ async function loadRemoteTracks() {
 }
 
 /** Pistas visiveis no menu: a raiz (sem `group`) ou o conteudo da pasta aberta (`S.folder`). */
-const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => !!a.folder - !!b.folder); // 1.1.3: a pasta Testes (Campo de Provas) aparece sem o debug, no fim da lista
+const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => (a.row || 0) - (b.row || 0) || !!a.folder - !!b.folder || (a.id === 'lab') - (b.id === 'lab') || (a.id === 'rio') - (b.id === 'rio')); // 1.2.6: primeiro a fileira com estilo, depois a sem
 /** Seleciona uma pista pelo id, abrindo a pasta dela se for o caso. */
 function selectTrack(id) {
   const i = TRACKS.findIndex((t) => t.id === id);
@@ -110,36 +128,19 @@ function selectTrack(id) {
   S.trackIdx = i;
   S.folder = TRACKS[i].group || null;
 }
-/** Move a selecao `d` posicoes dentro da lista visivel (circular). */
+/** Move a selecao `d` posicoes dentro da fileira atual (circular). */
 function stepTrack(d) {
-  const vis = visibleTracks(), n = vis.length;
-  S.trackIdx = TRACKS.indexOf(vis[(Math.max(0, vis.indexOf(TRACKS[S.trackIdx])) + d + n) % n]);
+  const cur = TRACKS[S.trackIdx], vis = visibleTracks().filter((t) => S.folder || (t.row || 0) === (cur.row || 0)), n = vis.length;
+  S.trackIdx = TRACKS.indexOf(vis[(Math.max(0, vis.indexOf(cur)) + d + n) % n]);
 }
-/** Move a selecao para a linha de cima (-1) ou de baixo (+1) na grade de mapas. */
+/** Troca de fileira (com estilo / sem estilo): vai para o mesmo mapa na outra versao; sem par, para o da mesma posicao. */
 function stepTrackRow(dir) {
-  const vis = visibleTracks(), n = vis.length;
-  if (n <= 1) return;
-  const curI = Math.max(0, vis.indexOf(TRACKS[S.trackIdx]));
-  const cards = [...ui.screen.querySelectorAll('.tcard')];
-  if (cards.length !== n) { stepTrack(dir); return; }
-  const rects = cards.map((el) => el.getBoundingClientRect());
-  const curR = rects[curI];
-  const curCx = curR.left + curR.width / 2, curCy = curR.top + curR.height / 2;
-  // agrupa os cards por linha visual (centros Y proximos)
-  const rows = [];
-  rects.forEach((r, i) => {
-    const cy = r.top + r.height / 2;
-    let row = rows.find((rw) => Math.abs(rw.cy - cy) < Math.max(20, r.height * 0.45));
-    if (!row) { row = { cy, items: [] }; rows.push(row); }
-    row.items.push({ i, cx: r.left + r.width / 2 });
-  });
-  rows.sort((a, b) => a.cy - b.cy);
-  if (rows.length <= 1) { stepTrack(dir); return; }
-  const rIdx = rows.findIndex((rw) => rw.items.some((it) => it.i === curI));
-  const targetRow = rows[(rIdx + dir + rows.length) % rows.length];
-  let best = targetRow.items[0];
-  for (const it of targetRow.items) if (Math.abs(it.cx - curCx) < Math.abs(best.cx - curCx)) best = it;
-  S.trackIdx = TRACKS.indexOf(vis[best.i]);
+  const cur = TRACKS[S.trackIdx], vis = visibleTracks();
+  if (S.folder) { stepTrack(dir); return; }
+  const mine = vis.filter((t) => (t.row || 0) === (cur.row || 0)), other = vis.filter((t) => (t.row || 0) !== (cur.row || 0));
+  if (!other.length) return;
+  const next = other.find((t) => t.def && t.def.id === cur.def?.id) || other[Math.min(other.length - 1, mine.indexOf(cur))];
+  S.trackIdx = TRACKS.indexOf(next);
 }
 
 const ui = new UI();
@@ -162,7 +163,7 @@ const soundHint = Object.assign(document.createElement('div'), { id: 'soundhint'
 soundHint.insertAdjacentHTML('afterbegin', icon('soundOff') + ' ');
 soundHint.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:12px;background:rgba(10,14,30,.88);color:#ffd23a;font:700 18px system-ui,sans-serif;display:none;pointer-events:none';
 document.body.appendChild(soundHint);
-setInterval(() => { soundHint.style.display = S.phase !== 'splash' && (!audio.ctx || audio.ctx.state !== 'running') ? 'block' : 'none'; }, 500);
+setInterval(() => { soundHint.style.display = S.phase !== 'splash' && (!audio.ctx || audio.ctx.state !== 'running') ? 'block' : 'none'; soundHint.classList.toggle('corner', S.phase === 'tracks'); }, 500);
 const kbd = new Keyboard();
 
 const mutesEl = document.getElementById('mutes');
@@ -238,20 +239,10 @@ const S = {
   champLen: 1, // pistas do proximo campeonato (CHAMP_LENS)
   champ: null, // Championship em andamento (so corridas)
   preload: null, // { id, p } proxima pista ja baixando
-  camMode: loadCamMode(), // 'classic' (camera compartilhada de sempre) | 'split' (tela dividida, camera de kart por jogador)
+  camMode: 'classic', // a TV mostra sempre a camera compartilhada (1.2.5); 'split' so nas ferramentas de medicao (tools/)
   kcams: new Map(), // id -> KartCamera (so visual)
 };
 
-function loadCamMode() {
-  try { return localStorage.getItem('rw-camera-mode') === 'split' ? 'split' : 'classic'; } catch { return 'classic'; }
-}
-/** Alterna a camera (menu ou tecla C) e lembra a escolha. */
-function toggleCam() {
-  S.camMode = S.camMode === 'split' ? 'classic' : 'split';
-  try { localStorage.setItem('rw-camera-mode', S.camMode); } catch {}
-  ui.toast(S.camMode === 'split' ? 'Câmera: tela dividida (kart)' : 'Câmera: estilo atual');
-  if (S.phase === 'lobby') refresh();
-}
 
 // ---------------------------------------------------------------- jogadores
 const phoneName = (d) => d.name || `Jogador ${d.id + 1}`;
@@ -347,9 +338,9 @@ function phoneView(id) {
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
-    // a camera do celular so aparece quando o piloto some da TV (kartTick: fora do quadro, coberto, fora da pista, atalho, tunel)
-    const show = !!d?.kart?.hid;
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, show, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
+    const off = !!d?.kart?.off, lit = !off && !!d?.kart?.sc?.off; // `lit` (atalho): clara, sem borda
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, lit, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -357,7 +348,7 @@ function phoneView(id) {
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -370,7 +361,7 @@ function phoneView(id) {
   if (S.phase === 'cups') v.info = { name: CUPS[S.cupIdx].name, sub: CUPS[S.cupIdx].desc };
   else if (S.phase === 'tracks') {
     const t = TRACKS[S.trackIdx], vis = visibleTracks();
-    v.title = `${S.folder === 'testes' ? 'Testes · ' : S.folder ? 'Pasta Sonic · ' : ''}Circuito ${vis.indexOf(t) + 1}/${vis.length} · ◂ ▸ trocar`;
+    v.title = `${S.folder ? 'Pasta Sonic' : t.row ? 'Sem pontos de estilo' : 'Com pontos de estilo'} · ◂ ▸ mapa${S.folder ? '' : ' · ▴ ▾ fileira'}`;
     v.info = { name: t.name, sub: t.locked ? 'Em breve' : t.subtitle || '', thumb: t.padThumb || '', extra: t.race ? `${t.laps} voltas · campeonato: ${S.champLen} ${S.champLen > 1 ? 'pistas' : 'pista'} (▴▾)` : '' };
     v.ok = t.locked ? 'EM BREVE' : t.folder ? 'ABRIR ▸' : 'COMEÇAR';
   } else if (S.phase === 'results' && S.champ) {
@@ -387,31 +378,22 @@ function syncPhone(d) {
 }
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
-// 1.2: a camera de kart liga quando o carro some da TV e desliga quando ele volta (sim/kartshow.js, com histerese).
-// "Some" e medido na camera que a TV acabou de desenhar; na tela dividida cada um tem a sua celula e nada liga sozinho.
-let kartVP = null, kartLast = 0;
+// 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
+// (sim/kartshow.js, com histerese). Atalho e tunel sao caminho: nao contam como fora.
+let kartLast = 0;
 const KART_PLAYING = new Set(['RACING', 'LAST_STAND']);
 function kartTick() {
   const now = performance.now(), dt = kartLast ? Math.min(0.2, (now - kartLast) / 1000) : 0.05;
   kartLast = now;
   const g = S.game;
   if (S.paused) return; // pausado: congela
-  const cam = sc?.camera, live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state) && S.camMode !== 'split' && cam;
-  if (live) {
-    if (!kartVP) kartVP = new cam.projectionMatrix.constructor();
-    kartVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-  }
+  const live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state);
   for (const d of S.devices.values()) {
-    const st = d.kart || (d.kart = newKartShow());
+    const st = d.kart || (d.kart = Object.assign(newKartOff(), { sc: newKartOff() })), sc = st.sc, was = st.off + 2 * sc.off;
     const c = live && g.carById(d.id);
-    const was = st.hid;
-    if (!c || !c.alive || c.state === 'falling') { st.hid = false; st.t = 0; }
-    else {
-      const flags = c.offT > 0 || g.isOff(c) || g.onBranch(c) || !!(c.near && g.track.inTunnel?.(c.near));
-      st.sight = tvSight(g.track, kartVP.elements, cam.position, c, flags);
-      kartShowStep(st, st.sight, dt);
-    }
-    if (st.hid !== was) { st.at = Date.now(); syncPhone(d); } // envia na hora (nao espera o proximo syncPhones)
+    if (!c || !c.alive || c.state === 'falling') { st.off = sc.off = false; st.t = sc.t = 0; }
+    else { const cut = g.onShortcut(c); kartOffStep(sc, cut, dt); kartOffStep(st, !cut && (c.offT > 0 || g.isOff(c)), dt); }
+    if (st.off + 2 * sc.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
 // estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
@@ -437,6 +419,12 @@ const worldLast = new Map(), phoneFx = [];
 const ITEM_KEYS = ['boxes', 'mines', 'missiles', 'mortars', 'oils', 'trails', 'claws', 'lasers', 'shocks'];
 const SNAP_DROP = new Set(['near', 'hit', 'ref', 'cols', 'track', 'game', 'rng']);
 const snapRep = (k, v) => (SNAP_DROP.has(k) || v instanceof Set || v instanceof Map ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v);
+/** Arvores, pedras e objetos destruidos ate agora: [tipo, idx, queimado]. */
+function deadScenery(sc) {
+  const out = [], seen = new Set();
+  for (const c of sc?.colliders || []) if (c.dead && !seen.has(c.ref)) { seen.add(c.ref); out.push([c.kind, c.idx, c.ref.burnt ? 1 : 0]); }
+  return out;
+}
 function worldSnap(g, full) {
   const parts = [];
   const add = (k, json) => { if (full || worldLast.get(k) !== json) { worldLast.set(k, json); parts.push(`"${k}":${json}`); } };
@@ -444,6 +432,7 @@ function worldSnap(g, full) {
   // `from` (carro de origem): sem ele a carroceria da carcaca sem `body` saia NaN no celular e o lote quebrava (setColorAt)
   add('hulks', JSON.stringify(g.hulks.map((h) => ({ x: h.x, y: h.y, z: h.z, q: h.q, state: h.state, fall: h.fall, paint: h.paint, color: h.color, body: h.body, from: h.from })), snapRep));
   add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
+  add('scn', JSON.stringify(deadScenery(g.track.scenery))); // cenario destruido na partida: o celular apaga o mesmo (e quem entra depois tambem)
   // 1.2: garra (o que vai no teto) e arremessos em voo; sem `t`/`age` que mudam todo passo (o diff so manda o que mudou)
   add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0, c.cargo.id ?? -1])));
   add('throws', JSON.stringify((g.items.throws || []).filter((p) => p.kind !== 'car').map((p) => (p.loot
@@ -487,7 +476,7 @@ function refresh() {
     const m = S.devices.get(S.masterId);
     ui.lobby({
       qr: S.code ? qrSvg(p.url) : '', code: S.code || '····', padUrl: `${p.base}/pad`,
-      slots: slots(), bots: S.bots.size, difficulty: DIFFICULTY_LABEL[S.difficulty], kbd: S.kbd !== null, cam: S.camMode, masterName: m ? phoneName(m) : '',
+      slots: slots(), bots: S.bots.size, difficulty: DIFFICULTY_LABEL[S.difficulty], kbd: S.kbd !== null, masterName: m ? phoneName(m) : '',
       ips: S.ips.length, ipIdx: S.ipIdx,
     });
   } else if (S.phase === 'cups') ui.cups(CUPS, S.cupIdx);
@@ -526,7 +515,6 @@ function nav(k, idx, fromPhone = false) {
       if (k === 'right') { if (participants().length < MAX_PLAYERS) addBot(); refresh(); }
       else if (k === 'left') { removeBot(); refresh(); }
       else if (k === 'up' || k === 'down') cycleDifficulty(k === 'up' ? 1 : -1);
-      else if (k === 'cam') toggleCam();
       else if (k === 'ok') goto('cups');
       else if (k === 'back') goto('splash');
       break;
@@ -599,7 +587,6 @@ kbd.onKey = (ch) => {
     else if (ch === 'g') cycleDifficulty(1);
     else if (ch === 'i') { S.ipIdx = (S.ipIdx + 1) % Math.max(1, S.ips.length); refresh(); }
   }
-  if (ch === 'c' && (S.phase === 'lobby' || S.phase === 'game')) toggleCam();
   if (S.phase === 'game' && ch === 'p') nav('back');
 };
 
@@ -667,6 +654,8 @@ async function startGame(opts = {}) {
   syncPhones();
   try {
     if (!await stage('Preparando a pista…')) return;
+    await ui.artReady(); // as duas artes decodificadas: a transicao comeca antes do trabalho pesado
+    if (token !== generation) return;
     await ensureEngine();
     if (token !== generation) return;
     await prepareGame(entry, opts, stage);
@@ -760,6 +749,7 @@ async function prepareGame(entry, opts, stage) {
   sc.frame(game.camera);
   warmShaders();
   if (!await stage('Tudo pronto!')) return;
+  if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
   audio.setMusic(true);
   if (!capture && !opts.skipIntro && hasTour(entry.id)) {
@@ -821,6 +811,16 @@ function pausePick() {
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
 function restartRace() {
   clearTimeout(S.resultsTimer);
+  if (S.game && !S.game.track.map) { // pistas de curva: mesma partida do comeco, com o cenario destruido e a barra de estilo de cada um
+    S.paused = false;
+    audio.setPaused(false);
+    ui.clear();
+    debris?.clear();
+    S.cine = null;
+    S.game.restart();
+    beginCountdown();
+    return;
+  }
   audio.setMusic(false);
   audio.motors?.stop();
   actors?.clear();
@@ -1001,6 +1001,7 @@ function handleEvents(events) {
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
+      case 'pumpBurn': world?.burnPump(e.idx); break; // pavio aceso na troca de rodada: queimou sem explodir
       case 'pumpBoom': {
         world?.burnPump(e.idx);
         fx.explosion(e.x, e.z, 1.5, e.y);
@@ -1543,6 +1544,7 @@ function debugActions(g) {
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
     else if (a.type === 'respawn' && (g.track.def.lab || g.track.def.freeDrive)) { // Campo de Provas: reconstroi tudo e todo mundo renasce
       g.big.rebuild(g);
+      g.traps.reset();
       if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }
       for (const c of g.cars) if (!c.alive) c.wreckT = 9;
     }
@@ -1619,6 +1621,7 @@ requestAnimationFrame(frame);
 syncMutes();
 ui.splash();
 window.__rw = S; // depuracao
+window.__goto = goto;
 window.__tracks = TRACKS;
 if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.

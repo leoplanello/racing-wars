@@ -69,7 +69,7 @@ const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.i
 export function bigSites(track) {
   if (track.bigSites) return track.bigSites;
   const L = track.length;
-  track.bigSites = (track.def.bigActions || []).map((d, i) => {
+  track.bigSites = (track.def.noStyle ? [] : track.def.bigActions || []).map((d, i) => {
       const kind = KINDS[d.kind] ? d.kind : 'building', K = KINDS[kind];
       const sFrom = d.from * L, sTo = d.to * L, s = ((sFrom + sTo) / 2) % L;
       const pt = track.pointAt(s), hw = track.HW[pt.idx];

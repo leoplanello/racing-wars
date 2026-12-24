@@ -85,3 +85,25 @@ test('fazenda: bots dao a volta pelas curvas fechadas sem ficar presos', async (
   assert.ok(bad.filter((d) => d.startsWith('stuck')).length <= 1, 'presos: ' + bad.join(', ')); // 1: carcaca na saida do desvio
   assert.ok(bad.length <= 3, 'saidas de pista: ' + bad.join(', '));
 });
+
+test('caixas das rampas: flutuam no meio do salto e o carro pega voando (as outras ficam no chao)', async () => {
+  const { makeBrain, think } = await import('../sim/ai.js');
+  const { makeRng } = await import('../sim/rng.js');
+  const t2 = buildTrack({ ...farm, traps: [] });
+  const g = new Game(players(1), { track: t2, cup: 'war', seed: 1 });
+  const lips = ramps.map((h) => h.to * L);
+  const air = g.items.boxes.filter((b) => b.h > 0);
+  assert.ok(air.length >= 3 * 5, 'caixas no ar: ' + air.length);
+  assert.ok(g.items.boxes.some((b) => !b.h), 'as outras continuam no chao');
+  for (const b of air) assert.ok(lips.some((q) => b.s - q > 15 && b.s - q < 35), 'caixa no ar longe do labio: ' + b.s);
+  // carro na velocidade de cruzeiro passa por cada rampa com caixa e pega no ar
+  for (const q of lips.filter((q) => air.some((b) => Math.abs(b.s - q - 25) < 12))) {
+    g.state = 'RACING'; g.time = 5; g.debug.noCut = true; g.debug.infinite = true;
+    const c = g.cars[0]; placeCar(c, t2, q - 140, 0); c.locked = false; c.state = 'run'; c.item = null;
+    for (const b of g.items.boxes) b.active = true;
+    const br = makeBrain(makeRng(1), 0.9);
+    let gotAir = false;
+    for (let s = 0; s < 6 && !c.item; s += 1 / 120) { const r = think(br, c, g, 1 / 120); g.setInput(0, r.steer, false); g.update(1 / 120); if (c.item) gotAir = c.air; }
+    assert.ok(c.item && gotAir, 'nao pegou a caixa no salto da rampa em ' + (q / L).toFixed(3));
+  }
+});

@@ -14,6 +14,19 @@ export function inCornfield(track, x, z) {
   return false;
 }
 
+// quanto cada lavoura esconde o carro (milho e girassol sao mais altos que ele; trigo cobre parte)
+const TALL = { corn: 1, sunflower: 0.7, wheat: 0.5 };
+/** Quanto a vegetacao em (x, z) esconde um carro: 0 (aberto) a 1 (milharal). Usa o milharal da pista e as lavouras ja geradas. */
+export function tallCover(track, x, z) {
+  if (!track.def?.farm) return 0;
+  if (inCornfield(track, x, z)) return 1;
+  for (const f of track.fields || []) {
+    const k = TALL[f.crop];
+    if (k && Math.abs(x - f.x) < f.w / 2 && Math.abs(z - f.z) < f.d / 2) return k;
+  }
+  return 0;
+}
+
 /** dist(x, z): distancia ate a linha central (Infinity longe dela). Retorna [{x, z, w, d, crop}]. */
 export function farmFields(track, dist) {
   const T = track.terrain;

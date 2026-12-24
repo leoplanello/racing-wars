@@ -27,6 +27,7 @@ const TIPS = [
 ];
 
 const LOGO = new URL('./logo.png', import.meta.url).href;
+const ART_MS = 5000; // da cidade inteira a destruida, no carregamento (igual a animacao `ruin` em host.css)
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Foto (data URL) ou emoji do perfil do celular; '' sem avatar. Revalida porque vem da rede. */
@@ -74,13 +75,36 @@ export class UI {
   trackLoading(entry, stage) {
     this.setTeaser(false);
     const el = this.loaderEl;
-    if (!el.classList.contains('track-loading')) this.showTip(); // dica nova a cada pista carregando
+    if (!el.classList.contains('track-loading')) this.showTip(!!entry.def?.noStyle); // dica nova a cada pista carregando
     el.classList.add('track-loading');
     el.querySelector('.ld-title').textContent = entry.name;
-    const img = el.querySelector('img');
+    const img = el.querySelector(':scope > img');
     if (entry.thumb && img.getAttribute('src') !== entry.thumb) img.src = entry.thumb;
+    this.showArt(entry.art);
     this.setLoading(true, stage);
   }
+
+  /** Arte do mapa no carregamento: a cidade inteira vai virando a destruida. So `opacity` anima (roda no compositor, entao
+   *  segue lisa enquanto a pista e montada). */
+  showArt(art) {
+    const el = this.loaderEl;
+    el.classList.toggle('has-art', !!art);
+    let box = el.querySelector('.ld-art');
+    if (!art) { box?.remove(); this.art = null; return; }
+    if (box) return; // ja esta rodando neste carregamento
+    box = document.createElement('div');
+    box.className = 'ld-art';
+    box.innerHTML = `<img src="${esc(art.whole)}" alt=""><img class="ruin" src="${esc(art.ruin)}" alt="">`;
+    el.prepend(box);
+    const a = (this.art = { ends: 0 });
+    a.ready = Promise.race([
+      Promise.all([...box.children].map((i) => i.decode())).then(() => { box.classList.add('go'); a.ends = performance.now() + ART_MS; }),
+      new Promise((r) => setTimeout(r, 3000)), // rede lenta nao segura a corrida
+    ]).catch((e) => console.warn('arte do mapa:', e.message));
+  }
+  artReady() { return this.art?.ready; }
+  /** Espera a transicao acabar (mais um respiro com tudo destruido). */
+  artDone() { return new Promise((r) => setTimeout(r, this.art?.ends ? Math.max(0, this.art.ends + 500 - performance.now()) : 0)); }
 
   showTour(name) {
     this.screen.innerHTML = `<div class="tour">
@@ -99,11 +123,11 @@ export class UI {
   }
 
   /** Dica na tela de carregamento: sorteia uma que nao saiu nas ultimas vezes. */
-  showTip() {
+  showTip(noStyle = false) {
     let el = this.loaderEl.querySelector('.ld-tip');
     if (!el) { el = document.createElement('div'); el.className = 'ld-tip'; this.loaderEl.appendChild(el); }
     this.tipSeen ||= [];
-    const pool = TIPS.map((_, i) => i).filter((i) => !this.tipSeen.includes(i));
+    const pool = TIPS.map((_, i) => i).filter((i) => !this.tipSeen.includes(i) && !(noStyle && /estilo|\d pontos? /i.test(TIPS[i][1] + ' ' + TIPS[i][2]))); // pista sem estilo: sem dica de estilo
     const i = pool[Math.floor(Math.random() * pool.length)];
     this.tipSeen.push(i); if (this.tipSeen.length > TIPS.length - 3) this.tipSeen.shift();
     const [ic, title, text] = TIPS[i];
@@ -116,6 +140,7 @@ export class UI {
     if (!this.loaderEl) return;
     if (!on && this.loaderEl.classList.contains('track-loading')) {
       this.loaderEl.classList.remove('track-loading');
+      this.showArt(null);
       this.loaderEl.querySelector('img').src = LOGO;
       this.loaderEl.querySelector('.ld-title').textContent = 'RACING WARS';
     }
@@ -222,7 +247,6 @@ export class UI {
             <span class="hint">Bots: <b>${o.bots}</b> <button class="btn sm" data-nav="left">−</button> <button class="btn sm" data-nav="right">+</button></span>
             <span class="hint">Teclado (<b>K</b>): <b>${o.kbd ? 'ligado · V cor · X modelo' : 'off'}</b></span>
             <span class="hint">IA (<b>G</b>): <button class="btn sm" data-nav="up">${o.difficulty} ▸</button></span>
-            <span class="hint">Câmera (<b>C</b>): <button class="btn sm" data-nav="cam">${o.cam === 'split' ? icon('gamepad') + ' Dividida ▸' : icon('video') + ' Atual ▸'}</button></span>
           </div>
           <button class="btn go-lobby" data-nav="ok">ESCOLHER COPA ${icon('right')}</button>
           <div class="hint">${o.masterName ? `<b>${esc(o.masterName)}</b> (Master) controla os menus pelo celular.` : 'Conecte um celular para ser o Master, ou aperte Enter.'}</div>
@@ -238,16 +262,61 @@ export class UI {
       <button class="btn" data-nav="ok">CONFIRMAR</button></div>`;
   }
 
-  /** Seletor de pistas: grade com miniatura que rola; botoes para subir/descer e rodape sempre na tela. */
+  /**
+   * Seletor de pistas (1.2.6): duas fileiras, com e sem pontos de estilo, todas na tela sem rolar. Os mapas ficam pequenos e o
+   * escolhido cresce; a foto dele enche o fundo. A tela so e montada uma vez: mudar a escolha troca classes, para animar.
+   */
   tracks(list, sel, champLen = 1, folder = null) {
+    if (folder) return this.trackFolder(list, sel, champLen, folder);
+    this.setTeaser(false);
+    const cur = list[sel], key = list.map((c) => c.id).join();
+    let scr = this.screen.querySelector('.scr.pick');
+    if (!scr || scr.dataset.key !== key) {
+      const card = (c, i) => `<div class="pcard${c.folder ? ' folder' : ''}" data-nav="pick" data-i="${i}"><img class="pm" src="${esc(c.thumb || '')}" alt=""><div class="pt"><b>${esc(c.name.replace(/ V\d$/, ''))}</b>${/ V\d$/.test(c.name) ? `<i>${c.name.slice(-2)}</i>` : ''}<p>${esc(c.desc)}</p></div></div>`;
+      const row = (r, ic, title, sub) => `<section class="prow r${r}"><h3>${icon(ic)} ${title}<small>${sub}</small></h3><div class="pcards">${list.map((c, i) => ((c.row || 0) === r ? card(c, i) : '')).join('')}</div></section>`;
+      this.screen.innerHTML = `<div class="scr tracks pick"><div class="pbg"></div>
+        <div class="thead"><button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button><h2>Escolha o mapa</h2><span class="pspace"></span></div>
+        <div class="prows">${row(0, 'blast', 'Com pontos de estilo', 'derrube pontes, prédios e árvores')}${row(1, 'flag', 'Sem pontos de estilo', 'os mapas originais, só corrida e poderes')}</div>
+        <div class="tfoot"><span class="hint"><b>${icon('left')}${icon('right')}</b> mapa · <b>${icon('up')}${icon('down')}</b> com ou sem estilo · <b>ESC</b> copas</span><button class="btn" data-nav="ok"></button></div></div>`;
+      scr = this.screen.querySelector('.scr.pick');
+      scr.dataset.key = key;
+    }
+    for (const el of scr.querySelectorAll('.pcard')) {
+      const on = Number(el.dataset.i) === sel;
+      el.classList.toggle('sel', on);
+      const c = list[el.dataset.i];
+      if (on && c.photo && !el.querySelector('.pf')) { // a foto grande so e baixada quando o mapa e escolhido
+        const im = Object.assign(new Image(), { className: 'pf', alt: '' });
+        im.onload = () => im.classList.add('on');
+        im.src = c.photo; el.querySelector('.pm').after(im);
+      }
+    }
+    for (const r of scr.querySelectorAll('.prow')) r.classList.toggle('on', !!r.querySelector('.pcard.sel'));
+    scr.querySelector('.tfoot .btn').textContent = cur.folder ? 'ABRIR ▸' : 'LARGAR!';
+    const bg = scr.querySelector('.pbg'), src = cur.photo || cur.thumb || '';
+    if (bg.dataset.src !== src) {
+      bg.dataset.src = src;
+      const im = Object.assign(new Image(), { alt: '' });
+      im.onload = () => { // cruza com a foto anterior; quem chegou atrasado (a escolha ja mudou) nao entra
+        if (bg.dataset.src !== src) return;
+        const old = [...bg.children]; bg.append(im); im.getBoundingClientRect(); im.classList.add('on');
+        setTimeout(() => old.forEach((o) => o.remove()), 600);
+      };
+      im.src = src;
+    }
+    if (cur.art) new Image().src = cur.art.ruin; // ja baixa a destruida, para o carregamento comecar na hora
+  }
+
+  /** Conteudo de uma pasta (pistas importadas, so no PC): grade com miniatura que rola. */
+  trackFolder(list, sel, champLen, folder) {
     this.setTeaser(true, { captions: false });
     const cur = list[sel];
     const fallback = (icon) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="200" height="120" fill="#20262d"/><g transform="translate(70 30) scale(2.5)" fill="#f0b429">${ICONS[icon] || ''}</g></svg>`);
-    const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">' + icon('folder') + ' PASTA</span>' : c.locked ? '<span class="tl tl-lock">' + icon('lock') + ' BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${icon(c.icon)} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
+    const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.art ? 'art' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">' + icon('folder') + ' PASTA</span>' : c.locked ? '<span class="tl tl-lock">' + icon('lock') + ' BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${icon(c.icon)} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
     this.screen.innerHTML = `<div class="scr tracks">
       <div class="thead">
         <button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button>
-        <h2>${folder === 'testes' ? 'Circuitos › Testes' : folder ? 'Circuitos › Sonic' : 'Escolha o circuito'}</h2>
+        <h2>Circuitos › Sonic</h2>
         <div class="tnav">
           <button class="btn sm tnav-btn" data-nav="up" title="Subir na lista">${icon('up')}</button>
           <button class="btn sm tnav-btn" data-nav="down" title="Descer na lista">${icon('down')}</button>
@@ -305,15 +374,16 @@ export class UI {
     this.chips.clear();
     const top = this.hud.querySelector('.cards');
     top.classList.toggle('crowded', game.cars.length > 16);
+    top.classList.toggle('nosty', !!game.track.def.noStyle);
     const GLYPH = ['▲', '●', '■', '◆', '★', '✚', '⬢', '✦'];
     for (const c of game.cars) {
       const el = document.createElement('div');
       el.className = 'card-p';
       el.style.setProperty('--c', COLORS[c.color].hex);
       const ticks = Array.from({ length: 20 }, () => '<i></i>').join('');
-      el.innerHTML = `<div class="av">${avatarHtml(avatars.get(c.id)) || GLYPH[c.color % 8]}</div><div class="bd"><div class="l1"><span class="nm">${esc(names.get(c.id) || 'Piloto')}</span><span class="rk"></span><span class="it"></span></div><div class="bar">${ticks}</div></div>`;
+      el.innerHTML = `<div class="av">${avatarHtml(avatars.get(c.id)) || GLYPH[c.color % 8]}</div><div class="bd"><div class="l1"><span class="nm">${esc(names.get(c.id) || 'Piloto')}</span><span class="rk"></span><span class="sty" title="Pontos de estilo"><i></i><i></i><i></i></span><span class="it"></span></div><div class="bar">${ticks}</div></div>`;
       top.appendChild(el);
-      this.chips.set(c.id, { el, it: el.querySelector('.it'), rk: el.querySelector('.rk'), ticks: [...el.querySelectorAll('.bar i')], last: -1 });
+      this.chips.set(c.id, { el, it: el.querySelector('.it'), rk: el.querySelector('.rk'), ticks: [...el.querySelectorAll('.bar i')], sty: [...el.querySelectorAll('.sty i')], last: -1 });
     }
     this.info = this.hud.querySelector('.info');
     this.killEl = this.hud.querySelector('.kill');
@@ -383,6 +453,9 @@ export class UI {
         ch.ticks.forEach((t, i) => t.classList.toggle('on', i < pts));
         ch.last = pts;
       }
+      // pontos de estilo: 3 marcas que enchem aos poucos (como o anel do botao no celular)
+      const sb = Math.floor(Math.max(0, Math.min(3, c.bar || 0)) * 8) / 8;
+      if (ch.sb !== sb) { ch.sb = sb; ch.sty.forEach((m, i) => { const f = Math.max(0, Math.min(1, sb - i)); m.style.setProperty('--f', f); m.classList.toggle('full', f >= 1); }); }
       ch.el.classList.toggle('dead', !c.alive);
       const pos = order.indexOf(c.id);
       if (ch.pos !== pos) {

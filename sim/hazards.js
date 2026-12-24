@@ -378,6 +378,7 @@ export class Hazards {
   }
 
   strike(h, c, game) {
+    if (game.onShortcut?.(c)) return; // atalho: ninguem morre (1.2.5)
     if (h.kind === 'ice') return startFall(c, game.events, 'fall');
     const cause = HAZARD.causes[h.kind] || h.kind;
     if (h.kind === 'herd') {

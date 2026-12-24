@@ -8,6 +8,7 @@
 // linha do tempo; quem entra no meio recebe so o tempo decorrido.
 import * as THREE from 'three';
 import { BIG, bigSites, bigLast } from '/sim/bigactions.js';
+import { arrowBoard } from './streetkit.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
 const WATER_Y = -1.1; // nivel da agua desenhada (render/world.js)
@@ -855,10 +856,25 @@ export class BigView {
   constructor(track, parent, ground) {
     this.list = [];
     const sites = bigSites(track);
+    const boardMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
     for (const s of sites) {
       const st = new Structure(s, track, ground);
       parent.add(st.group);
       this.list.push(st);
+      // Farm 2.0: com a estrutura no chao, placa larga de chevrons na bifurcacao, no meio da estrada fechada e de frente para
+      // quem chega, apontando para o desvio (aparece so depois da queda; some no rebuild)
+      if (s.br) {
+        const p = track.pointAt(s.br.sFrom + 10), q = track.branchPoint(s.br, 0.5, {});
+        const rx = -p.tz, rz = p.tx, side = Math.sign((q.x - p.x) * rx + (q.z - p.z) * rz) || 1; // +1 = desvio a direita de quem chega
+        const geo = arrowBoard(0, 0, side, { w: 9, h: 3, y: 2.2 }).scale(1.2, 1.2, 1.2);
+        const m = new THREE.Mesh(geo, boardMat);
+        m.rotation.y = Math.atan2(-p.tx, rx); // local +x -> direita de quem chega; +z -> de volta para quem chega
+        m.position.set(p.x - rx * side * 3, track.elevAt(s.br.sFrom + 10), p.z - rz * side * 3);
+        m.castShadow = true;
+        m.visible = false;
+        parent.add(m);
+        st.arrow = m;
+      }
     }
   }
   start(i, elapsed = 0) { this.list[i]?.start(elapsed); }
@@ -868,6 +884,7 @@ export class BigView {
   update(dt, ctx) {
     let out = null;
     for (const st of this.list) {
+      if (st.arrow) st.arrow.visible = st.down;
       const ev = st.advance(dt, ctx);
       if (ev?.length) for (const e of ev) (out ||= []).push({ i: st.site.i, ...e });
     }

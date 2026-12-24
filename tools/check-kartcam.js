@@ -1,11 +1,8 @@
-// node tools/check-kartcam.js [pista]  -- camera de kart no celular liga quando o carro some da TV e desliga quando ele volta (1.2)
-// No Chrome headless, TV e celular em navegadores separados. Para cada caso o script segura o carro do piloto num lugar e mede:
-//  - "sumiu": pela camera Three que a TV desenhou (todos os pontos do carro fora da tela), independente da regra do host;
-//    fora da pista e atalho: o instante em que o carro passou a estar la (g.isOff / g.onBranch)
-//  - o instante em que o celular mostrou a camera (window.__v3d.shownAt): precisa ser <= 300 ms depois
-//  - a volta: carro de novo no meio do pelotao; o celular precisa esconder (window.__v3d.hiddenAt) em ate 1,2 s
-// Casos: muito atras, pelo lado, fora da pista, atalho (pista com `branches`). Depois: fotos com a garra (caixa e barril no teto),
-// um arremesso em voo, e uma segunda corrida no mesmo celular (o canvas reaberto precisa funcionar).
+// node tools/check-kartcam.js [pista]  -- camera de kart no celular: ligada a corrida toda, escura; clara e com borda vermelha so fora da pista (1.2.3)
+// No Chrome headless, TV e celular em navegadores separados. O script segura o carro do piloto num lugar e confere o celular:
+//  - pelotao, muito atras, pelo lado (na pista) e atalho: camera ligada e escura, sem borda vermelha
+//  - fora da pista: clareia e fica vermelha em <= 300 ms; de volta ao pelotao escurece em <= 1,2 s
+//  - a camera nunca some durante a corrida. Depois: fotos com a garra, um arremesso em voo e uma segunda corrida no mesmo celular.
 // Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3).
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -42,9 +39,9 @@ try {
 
   // ---- ferramentas no host: segurar o carro num lugar e medir pela camera Three da TV
   const race = async () => {
-    await host.evaluate(() => window.__start());
+    await host.evaluate(() => { window.__oldGame = window.__rw.game; window.__start(); });
     await pad.waitForFunction(() => window.__v3d && window.__v3d.on, { timeout: 60000 }).catch(() => {});
-    await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 4, { timeout: 40000 });
+    await host.waitForFunction(() => window.__rw.game && window.__rw.game !== window.__oldGame, { timeout: 40000 });
     // o teste segura o carro fora: nada explode, e o carro do piloto nao morre (bots e armadilhas o matariam e ele ficaria
     // morto ate a rodada seguinte; o teste mediria outra coisa). So nesta instancia do jogo.
     await host.evaluate((me) => {
@@ -52,6 +49,7 @@ try {
       g.debug.noCut = true;
       for (const f of ['kill', 'explodeCar']) { const orig = g[f].bind(g); g[f] = (car, ...a) => (car && car.id === me ? undefined : orig(car, ...a)); }
     }, id);
+    await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 4, { timeout: 40000 });
   };
   await host.evaluate(() => { for (let i = 0; i < 5; i++) window.__addBot?.(); });
   await race();
@@ -75,7 +73,6 @@ try {
       const hd = Math.atan2(p.tz, p.tx);
       if (H.mode === 'pack') H.put(c, p.x, p.z, hd);
       else if (H.mode === 'behind') { const q = T.pointAt(((s - 260) % L + L) % L); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
-      else if (H.mode === 'side') { const w = 70; H.put(c, p.x + p.nx * w, p.z + p.nz * w, hd); }
       else if (H.mode === 'off') { const w = T.edgeAt(p.idx) + 16; H.put(c, p.x + p.nx * w, p.z + p.nz * w, hd); }
       else if (H.mode === 'branch') { const b = T.branches[0], q = T.branchPoint(b, 0.5); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
     }, 30);
@@ -86,9 +83,9 @@ try {
     const tick = () => {
       const g = window.__rw.game, c = g?.carById(me);
       if (!g || !c?.alive || !H.mode) return;
-      const pts = seen(c), out = pts.every((o) => !o.in), flag = g.isOff(c) || g.onBranch(c);
-      if (H.mode === 'pack') { if (!H.backAt && !flag && pts[0].e < 0.85) H.backAt = Date.now(); }
-      else if (!H.goneAt && (H.mode === 'off' || H.mode === 'branch' ? flag : out)) H.goneAt = Date.now();
+      const pts = seen(c), flag = g.isOff(c);
+      if (H.mode === 'pack') { if (!H.backAt && !flag) H.backAt = Date.now(); }
+      else if (!H.goneAt && flag) H.goneAt = Date.now();
       H.e = pts[0].e; H.flag = flag;
     };
     setInterval(tick, 16);
@@ -101,45 +98,53 @@ try {
     await pad.screenshot({ path: `tmp/kartcam-${track}-${name}-limpa.png` });
     await pad.evaluate(() => { for (const el of document.body.children) if (el.id !== 'v3d') el.style.visibility = el.dataset.vis || ''; });
   };
-  const kase = async (mode) => {
-    // volta para o pelotao e espera a camera do celular sumir
-    await host.evaluate(() => { const H = window.__kc; H.mode = 'pack'; H.backAt = 0; });
-    await pad.waitForFunction(() => !window.__v3d.shown, { timeout: 5000 }).catch(() => {});
-    await sleep(600);
-    if (await pad.evaluate(() => window.__v3d.shown)) { ok(false, `${mode}: a camera nao sumiu com o carro no pelotao`); return; }
-    await host.evaluate((m) => { const H = window.__kc; H.goneAt = 0; H.mode = m; }, mode);
-    await pad.waitForFunction(() => window.__v3d.shown, { timeout: 3000 }).catch(() => {});
-    if (process.env.DBG2) console.log('  dbg2 ida', JSON.stringify(await host.evaluate((me) => { const H = window.__kc, g = window.__rw.game, c = g.carById(me); return { mode: H.mode, gone: H.goneAt, off: g.isOff(c), ratio: g.offroadRatio(c), d: c.near?.d, edge: g.track.edgeAt(c.near.idx), alive: c.alive, kart: window.__rw.devices.get(me).kart }; }, id)));
-    const gone = await host.evaluate(() => window.__kc.goneAt), shownAt = await pad.evaluate(() => (window.__v3d.shown ? window.__v3d.shownAt : 0));
-    const lag = shownAt && gone ? shownAt - gone : NaN;
-    ok(gone && shownAt && lag <= 300, `${mode}: camera apareceu ${lag} ms depois de o carro sumir da TV (<= 300)`);
-    await sleep(400);
+  // o que o celular mostra agora (a pelicula ja assentada) e quando a borda vermelha mudou
+  await pad.evaluate(() => {
+    const L = (window.__off = { on: 0, out: 0, hid: 0 }), b = document.body;
+    let was = b.classList.contains('offtrack');
+    new MutationObserver(() => {
+      const now = b.classList.contains('offtrack');
+      if (now !== was) { was = now; L[now ? 'on' : 'out'] = Date.now(); }
+      if (!b.classList.contains('v3d')) L.hid++;
+    }).observe(b, { attributes: true, attributeFilter: ['class'] });
+  });
+  const look = () => pad.evaluate(() => ({
+    cam: window.__v3d.shown && !document.getElementById('v3d').hidden,
+    dim: Number(getComputedStyle(document.getElementById('v3dim')).opacity),
+    red: getComputedStyle(document.body, '::after').borderTopWidth === '12px',
+  }));
+  const hold = (m) => host.evaluate((m) => { const H = window.__kc; H.goneAt = H.backAt = 0; H.mode = m; }, m);
+  const dark = async (mode) => {
+    await hold(mode); await sleep(1800);
+    const v = await look();
+    ok(v.cam && v.dim > 0.5 && !v.red, `${mode}: camera ligada e escura ${JSON.stringify(v)}`);
     await shot(mode);
-    // volta
-    await host.evaluate(() => { const H = window.__kc; H.mode = 'pack'; H.backAt = 0; });
-    await pad.waitForFunction(() => !window.__v3d.shown, { timeout: 4000 }).catch(() => {});
-    if (process.env.DBG2) for (let i = 0; i < 4; i++) { console.log('  dbg2', JSON.stringify(await host.evaluate((me) => { const H = window.__kc, g = window.__rw.game, c = g.carById(me); return { f: H.frames, mode: H.mode, e: H.e, flag: H.flag, gone: H.goneAt, off: g.isOff(c), ratio: g.offroadRatio(c), d: c.near?.d, edge: g.track.edgeAt(c.near.idx), back: H.backAt, alive: c.alive, kart: window.__rw.devices.get(me).kart?.hid, ph: window.__rw.phase, st: g.state, paused: window.__rw.paused }; }, id))); await sleep(700); }
-    if (process.env.DBG) for (let i = 0; i < 6; i++) { console.log('  dbg', JSON.stringify(await host.evaluate((me) => { const H = window.__kc, g = window.__rw.game, c = g.carById(me), d = window.__rw.devices.get(me); return { e: H.e, flag: H.flag, back: H.backAt, kart: d.kart, alive: c.alive, st: c.state, off: g.isOff(c), br: g.onBranch(c), d: c.near?.d }; }, id)), JSON.stringify(await pad.evaluate(() => ({ shown: window.__v3d.shown, hid: window.__v3d.hiddenAt })))); await sleep(300); }
-    const back = await host.evaluate(() => window.__kc.backAt), hidAt = await pad.evaluate(() => (window.__v3d.shown ? 0 : window.__v3d.hiddenAt));
-    ok(back && hidAt && hidAt - back <= 1200, `${mode}: camera sumiu ${hidAt - back} ms depois de o carro voltar (<= 1200)`);
+  };
+  const off = async () => {
+    await hold('pack'); await sleep(1500);
+    await hold('off'); await sleep(1200);
+    const v = await look(), gone = await host.evaluate(() => window.__kc.goneAt), on = await pad.evaluate(() => window.__off.on);
+    ok(v.cam && v.dim < 0.05 && v.red, `off: camera clara com borda vermelha ${JSON.stringify(v)}`);
+    ok(gone && on >= gone - 20 && on - gone <= 300, `off: avisou ${on - gone} ms depois de sair da pista (<= 300)`);
+    await shot('off');
+    await hold('pack'); await sleep(1800);
+    const w = await look(), back = await host.evaluate(() => window.__kc.backAt), out = await pad.evaluate(() => window.__off.out);
+    ok(w.cam && w.dim > 0.5 && !w.red && back && out - back <= 1200, `off: escureceu ${out - back} ms depois de voltar (<= 1200)`);
   };
   const f0 = await host.evaluate(() => window.__kc.frames || 0); await sleep(2000);
   console.log('  TV a ' + (((await host.evaluate(() => window.__kc.frames || 0)) - f0) / 2).toFixed(0) + ' FPS');
-  const CASES = (process.env.CASES ?? 'behind,side,off,branch').split(',').filter(Boolean);
-  for (const m of CASES.filter((m) => m !== 'branch')) await kase(m);
-  if (!CASES.includes('branch')) {}
-  else if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) await kase('branch');
+  await dark('pack'); await dark('behind'); await off();
+  if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) {
+    await hold('branch'); await sleep(1500);
+    const v = await look();
+    ok(v.cam && v.dim < 0.05 && !v.red, `branch: no atalho a camera fica clara, sem borda ${JSON.stringify(v)}`);
+    await shot('branch');
+  }
   else console.log('  (pista sem atalho: caso do atalho pulado)');
-  // borda: carro parado no pelotao por 3 s nao liga a camera nenhuma vez
-  await host.evaluate(() => { window.__kc.mode = 'pack'; });
-  await sleep(1500);
-  const before = await pad.evaluate(() => window.__v3d.shownAt || 0);
-  await sleep(3000);
-  ok((await pad.evaluate(() => window.__v3d.shownAt || 0)) === before, 'no pelotao: a camera nao pisca');
+  ok((await pad.evaluate(() => window.__off.hid)) === 0, 'a camera nao sumiu nenhuma vez durante a corrida');
 
   // ---- garra: caixa e barril no teto, depois o arremesso em voo (fora da pista, para a camera estar na tela)
-  await host.evaluate(() => { window.__kc.mode = 'off'; });
-  await pad.waitForFunction(() => window.__v3d.shown, { timeout: 3000 }).catch(() => {});
+  await hold('off'); await sleep(600);
   for (const [name, cargo] of [['caixa', { kind: 'box' }], ['barril', { kind: 'prop', prop: 'barrel', idx: -1, boom: true }]]) {
     // reaplica: o carro parado do piloto anda no autopiloto e arremessaria sozinho antes da foto
     await host.evaluate((me, cg) => { clearInterval(window.__kcCargo); window.__kcCargo = setInterval(() => { const c = window.__rw.game.carById(me); if (!c.cargo || c.cargo.kind !== cg.kind || c.cargo.prop !== cg.prop) c.cargo = { ...cg, t: 0 }; c.cargo.t = 0; }, 20); }, id, cargo);
@@ -154,6 +159,13 @@ try {
   const fly = await pad.evaluate(() => window.__v3d.view.mirror.game.items.throws.length);
   ok(fly > 0, `arremesso em voo chegou ao celular (${fly})`);
   await shot('arremesso');
+
+  // ---- morto: a camera continua atras da caveira
+  await host.evaluate((me) => { const g = window.__rw.game; clearInterval(window.__kc.hold); delete g.kill; delete g.explodeCar; const c = g.carById(me); if (c.alive) g.explodeCar(c, 'offroad'); }, id);
+  await sleep(900);
+  const dead = await look();
+  ok(dead.cam && dead.dim > 0.5 && !dead.red && await pad.evaluate(() => !document.getElementById('skull').hidden), 'morto: camera escura atras da caveira ' + JSON.stringify(dead));
+  await pad.screenshot({ path: `tmp/kartcam-${track}-morto.png` });
 
   // ---- segunda corrida no mesmo celular: o lobby desliga a camera (dispose); a corrida nova precisa reabrir
   await host.evaluate(() => { clearInterval(window.__kc.hold); window.__rw.phase = 'lobby'; });

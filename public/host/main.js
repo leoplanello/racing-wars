@@ -84,7 +84,7 @@ for (const t of TRACKS) t.row = t.def?.noStyle ? 1 : 0;
 
 // 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
 // a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
-const MAP_ART = new Set(['rio', 'europa']);
+const MAP_ART = new Set(['rio', 'europa', 'fazenda']);
 for (const t of TRACKS) if (t.def) {
   if (MAP_ART.has(t.id)) {
     const at = (f) => new URL('./maps/' + t.id + f + '.jpg', import.meta.url).href;

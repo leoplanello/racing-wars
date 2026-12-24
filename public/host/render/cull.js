@@ -37,7 +37,9 @@ export class Culler {
     this.floor = -2;
     this.age = 0;
     this.fresh = Array.from({ length: GROUPS }, () => ({ list: [], shade: false }));
-    this.inst.forEach((e, i) => { e.group = i % GROUPS; });
+    // quem divide espelho refaz a lista no mesmo quadro: o espelho e copiado e enviado a GPU inteiro de cada vez
+    let turn = 0;
+    for (const e of this.inst) e.group = e.grp ? (e.grp.turn ??= turn++ % GROUPS) : turn++ % GROUPS;
     const mirrored = new Set(this.inst.map((e) => e.o)), bb = new THREE.Box3();
     root.traverse((o) => {
       if (!o.isMesh || o.layers.mask !== 1) return;
@@ -240,6 +242,7 @@ export class Culler {
     if (sun && (!held[0] || ++this.age >= 5)) { this.age = 0; this.shadowOnScreen(cams, sun, dir); }
     const frusta = this.frusta || (this.frusta = []), d = this.ld || (this.ld = new THREE.Vector3());
     while (frusta.length < views.length) frusta.push(new THREE.Frustum());
+    let far0 = null, last = null, lastCast = false; // setores seguidos do mesmo espelho estao no mesmo lugar: reaproveitam as contas
     for (const e of this.inst) {
       const { o, p, grp } = e;
       if (p.material !== o.material) p.material = o.material;
@@ -277,11 +280,14 @@ export class Culler {
       e.stale = false; e.cver = cver;
       const nv = cams.length, cast = shade && o.castShadow;
 
-      for (let i = 0; i < nv + (cast ? 1 : 0); i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));
+      const again = grp && grp === last && cast === lastCast;
+      last = grp; lastCast = cast;
+      if (!again) for (let i = 0; i < nv + (cast ? 1 : 0); i++) frusta[i].setFromProjectionMatrix(m4.multiplyMatrices(views[i], o.matrixWorld));
       // direcao do sol e altura do chao no espaco da malha
       const w = o.matrixWorld.elements, k0 = w[0] * w[0] + w[1] * w[1] + w[2] * w[2] || 1;
       d.set((dir.x * w[0] + dir.y * w[1] + dir.z * w[2]) / k0, (dir.x * w[4] + dir.y * w[5] + dir.z * w[6]) / k0, (dir.x * w[8] + dir.y * w[9] + dir.z * w[10]) / k0);
-      let far = this.reachFor(o, cams, w, k0);
+      if (!again) far0 = this.reachFor(o, cams, w, k0);
+      let far = far0;
       // setor de grupo: a distancia vale para o setor inteiro, como o farCut de scene.js fazia com ele antes de entrar no
       // Culler (bloco pequeno longe ficaria abaixo do horizonte e sumiria contra o ceu na camera de kart)
       if (far && grp && o.boundingSphere) {

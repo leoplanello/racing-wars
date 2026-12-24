@@ -7,6 +7,75 @@ import { Culler } from './cull.js';
 
 const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
 
+// Sombra: o Three desenha tudo que projeta sombra com um unico MeshDepthMaterial. Alternar entre malha comum, instancias
+// e instancias com cor troca o programa dele a cada desenho (getParameters + chave do shader, ~20 vezes por quadro, caro
+// na CPU de TV e celular). Cada variante de instancias ganha um material de profundidade fixo; o programa e o mesmo
+// (a chave nao depende do material), entao nada recompila. Quem precisa do recorte (alphaTest com textura,
+// deslocamento, planos de corte) segue no caminho do Three, que ja guarda uma copia por material.
+const FAR = 1400; // plano de corte da camera da TV (u)
+const FOG_END = FAR - 60; // a nevoa fecha antes do corte: nada some de repente no horizonte
+
+/**
+ * Ceu preso ao mundo (equirretangular): a cor do horizonte fica sempre na linha do horizonte, seja qual for a inclinacao
+ * da camera, e e a mesma cor da nevoa; abaixo do horizonte tambem, para o que sai da nevoa sumir sem marca. Veus claros
+ * perto do horizonte, como no degrade antigo. Desenhado uma vez por pista.
+ */
+function worldSky([top, mid, hor]) {
+  const W = 1024, H = 512, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), y0 = H / 2, deg = H / 180; // linha 0 = zenite, H/2 = horizonte
+  const gr = g.createLinearGradient(0, 0, 0, y0);
+  gr.addColorStop(0, top); gr.addColorStop(1 - 50 / 90, top); gr.addColorStop(1 - 16 / 90, mid); gr.addColorStop(1, hor);
+  g.fillStyle = gr; g.fillRect(0, 0, W, y0);
+  g.fillStyle = hor; g.fillRect(0, y0, W, H - y0);
+  // veu de luz baixo (some ate ~8 graus) e riscos finos de neblina, repetidos nas emendas da textura
+  const glow = g.createLinearGradient(0, y0 - 9 * deg, 0, y0);
+  glow.addColorStop(0, 'rgba(255,255,255,0)'); glow.addColorStop(1, 'rgba(255,255,255,0.18)');
+  g.fillStyle = glow; g.fillRect(0, y0 - 9 * deg, W, 9 * deg);
+  let s = 54;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = hor;
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * W, y = y0 - (1.5 + rnd() * 12) * deg, rx = 30 + rnd() * 140, ry = 0.6 + rnd() * 2;
+    g.globalAlpha = 0.04 + rnd() * 0.08;
+    for (const dx of [-W, 0, W]) { g.beginPath(); g.ellipse(x + dx, y, rx, ry, 0, 0, 7); g.fill(); }
+  }
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Perspectiva aerea (1.2.1): a nevoa linear dava ao longe a mesma cor e contraste do perto, com corte seco no horizonte.
+// Agora ela cresce em exponencial quadrada, e mais densa abaixo da camera (vales e chao distante) que acima (cumes, que
+// ficam como silhuetas mais claras). Fecha de vez em fog.far, onde o Culler corta. Vale para todo shader com o trecho
+// de nevoa do Three; a altura sai da propria matriz de vista (vale tambem para sprites e shaders proprios).
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying float vFogH;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvFogH = ( mvPosition.xyz * mat3( viewMatrix ) ).y;\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+	#ifdef FOG_EXP2
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+	#else
+		float fogK = vFogDepth * ( 1.6 / fogFar ) * ( 0.75 + 0.45 * smoothstep( -30.0, 60.0, - vFogH ) );
+		float fogFactor = max( 1.0 - exp( - fogK * fogK ), smoothstep( fogFar * 0.8, fogFar, vFogDepth ) );
+	#endif
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif`;
+
+const COOL_SKY = new THREE.Color(0x9ab8ff), WARM_SUN = new THREE.Color(0xffc98a), SUN_EL = (35 * Math.PI) / 180;
+
+const DEPTH = { I: new THREE.MeshDepthMaterial(), C: new THREE.MeshDepthMaterial() };
+const ownDepth = (m) => Array.isArray(m) || !m || (m.alphaTest > 0 && (m.map || m.alphaMap)) || (m.displacementMap && m.displacementScale !== 0) || m.alphaToCoverage || m.clippingPlanes?.length;
+if (!Object.getOwnPropertyDescriptor(THREE.InstancedMesh.prototype, 'customDepthMaterial')) {
+  Object.defineProperty(THREE.InstancedMesh.prototype, 'customDepthMaterial', {
+    configurable: true,
+    get() { return this._depth !== undefined ? this._depth : this.morphTexture || ownDepth(this.material) ? undefined : this.instanceColor ? DEPTH.C : DEPTH.I; },
+    set(v) { this._depth = v; }, // o construtor do Object3D grava undefined aqui: fica no automatico
+  });
+}
+
 /**
  * Um material usado ao mesmo tempo por malhas com e sem instancias (ou instancias com e sem cor propria) faz o Three
  * trocar de programa a cada desenho e refazer a chave do shader: caro em CPU fraca (celular, TV). Cada variante
@@ -106,7 +175,7 @@ export function createScene(canvas, quality = 'high') {
   scene.add(sun, sun.target);
 
   const sunOff = { x: -45, y: 90, z: 30 };
-  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : 1400);
+  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : FAR);
   const size = { w: 1, h: 1, aspect: 16 / 9 };
   const shakeV = { x: 0, y: 0, z: 0 };
 
@@ -208,20 +277,35 @@ export function createScene(canvas, quality = 'high') {
     setSkyImage.gen = (setSkyImage.gen || 0) + 1;
     scene.background?.dispose?.();
 
-    const sk = theme.sky;
-    scene.background = sk ? skyTexture(sk[0], sk[1], sk[2]) : skyTexture();
+    const sk = theme.sky || ['#2f7fe0', '#7cc4ff', '#dff3ff'];
     const f = theme.fog || [0xcfeaff, 190, 820];
     // no modo de gravacao do video (?capture), renderiza o mapa inteiro nitido sem nevoa embacando o fundo
+    if (capture) scene.background = skyTexture(sk[0], sk[1], sk[2]);
+    else scene.background = worldSky(sk);
     if (scene.fog) {
-      scene.fog.color.set(f[0]);
-      scene.fog.near = capture ? 2800 : f[1];
-      scene.fog.far = capture ? 8500 : f[2];
+      // a nevoa termina na cor do ceu no horizonte (mesmo hex: nevoa e fundo saem sem tone mapping), entao o que se
+      // afasta derrete no ceu sem faixa; e acaba antes do plano de corte da camera, para nada sumir de repente
+      scene.fog.color.set(capture ? f[0] : sk[2]);
+      scene.fog.far = capture ? 8500 : Math.min(f[2], FOG_END);
+      scene.fog.near = capture ? 2800 : Math.min(f[1], scene.fog.far * 0.6);
     }
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
-    hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];
+    // Luz com direcao (1.2.1): sol mais baixo (35 graus, mesmo rumo do tema) e mais quente, ceu mais frio e mais fraco,
+    // para cada objeto ter um lado claro e um lado escuro e sombras longas. A gravacao do video fica com a luz do tema.
+    const look = !capture;
+    hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     sun.color.set(s[0]); sun.intensity = s[1]; sunOff.x = s[2]; sunOff.y = s[3]; sunOff.z = s[4];
+    if (look) {
+      hemi.color.lerp(COOL_SKY, 0.4); hemi.intensity *= 0.8;
+      sun.color.lerp(WARM_SUN, 0.5); sun.intensity *= 1.25;
+      const len = Math.hypot(sunOff.x, sunOff.y, sunOff.z), flat = Math.hypot(sunOff.x, sunOff.z) || 1, el = SUN_EL;
+      sunOff.x *= (len * Math.cos(el)) / flat; sunOff.z *= (len * Math.cos(el)) / flat; sunOff.y = len * Math.sin(el);
+    }
     renderer.toneMappingExposure = theme.exposure ?? 1.05;
+    // Geleira: a neve estourava em branco e a pista sumia. Exposicao mais baixa e a luz do ceu (o que ilumina a sombra)
+    // bem azul: a neve ganha relevo, com sombra azulada e o lado do sol claro
+    if (look && theme.kind === 'snow') { renderer.toneMappingExposure *= 0.85; hemi.color.set(0x7fa6ff); }
   }
 
   /**
@@ -268,6 +352,14 @@ export function createScene(canvas, quality = 'high') {
       sunCam.lookAt(sun.target.position);
       sunCam.updateMatrixWorld();
     }
+    // distancia de desenho: fim da nevoa e meio pixel de raio na maior celula (gravacao e debug desenham tudo)
+    if (capture || debug || noFar) culler.limit = null;
+    else {
+      let focal = 0;
+      for (const c of cams) focal = Math.max(focal, renderer.domElement.height / 2 / Math.tan((c.fov * Math.PI) / 360));
+      const lim = culler.limit || (culler.limit = { far: 0, px: 0 });
+      lim.far = scene.fog ? scene.fog.far : 0; lim.px = focal / 0.5;
+    }
     culler.update(cams, redraw ? sunCam : null);
   }
   const DETAIL_MIN = 150; // alem disto a camera de cima ja nao enxerga o chao
@@ -286,7 +378,9 @@ export function createScene(canvas, quality = 'high') {
     if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
     cull([camera]);
     scene.matrixWorldAutoUpdate = false;
+    farCut([camera]);
     renderer.render(scene, camera);
+    farBack();
     scene.matrixWorldAutoUpdate = true;
     if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
@@ -352,7 +446,9 @@ export function createScene(canvas, quality = 'high') {
       const gy = H - r.y - r.h;
       renderer.setViewport(r.x, gy, r.w, r.h);
       renderer.setScissor(r.x, gy, r.w, r.h);
+      farCut([c]);
       renderer.render(scene, c);
+      farBack();
       sun.shadow.autoUpdate = false; // as proximas celulas usam o mesmo mapa de sombra
     });
     scene.matrixWorldAutoUpdate = true;
@@ -373,10 +469,39 @@ export function createScene(canvas, quality = 'high') {
   }
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
-  function forgetWorld(root) { culler = null; root.traverse((o) => DETAIL.delete(o)); }
+  function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => DETAIL.delete(o)); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
-  function setWorld(root) { culler = new Culler(root); }
+  function setWorld(root) {
+    culler = new Culler(root);
+    // setores parados (relevo, cenario em lotes) que o Culler nao espelha: saem do quadro quando estao inteiros alem do
+    // fim da nevoa, onde ja teriam a cor do ceu. Malha sem nevoa (montanhas de fundo, nuvens) fica sempre.
+    fogged = [];
+    root.traverse((o) => {
+      if (!o.isMesh || o.userData.mirror || o.layers.mask !== 1 || !o.frustumCulled || o.matrixAutoUpdate || o.userData.noFar) return;
+      const mt = o.material;
+      if (Array.isArray(mt) || mt.fog === false || mt.transparent) return;
+      const bs = o.isInstancedMesh ? (o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere)) : (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere));
+      if (bs && bs.radius > 0 && bs.radius < 400) fogged.push({ o, bs, c: new THREE.Vector3() });
+    });
+  }
+  let fogged = [], noFar = false; // noFar: tools/check-cull.js desenha sem nenhum corte para comparar
+  const hidFar = [];
+  /** Esconde neste quadro os setores alem da nevoa para todas as `cams`; `farBack` devolve exatamente os que escondeu. */
+  function farCut(cams) {
+    if (capture || debug || noFar || !scene.fog) return;
+    const far = scene.fog.far;
+    for (const e of fogged) {
+      const o = e.o;
+      if (!o.visible) continue;
+      e.c.copy(e.bs.center).applyMatrix4(o.matrixWorld);
+      const r = e.bs.radius * o.matrixWorld.getMaxScaleOnAxis();
+      let keep = false;
+      for (const c of cams) { const d = e.c.distanceTo(c.position); if (d - r < far || e.c.y + r - c.position.y > d * 0.01) { keep = true; break; } } // topo acima do horizonte: silhueta fica
+      if (!keep) { o.visible = false; hidFar.push(o); }
+    }
+  }
+  function farBack() { for (const o of hidFar) o.visible = true; hidFar.length = 0; }
   /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
   function setMaxDpr(v) { maxDpr = v; resize(); }
-  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

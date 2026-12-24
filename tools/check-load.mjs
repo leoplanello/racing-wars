@@ -1,11 +1,31 @@
-// node tools/check-load.mjs <raiz do repositorio> <pista,...>  -- abre cada pista no Chrome, larga com 6 bots e mostra erro de pagina ou de shader.
+// node tools/check-load.mjs [pista,...]  -- abre cada pista no Chrome, larga com 6 bots e acusa erro de pagina ou de shader.
+// Os testes de `npm test` nao abrem a tela: rodar isto depois de mexer (ou juntar branches) no render. Sai com erro se algo falhar.
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-const root=process.argv[2]; process.chdir(root);
-const { start } = await import(pathToFileURL(root+'/server/app.js').href);
-const { default: pup } = await import('file:///C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js');
-const app=await start(0), b=await pup.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--use-angle=d3d11','--enable-gpu']});
-for (const id of process.argv[3].split(',')) {const p=await b.newPage();p.on('pageerror',e=>process.exitCode=1,console.log(id,'ERRO',e.message,(e.stack||'').split('\n').slice(0,5).join(' | ')));p.on('console',m=>{if(m.type()==='error'||/warn/.test(m.type())&&/THREE|shader/i.test(m.text()))console.log(id,(/Shader Error/.test(m.text())?m.text().slice(0,3000):m.text().slice(0,160)))});
-await p.goto(`http://127.0.0.1:${app.port}/?track=${id}&q=ultra`);await p.waitForFunction(()=>window.__rw&&window.__start);const t=Date.now();
-await p.evaluate(()=>{for(let c=0;c<6;c++)window.__rw.bots.set(c,{color:c});return window.__start()}).catch(e=>console.log(id,'start',e.message.slice(0,300)));
-for(let i=0;i<60;i++){const s=await p.evaluate(()=>({g:!!window.__rw.game,st:window.__rw.state}));if(s.g||i===59){console.log(id,JSON.stringify(s),Date.now()-t,'ms');break}await new Promise(r=>setTimeout(r,1000))} await p.evaluate(()=>new Promise(r=>setTimeout(r,2500))); await p.close();}
-await b.close();await app.close();process.exit();
+import { start } from '../server/app.js';
+
+const ids = (process.argv[2] || 'test,farm,mountain,ice,water,desert,rio,europa,lab,test-v1,farm-v1,mountain-v1,ice-v1,water-v1,desert-v1').split(',');
+const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
+const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
+const app = await start(0);
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu'] });
+try {
+  for (const id of ids) {
+    const page = await browser.newPage(), errors = [];
+    page.on('pageerror', (e) => errors.push((e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+    page.on('console', (m) => { if (/Shader Error|is not defined/.test(m.text())) errors.push(m.text().slice(0, 1500)); });
+    const t0 = Date.now();
+    let open = false;
+    try {
+      await page.goto(`http://127.0.0.1:${app.port}/?track=${id}&q=ultra`);
+      await page.waitForFunction(() => window.__rw && window.__start);
+      await page.evaluate(async () => { for (let c = 0; c < 6; c++) window.__rw.bots.set(c, { color: c }); await window.__start(); });
+      open = await page.waitForFunction((id) => window.__rw.game?.track.def.id === id || window.__rw.game?.time > 1, { timeout: 45000 }, id).then(() => true, () => false);
+      await new Promise((r) => setTimeout(r, 2500));
+    } catch (e) { errors.push(e.message); }
+    if (!open) errors.push('a corrida nao abriu');
+    console.log(`${errors.length ? 'FALHA' : 'OK   '} ${id} ${((Date.now() - t0) / 1000).toFixed(1)}s ${errors.join('\n      ')}`);
+    if (errors.length) process.exitCode = 1;
+    await page.close();
+  }
+} finally { await browser.close(); await app.close(); }

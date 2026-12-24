@@ -184,6 +184,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 /* camera de kart no celular (0.9.0): o jogo atras, os botoes transparentes por cima, centro livre */
 #v3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; touch-action: none; }
 #v3d[hidden] { display: none; }
+/* 1.2.3: a camera fica sempre ligada, escurecida por uma pelicula no tom da cor do carro (opacity: barato, sem filter no
+   canvas). Fora da pista a pelicula some e aparece a borda vermelha, por baixo dos avisos. Na cena de acao grande so clareia. */
+#v3dim { position: fixed; inset: 0; z-index: 0; background: linear-gradient(#000c, #000c) var(--bg); opacity: 0; pointer-events: none; transition: opacity .15s linear; }
+body.v3d #v3dim { opacity: .66; }
+body.v3d.offtrack #v3dim, body.v3d.cine #v3dim { opacity: 0; }
+body.offtrack::after { content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none; border: 12px solid #ff1a1a; box-shadow: inset 0 0 38px #ff1a1a; }
+body.v3d.offtrack::after { z-index: 0; }
 body.v3d .view { background: transparent; }
 body.v3d #pad { z-index: 1; }
 body.v3d #act { flex: 0 0 22%; background: #0000001f; border-color: #ffffff30; }

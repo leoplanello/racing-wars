@@ -10,7 +10,7 @@ import { BigView } from './render/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
-import { newKartShow, tvSight, kartShowStep } from '/sim/kartshow.js';
+import { newKartOff, kartOffStep } from '/sim/kartshow.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
@@ -347,9 +347,9 @@ function phoneView(id) {
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
-    // a camera do celular so aparece quando o piloto some da TV (kartTick: fora do quadro, coberto, fora da pista, atalho, tunel)
-    const show = !!d?.kart?.hid;
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, show, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
+    const off = !!d?.kart?.off;
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -387,31 +387,22 @@ function syncPhone(d) {
 }
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
-// 1.2: a camera de kart liga quando o carro some da TV e desliga quando ele volta (sim/kartshow.js, com histerese).
-// "Some" e medido na camera que a TV acabou de desenhar; na tela dividida cada um tem a sua celula e nada liga sozinho.
-let kartVP = null, kartLast = 0;
+// 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
+// (sim/kartshow.js, com histerese). Atalho e tunel sao caminho: nao contam como fora.
+let kartLast = 0;
 const KART_PLAYING = new Set(['RACING', 'LAST_STAND']);
 function kartTick() {
   const now = performance.now(), dt = kartLast ? Math.min(0.2, (now - kartLast) / 1000) : 0.05;
   kartLast = now;
   const g = S.game;
   if (S.paused) return; // pausado: congela
-  const cam = sc?.camera, live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state) && S.camMode !== 'split' && cam;
-  if (live) {
-    if (!kartVP) kartVP = new cam.projectionMatrix.constructor();
-    kartVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-  }
+  const live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state);
   for (const d of S.devices.values()) {
-    const st = d.kart || (d.kart = newKartShow());
+    const st = d.kart || (d.kart = newKartOff()), was = st.off;
     const c = live && g.carById(d.id);
-    const was = st.hid;
-    if (!c || !c.alive || c.state === 'falling') { st.hid = false; st.t = 0; }
-    else {
-      const flags = c.offT > 0 || g.isOff(c) || g.onBranch(c) || !!(c.near && g.track.inTunnel?.(c.near));
-      st.sight = tvSight(g.track, kartVP.elements, cam.position, c, flags);
-      kartShowStep(st, st.sight, dt);
-    }
-    if (st.hid !== was) { st.at = Date.now(); syncPhone(d); } // envia na hora (nao espera o proximo syncPhones)
+    if (!c || !c.alive || c.state === 'falling') { st.off = false; st.t = 0; }
+    else kartOffStep(st, c.offT > 0 || g.isOff(c), dt);
+    if (st.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
 // estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto

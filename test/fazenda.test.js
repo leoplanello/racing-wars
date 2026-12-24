@@ -1,3 +1,4 @@
+import { fazendaPlan } from '../sim/fazendaPlan.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
@@ -139,4 +140,20 @@ test('Fazenda: todo desvio e atalho se percorre de ponta a ponta, e a basculante
     assert.ok(f >= 0.97 && Math.hypot(p.x - c.x, p.z - c.z) < 14, `${b.name}: parou em ${f.toFixed(2)} (${c.x | 0},${c.z | 0}), v ${c.speed | 0}`);
     if (b.cover === 'basculante' || b.cover === 'vagoes') assert.ok(air > 0.4, `${b.name}: sem voo (${air.toFixed(2)} s)`);
   }
+});
+
+test('Fazenda: nenhum predio nem lavoura invade a pista, os desvios ou os atalhos', () => {
+  const t = track, near = t.newNear(), bad = [];
+  const check = (o, w, d, yaw = 0) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let a = -0.5; a <= 0.5; a += 0.125) for (let b = -0.5; b <= 0.5; b += 0.125) {
+      const x = o.x + a * w * c - b * d * s, z = o.z + a * w * s + b * d * c;
+      t.nearest(x, z, -1, near);
+      const br = t.branchAt(x, z, 0);
+      if (near.dist < t.edgeAt(near.idx) || br) return bad.push([o.kind || o.crop, Math.round(o.x), Math.round(o.z), br ? br.b.name : 'pista'].join(' '));
+    }
+  };
+  for (const b of fazendaPlan(t).buildings) check(b, b.w, b.d, b.yaw);
+  for (const f of fazenda.farm.fields) check(f, f.w, f.d);
+  assert.deepEqual(bad, []);
 });

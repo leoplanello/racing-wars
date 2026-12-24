@@ -109,7 +109,7 @@ const plots = (crops, x0, z0, x1, z1, w, d, m = 17) => {
 const fields = [
   ...plots(['pasture'], -378, -206, -196, -40, 86, 76), ...plots(['pasture', 'wheat'], -470, 142, -110, 330, 84, 60), ...plots(['wheat', 'sunflower', 'wheat'], -96, 168, 110, 330, 64, 50),
   ...plots(['wheat', 'plowed', 'corn', 'wheat'], -70, -550, 270, -330, 78, 48), ...plots(['plowed', 'wheat', 'pasture'], -180, -300, 60, -70, 72, 66), ...plots(['corn', 'wheat'], 290, -520, 600, -330, 62, 54),
-  ...plots(['sunflower'], 90, -322, 610, -20, 38, 24, 21), ...plots(['sunflower'], 120, 98, 580, 330, 40, 26, 21), ...plots(['sunflower'], 400, -40, 580, 100, 34, 24, 21),
+  ...plots(['sunflower'], 90, -322, 610, -20, 38, 24, 27), ...plots(['sunflower'], 120, 98, 580, 330, 40, 26, 21), ...plots(['sunflower'], 400, -40, 580, 100, 34, 24, 21),
   ...plots(['wheat', 'corn'], -806, -470, -652, -40, 68, 58), ...plots(['wheat', 'plowed'], -806, -960, -606, -540, 60, 56, 100), ...plots(['pasture', 'wheat'], -300, -742, -70, -640, 66, 46, 22), ...plots(['plowed', 'wheat'], -806, 40, -520, 330, 70, 56, 40),
 ];
 

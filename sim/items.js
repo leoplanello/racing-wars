@@ -4,6 +4,8 @@ import { CAR, HULL, hullPos, impulseCar, hitCar } from './car.js';
 import { orient } from './body.js';
 
 // parametros gerais dos poderes (editaveis no F4). speedScale multiplica a velocidade de missil, onda whomp e morteiro
+// caixas de rampa: medido com carro a ~42 u/s nas 4 rampas da Farm Jump (labio 3,4 u): apice do voo ~23 u depois do labio, a ~7,3 u do chao
+export const RAMP_BOX = { near: 15, ahead: 23, h: 7.2 };
 export const POWER = { boxRadius: 2.3, boxRespawn: 6, mineRadius: 1.0, mineTouch: 0.4, mineReachY: 2.2, speedScale: 1 };
 export const MISSILE = { speed: 90, life: 4, hit: 1.6, blast: 3.2 };
 /** 1.1.2: raio unico de todas as explosoes (missil, mina, barril, posto, dinamite): quem esta dentro explode. */
@@ -162,13 +164,17 @@ export class Items {
       const gy = bx.y !== undefined ? bx.y - (bx.h ?? 0) : bx.h ? this.track.elevAt(nr.s) : 0;
       this.boxes.push({ x: bx.x, z: bx.z, active: true, timer: 0, s: nr.s, h: bx.h ?? 0, gy, fixed: true, y: bx.y });
     }
+    // grupo em cima de uma rampa de salto (labio a menos de RAMP_BOX.near): as caixas flutuam no meio do voo, pegas no ar
+    const lips = (tr.def.hills || []).filter((h) => h.fall === 0).map((h) => h.to * L);
     groups.forEach((frac, gi) => {
       if (dens === 1 && gi % 2 === 1) return;
-      const s = frac * this.track.length;
+      let s = frac * this.track.length, h = 0;
+      const lip = lips.find((q) => Math.abs(((s - q + L / 2) % L + L) % L - L / 2) < RAMP_BOX.near);
+      if (lip !== undefined) { s = lip + RAMP_BOX.ahead; h = RAMP_BOX.h; }
       const hw = this.track.halfWidth;
       for (const [o, ds] of pattern) {
         const p = this.track.pointAt(s + ds);
-        this.boxes.push({ x: p.x + p.nx * hw * o, z: p.z + p.nz * hw * o, active: true, timer: 0, s: s + ds });
+        this.boxes.push({ x: p.x + p.nx * hw * o, z: p.z + p.nz * hw * o, active: true, timer: 0, s: s + ds, h, gy: h ? this.track.elevAt(s + ds) : 0 });
       }
     });
   }

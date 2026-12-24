@@ -89,6 +89,10 @@ export function buildWater(track, parent, max) {
         vec3 c = mix(body, skyCol(R) * mix(0.42, 1.0, k), clamp(fr, 0.0, 0.8));
         float gl = pow(max(dot(R, sunDir), 0.0), 160.0) * smoothstep(0.45, 0.62, w) * 0.6 * (1.0 - k) + pow(max(dot(R, moonDir), 0.0), 220.0) * k * 0.45;
         c += mix(vec3(1.0, 0.5, 0.2), vec3(0.7, 0.75, 0.9), k) * gl;
+        // esteira do sol: riscos finos atravessados na direção do poente
+        vec2 sh = normalize(sunDir.xz); float az = max(dot(normalize(-V.xz), sh), 0.0);
+        float dash = vn(vec2(dot(p, vec2(-sh.y, sh.x)) * 0.22, dot(p, sh) * 1.1) + vec2(t * 0.3, t * 0.9)) * 0.65 + w * 0.35;
+        c += vec3(1.0, 0.42, 0.1) * (pow(az, 60.0) + 0.25 * pow(az, 8.0)) * smoothstep(0.56, 0.74, dash) * smoothstep(0.7, 0.1, V.y) * 0.8 * (1.0 - k);
         // luzes do cais: colunas trêmulas que se alongam na direção de quem olha
         float bank = min(abs(vW.z + 58.0), abs(vW.z + 312.0)), col = floor(vW.x / 13.0 + (w - 0.5) * 0.55);
         float on = step(0.32, h2(vec2(col, sign(vW.z + 185.0)))), core = smoothstep(0.5, 0.06, abs(fract(vW.x / 13.0 + (w - 0.5) * 0.55) - 0.5));

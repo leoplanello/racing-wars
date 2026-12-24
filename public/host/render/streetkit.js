@@ -305,6 +305,17 @@ function blockParts(b, rng) {
     for (let k = 0; k < 7; k++) out.push(group(furniture[k % 4](), -hw + 1.5 + rng() * (2 * hw - 3), 0, 1 + rng() * 9, rng() < 0.3 ? Math.PI / 2 : 0, rng() * 6.28, 0));
     for (let k = 0; k < 14; k++) out.push(P(box(0.8, 0.6, 0.7), 0xc49a5c, -hw + 1 + rng() * (2 * hw - 2), 0.3 + (k % 4 === 0 ? 0.6 : 0), -1 + rng() * 11, 0, rng() * 3, 0)); // caixas de papelao
     board();
+  } else if (b.kind === 'slide') { // deslizamento de encosta: lama, pedras, uma arvore arrastada e a placa de desvio
+    out.push(P(new THREE.IcosahedronGeometry(4.2, 1).scale(W / 3.6, 0.55, 1.3), 0x6e5236, 0, 0.6, 0)); // lingua de lama
+    out.push(P(new THREE.IcosahedronGeometry(3, 1).scale(W / 4, 0.5, 1.1), 0x7d6040, dir * hw * 0.3, 1.2, -3));
+    for (let k = 0; k < 14; k++) {
+      const r = 0.7 + rng() * 1.5;
+      out.push(P(new THREE.IcosahedronGeometry(r, 0), [0x8a8580, 0x6f6a66, 0x9b958c][k % 3], -W + 1 + rng() * (2 * W - 2), r * 0.6 + 0.6, -4 + rng() * 8, rng() * 3, rng() * 3, rng() * 3));
+    }
+    out.push(group([P(cyl(0.45, 0.7, 2 * hw, 8), 0x5a3d22, 0, 0, 0, 0, 0, Math.PI / 2),
+      ...[0, 1, 2].map((k) => P(new THREE.IcosahedronGeometry(2 + k * 0.5, 1), [0x3f6d2c, 0x4f7f33, 0x2f5f27][k], hw - 1 + k * 1.3, 1, (k - 1) * 1.5))], -1, 2.2, 1.5, 0, 0.35, 0.12)); // arvore arrastada
+    for (let k = 0; k < 5; k++) out.push(cone(-hw + 1.5 + k * hw * 0.45, 7));
+    board();
   } else if (b.kind === 'cars') {
     out.push(group([carGeo(0xc0392b)], -hw * 0.45, 0, 0, 0, 0.15, 0), group([carGeo(0xe8e2d0)], hw * 0.5, 0, -1.5, 0, -0.2, 0));
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 2 + k * hw * 0.45, 4));

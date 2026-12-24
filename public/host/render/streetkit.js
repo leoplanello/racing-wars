@@ -361,7 +361,13 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
         pos.push(x, follow(x, z, p) + yOff, z);
         uv.push(uScale ? lat / uScale : j / across, v / vScale);
       }
-      if (k) { const r = (k - 1) * (across + 1); for (let j = 0; j < across; j++) idx.push(r + j, r + j + 1, r + across + 1 + j, r + j + 1, r + across + 2 + j, r + across + 1 + j); }
+      if (k) {
+        const r = (k - 1) * (across + 1), up = A1 > A0; // faces para cima: com a0 > a1 (lado esquerdo) a ordem inverte
+        for (let j = 0; j < across; j++) {
+          const a = r + j, b = r + j + 1, c = r + across + 1 + j, d = r + across + 2 + j;
+          if (up) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d);
+        }
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

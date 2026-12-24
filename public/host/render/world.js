@@ -339,7 +339,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       for (const [k, sg] of [[i0, 1], [i1, 1]]) {
         pos.push(X[k] + NX[k] * w, ELEV[k] + 0.06, Z[k] + NZ[k] * w, X[k] - NX[k] * w, ELEV[k] + 0.06, Z[k] - NZ[k] * w);
       }
-      idx.push(vi, vi + 1, vi + 2, vi + 1, vi + 3, vi + 2);
+      idx.push(vi, vi + 2, vi + 1, vi + 1, vi + 2, vi + 3); // 2.0: face para cima (a ordem antiga deixava o tracejado de costas, iluminado por baixo)
       vi += 4;
     }
     const g = new THREE.BufferGeometry();

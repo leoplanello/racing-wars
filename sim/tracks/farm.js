@@ -40,7 +40,7 @@ const E = [1, 0], W = [-1, 0], S = [0, 1], N = [0, -1];
 const blocks = [
   { kind: 'spill', at: [140, -400], dir: E, hw: 9, arrow: 'L' }, // caminhao de feno tombado: entra no trigal
   { kind: 'works', at: [585, -400], dir: E, hw: 9, arrow: 'R' }, // obra na municipal depois do cruzamento
-  { kind: 'tractor', at: [520, -78], dir: S, hw: 8, arrow: 'R' }, // trator tombado: entra no girassol
+  { kind: 'tractor', at: [520, -112], dir: S, hw: 8, arrow: 'R' }, // trator tombado: entra no girassol
   { kind: 'gate', at: [105, 420], dir: W, hw: 8, arrow: 'R' }, // porteira fechada: entra nas flores
   { kind: 'tree', at: [-480, 215], dir: N, hw: 8, arrow: 'L' }, // arvore caida: entra no milharal
   { kind: 'wagon', at: [-480, -228], dir: N, hw: 8, arrow: 'R' }, // carroca de feno tombada: entra no terreiro
@@ -67,7 +67,7 @@ const signs = [
 // ------------------------------------------------------------------ desvios e acoes grandes
 const branches = [
   { from: at(520, 138), to: at(520, 335), bow: 30, hw: 7, name: 'desvio do silo pelo pasto' },
-  { from: at(-75, 420), to: at(-425, 420), bow: -48, hw: 7, name: 'desvio do posto pela roca' },
+  { from: at(-100, 420), to: at(-395, 420), bow: -42, hw: 7, name: 'desvio do posto pela roca' },
 ];
 const bigActions = [
   { kind: 'silo', name: 'Silo da cooperativa', from: at(520, 226), to: at(520, 252), branch: 0, side: -1, d: 11 },

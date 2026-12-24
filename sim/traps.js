@@ -58,6 +58,21 @@ export const TRAP_KINDS = {
   pickup: { cover: 0.42, r: 1.6, slide: true, boom: true, trunk: 1.7 },
   pine: { cover: 0.62, r: 1.0 },
   railing: { cover: 0.55, r: 0.6 },
+  // Europa (render/europa.js). `soft` = o que cai nao segura o carro: 'slick' (piso sem aderencia), 'fog' (so tapa a visao),
+  // 'ramp' (vira rampa: quem passa em cima decola) ou 'door' (porta de atalho: abre e fecha; so sim/routes.js)
+  awning: { cover: 0.32, r: 1.2, drop: true, trunk: 0.6 }, luggage: { cover: 0.5, r: 0.8, scatter: 9, trunk: 1.4 }, hydrant: { cover: 0.6, r: 5, soft: 'slick', trunk: 0.6 },
+  taxigate: { cover: 0.42, r: 0.6, trunk: 0.5 }, van: { cover: 0.42, r: 1.6, slide: true, trunk: 1.8 }, cartload: { cover: 0.5, r: 0.8, scatter: 9, trunk: 1.4 },
+  tourpanel: { cover: 0.5, r: 0.7, trunk: 0.7 }, cargonet: { cover: 0.42, r: 1.4, drop: true, trunk: 1 }, hump: { cover: 0.7, r: 4.5, soft: 'ramp', trunk: 1 },
+  shutter: { cover: 0.5, r: 0.8, trunk: 0.8 }, coldroom: { cover: 0.7, r: 7, soft: 'fog', trunk: 1.8 }, flowercart: { cover: 0.5, r: 0.8, scatter: 9, trunk: 1.2 },
+  pallets: { cover: 0.6, r: 4.2, soft: 'ramp', trunk: 1.4 }, jets: { cover: 0.8, r: 8, soft: 'fog', trunk: 0.6 }, tables: { cover: 0.58, r: 0.7, scatter: 10, trunk: 1.2 },
+  bell: { cover: 0.45, r: 1.7, slide: true, trunk: 1.6 }, fabric: { cover: 0.55, r: 0.7, scatter: 8, trunk: 1.4 }, workshopdoor: { cover: 0.45, r: 0.8, trunk: 0.8 },
+  toolcart: { cover: 0.58, r: 0.7, scatter: 10, trunk: 1.1 }, woodcart: { cover: 0.42, r: 1.4, slide: true, trunk: 1.7 }, mixer: { cover: 0.65, r: 5, soft: 'slick', trunk: 1.8 },
+  jib: { cover: 0.42, r: 1.6, drop: true, trunk: 1.2 }, opengate: { cover: 0.45, r: 0.7, trunk: 0.5 }, vinefence: { cover: 0.58, r: 0.7, scatter: 9, trunk: 0.5 }, servicecar: { cover: 0.55, r: 4.2, soft: 'ramp', trunk: 1.6 },
+  banner: { cover: 0.7, r: 6, soft: 'fog', trunk: 0.7 }, ashlar: { cover: 0.5, r: 1.1, scatter: 7, trunk: 1.8 }, casks: { cover: 0.5, r: 0.9, scatter: 8, trunk: 1.6 },
+  sprinkler: { cover: 0.6, r: 5, soft: 'slick', trunk: 0.5 }, grapes: { cover: 0.65, r: 5, soft: 'slick', trunk: 1.8 }, press: { cover: 0.7, r: 7, soft: 'fog', trunk: 1.7 },
+  board: { cover: 0.45, r: 1.3, drop: true, trunk: 0.7 }, lockers: { cover: 0.45, r: 0.8, trunk: 0.9 }, steam: { cover: 0.8, r: 8, soft: 'fog', trunk: 0.8 },
+  cleaning: { cover: 0.4, r: 1.1, slide: true, trunk: 1.2 }, gangway: { cover: 0.55, r: 4.2, soft: 'ramp', trunk: 1 }, hose: { cover: 0.6, r: 5, soft: 'slick', trunk: 0.8 },
+  terminalgate: { cover: 0.5, r: 0.7, trunk: 0.7 }, door: { cover: 0, r: 0, soft: 'door', trunk: 0.4 },
 };
 /** Sequencia por pista (um tipo por lugar, em ordem; as pistas tem 2 a 8 lugares); pista sem lista: arvores. */
 const KINDS_BY_TRACK = {
@@ -78,7 +93,7 @@ export class Traps {
   }
 
   reset() {
-    for (const t of this.sites) { t.state = 'idle'; t.t = 0; for (const c of t.circles) c.active = false; }
+    for (const t of this.sites) { t.state = 'idle'; t.t = 0; if (t.rails) for (const c of t.rails) c.dead = false; for (const c of t.circles) c.active = false; }
     const obs = this.obstacles; obs.length = 0;
     for (const t of this.sites) obs.push(t.trunk);
   }
@@ -86,13 +101,21 @@ export class Traps {
   /** Circulos ativos (troncos deitados) para a colisao do carro. */
   get obstacles() { return this._obs || (this._obs = []); }
 
+  /** Alvo fora de uso: debaixo d'agua, ou porta de um atalho que nao existe mais. */
+  off(t) {
+    const R = this.routes;
+    if (!R?.on) return false;
+    if (t.br) return !R.exists(t.br);
+    return R.level > t.y + 0.3 || R.sites.some((s) => s.state !== 'ready' && !s.far && t.s > s.sFrom - 12 && t.s < s.sTo + 12);
+  }
+
   /** Arvore idle mais proxima a frente do carro, dentro do alcance. */
   siteAhead(car) {
     if (!car.near) return null;
     const L = this.track.length;
     let best = null, bd = Infinity;
     for (const t of this.sites) {
-      if (t.state !== 'idle') continue;
+      if (t.state !== 'idle' || this.off(t)) continue;
       let ds = t.s - (((car.progress % L) + L) % L);
       if (ds < 0) ds += L;
       if (ds >= TRAP.reachMin && ds <= TRAP.reachMax && ds < bd) { bd = ds; best = t; }
@@ -161,6 +184,13 @@ export class Traps {
   }
 
   start(t, game, by) {
+    if (t.br) { // porta de atalho: abre para todos por alguns segundos e volta a fechar (sim/routes.js)
+      if (this.routes.doors.has(t.name)) return;
+      this.routes.doors.set(t.name, 0);
+      t.state = 'open';
+      game.events.push({ type: 'doorOpen', id: t.id, kind: 'door', name: t.name, x: t.bx, y: t.y, z: t.bz, by });
+      return;
+    }
     t.state = 'warn'; t.t = 0; t.by = by;
     game.events.push({ type: 'trapWarn', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by });
   }
@@ -172,13 +202,16 @@ export class Traps {
     for (const t of this.sites) {
       if (t.state !== 'down') obs.push(t.trunk); // em pe (ou rangendo): tronco solido na beira
       if (t.state === 'idle') continue;
+      if (t.state === 'open') { if (!this.routes.doors.has(t.name)) t.state = 'idle'; continue; }
+      if (t.state === 'down' && t.soft) { this.softHit(t, game); t.t = Math.min(30, t.t + dt); continue; }
       if (t.state === 'down') { t.t = Math.min(30, t.t + dt); for (const c of t.circles) obs.push(c); continue; } // caida ate o fim da partida
       t.t += dt;
       if (t.state === 'warn' && t.t >= TRAP.warn) {
         t.state = 'down'; t.t = 0;
-        for (const c of t.circles) c.active = true;
+        for (const c of t.circles) c.active = !t.soft;
         game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by: t.by });
         // o que cai arrebenta o que esta no caminho: cerca, placa, arbusto, arvore pequena (e acende barril)
+        if (t.soft) continue;
         if (game.items) {
           game.items.blastWorld(game, t.fx, t.fz, 4, 'trapFall'); // onde a queda cruza a cerca da beira (o trecho e marcado pelo meio)
           for (const c of t.circles) game.items.blastWorld(game, c.x, c.z, c.r + 0.8, 'trapFall');
@@ -197,11 +230,22 @@ export class Traps {
     }
   }
 
+  /** O que ficou na pista sem segurar o carro: piso escorregadio e rampa. */
+  softHit(t, game) {
+    if (t.soft !== 'slick' && t.soft !== 'ramp') return;
+    for (const c of game.cars) {
+      if (!c.alive || c.air || c.state !== 'run' || Math.abs(c.y - t.y) > 2.5) continue;
+      if (!t.circles.some((o) => Math.hypot(c.x - o.x, c.z - o.z) < o.r)) continue;
+      if (t.soft === 'slick') c.destab = Math.max(c.destab, 0.25); // a traseira solta enquanto passa pelo molhado
+      else if (c.speed > 14 && c.near && c.vx * c.near.tx + c.vz * c.near.tz > 0) { c.vy = Math.min(8.5, 3 + c.speed * 0.11); c.y += 0.05; c.air = true; c.rampJump = true; }
+    }
+  }
+
   /** Rodada nova: o que esta caindo termina de cair (nada cai na grade durante a contagem); o que caiu fica. */
   settle() {
-    for (const t of this.sites) if (t.state === 'warn') { t.state = 'down'; t.t = 30; for (const c of t.circles) c.active = true; }
+    for (const t of this.sites) if (t.state === 'warn') { t.state = 'down'; t.t = 30; for (const c of t.circles) c.active = !t.soft; }
     const obs = this.obstacles; obs.length = 0;
-    for (const t of this.sites) { if (t.state !== 'down') obs.push(t.trunk); else for (const c of t.circles) obs.push(c); }
+    for (const t of this.sites) { if (t.state !== 'down') obs.push(t.trunk); else if (!t.soft) for (const c of t.circles) obs.push(c); }
   }
 
   /** Bots: acionam quando tem barra, um rival a frente esta chegando na arvore e ninguem do proprio lado embaixo. */
@@ -234,12 +278,12 @@ export class Traps {
 export function buildSites(track) {
   const def = track.def, L = track.length;
   const fracs = def.traps ?? autoFracs(track);
-  const sites = [];
+  const sites = [], doors = (track.branches || []).filter((b) => b.door);
   const T = track.terrain;
   const fields = track.fields || [];
   const blocked = (x, z) => (T && T.contains(x, z) && (T.waterAt(x, z) || T.heightAt(x, z) < -0.3))
     || inCornfield(track, x, z) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
-    || track.chasmContains(x, z) || (track.branches?.length && track.branchAt(x, z, 4));
+    || track.chasmContains(x, z) || (track.branches?.length && track.branchAt(x, z, def.routes ? 1.5 : 4));
   fracs.forEach((spec, n) => {
     const at0 = typeof spec === 'number' ? spec : spec.at;
     const pref = (typeof spec === 'object' && spec.side) || (n % 2 ? 1 : -1);
@@ -250,13 +294,20 @@ export function buildSites(track) {
         const kinds = def.trapKinds || KINDS_BY_TRACK[def.id] || ['tree'];
         const site = makeSite(track, at * L, side, sites.length, (typeof spec === 'object' && spec.kind) || kinds[sites.length % kinds.length]);
         if (spec.name) site.name = spec.name;
-        if (blocked(site.bx, site.bz) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
+        if (!track.def.routes || !track.BRIDGE[site.idx]) if (blocked(site.bx, site.bz) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
         if (sites.some((o) => Math.abs(o.s - site.s) < 60)) continue;
         sites.push(site);
         return;
       }
     }
   });
+  // uma porta por atalho fechado: o alvo fica na boca, do lado para onde o atalho sai
+  for (const b of doors) {
+    const q = track.branchPoint(b, Math.min(1, 26 / b.len)), n = track.nearest(q.x, q.z, track.idxAt(b.sFrom + 20), track.newNear());
+    const t = makeSite(track, b.sFrom + 14, n.d >= 0 ? 1 : -1, sites.length, 'door');
+    t.name = b.door; t.br = b; t.trunk.active = false; t.bx = q.x; t.bz = q.z; t.circles.length = 0;
+    sites.push(t);
+  }
   return sites;
 }
 
@@ -264,7 +315,8 @@ function makeSite(track, s, side, id, kind = 'tree') {
   const K = TRAP_KINDS[kind] || TRAP_KINDS.tree;
   const p = track.pointAt(s), i = p.idx;
   const hw = track.HW[i], edge = hw + track.verge;
-  const bx = p.x + p.nx * side * (edge + 4), bz = p.z + p.nz * side * (edge + 4), y = track.ELEV[i] || 0;
+  const out = track.def.routes && track.BRIDGE[i] ? -1 : 4; // na ponte da Europa o objeto fica em cima do tabuleiro, junto ao parapeito
+  const bx = p.x + p.nx * side * (edge + out), bz = p.z + p.nz * side * (edge + out), y = track.ELEV[i] || 0;
   const tx = -p.nz, tz = p.nx; // ao longo da pista
   const d0 = side * (edge + 3), d1 = side * (edge - 2 * hw * K.cover);
   const circles = [];
@@ -274,6 +326,9 @@ function makeSite(track, s, side, id, kind = 'tree') {
       const u = (Math.sin(id * 12.9898 + k * 78.233) * 43758.5453) % 1, v = (Math.sin(id * 39.346 + k * 11.135) * 24634.6345) % 1;
       at(d0 + (d1 - d0) * Math.abs(u), (Math.abs(v) - 0.5) * 12, K.r);
     }
+  } else if (K.soft) { // poca, nuvem ou rampa: uma mancha larga no meio do trecho coberto
+    const d = side * hw * (1 - K.cover);
+    if (K.soft !== 'door') for (const a of [-K.r * 0.7, 0, K.r * 0.7]) at(d, a, K.r);
   } else if (K.drop) { // carga deitada ao longo da pista, no meio do trecho coberto do asfalto (antes caia quase toda na margem)
     const d = side * hw * (1 - K.cover);
     for (const a of [-2.4, 0, 2.4]) at(d + a, 0, K.r); // atravessada: a carga gira no ar e cai de lado
@@ -284,7 +339,7 @@ function makeSite(track, s, side, id, kind = 'tree') {
   const trunk = { x: bx, z: bz, r: K.trunk ?? 1.0, y, active: true, trap: true }; // em pe: base solida
   const mid = p.x + p.nx * (d0 + d1) / 2, miz = p.z + p.nz * (d0 + d1) / 2;
   const fx = p.x + p.nx * side * (edge + 0.45), fz = p.z + p.nz * side * (edge + 0.45); // cerca da beira (render/world.js)
-  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
+  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, soft: K.soft, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {

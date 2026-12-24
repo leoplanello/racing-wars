@@ -122,7 +122,7 @@ export function buildTrack(def, spacing = 1) {
   }
   // perfil de altura por ponto de controle (`profile: [[indice, altura], ...]`): linear ao longo da pista, suavizado (~30 u)
   if (def.profile && def.profile.length > 1) {
-    const prof = def.profile.map(([ci, h]) => [cum[denseAt[ci]] * (N * ds) / total, h]); // s (comprimento reamostrado) de cada ponto
+    const prof = def.profile.map(([ci, h]) => [ci === def.points.length ? N * ds : cum[denseAt[ci]] * (N * ds) / total, h]); // indice = numero de pontos: fecha a volta; s (comprimento reamostrado) de cada ponto
     const raw = new Float32Array(N).fill(-1);
     for (let i = 0; i < N; i++) {
       const sv = i * ds;
@@ -194,6 +194,7 @@ export function buildTrack(def, spacing = 1) {
     const bit = z.side === 0 || z.side === undefined ? 3 : z.side === 1 ? 2 : 1;
     mark(z.from, z.to, (i) => { SOLID[i] |= bit; if (z.slope) WSLOPE[i] = Math.max(WSLOPE[i], z.slope); });
   }
+  const RWALL = new Uint8Array(N); // muro baixo continuo na beira (`walls`: {from,to}), aberto nas bocas dos desvios; sem encosta
   const halfWidth = def.halfWidth ?? 10;
   const HW = new Float64Array(N).fill(halfWidth);
   // larguras por trecho (`widths`: {from,to,hw,blend}): transicao suave de `blend` unidades nas pontas
@@ -316,6 +317,10 @@ export function buildTrack(def, spacing = 1) {
     },
     /** Igual a groundAt, mas a partir de um `near` ja calculado. */
     groundFromNear(nr, out, x, z) {
+      if (this.decks?.length && x !== undefined && Math.abs(nr.d) > HW[nr.idx] + this.verge) {
+        const y = this.deckAt(x, z, out);
+        if (y !== null) { out.y = y; return out; }
+      }
       if (Math.abs(nr.d) > HW[nr.idx] + this.verge && this.terrain && x !== undefined && this.terrain.contains(x, z)) {
         // fora da estrada: relevo da montanha (so pistas com `def.terrain`)
         out.y = this.terrain.heightAt(x, z);
@@ -382,7 +387,7 @@ export function buildTrack(def, spacing = 1) {
      */
     hardWall(i, d = 0) {
       if (tunnel[i]) return true;
-      if (def.openLand) return BRIDGE[i] === 2 || (BRIDGE[i] === 1 && def.bridgeWalls !== false) || (SOLID[i] & (d >= 0 ? 2 : 1)) !== 0;
+      if (def.openLand) return BRIDGE[i] === 2 || (BRIDGE[i] === 1 && def.bridgeWalls !== false) || ((SOLID[i] | RWALL[i]) & (d >= 0 ? 2 : 1)) !== 0;
       const o = OPEN[i];
       if (!o) return true;
       return !(o & (d >= 0 ? 2 : 1));
@@ -451,8 +456,8 @@ export function buildTrack(def, spacing = 1) {
     return { ...b, hw, pts, len, sFrom: b.from * L, sTo: b.to * L, x0: x0 - hw, x1: x1 + hw, z0: z0 - hw, z1: z1 + hw };
   });
   /** Ramo em (x,z) (dentro da largura `hw + extra`) ou null. Preenche `out` com { f (0-1 ao longo do ramo), d (lateral) }. */
-  track.branchAt = function (x, z, extra = 0, out = {}) {
-    for (const b of this.branches) {
+  track.branchAt = function (x, z, extra = 0, out = {}, list = this.branches) {
+    for (const b of list) {
       if (x < b.x0 - extra || x > b.x1 + extra || z < b.z0 - extra || z > b.z1 + extra) continue;
       const P = b.pts, m = P.length - 1;
       for (let k = 0; k < m; k++) {
@@ -476,11 +481,13 @@ export function buildTrack(def, spacing = 1) {
    * Progresso medido no desvio (`sync`): nos 50 u de cada boca anda junto com a pista e no meio estica ate cobrir o trecho
    * que o desvio pula. Sem isso o carro num desvio longo ficaria preso ao ponto da pista em que saiu dela.
    */
-  const syncs = track.branches.some((b) => b.sync), hit = {}, tan = {};
+  const syncs = track.branches.some((b) => b.sync), hit = {}, tan = {}, side = {};
   track.follow = function (x, z, out) {
-    const h = syncs && this.branchAt(x, z, 5, hit);
+    // bocas em comum (`def.routes`): quem ja esta num desvio continua nele enquanto couber
+    const h = syncs && ((def.routes && out.br && this.branchAt(x, z, 5, hit, [out.br])) || (this.live && this.branchAt(x, z, 5, hit, this.live)) || this.branchAt(x, z, 5, hit));
     if (!h || !h.b.sync) { out.br = null; return this.nearest(x, z, out.idx, out); }
-    const b = h.b, m = 50, v = h.f * b.len;
+    if (def.routes && this.branchSide(h.b, x, z, h.f, side)) h.f = side.f; // `branchAt` para no primeiro trecho ao alcance (atras do carro)
+    const b = h.b, m = def.routes ? Math.min(50, b.len * 0.35, (b.sTo - b.sFrom) * 0.35) : 50, v = h.f * b.len;
     this.nearest(x, z, this.idxAt(h.f < 0.5 ? b.sFrom + v : b.sTo - b.len + v), out);
     if (out.dist <= HW[out.idx] + this.verge) { out.br = null; return out; } // ainda (ou ja) em cima da pista
     out.br = b; out.brF = h.f;
@@ -490,6 +497,70 @@ export function buildTrack(def, spacing = 1) {
     out.tx = tan.tx; out.tz = tan.tz; out.nx = -tan.tz; out.nz = tan.tx;
     out.d = (out.d < 0 ? -1 : 1) * Math.max(out.dist, HW[out.idx] + this.verge + 0.1); // sempre fora da pista: o chao e o terreno
     return out;
+  };
+  // desvios com tabuleiro proprio (`deck`: terraco, varanda, balsas, telhados): sobem da boca ate `top` e descem na saida
+  track.decks = track.branches.filter((b) => b.deck);
+  for (const b of track.decks) {
+    const M = b.pts.length - 1, nr = track.newNear(), road = b.pts.map((p) => { track.nearest(p.x, p.z, -1, nr); return { on: nr.dist <= track.edgeAt(nr.idx), y: track.elevAt(nr.s) }; });
+    let k1 = 0, k2 = M;
+    while (k1 < M && road[k1].on) k1++;
+    while (k2 > k1 && road[k2].on) k2--;
+    const st = b.len / M, ramp = Math.max(1, Math.min(b.ramp ?? 70, (k2 - k1) * st * 0.45));
+    b.y = road.map((r, k) => (k < k1 || k > k2 ? r.y : (road[k1].y + (b.top - road[k1].y) * smooth(Math.min(1, ((k - k1) * st) / ramp))) + (road[k2].y - b.top) * (1 - smooth(Math.min(1, ((k2 - k) * st) / ramp)))));
+  }
+  // paredes dos desvios (`def.routes`): continuas dos dois lados, abertas onde a boca encontra a pista ou outro desvio
+  if (def.routes) {
+    // `wall0`/`lap`: parede fixa e, por lado, quais desvios (bits) passam por ela; sim/routes.js deixa abertas so as dos que existem
+    const nr = track.newNear(), q = {}, h2 = {};
+    for (const b of track.branches) {
+      const M = b.pts.length - 1, lap = (x, z) => track.branches.reduce((m, o, i) => (o !== b && track.branchAt(x, z, -0.6, h2, [o]) ? m | (1 << i) : m), 0);
+      b.lap = [];
+      b.wall0 = b.pts.map((_, k) => {
+        track.branchPoint(b, k / M, q);
+        let bits = 0;
+        b.lap[k] = [0, 0];
+        for (const e of [1, -1]) {
+          const x = q.x - q.tz * e * (b.hw + 1.2), z = q.z + q.tx * e * (b.hw + 1.2);
+          track.nearest(x, z, -1, nr);
+          b.lap[k][e > 0 ? 1 : 0] = lap(x, z);
+          if (nr.dist >= track.edgeAt(nr.idx) + 1.2) bits |= e > 0 ? 2 : 1;
+        }
+        return bits;
+      });
+      b.wall = b.wall0.map((w, k) => (w & 1 && !b.lap[k][0] ? 1 : 0) | (w & 2 && !b.lap[k][1] ? 2 : 0));
+    }
+    for (const w of def.walls || []) mark(w.from, w.to, (i) => {
+      const p = track.pointAt(i * ds);
+      for (const e of [1, -1]) { const o = e * (HW[i] + track.verge + 1); if (!track.branchAt(p.x + p.nx * o, p.z + p.nz * o, 3, h2)) RWALL[i] |= e > 0 ? 2 : 1; }
+    });
+  }
+  /** Ponto do desvio `b` mais perto de (x,z), procurando em volta da fracao `f`: { k, d (direita +), nx, nz }. */
+  track.branchSide = function (b, x, z, f, out) {
+    const P = b.pts, m = P.length - 1, c = Math.round(f * m);
+    let best = Infinity;
+    for (let k = Math.max(0, c - 5); k < Math.min(m, c + 16); k++) {
+      const p = P[k], ex = P[k + 1].x - p.x, ez = P[k + 1].z - p.z, l2 = ex * ex + ez * ez || 1;
+      const t = Math.max(0, Math.min(1, ((x - p.x) * ex + (z - p.z) * ez) / l2)), dx = x - p.x - ex * t, dz = z - p.z - ez * t, d2 = dx * dx + dz * dz;
+      if (d2 >= best) continue;
+      best = d2;
+      const l = Math.sqrt(l2), sg = dz * ex - dx * ez >= 0 ? 1 : -1, d = Math.sqrt(d2);
+      out.k = k; out.f = (k + t) / m; out.d = sg * d; out.nx = d > 0.01 ? (dx * sg) / d : -ez / l; out.nz = d > 0.01 ? (dz * sg) / d : ex / l;
+    }
+    return best < Infinity;
+  };
+  const dk = {};
+  /** Tabuleiro de desvio em (x,z): a altura mais alta entre eles, ou null. `out` recebe a normal. */
+  track.deckAt = function (x, z, out) {
+    let y = null;
+    for (const b of this.decks) {
+      if (!this.branchAt(x, z, 2.4, dk, [b])) continue;
+      if (this.branchSide(b, x, z, dk.f, side)) dk.f = side.f; // `branchAt` para no primeiro trecho ao alcance, atras do carro: na rampa ele flutuava ou afundava
+      const m = b.pts.length - 1, u = Math.min(m - 1e-6, dk.f * m), k = Math.floor(u), v = b.y[k] + (b.y[k + 1] - b.y[k]) * (u - k);
+      if (y !== null && v <= y) continue;
+      y = v;
+      if (out) { const p = b.pts[k], q = b.pts[k + 1], d = Math.hypot(q.x - p.x, q.z - p.z) || 1, e = (b.y[k + 1] - b.y[k]) / d, l = Math.hypot(e, 1); out.nx = (-e * (q.x - p.x)) / d / l; out.nz = (-e * (q.z - p.z)) / d / l; out.ny = 1 / l; }
+    }
+    return y;
   };
   track.terrain = buildTerrain(track);
   return track;

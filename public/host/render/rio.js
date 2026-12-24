@@ -12,18 +12,18 @@ import { cristoGeometry } from './cristo.js';
 import { FX } from './fx.js';
 import { buildRioLife } from './riolife.js';
 
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
-const P = (g, hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+export const P = (g, hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
   const c = colored(g, hex);
   if (rz) c.rotateZ(rz); if (rx) c.rotateX(rx); if (ry) c.rotateY(ry);
   return c.translate(x, y, z);
 };
-const join = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
-const pick = (list, k) => list[Math.floor(k * 997) % list.length];
-const frac = (v) => v - Math.floor(v);
+export const join = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
+export const pick = (list, k) => list[Math.floor(k * 997) % list.length];
+export const frac = (v) => v - Math.floor(v);
 
-function tex(w, h, draw, repeat = true) {
+export function tex(w, h, draw, repeat = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
@@ -36,7 +36,7 @@ function tex(w, h, draw, repeat = true) {
  * Fachada para caixas instanciadas: a textura tem 4 x 4 vãos e se repete pelo tamanho da instância (bay x floor em metros),
  * sempre em número inteiro de janelas. `draw(g, x, y, s, r, e)` pinta um vão; `e` é a luz acesa por trás do vidro.
  */
-function facadeMat(bay, floor, draw, seed, glow = 0.55) {
+export function facadeMat(bay, floor, draw, seed, glow = 0.55) {
   const rng = makeRng(seed), S = 128, em = document.createElement('canvas');
   em.width = em.height = 512;
   const e = em.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, 512);
@@ -61,7 +61,7 @@ function facadeMat(bay, floor, draw, seed, glow = 0.55) {
   return mat;
 }
 /** Vidro: escuro com reflexo do céu ou aceso. */
-function pane(g, e, x, y, w, h, r, lit) {
+export function pane(g, e, x, y, w, h, r, lit) {
   const on = r() < lit, gr = g.createLinearGradient(x, y, x + w, y + h);
   if (on) { gr.addColorStop(0, '#ffd98a'); gr.addColorStop(1, '#c98a3a'); e.fillStyle = '#ffae4a'; e.fillRect(x, y, w, h); } else { gr.addColorStop(0, '#7f9db4'); gr.addColorStop(0.5, '#26394a'); gr.addColorStop(1, '#40586c'); }
   g.fillStyle = gr; g.fillRect(x, y, w, h);
@@ -119,10 +119,10 @@ const FACADES = {
 };
 
 const SHOPS = [['PADARIA', '#f4e2bd', '#9c2f1c'], ['BOTEQUIM', '#1f6b45', '#ffe9b0'], ['FARMÁCIA', '#ffffff', '#1c8a4c'], ['SUCOS', '#ff8a1e', '#ffffff'], ['LANCHES', '#ffd02e', '#b8231c'], ['LIVRARIA', '#27496d', '#ffe9b0'], ['CHAVEIRO', '#c9362a', '#ffffff'], ['CAFÉ', '#5a3420', '#ffe3b0']];
-function shopMat() {
-  const t = tex(1024, 512, (g) => SHOPS.forEach(([name, bg, fg], k) => {
+export function shopMat(SHOP = SHOPS, key = 'rio-shop', wall = '#d8cdbb') {
+  const t = tex(1024, 512, (g) => SHOP.forEach(([name, bg, fg], k) => {
     const x = (k % 4) * 256, y = (k >> 2) * 256;
-    g.fillStyle = '#d8cdbb'; g.fillRect(x, y, 256, 256);
+    g.fillStyle = wall; g.fillRect(x, y, 256, 256);
     g.fillStyle = bg; g.fillRect(x + 6, y + 14, 244, 62); g.fillStyle = fg; g.textAlign = 'center'; g.font = 'bold 44px sans-serif'; g.fillText(name, x + 128, y + 61, 230);
     const gr = g.createLinearGradient(0, y + 90, 0, y + 250); gr.addColorStop(0, '#ffe0a0'); gr.addColorStop(1, '#8a5a34');
     g.fillStyle = gr; g.fillRect(x + 12, y + 90, 150, 160); g.fillStyle = '#3a2a22'; g.fillRect(x + 172, y + 90, 70, 166);
@@ -135,15 +135,15 @@ function shopMat() {
       float shopK = floor(fract(instanceMatrix[3].x * 0.371 + instanceMatrix[3].z * 0.173) * 8.0);
       vMapUv = (uv + vec2(mod(shopK, 4.0), floor(shopK / 4.0))) / vec2(4.0, 2.0); vEmissiveMapUv = vMapUv;
     #endif`); };
-  m.customProgramCacheKey = () => 'rio-shop';
+  m.customProgramCacheKey = () => key;
   return m;
 }
 
 // ------------------------------------------------------------------ modelos (cor por vértice; branco = recebe a cor da instância)
 const wheels = (xs, z, r = 0.38) => xs.flatMap((x) => [-z, z].map((q) => P(cyl(r, r, 0.3, 10), 0x17171a, x, r, q, Math.PI / 2)));
-const carModel = () => join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
+export const carModel = () => join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
   ...wheels([-1.35, 1.35], 0.86), P(box(0.05, 0.2, 1.5), 0xfff2c8, 2.16, 0.82, 0), P(box(0.05, 0.18, 1.5), 0xb3231a, -2.16, 0.82, 0)]);
-const taxiModel = () => join([carModel(), P(box(4.32, 0.18, 1.88), 0x24509c, 0, 0.82, 0), P(box(0.5, 0.22, 0.9), 0xfff4d0, -0.2, 1.84, 0)]);
+export const taxiModel = () => join([carModel(), P(box(4.32, 0.18, 1.88), 0x24509c, 0, 0.82, 0), P(box(0.5, 0.22, 0.9), 0xfff4d0, -0.2, 1.84, 0)]);
 export const busModel = () => join([P(box(11.5, 2.5, 2.6), 0x2a69b8, 0, 1.9, 0), P(box(11.52, 0.4, 2.62), 0xf2f2ee, 0, 1.15, 0), P(box(11.2, 0.95, 2.64), 0x21323f, 0, 2.35, 0), P(box(0.05, 1.2, 2.3), 0x21323f, 5.77, 2.2, 0), P(box(0.06, 0.32, 1.7), 0xffb02e, 5.78, 2.98, 0), P(box(10, 0.15, 2.2), 0xe8e8e2, 0, 3.2, 0), ...wheels([-3.7, 3.7], 1.15, 0.55)]);
 function palmModel() {
   const parts = [];
@@ -173,13 +173,13 @@ const lampModel = () => join([P(cyl(0.12, 0.2, 7.6, 7), 0x4a4640, 0, 3.8, 0), P(
 const lampGlow = () => join([-0.9, 0.9].map((x) => P(new THREE.SphereGeometry(0.42, 8, 6), 0xffd58a, x, 7.05, 0)));
 const tankModel = () => join([P(cyl(0.85, 0.7, 1.35, 12), 0x2f74c4, 0, 0.95, 0), P(cyl(0.9, 0.9, 0.16, 12), 0x3f86d8, 0, 1.68, 0), P(box(1.7, 0.28, 1.7), 0x9b9287, 0, 0.14, 0)]);
 const dishModel = () => join([P(cyl(0.04, 0.04, 1.2, 4), 0x9a9a9a, 0, 0.6, 0), P(new THREE.ConeGeometry(0.62, 0.3, 10, 1, true), 0xd8d8d4, 0.1, 1.3, 0, 0, 0, 2.2)]);
-const hipRoof = () => { // telhado de quatro águas, 1 x 1 x 1
+export const hipRoof = () => { // telhado de quatro águas, 1 x 1 x 1
   const p = [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [-0.22, 1, 0], [0.22, 1, 0]], f = [[0, 4, 5], [0, 5, 1], [2, 5, 4], [2, 4, 3], [1, 5, 2], [3, 4, 0]];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(f.flat().flatMap((i) => p[i]), 3)); g.computeVertexNormals();
   g.setAttribute('uv', new THREE.Float32BufferAttribute(f.flat().flatMap((i) => [p[i][0] * 4, p[i][1] * 2 + p[i][2] * 2]), 2));
   return g;
 };
-function crownModel(seed, tufts = 10) { // copa tropical: tufos com a base escura e o topo claro
+export function crownModel(seed, tufts = 10) { // copa tropical: tufos com a base escura e o topo claro
   const rng = makeRng(seed), parts = [P(cyl(0.3, 0.5, 5, 5), 0x5c412c, 0, 2.5, 0)];
   for (let q = 0; q < tufts; q++) {
     const a = q * 2.399, e = q / (tufts - 1), rad = 3.1 * Math.sqrt(1 - (e * 0.95) ** 2) * (q ? 1 : 0), x = Math.cos(a) * rad, z = Math.sin(a) * rad, y = 5.1 + e * 4.4 + rng() * 0.5, r = (1.8 + rng() * 0.85) * (tufts < 10 ? 1.45 : 1);
@@ -194,7 +194,7 @@ function crownModel(seed, tufts = 10) { // copa tropical: tufos com a base escur
   return join(parts);
 }
 const boatModel = () => join([P(box(6, 0.8, 1.9), 0xfaf6ec, 0, 0.3, 0), P(new THREE.ConeGeometry(0.95, 2.2, 4).rotateZ(-Math.PI / 2), 0xfaf6ec, 4, 0.35, 0), P(cyl(0.07, 0.09, 9, 5), 0xd8cdb8, 0.4, 5, 0), ...[1, -1].map((s) => P(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0.2, 0), new THREE.Vector2(-3.2, 0.2), new THREE.Vector2(0.2, 8)])), 0xffffff, 0.1, 1.1, s * 0.04)), P(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2.8, 0), new THREE.Vector2(0, 6.4)])), 0xffe9c8, 0.6, 1.1, 0)]);
-const arrowModel = () => { // seta virtual: miolo amarelo e contorno branco, aponta para +x
+export const arrowModel = () => { // seta virtual: miolo amarelo e contorno branco, aponta para +x
   const shape = (o) => new THREE.Shape([[-6.5 - o, -1.6 - o], [0.8 - o * 0.4, -1.6 - o], [0.8 - o * 0.4, -4.2 - o * 2], [7 + o * 1.5, 0], [0.8 - o * 0.4, 4.2 + o * 2], [0.8 - o * 0.4, 1.6 + o], [-6.5 - o, 1.6 + o]].map(([x, y]) => new THREE.Vector2(x, y)));
   const g = (o, d, c) => P(new THREE.ExtrudeGeometry(shape(o), { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), c);
   return join([g(0.55, 0.7, 0xffffff), g(0, 1, 0xffc400)]);
@@ -246,6 +246,25 @@ export function slabTexture() {
   });
 }
 
+/** Ferramentas de montagem de um grupo: `inst` (malhas instanciadas por setor) e `mesh` (avulsa). */
+export function instancer(root, low) {
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
+  /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
+  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root } = {}) => {
+    if (!items.length) return [];
+    const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
+    items.forEach((o, i) => {
+      im.setMatrixAt(i, M4.compose(new THREE.Vector3(o.x, o.y, o.z), Q.setFromEuler(E.set(o.rx || 0, -(o.yaw || 0), o.rz || 0, 'YXZ')), new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1)));
+      if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
+    });
+    im.castShadow = cast && !low; im.receiveShadow = true;
+    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; if (reach) mesh.userData.reach = reach; }, 0, detail);
+    return out;
+  };
+  const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };
+  return { inst, mesh };
+}
+
 const landmarkAt = (track, kind) => { const a = track.def.landmarks.find((l) => l.kind === kind), p = track.pointAt(a.at * track.length); return { a, p, x: p.x + p.nx * a.d, z: p.z + p.nz * a.d, y: track.elevAt(a.at * track.length) }; };
 
 export function buildRio(track, parent, { fast = false, low = false } = {}) {
@@ -254,21 +273,8 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const gy = (x, z) => (T.contains(x, z) ? T.heightAt(x, z) : -4);
   const V = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), V2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   const G = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
+  const C = new THREE.Color(), { inst, mesh } = instancer(root, low);
   const free = (x, z, m) => { track.nearest(x, z, -1, near); return near.dist > track.edgeAt(near.idx) + m && !track.branchAt(x, z, m); };
-  /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, to = root } = {}) => {
-    if (!items.length) return [];
-    const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
-    items.forEach((o, i) => {
-      im.setMatrixAt(i, M4.compose(new THREE.Vector3(o.x, o.y, o.z), Q.setFromEuler(E.set(o.rx || 0, -(o.yaw || 0), o.rz || 0, 'YXZ')), new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1)));
-      if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
-    });
-    im.castShadow = cast && !low; im.receiveShadow = true;
-    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; }, 0, detail);
-    return out;
-  };
-  const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };
   const unit = box(1, 1, 1).translate(0, 0.5, 0);
   /** Ponto local de um prédio: a = ao longo da rua, b = para dentro do lote (a frente é -z local). */
   const loc = (b, a, q) => ({ x: b.x + a * Math.cos(b.yaw) - q * Math.sin(b.yaw), z: b.z + a * Math.sin(b.yaw) + q * Math.cos(b.yaw), yaw: b.yaw });

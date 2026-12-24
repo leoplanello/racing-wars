@@ -1,3 +1,4 @@
+import { slabs } from './europa.js';
 import { tileInstances } from './tiles.js';
 // Malha do terreno (sim/terrain.js): cobre todo o mapa. Cor por vertice (pasto, floresta, cascalho, rocha, falesia, neve, areia do fundo
 // do mar, leito de rio), x textura de detalhe; agua (mar/rios/desfiladeiro) e um plano translucido sobre o terreno baixo;
@@ -28,6 +29,7 @@ const PAL = {
   sand: C(0xffda8f), dirt: C(0x8e6a46), wetSand: C(0xcdb98a), shallow: C(0x36cdc1), deep: C(0x123f68), bed: C(0x5b7a62), pit: C(0x090a0f), mud: C(0x6d6a48),
 };
 const RIO = { pave: C(0xb8bcc4), clay: C(0xa68468), granite: C(0x8a7468), leaf: C(0x4a7a34) };
+const EU = { pave: C(0xc6ccd0), grass: C(0x8a9c44), gold: C(0xb09a4a), soil: C(0xa8984e), rock: C(0x94806f) };
 /** Cor do terreno a partir de altura, inclinacao e ruido (reaproveitada pelo chao do mundo: h = 0). */
 export const GROUND_COLOR = PAL.moss.clone().lerp(PAL.meadow, 0.45);
 
@@ -43,7 +45,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const c = new THREE.Color();
   const hAt = (jx, jz) => H[Math.max(0, Math.min(nz - 1, jz)) * nx + Math.max(0, Math.min(nx - 1, jx))];
   const { RD, SANDD, SD } = T;
-  const verge = track.def.dirtVerge !== false, rio = track.theme?.kind === 'rio';
+  const verge = track.def.dirtVerge !== false, rio = track.theme?.kind === 'rio', eur = track.theme?.kind === 'europa';
   for (let jz = 0; jz < nz; jz++) {
     for (let jx = 0; jx < nx; jx++) {
       const k = jz * nx + jx;
@@ -103,6 +105,15 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
         c.lerp(PAL.sand, beach).lerp(PAL.wetSand, beach * sm(9, 1, -SD[k]) * 0.8);
         rock *= 1 - beach;
       }
+      if (eur && h > -0.6) { // Europa: lajes na cidade, capim dourado nas colinas, terra nos vinhedos e rocha nas encostas
+        const steep = sm(0.12, 0.3, slope), low9 = 1 - sm(9, 15, h);
+        c.copy(EU.grass).lerp(EU.gold, patch * 0.7).lerp(PAL.moss, sm(0.5, 0.9, patch2) * 0.4);
+        const paved = Math.max((z > -474 || x < 780 ? 1 : 0) * low9, (1 - sm(135, 165, Math.hypot(x - 592, (z + 795) * 1.5))) * sm(84, 90, h)), vine = sm(790, 815, x) * (1 - sm(1290, 1315, x)) * sm(-825, -805, z) * (1 - sm(-485, -470, z)) * sm(9, 14, h);
+        c.lerp(EU.soil, vine * 0.75).lerp(EU.pave, paved);
+        rock = Math.max(steep * (1 - paved), vine * 0.25); // acima de 1: lajes no lugar da rocha
+        if (paved > 0.02) rock = 1 + paved;
+        c.lerp(EU.rock, steep * (1 - paved) * 0.9);
+      }
       c.multiplyScalar(0.92 + n * 0.16);
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
       rockA[k] = rock;
@@ -133,17 +144,33 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const tmat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TX.rockDetailTexture(), roughness: 1 });
   const NL = String.fromCharCode(10);
   tmat.onBeforeCompile = (sh) => {
-    sh.uniforms.grassMap = { value: grassMap };
+    sh.uniforms.grassMap = { value: grassMap }; if (eur) sh.uniforms.paveMap = { value: slabs() };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', ['#include <common>', 'attribute float aRock;', 'varying float vRock;'].join(NL))
-      .replace('#include <begin_vertex>', ['#include <begin_vertex>', 'vRock = aRock;'].join(NL));
+      .replace('#include <common>', ['#include <common>', 'attribute float aRock;', 'varying float vRock;', 'varying vec3 vTW;', 'varying float vUp;'].join(NL))
+      .replace('#include <begin_vertex>', ['#include <begin_vertex>', 'vRock = aRock; vTW = position; vUp = normal.y;'].join(NL));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', ['#include <common>', 'uniform sampler2D grassMap;', 'varying float vRock;'].join(NL))
+      .replace('#include <common>', ['#include <common>', 'uniform sampler2D grassMap;', eur ? 'uniform sampler2D paveMap;' : '', 'varying float vRock;', 'varying vec3 vTW;', 'varying float vUp;'].join(NL))
       .replace('#include <map_fragment>', [
         'vec4 rockD = texture2D( map, vMapUv );',
         'vec4 grassD = texture2D( grassMap, vMapUv * 1.7 );',
         'float macro = 0.8 + 0.4 * texture2D( map, vMapUv * 0.13 ).r;',
-        'diffuseColor *= mix( grassD, rockD, vRock ) * macro;',
+        eur ? 'rockD = mix( rockD, texture2D( paveMap, vMapUv * 0.92 ) * 1.25, clamp( vRock - 1.0, 0.0, 1.0 ) );' : '',
+        eur ? [ // calcada em desenho: quadros de 14 u com moldura escura e losango claro no meio
+          'if ( vRock > 1.02 ) {',
+          '  vec2 pq = vTW.xz / 14.0, pf = abs( fract( pq ) - 0.5 ); float ph = fract( sin( dot( floor( pq ), vec2( 12.9, 78.2 ) ) ) * 437.5 ), pw = fwidth( pq.x ) + fwidth( pq.y );',
+          '  float frame = smoothstep( 0.462 - pw, 0.47, max( pf.x, pf.y ) ), dia = 1.0 - smoothstep( 0.2, 0.2 + pw, pf.x + pf.y );',
+          '  rockD.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.94 + 0.12 * ph ) + dia * 0.12, vec3( 0.62, 0.6, 0.62 ), frame ), ( 1.0 - smoothstep( 0.1, 0.4, pw ) ) * clamp( vRock - 1.0, 0.0, 1.0 ) );',
+          '}'].join(NL) : '',
+        'diffuseColor *= mix( grassD, rockD, min( vRock, 1.0 ) ) * macro;',
+        eur ? [ // paredoes: textura projetada de lado (de cima ela estica) e camadas de rocha com sulco entre elas
+          'float wallK = smoothstep( 0.45, 0.85, vRock ) * ( 1.0 - smoothstep( 1.0, 1.05, vRock ) ) * ( 1.0 - smoothstep( 0.86, 0.95, vUp ) );',
+          'if ( wallK > 0.0 ) {',
+          '  vec2 sideUv = vec2( ( vTW.x + vTW.z ) * 0.05, vTW.y * 0.09 );',
+          '  float bend = texture2D( map, sideUv * 0.21 ).r, layer = vTW.y * 0.3 + bend * 2.2 + ( vTW.x - vTW.z ) * 0.012, id = floor( layer ), f = fract( layer );',
+          '  float tone = 0.72 + 0.4 * fract( sin( id * 12.9 ) * 437.5 );',
+          '  vec3 strata = vec3( 1.15, 1.08, 1.02 ) * tone * ( 0.7 + 0.7 * texture2D( map, sideUv ).r ) * mix( 0.5, 1.0, smoothstep( 0.0, 0.16, f ) );',
+          '  diffuseColor.rgb = mix( diffuseColor.rgb, strata, wallK * 0.9 );',
+          '}'].join(NL) : '',
       ].join(NL));
   };
   const mesh = new THREE.Mesh(g, tmat);
@@ -152,7 +179,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
 
   // agua: malha na altura do mar sobre o terreno baixo (pistas secas como Death Mountain pulam a agua)
   let water = null, waterMat = null, lava = null;
-  if (!T.noWater) {
+  if (!T.noWater && !eur) { // a Europa tem agua propria, que sobe na enchente (europaSky.js)
     const WL = -1.1;
     const wpos = new Float32Array(nx * nz * 3), wuv = new Float32Array(nx * nz * 2), wdep = new Float32Array(nx * nz);
     for (let jz = 0; jz < nz; jz++) {

@@ -369,11 +369,12 @@ else if (rig.z > 0.5) { float v = instanceColor.r; vColor.rgb = pow(vec3(floor(v
 };
 material.customProgramCacheKey = () => 'people2';
 // cameras que desenharam gente nos ultimos 0,2 s (TV ou as celulas da tela dividida): a troca de LOD mede ate elas
-const seen = [];
+const seen = [], VP = new THREE.Matrix4(), BODY = new THREE.Sphere(new THREE.Vector3(), 4); // 4 u: corpo e sombra
 material.onBeforeRender = (renderer, scene, camera) => {
   const now = performance.now(), e = camera.matrixWorld.elements;
   let s = seen.find((o) => o.cam === camera);
-  if (!s) seen.push((s = { cam: camera, x: 0, y: 0, z: 0, t: 0 }));
+  if (!s) seen.push((s = { cam: camera, x: 0, y: 0, z: 0, t: 0, fr: new THREE.Frustum() }));
+  s.fr.setFromProjectionMatrix(VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   s.x = e[12]; s.y = e[13]; s.z = e[14]; s.t = now;
 };
 
@@ -472,6 +473,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     for (const r of items) {
       tint.setHex(set[Math.floor(rng() * set.length)][0]).offsetHSL((rng() - 0.5) * 0.12 * jit, (rng() - 0.5) * 0.15 * jit, (rng() - 0.5) * 0.12 * jit);
       r.pk = tint.getHex();
+      if (r.walkR > 0) { stroll(r); r.y = r.street ? floorAt(r, r.x, r.z) : gy(r.x, r.z); }
       paint(r);
       put(r, r.ry);
     }
@@ -518,7 +520,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   /** De pe outra vez, depois de atropelada. */
   function revive(r) {
     if (r.pts) { r.u = 0; r.dir = 1; r.wait = 2 + rng() * 4; r.x = r.pts[0].x; r.z = r.pts[0].z; r.y = r.pts[0].y; }
-    else { r.x = r.homeX; r.z = r.homeZ; r.y = floorAt(r, r.x, r.z); }
+    else { r.x = r.homeX; r.z = r.homeZ; if (r.walkR > 0) stroll(r); r.y = floorAt(r, r.x, r.z); }
     r.rx = r.rz = 0; r.state = 'idle'; r.t = 0; r.landed = false; r.flying = false; r.fleeing = false; r.settle = 1;
     anim(r, ACT.idle, true);
     put(r, r.ry);
@@ -578,7 +580,8 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
         const was = r.far;
         pickLod(r);
         if (r.settle < 1 || r.far !== was) pose3(r, dt); // trocou de malha: escreve de novo a pose deitada
-        if ((r.t += dt) > 25) revive(r);
+        // levanta em casa so quando ninguem esta olhando, nem para o corpo nem para a casa
+        if ((r.t += dt) > 25 && !onScreen(r.x, r.y, r.z) && !onScreen(r.pts ? r.pts[0].x : r.homeX, r.y, r.pts ? r.pts[0].z : r.homeZ)) revive(r);
       } else live(r, time, dt, cars, anyCar, bx0, bx1, bz0, bz1);
       if (r.w < 1) { r.w = Math.min(1, r.w + dt * 5); r.cd = true; }
       if (r.cd) { r.cd = false; paint(r); }
@@ -588,6 +591,10 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     if (farColor) { far.instanceColor.needsUpdate = true; farColor = false; }
   }
 
+  /** Alguma camera enxerga este ponto agora? */
+  const onScreen = (x, y, z) => { BODY.center.set(x, y + 1, z); return eyes.some((e) => e.fr.intersectsSphere(BODY)); };
+  /** Ponto do passeio em volta de casa. */
+  function stroll(r) { const a = (r.wt || 0) * r.walkSp * 0.6 + r.ph0; r.x = r.homeX + Math.cos(a) * r.walkR; r.z = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7; }
   /** Malha de perto ou de longe, pela distancia ate a camera mais proxima. */
   function pickLod(r) {
     let lodD = 0; // sem camera conhecida: tudo de perto
@@ -617,8 +624,9 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       return;
     }
     if (r.walkR > 0) { // passeia em volta de casa
-      const a = time * r.walkSp * 0.6 + r.ph0, ox = r.x, oz = r.z;
-      r.x = r.homeX + Math.cos(a) * r.walkR; r.z = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7; r.y = r.street ? floorAt(r, r.x, r.z) : gy(r.x, r.z);
+      const ox = r.x, oz = r.z;
+      r.wt = (r.wt || 0) + dt; // relogio proprio: parada longe do pelotao, continua de onde estava (com `time` ela pulava)
+      stroll(r); r.y = r.street ? floorAt(r, r.x, r.z) : gy(r.x, r.z);
       const m = Math.hypot(r.x - ox, r.z - oz), st = m > 3.4 * dt ? ACT.run : ACT.walk;
       if (m > 1e-4) { r.yaw = Math.atan2(r.z - oz, r.x - ox); r.ph = (r.ph + (Math.min(m, 6 * dt) * STRIDE[st]) / r.s) % TAU; r.cd = true; }
       anim(r, st);

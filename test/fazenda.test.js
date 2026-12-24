@@ -116,3 +116,27 @@ test('Fazenda: ninguem nasce de cara para obstaculo, no salto ou num trecho fech
     const e = g.routes.entry(s); assert.equal(g.routes.closed(e), false, 'renasce em trecho fechado: ' + s);
   }
 });
+
+test('Fazenda: todo desvio e atalho se percorre de ponta a ponta, e a basculante termina em voo sobre o curral', () => {
+  const need = { aviao: 0, milho: 1, oficina: 2, vagoes: 3, colhedoras: 6, carreta: 7, patio: 9, boiada: 5 };
+  for (const b of track.branches) {
+    const g = game(1), c = g.cars[0], ev = [], i = b.cover === 'barragem' && b.route ? 4 : need[b.cover];
+    g.state = 'RACING';
+    g.routes.apply(fazenda.bigActions.map((_, k) => k === i), b.door ? [[b.door, 1]] : []);
+    place(g, 0, b.sFrom - 12);
+    const sites = [...g.traps.sites.filter((s) => s.kind !== 'door').map((s) => s.trunk), ...g.routes.obs];
+    let f = 0, air = 0, t = 0;
+    for (; t < 40 && f < 0.97; t += DT) {
+      const want = track.branchPoint(b, Math.min(1, f + 11 / b.len), {}), q = track.branchPoint(b, f, {});
+      let e = Math.atan2(want.z - c.z, want.x - c.x) - c.h; e = Math.atan2(Math.sin(e), Math.cos(e));
+      c.steer = Math.max(-1, Math.min(1, e * 3)); c.throttle = 0.72;
+      stepCar(c, track, DT, ev, sites);
+      if ((want.x - c.x) * q.tx + (want.z - c.z) * q.tz < 11 || Math.hypot(q.x - c.x, q.z - c.z) < 9) f = Math.min(1, f + (c.speed * DT) / b.len);
+      if (c.air && c.y - track.terrain.heightAt(c.x, c.z) > 2) air += DT;
+      assert.ok(c.alive && c.state !== 'falling', `${b.name}: ${c.state} em ${f.toFixed(2)}`);
+    }
+    const p = track.branchPoint(b, f, {});
+    assert.ok(f >= 0.97 && Math.hypot(p.x - c.x, p.z - c.z) < 14, `${b.name}: parou em ${f.toFixed(2)} (${c.x | 0},${c.z | 0}), v ${c.speed | 0}`);
+    if (b.cover === 'basculante' || b.cover === 'vagoes') assert.ok(air > 0.4, `${b.name}: sem voo (${air.toFixed(2)} s)`);
+  }
+});

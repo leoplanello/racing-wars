@@ -566,7 +566,7 @@ export function buildTrack(def, spacing = 1) {
     for (const b of this.decks) {
       if (!this.branchAt(x, z, 2.4, dk, [b])) continue;
       if (this.branchSide(b, x, z, dk.f, side)) dk.f = side.f; // `branchAt` para no primeiro trecho ao alcance, atras do carro: na rampa ele flutuava ou afundava
-      const m = b.pts.length - 1, u = Math.min(m - 1e-6, dk.f * m), k = Math.floor(u), v = b.y[k] + (b.y[k + 1] - b.y[k]) * (u - k);
+      const m = b.pts.length - 1, u = Math.min(m - 1e-6, dk.f * m), k = Math.floor(u), v = k + 1 === b.lip ? b.y[k] : b.y[k] + (b.y[k + 1] - b.y[k]) * (u - k); // labio: degrau seco
       if (y !== null && v <= y) continue;
       y = v;
       if (out) { const p = b.pts[k], q = b.pts[k + 1], d = Math.hypot(q.x - p.x, q.z - p.z) || 1, e = (b.y[k + 1] - b.y[k]) / d, l = Math.hypot(e, 1); out.nx = (-e * (q.x - p.x)) / d / l; out.nz = (-e * (q.z - p.z)) / d / l; out.ny = 1 / l; }
@@ -574,5 +574,11 @@ export function buildTrack(def, spacing = 1) {
     return y;
   };
   track.terrain = buildTerrain(track);
+  for (const b of track.decks) if (b.prof && track.terrain) { // depois do labio (altura 0 do perfil) nao ha tabuleiro: o carro pousa no terreno
+    const lip = b.y.indexOf(Math.max(...b.y), 0);
+    let k = lip; while (k < b.y.length && b.y[k] > b.y[lip] - 3) k++;
+    b.lip = k;
+    for (; k < b.y.length; k++) b.y[k] = track.terrain.heightAt(b.pts[k].x, b.pts[k].z);
+  }
   return track;
 }

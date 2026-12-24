@@ -119,13 +119,15 @@ export default {
     [near(310, 60), 2], [near(170, 70), 1.5], [R.points.length, 1.5],
   ],
   terrain: {
-    box: [-820, -1080, 1280, 380], cell: 5, reach: 60, noise: 2, rolling: { amp: 5, scale: 170 },
+    box: [-820, -1080, 1280, 380], cell: 5, reach: 60, noise: 2, rolling: { amp: 3.4, scale: 170 },
     zones: [{ from: at(-500, -660), to: at(0, -760), mode: 'hill', slope: 0.16 }, { from: at(1060, -430), to: LIP, mode: 'hill', slope: 0.6 }],
     rivers: [
       { points: [[880, -900], [872, -700], [880, -520], [872, -400]], width: 104, bank: 16, depth: 4 },
       { points: [[860, -430], [800, -340], [735, -220], [700, -110], [690, 40], [720, 130]], width: 168, bank: 20, depth: 5 },
     ],
-    peaks: [{ x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
+    peaks: [
+      { x: 230, z: -690, h: 4, plateau: 350, r1: 520 }, { x: -330, z: -345, h: 2, plateau: 130, r1: 230 }, { x: -330, z: -560, h: 3, plateau: 60, r1: 160 }, { x: 40, z: 20, h: 1.5, plateau: 160, r1: 260 }, // cidade, terreiro, silos e sede em patamares
+      { x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
   },
   farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86 } },
   boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(600, -600), at(1050, -450), at(400, -20), at(200, 70)],

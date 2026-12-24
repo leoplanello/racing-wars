@@ -235,7 +235,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
 
   // posicao na pista (centro de massa) e contato com muros/abismo
   const near = car.near;
-  track.nearest(car.x, car.z, near.idx, near);
+  if (track.follow) track.follow(car.x, car.z, near); else track.nearest(car.x, car.z, near.idx, near);
   const hw = track.hwAt(near.idx);
   const ad = Math.abs(near.d);
   car.onVerge = track.map ? false : ad > hw; // nas pistas de mapa o fora de pista e uma superficie (SURF.OFF*)
@@ -345,8 +345,12 @@ function verticalStep(car, track, dt, events, px, pz) {
     car.x = px; car.z = pz;
     car.vx *= -0.25; car.vz *= -0.25;
     car.contact = true;
-    track.nearest(car.x, car.z, near.idx, near);
+    if (track.follow) track.follow(car.x, car.z, near); else track.nearest(car.x, car.z, near.idx, near);
     if (track.map) track.map.groundAt(car.x, car.z, car.y, GP); else track.groundFromNear(near, GP, car.x, car.z);
+  }
+  if ((near.br || null) !== (car.brWas || null)) { // boca do desvio: a emenda pista/terreno nao pode virar trampolim
+    if (!car.air && Math.abs(GP.y - car.y) < 1.6) car.y = GP.y;
+    car.brWas = near.br;
   }
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;

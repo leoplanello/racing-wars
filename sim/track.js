@@ -1,4 +1,5 @@
 import { buildTerrain } from './terrain.js';
+import { fillet } from './streetkit.js';
 
 // Pista: spline fechada amostrada uniformemente. Coordenadas: x para a direita, z para baixo (tela).
 // Rumo h: frente = (cos h, sin h); aumentar h = virar para a direita. Normal "direita" = (-tz, tx).
@@ -23,6 +24,20 @@ function catmull(p0, p1, p2, p3, t) {
     0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
     0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
   ];
+}
+
+/** Polilinha reamostrada a cada ~2 u: { pts: [{x, z}], len }. */
+function evenPath(p) {
+  const cum = [0];
+  for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const len = cum[cum.length - 1], n = Math.ceil(len / 2), pts = [];
+  for (let j = 0, k = 0; j <= n; j++) {
+    const s = (j / n) * len;
+    while (k < p.length - 2 && cum[k + 1] < s) k++;
+    const f = (s - cum[k]) / (cum[k + 1] - cum[k] || 1);
+    pts.push({ x: p[k][0] + (p[k + 1][0] - p[k][0]) * f, z: p[k][1] + (p[k + 1][1] - p[k][1]) * f });
+  }
+  return { pts, len };
 }
 
 /**
@@ -421,9 +436,11 @@ export function buildTrack(def, spacing = 1) {
   // O progresso, a volta e o renascimento continuam medidos na pista principal; so as checagens laterais sabem do ramo.
   track.branches = (def.branches || []).map((b) => {
     const L = track.length, a = track.pointAt(b.from * L), c = track.pointAt(b.to * L);
-    const len = Math.hypot(c.x - a.x, c.z - a.z), n = Math.max(2, Math.ceil(len / 2));
-    const pts = [];
-    for (let k = 0; k <= n; k++) {
+    let len = Math.hypot(c.x - a.x, c.z - a.z);
+    const n = Math.max(2, Math.ceil(len / 2));
+    let pts = [];
+    if (b.via) ({ pts, len } = evenPath(fillet([[a.x, a.z], ...b.via, [c.x, c.z]], { step: 6, arc: 3 }))); // `via`: caminho com curvas, no lugar da reta com arco
+    else for (let k = 0; k <= n; k++) {
       const f = k / n, bow = Math.sin(Math.PI * f) * (b.bow || 0); // bow: curva leve para o lado (+ = direita da reta)
       const ux = (c.x - a.x) / len, uz = (c.z - a.z) / len;
       pts.push({ x: a.x + (c.x - a.x) * f - uz * bow, z: a.z + (c.z - a.z) * f + ux * bow });
@@ -453,6 +470,25 @@ export function buildTrack(def, spacing = 1) {
     const p = b.pts[k], q = b.pts[k + 1];
     const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
     out.x = p.x + (q.x - p.x) * t; out.z = p.z + (q.z - p.z) * t; out.tx = (q.x - p.x) / l; out.tz = (q.z - p.z) / l;
+    return out;
+  };
+  /**
+   * Progresso medido no desvio (`sync`): nos 50 u de cada boca anda junto com a pista e no meio estica ate cobrir o trecho
+   * que o desvio pula. Sem isso o carro num desvio longo ficaria preso ao ponto da pista em que saiu dela.
+   */
+  const syncs = track.branches.some((b) => b.sync), hit = {}, tan = {};
+  track.follow = function (x, z, out) {
+    const h = syncs && this.branchAt(x, z, 5, hit);
+    if (!h || !h.b.sync) { out.br = null; return this.nearest(x, z, out.idx, out); }
+    const b = h.b, m = 50, v = h.f * b.len;
+    this.nearest(x, z, this.idxAt(h.f < 0.5 ? b.sFrom + v : b.sTo - b.len + v), out);
+    if (out.dist <= HW[out.idx] + this.verge) { out.br = null; return out; } // ainda (ou ja) em cima da pista
+    out.br = b; out.brF = h.f;
+    out.s = this.wrapS(v < m ? b.sFrom + v : v > b.len - m ? b.sTo - b.len + v : b.sFrom + m + ((v - m) / (b.len - 2 * m)) * (b.sTo - b.sFrom - 2 * m));
+    out.idx = this.idxAt(out.s);
+    this.branchPoint(b, h.f, tan);
+    out.tx = tan.tx; out.tz = tan.tz; out.nx = -tan.tz; out.nz = tan.tx;
+    out.d = (out.d < 0 ? -1 : 1) * Math.max(out.dist, HW[out.idx] + this.verge + 0.1); // sempre fora da pista: o chao e o terreno
     return out;
   };
   track.terrain = buildTerrain(track);

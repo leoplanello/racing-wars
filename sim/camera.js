@@ -420,9 +420,10 @@ export class ChaseCamera {
       this.tFov = CAMERA.fov + (CAMERA.fovBoost || 0) * f;
     }
     const look = CAMERA.yawLook * Math.max(0.6, Math.min(1.5, sp / 45));
+    const onBr = lead.near?.br; // lider num desvio longo: o rumo e o do desvio, nao o da pista que ficou para tras
     const yawAt = (pr) => { // rumo medio da pista a frente (tres pontos), sem chicote na curva fechada
       let tx = 0, tz = 0;
-      for (const [f, w] of [[0.5, 1], [1, 2], [1.6, 1]]) { const p = track.pointAt(pr + look * f); tx += p.tx * w; tz += p.tz * w; }
+      for (const [f, w] of [[0.5, 1], [1, 2], [1.6, 1]]) { const g = onBr ? lead.near.brF + (look * f) / onBr.len : 1, p = g < 1 ? track.branchPoint(onBr, g) : track.pointAt(onBr ? onBr.sTo + (g - 1) * onBr.len : pr + look * f); tx += p.tx * w; tz += p.tz * w; }
       return Math.atan2(tz, tx);
     };
     // ancora "instantanea" de um conjunto (para decidir quem cabe) e a ancora suave (pesos que entram e saem aos poucos)

@@ -184,7 +184,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   const T = track.terrain;
   const gy = (x, z) => (T ? T.heightAt(x, z) : 0);
   const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
-  const groundAt = (x, z) => track.groundAt(x, z, -1, gtmp).y; // tabuleiro da pista ou terreno (para muros e degraus)
+  const groundAt = (x, z, nr) => (nr && !track.map ? track.groundFromNear(nr, gtmp, x, z) : track.groundAt(x, z, -1, gtmp)).y; // com `nr` (de bounce) nao varre a pista de novo; tabuleiro da pista ou terreno (para muros e degraus)
   const { N, X, Z, TX, TZ, NX, NZ, HW, ELEV } = track;
   const atFrac = (f, lat = 0) => {
     const i = ((Math.floor(f * N) % N) + N) % N;
@@ -672,7 +672,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     r.vz = c.vz * mult + (dz / len) * 14 - spread;
     r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
     r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
-    r.state = 'fly'; r.t = 0; r.landed = false;
+    r.state = 'fly'; r.t = 0; r.landed = false; r._ti = -1;
     hits.push({ car: c.id, x: r.x, y: r.y, z: r.z, person: !!r.person }); // pessoa ou bicho: o mural conta os dois
   };
 
@@ -859,7 +859,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     held.delete(id);
     r.vx = vx; r.vy = vy; r.vz = vz;
     r.wx = (rng() - 0.5) * 18; r.wy = (rng() - 0.5) * 18; r.wz = (rng() - 0.5) * 18;
-    r.state = 'fly'; r.t = 0; r.landed = false;
+    r.state = 'fly'; r.t = 0; r.landed = false; r._ti = -1;
   }
   function releaseAll() { for (const id of [...held.keys()]) fling(id); }
 

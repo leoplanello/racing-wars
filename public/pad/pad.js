@@ -624,13 +624,14 @@ function view3d(m) {
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
-  const { off, lit, cine, big, ...race } = m.v3d;
+  const { off, lit, cine, big, rt, ...race } = m.v3d;
   const key = JSON.stringify(race);
   if (key !== V.key) {
     try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
     V.key = key;
     if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); } // o computador ja manda o estado: o espelho fica pronto
   }
+  if (rt) V.view.setRoutes?.(rt); // Europa: desvios, enchente e hora do dia
   V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV
   show3d(m.mode === 'drive' || m.mode === 'dead' || !!cine || FORCE3D);
 }

@@ -2,7 +2,8 @@
 // achadas nos objetos do cenario, mais alguns pontos marcados a mao. So leitura; nao muda nenhuma pista.
 const KINDS = new Set(['barn', 'silo', 'windmill', 'farmhouse', 'watertower', 'windpump', 'skitower', 'igloo', 'chalet', 'sheriff', 'garage']);
 // [fracao da volta, lado (u, + = normal da pista), altura] por pista (vale para V1 e V2: mesmo tracado)
-const EXTRA = { water: [[0.53, 48, 16]], mountain: [[0.154, 24, 4]], rio: [[0.9933, 44, 18], [0.3107, 0, 18], [0.8708, 36, 26]] }; // rio: Palace, Arcos da Lapa e Cristo
+const EXTRA = { water: [[0.53, 48, 16]], mountain: [[0.154, 24, 4]], rio: [[0.9933, 44, 18], [0.3107, 0, 18], [0.8708, 36, 26]],
+  europa: [[0.1159, 60, 6], [0.2758, -70, 24], [0.3117, -24, 22], [0.5378, -40, 20], [0.7489, -40, 14], [0.8889, 24, 8]] }; // europa: ponte, catedral, torre, castelo, estacao e navio // rio: Palace, Arcos da Lapa e Cristo
 export const VIEW = { near: 25, far: 170, side: 85, group: 90 };
 
 export function viewpoints(track) {

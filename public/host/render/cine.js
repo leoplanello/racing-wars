@@ -51,7 +51,11 @@ export function cinePose(site, simT, realD, out = {}) {
   const tx = site.tx ?? -(site.nz ?? 0), tz = site.tz ?? (site.nx ?? 1), nx = site.nx ?? 1, nz = site.nz ?? 0, side = site.side || 1;
   const hw = site.hw ?? 18, y0 = site.y;
   let x, y, z, lx, ly, lz;
-  if (site.bridge && site.street) {
+  if (site.far) {
+    // barragem: do rio, quase no nivel da agua, recuando enquanto a parede rompe e a onda vem
+    x = site.x - 150 - 30 * u; z = site.z + 34 - 20 * u; y = y0 + 34 + 10 * u;
+    lx = site.x; lz = site.z; ly = lerp(y0 + tall * 0.7, y0 + tall * 0.35, k);
+  } else if (site.bridge && site.street) {
     // viaduto entre predios: a camera fica na propria rua, acima dos carros
     const back = 62 - 12 * u;
     x = site.x - tx * back; z = site.z - tz * back; y = y0 + 17 - 3 * u;
@@ -95,7 +99,7 @@ export function cinePose(site, simT, realD, out = {}) {
   }
   if (realD > 0 && site.detour) {
     // fase 2: sobe num arco e para na pista principal, antes da entrada do desvio, olhando para dentro dele
-    const d = site.view?.way || site.detour, m = smooth(0, cineDetour(site) * (site.brief ? 0.5 : 0.75), realD);
+    const d = site.view?.way || site.detour, m = site.far ? 1 : smooth(0, cineDetour(site) * (site.brief ? 0.5 : 0.75), realD); // de longe: corte seco, sem atravessar a cidade
     const cy = (d.cy ?? y0) + 8;
     x = lerp(x, d.cx, m); z = lerp(z, d.cz, m); y = lerp(y, cy, m) + Math.sin(Math.PI * m) * 10;
     lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, d.ly ?? (d.cy ?? y0) + 1, m);

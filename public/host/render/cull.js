@@ -198,7 +198,7 @@ export class Culler {
    * Distancia de desenho (1.2): `this.limit = { far, px }` vem do scene.js a cada quadro. Uma instancia (ou bloco) sai
    * da lista quando, para todas as cameras, passou do fim da nevoa (so material com nevoa: o resto ja tem a cor do ceu)
    * ficando rente ao horizonte (topo ate 0,6 grau acima da camera), ou o raio dela na tela ficou abaixo de meio pixel (`px` = distancia focal em pixels / 0,5). Tudo no espaco da malha.
-   * `userData.noFar` desliga para uma malha. Devolve null quando nao ha corte.
+   * `userData.reach` (u) encurta o alcance de uma malha de objetos miudos. `userData.noFar` desliga para uma malha. Devolve null quando nao ha corte.
    */
   reachFor(o, cams, w, k0) {
     const lim = this.limit;
@@ -210,6 +210,7 @@ export class Culler {
     f.n = cams.length;
     f.fog = o.material.fog !== false && lim.far ? lim.far / sc : Infinity;
     f.px = lim.px;
+    f.max = o.userData.reach ? o.userData.reach / sc : Infinity;
     return f;
   }
 
@@ -467,7 +468,7 @@ function farOk(s, q, f) {
     const e = f.eyes[i], d = Math.sqrt((x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2);
     // alem da nevoa so sai o que fica rente ao horizonte (topo ate ~0,6 grau acima do olho), onde o ceu tem a cor da nevoa;
     // um morro alto e enevoado continua desenhando a silhueta
-    if ((d - r < f.fog || y + r - e.y > d * 0.01) && d < r * f.px) return true;
+    if ((d - r < f.fog || y + r - e.y > d * 0.01) && d < r * f.px && d - r < f.max) return true;
   }
   return false;
 }

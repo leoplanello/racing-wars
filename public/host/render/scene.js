@@ -59,7 +59,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 	#ifdef FOG_EXP2
 		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
 	#else
-		float fogK = vFogDepth * ( 1.6 / fogFar ) * ( 0.75 + 0.45 * smoothstep( -30.0, 60.0, - vFogH ) );
+		float fogK = ( vFogDepth / fogNear ) * ( 0.75 + 0.45 * smoothstep( -30.0, 60.0, - vFogH ) );
 		float fogFactor = max( 1.0 - exp( - fogK * fogK ), smoothstep( fogFar * 0.8, fogFar, vFogDepth ) );
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
@@ -288,7 +288,7 @@ export function createScene(canvas, quality = 'high') {
       // afasta derrete no ceu sem faixa; e acaba antes do plano de corte da camera, para nada sumir de repente
       scene.fog.color.set(capture ? f[0] : sk[2]);
       scene.fog.far = capture ? 8500 : Math.min(f[2], FOG_END);
-      scene.fog.near = capture ? 2800 : Math.min(f[1], scene.fog.far * 0.6);
+      scene.fog.near = (scene.fog.far / 1.6) * (theme.haze || 1); // `near` = escala da nevoa no shader (haze > 1: ar mais limpo)
     }
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];
@@ -307,6 +307,16 @@ export function createScene(canvas, quality = 'high') {
     // Geleira: a neve estourava em branco e a pista sumia. Exposicao mais baixa e a luz do ceu (o que ilumina a sombra)
     // bem azul: a neve ganha relevo, com sombra azulada e o lado do sol claro
     if (look && theme.kind === 'snow') { renderer.toneMappingExposure *= 0.85; hemi.color.set(0x7fa6ff); }
+    const n = theme.night;
+    mood = n && { a: [scene.fog?.color.clone(), hemi.color.clone(), hemi.groundColor.clone(), sun.color.clone()], b: [n.fog, n.hemi[0], n.hemi[1], n.sun[0]].map((c) => new THREE.Color(c)), num: [[hemi.intensity, n.hemi[2]], [sun.intensity, n.sun[1]], [renderer.toneMappingExposure, n.exposure]] };
+  }
+  /** Hora do dia (temas com `night`): 0 = como o tema descreve, 1 = noite. So cores e intensidades, sem recompilar nada. */
+  let mood = null;
+  function setMood(k) {
+    if (!mood) return;
+    [scene.fog?.color, hemi.color, hemi.groundColor, sun.color].forEach((c, i) => c && c.lerpColors(mood.a[i], mood.b[i], k));
+    const v = mood.num.map(([a, b]) => a + (b - a) * k);
+    hemi.intensity = v[0]; sun.intensity = v[1]; renderer.toneMappingExposure = v[2];
   }
 
   /**
@@ -441,7 +451,7 @@ export function createScene(canvas, quality = 'high') {
       if (i === 0) {
         fogSave = fog && [fog.near, fog.far];
         kFar = capture ? 5500 : Math.min(globalThis.__kartFar ?? (views.length >= 10 ? 175 : views.length >= 3 ? 340 : KART_FAR), fog?.far ?? 1e9);
-        if (fog && !capture) { fog.far = Math.min(fog.far, kFar - 20); fog.near = Math.min(fog.near, fog.far * 0.45); }
+        if (fog && !capture) { fog.far = Math.min(fog.far, kFar - 20); fog.near = Math.min(fog.near, fog.far / 1.6); }
       }
       const c = viewCams[i] || (viewCams[i] = new THREE.PerspectiveCamera(60, 1, 0.5, 1400));
       const r = v.rect;
@@ -522,5 +532,5 @@ export function createScene(canvas, quality = 'high') {
   function farBack() { for (const o of hidFar) o.visible = true; hidFar.length = 0; }
   /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
   function setMaxDpr(v) { maxDpr = v; resize(); }
-  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get batcher() { return batcher; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get batcher() { return batcher; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setMood, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

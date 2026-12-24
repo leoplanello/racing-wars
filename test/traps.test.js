@@ -66,15 +66,15 @@ test('estilo: voar enche os pontos (ate 3); explosao de poder derruba a arvore s
   assert.equal(g.cars[1].bar, 0);
 });
 
-test('armadilhas: depois de um tempo o tronco some e a arvore volta a poder cair', () => {
+test('armadilhas: a arvore caida fica no chao ate o fim da partida (nao volta a ficar em pe)', () => {
   const g = new Game(players(1), { track, cup: 'fast', seed: 1 });
   racing(g);
   const t = g.traps.sites[0];
   g.traps.start(t, g, 0);
-  for (let s = 0; s < TRAP.warn + TRAP.down + TRAP.rearm + 1; s += 0.05) g.traps.update(0.05, g);
-  assert.equal(t.state, 'idle');
-  assert.equal(g.traps.obstacles.length, g.traps.sites.length, 'so os troncos em pe (solidos) continuam'); // deitado sumiu
-  assert.ok(g.traps.obstacles.every((o) => o === g.traps.sites[g.traps.obstacles.indexOf(o)].trunk));
+  for (let s = 0; s < 90; s += 0.05) g.traps.update(0.05, g);
+  assert.equal(t.state, 'down');
+  assert.ok(t.circles.every((c) => g.traps.obstacles.includes(c)), 'o tronco deitado continua solido');
+  assert.ok(!g.traps.siteAhead({ ...g.cars[0], progress: t.s - 60 }) || g.traps.siteAhead({ ...g.cars[0], progress: t.s - 60 }) !== t, 'caida nao pode ser derrubada de novo');
 });
 
 test('armadilhas: a arvore em pe e solida (nao se atravessa o tronco)', async () => {

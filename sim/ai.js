@@ -130,7 +130,7 @@ export function think(brain, car, game, dt) {
   const near = car.near, hw = track.hwAt(near0idx(car)); 
   brain.wobbleT += dt;
   // renasceu: o volante, a faixa e os erros de antes nao valem mais
-  if (brain.rc !== (car.respawns || 0)) { brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.blockT = 0; brain.revT = 0; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
+  if (brain.rc !== (car.respawns || 0) || brain.rr !== game.round) { brain.rr = game.round; brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.blockT = 0; brain.revT = 0; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
   if (car.freeze > 0 || car.hooked || (car.state !== 'run' && car.state !== 'grid')) { brain.steerCmd = 0; return { steer: 0, fire: false }; }
   const racing = game.state === 'RACING';
   if (!racing) { brain.steerCmd = 0; if (brain.round !== game.round) { brain.round = game.round; brain.spawnT = AI.spawnTime; brain.lane = clamp(near.d / hw, -0.7, 0.7); brain.mistake = null; } return { steer: 0, fire: false }; } // na grade/contagem fica parado
@@ -462,6 +462,7 @@ export function think(brain, car, game, dt) {
       }
     }
     if ((brain.blockT || 0) > AI.blockTime) { brain.revT = AI.reverseTime; brain.blockT = 0; }
+    if (car.noRev > 0) brain.revT = brain.blockT = 0; // largada: nada de re
     if ((brain.revT || 0) > 0) { brain.revT -= dt; rev = true; steer = -steer; car.throttle = 1; } // em re o volante age ao contrario
   }
   // reflexo: o volante nao salta de um valor para outro (mais lento no Facil)

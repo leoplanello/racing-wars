@@ -101,8 +101,22 @@ export class Routes {
   flooded(s) { return this.on && (this.floodT >= 0 || this.damArmed()) && this.track.elevAt(s) < (this.track.def.flood ?? 0) + 0.4; }
   damArmed() { return !!this.sites?.some((s) => s.kind === 'dam' && s.state !== 'ready'); }
 
-  /** Desvios em uso: a camera da TV segue por eles. */
-  detours(out) { for (const b of this.track.branches) if (b.route && this.exists(b)) out.push(b); return out; }
+  /** Desvios em uso (rota oficial agora): a camera da TV, as setas e a eliminacao seguem por eles. */
+  detours(out) {
+    if (this.on) { for (const b of this.track.branches) if (b.route && this.exists(b)) out.push(b); } else for (const s of this.sites || []) if (s.br && s.state === 'down') out.push(s.br);
+    return out;
+  }
+  /** 1.5.0: `s` da pista principal esta no pedaco que o desvio oficial pulou, antes da estrutura caida (depois dela a pista vale de novo)? */
+  bypassed(s) {
+    const L = this.track.length, q = ((s % L) + L) % L;
+    for (const b of this.detours(this._dt ? ((this._dt.length = 0), this._dt) : (this._dt = []))) {
+      if (q <= b.sFrom + 12 || q >= b.sTo) continue;
+      let end = -1;
+      for (const t of this.sites || []) if (t.state === 'down' && !t.far && t.s > b.sFrom && t.s < b.sTo) end = Math.max(end, t.s + 4);
+      if (end < 0 || q < end || this.flooded(q)) return true;
+    }
+    return false;
+  }
 }
 
 /** Portao: circulos solidos de borda a borda, onde a boca ja saiu da pista e nao divide o chao com outro desvio. */

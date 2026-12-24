@@ -497,8 +497,8 @@ export class UI {
       if (!c.alive || c.hidden) { d.style.display = 'none'; continue; }
       // perigo: o carro esta perto de ficar para tras (borda de baixo) ou de sair pelos lados
       const r = game.state === 'RACING' ? Math.max(cam.edgeRatio(c.x, c.z, c.y), game.offroadRatio(c)) : 0;
-      // fora do quadro (4 s) ou fora da pista (3 s): contagem ate explodir
-      const left = c.offT > 0 ? String(Math.max(1, Math.ceil(3 - c.offT))) : c.cutT > 0 ? String(Math.max(1, Math.ceil(4 - c.cutT))) : '';
+      // fora do quadro (3 s) ou fora da pista (3 s): contagem ate explodir
+      const left = c.offT > 0 ? String(Math.max(1, Math.ceil(3 - c.offT))) : c.cutT > 0 ? String(Math.max(1, Math.ceil(3 - c.cutT))) : '';
       if (d.textContent !== left) d.textContent = left;
       d.classList.toggle('count', !!left);
       if (r > 0.72 || left) {

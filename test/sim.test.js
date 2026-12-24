@@ -387,7 +387,7 @@ function drive(cam, cars, speeds, seconds, each) {
       c.x = q.x; c.z = q.z; c.vx = q.tx * sp; c.vz = q.tz * sp; c.speed = sp; c.near = { s: track.wrapS(c.progress) };
     });
     each?.(t, cars);
-    cam.computeTarget(cars.filter((c) => !c.gone), track);
+    cam.computeTarget(cars.filter((c) => !c.gone), track, null, 1 / 60);
     cam.update(1 / 60);
     const nv = { x: cam.vx - p.x, y: cam.vy - p.y, z: cam.vz - p.z };
     if (v) st.acc = Math.max(st.acc, Math.hypot(nv.x - v.x, nv.y - v.y, nv.z - v.z));
@@ -426,7 +426,7 @@ test('camera (1.2.5): lider dispara com nitro = camera sobe, inclina e continua 
   const cam = new ChaseCamera(16 / 9), cars = fakeCars([[0, 300], [1, 294]]), o = { nx: 0, ny: 0, d: 0 };
   settle(cam, cars, 2);
   const h = cam.H, pt = cam.pitch;
-  const st = drive(cam, cars, [70, 42], 3.2); // abre ~90 u
+  const st = drive(cam, cars, [62, 42], 3.2); // abre ~64 u: ainda dentro de spreadMax
   assert.equal(st.out, 0, 'lider sempre na tela');
   assert.ok(cam.H > h + 8 && cam.pitch > pt + 0.03, 'subiu e olha mais de cima: ' + cam.H);
   cam.projectView(cars[1].x, CAMERA.carY, cars[1].z, o);

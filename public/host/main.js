@@ -998,6 +998,10 @@ function handleEvents(events) {
         fx.leaves(e.x, e.z, 1.2, e.kind === 'rock', gnd(e.x, e.z));
         break;
       }
+      case 'hop': // passou por cima de um poste ou arvore caida
+        vib(e.car, [40, 30, 40]);
+        if (onScreen(e.x, e.y, e.z, 6)) { fx.dust(e.x, e.z, [0.7, 0.65, 0.6], e.y); audio.hit('wood', 0.5 + 0.5 * e.strength); }
+        break;
       case 'propHit': {
         world?.hideScenery(e.kind, e.idx);
         if (!onScreen(e.x, gnd(e.x, e.z), e.z, 6)) break;
@@ -1007,12 +1011,16 @@ function handleEvents(events) {
         const sp = Math.hypot(e.vx, e.vz) || 1, g0 = gnd(e.x, e.z);
         const pal = { cone: [0xff6a1a, 0xffffff], sign: [0xd3221f, 0x8d9199], hydrant: [0xd8392b], busstop: [0x9bd8ff, 0x3b3f4a], hay: [0xd6b264, 0xc9a14f], barrel: [0x2f6fb0, 0x5a5f66], umbrella: [0xf25c54, 0xffd23a],
           woodfence: [0x96693f, 0x7a5332], mailbox: [0x2f5fa8, 0x6b4a2e], woodsign: [0xc79a5c, 0x6b4a2e], tires: [0x1d1f24, 0x2b2e36], smallcrate: [0xb58450, 0x7f5a33], trashcan: [0x2e8b57, 0x5a5f66],
-          snowman: [0xf4f8fc, 0xf4f8fc, 0xd8392b, 0x1d1f24], smallcactus: [0x3f7a3a, 0x2f5f2c], iceblock: [0xbfe6f7, 0xd9f2fb], beachchair: [0xf25c54, 0xd8d8d8], pot: [0xb5643a, 0x4c8a3c], lantern: [0x5c3a1e, 0xffcf6a] }[e.kind] ?? [0xcccccc];
+          snowman: [0xf4f8fc, 0xf4f8fc, 0xd8392b, 0x1d1f24], smallcactus: [0x3f7a3a, 0x2f5f2c], iceblock: [0xbfe6f7, 0xd9f2fb], beachchair: [0xf25c54, 0xd8d8d8], pot: [0xb5643a, 0x4c8a3c], lantern: [0x5c3a1e, 0xffcf6a], lamp: [0x3a3f47, 0xffe9b0], light: [0x3a3f47, 0xd3221f], orlalamp: [0x4a4640, 0xffd58a], post: [0x4a4640, 0x8d9199], orlapalm: [0x7a5a3a, 0x3f8a3a] }[e.kind] ?? [0xcccccc];
         for (let i = 0; i < (e.kind === 'busstop' || e.kind === 'woodfence' ? 9 : 6); i++) debris.piece({ x: e.x + (Math.random() - 0.5), y: g0 + 0.6 + Math.random(), z: e.z + (Math.random() - 0.5), vx: (e.vx / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 5, vz: (e.vz / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, sx: 0.3 + Math.random() * 0.4, sy: 0.3 + Math.random() * 0.4, sz: 0.3 + Math.random() * 0.4, color: pal[i % pal.length], gy: g0 });
         if (e.kind === 'woodfence' || e.kind === 'smallcrate' || e.kind === 'woodsign') fx.woodChips(e.x, e.z, e.vx / sp, e.vz / sp, sp, g0 + 0.8);
+        if (e.kind === 'lamp' || e.kind === 'light' || e.kind === 'orlalamp' || e.kind === 'orlapalm') { // poste ou palmeira: o tronco sai rodando inteiro, em tres pedacos
+          const wood = e.kind === 'orlapalm'; if (wood) fx.leaves(e.x, e.z, 1.3, false, g0);
+          for (let i = 0; i < 3; i++) debris.piece({ x: e.x, y: g0 + 1 + i * 2, z: e.z, vx: e.vx * (0.35 + i * 0.2), vy: 5 + i * 2, vz: e.vz * (0.35 + i * 0.2), sx: 0.3, sy: 2, sz: 0.3, color: wood ? 0x7a5a3a : 0x4a4640, gy: g0 });
+        }
         if (e.kind === 'iceblock') debris.iceShards(e.x, e.z, e.vx, e.vz, g0);
         if (e.kind === 'snowman') for (let i = 0; i < 5; i++) fx.dust(e.x, e.z, [0.95, 0.97, 1], g0 + 0.5);
-        audio.hit({ woodfence: 'wood', smallcrate: 'wood', woodsign: 'wood', hay: 'wood', mailbox: 'can', trashcan: 'can', barrel: 'can', hydrant: 'metal', sign: 'metal', tires: 'wood', busstop: 'glass', lantern: 'glass', iceblock: 'glass', pot: 'glass', cone: 'can' }[e.kind] || 'wood', 0.6);
+        audio.hit({ woodfence: 'wood', smallcrate: 'wood', woodsign: 'wood', hay: 'wood', mailbox: 'can', trashcan: 'can', barrel: 'can', hydrant: 'metal', sign: 'metal', tires: 'wood', busstop: 'glass', lantern: 'glass', iceblock: 'glass', pot: 'glass', cone: 'can', lamp: 'metal', light: 'metal', orlalamp: 'metal', post: 'metal' }[e.kind] || 'wood', 0.6);
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
@@ -1334,7 +1342,7 @@ function tick(dt, now, runAi = true) {
         } else {
           const d = S.devices.get(c.id);
           if (d) {
-            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued);
+            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued, true);
             d.trapQueued = false;
             d.fireQueued = false;
           }

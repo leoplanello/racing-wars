@@ -93,7 +93,7 @@ export class Traps {
   }
 
   reset() {
-    for (const t of this.sites) { t.state = 'idle'; t.t = 0; if (t.rails) for (const c of t.rails) c.dead = false; for (const c of t.circles) c.active = false; }
+    for (const t of this.sites) { t.state = 'idle'; t.t = 0; t.trunk.active = !t.br; t.trunk.knock = -1; if (t.rails) for (const c of t.rails) c.dead = false; for (const c of t.circles) c.active = false; }
     const obs = this.obstacles; obs.length = 0;
     for (const t of this.sites) obs.push(t.trunk);
   }
@@ -200,6 +200,7 @@ export class Traps {
     const obs = this.obstacles;
     obs.length = 0;
     for (const t of this.sites) {
+      if (t.trunk.knock >= 0) { const by = t.trunk.knock; t.trunk.knock = -1; t.trunk.active = false; if (t.state === 'idle' && !this.off(t)) this.start(t, game, by); } // 1.5.0: poste ou palmeira batidos com forca caem
       if (t.state !== 'down') obs.push(t.trunk); // em pe (ou rangendo): tronco solido na beira
       if (t.state === 'idle') continue;
       if (t.state === 'open') { if (!this.routes.doors.has(t.name)) t.state = 'idle'; continue; }

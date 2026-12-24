@@ -280,6 +280,7 @@ export function instancer(root, low) {
 
 const landmarkAt = (track, kind) => { const a = track.def.landmarks.find((l) => l.kind === kind), p = track.pointAt(a.at * track.length); return { a, p, x: p.x + p.nx * a.d, z: p.z + p.nz * a.d, y: track.elevAt(a.at * track.length) }; };
 
+const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const root = new THREE.Group(); root.name = 'rio'; parent.add(root);
   const T = track.terrain, def = track.def, L = track.length, city = cityBlocks(track), rng = makeRng(2016), near = track.newNear();
@@ -457,22 +458,16 @@ if (uChar > 0.0) {
     };
     strip(-27, -14, -300, 1160, waves(), 11); strip(14, 23, -300, 1160, waves(), 7);
   }
+  const slots = new Map(), keep = (list, at) => list.forEach((p, i) => { if (!at[i]) return; const { mesh, slot } = at[i], m = new THREE.Matrix4(); mesh.getMatrixAt(slot, m); if (!slots.has(p.idx)) slots.set(p.idx, []); slots.get(p.idx).push({ mesh, slot, m }); });
   const palms = [], lamps = [], umb = [], tents = [], kiosks = [], parked = [], taxis = [];
-  for (let x = -295; x < 1150; x += 15) { const z = -21 + (rng() - 0.5) * 3; if (free(x, z, 1.5) && !city.blocks(x, z, 7, gy(x, z) + 14)) palms.push({ x, z, y: gy(x, z), yaw: rng() * 6, s: 0.9 + rng() * 0.4 }); if (free(x + 7, 17.5, 1.5) && !city.blocks(x + 7, 17.5, 7, gy(x + 7, 17.5) + 14)) palms.push({ x: x + 7, z: 17.5, y: gy(x + 7, 17.5), yaw: rng() * 6, s: 0.8 + rng() * 0.3 }); }
-  for (let x = -178; x < 1150; x += 30) for (const z of [-15.6, 15]) if (free(x, z, 0.5)) lamps.push({ x, z, y: gy(x, z), yaw: Math.PI / 2 });
+  for (const p of track.scenery.props) if (p.type === 'orlapalm') palms.push(p); else if (p.type === 'orlalamp') lamps.push(p); // posicao e colisao em sim/scenery.js
   for (let x = -110; x < 1100; x += 74) if (free(x, -24, 4)) kiosks.push({ x, z: -24, y: gy(x, -24), c: pick([0x2a8a6a, 0xd8482e, 0x2f6fb8], frac(x * 0.013)) });
   for (let x = -340; x < 1050; x += 6.5) for (let z = shoreZ(x) + 14; z < -30; z += 7) {
     const px = x + (rng() - 0.5) * 5, pz = z + (rng() - 0.5) * 5; if (rng() < 0.42 || !free(px, pz, 0.5)) continue;
     if (rng() < 0.05) tents.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.6 }); else umb.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.8 - 0.4, rz: (rng() - 0.5) * 0.12, s: 0.95 + rng() * 0.2, c: pick([0xe23c2e, 0x2560c4, 0xf4b72a, 0xe23c2e, 0x1f9a5c, 0xff7a3a], rng()) });
   }
-  // postes da Lapa e da serra, acesos como na referência
-  for (let s = 0; s < L; s += 26) {
-    const f = s / L; if (f < def.districts[1].from || f > def.districts[3].to || track.bigSites?.some?.((b) => Math.abs(b.s - s) < 22)) continue;
-    const p = track.pointAt(s), sg = Math.round(s / 26) % 2 ? 1 : -1, d = sg * (track.edgeAt(p.idx) + 1.4), x = p.x + p.nx * d, z = p.z + p.nz * d, y = gy(x, z);
-    if (Math.abs(y - track.elevAt(s)) < 2 && free(x, z, 0.5)) lamps.push({ x, z, y, yaw: Math.atan2(p.nz, p.nx) });
-  }
   for (const c of city.cars) (c.seed > 0.72 ? taxis : parked).push({ ...c, c: c.seed > 0.72 ? 0xffc928 : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0xa8231d, 0x27508c, 0xe8e2d4, 0x5c646c], frac(c.seed * 9173.7)) });
-  inst(palmModel(), V2, palms); inst(lampModel(), V, lamps, { cast: false }); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; inst(lampGlow(), G, lamps.filter((o) => !hill(o)), { cast: false }); inst(lampGlow(), G, lamps.filter(hill), { cast: false, to: nets }); } // na favela a luz apaga com o míssil
+  keep(palms, inst(palmModel(), V2, palms)); keep(lamps, inst(lampModel(), V, lamps, { cast: false })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, ...o })); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
   inst(carModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), parked); inst(taxiModel(), V, taxis);
 
@@ -684,6 +679,9 @@ if (uChar > 0.0) {
   const life = fast ? null : buildRioLife(track, root, { low, blocked: (x, z) => inside(x, z) || !!track.branchAt(x, z, 2) || T.waterAt(x, z) || (ruins.visible && inFavela(x, z)) || sites.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2]) });
   return {
     charred, life, lip, lipGeo: join([P(box(2.4, 0.16, 0.2), 0xf6f0e2, 0, 1.2, 0), P(box(2.4, 0.12, 0.16), 0xf6f0e2, 0, 0.62, 0), ...[-1.1, -0.37, 0.37, 1.1].map((a) => P(box(0.14, 1.2, 0.14), 0xf6f0e2, a, 0.6, 0))]), mat: V,
+    /** Palmeira ou poste quebrado por um carro (índice em scenery.props); sem índice, tudo volta. */
+    hideProp(idx) { for (const o of slots.get(idx) || []) { o.mesh.setMatrixAt(o.slot, ZERO_M); o.mesh.instanceMatrix.needsUpdate = true; } },
+    restoreProps() { for (const l of slots.values()) for (const o of l) { o.mesh.setMatrixAt(o.slot, o.m); o.mesh.instanceMatrix.needsUpdate = true; } },
     /** Estruturas já derrubadas (índices de def.bigActions): abre os portões e, na laje, troca a festa pelas ruínas. */
     setDown(down) {
       const key = down.join(); if (key === state) return; state = key; quiet = true;
@@ -698,7 +696,6 @@ if (uChar > 0.0) {
       doom(t, cars);
       life?.update(t, cars, quiet); quiet = false;
       arrows.forEach((m, i) => { const k = 0.5 + 0.5 * Math.sin(t * 5 + i); m.position.set(m.userData.x + m.userData.dx * k * 2.2, m.userData.y, m.userData.z + m.userData.dz * k * 2.2); m.scale.setScalar(m.userData.s * (0.96 + 0.08 * k)); });
-      for (const c of covers) c.g.visible = !cars.some((q) => q.alive !== false && track.branchAt(q.x, q.z, 1)?.b === c.b);
     },
   };
 }

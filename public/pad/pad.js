@@ -211,9 +211,10 @@ function readTouches() {
   S.trap = T;
   $('trapbtn').classList.toggle('pressed', T);
   S.held = { L, R };
-  S.rev = L && R;
+  S.rev = L && R; // re so depois de segurar as duas com o carro quase parado (sim/car.js); ate la vale a ultima seta tocada
+  if (L && !S.wasL) S.last = -1; if (R && !S.wasR) S.last = 1; S.wasL = L; S.wasR = R;
   // direcao direta: a suavizacao fica so na simulacao (CAR.steerRate); rampa aqui so atrasava
-  S.steer = S.rev ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
+  S.steer = S.rev ? S.last : (R ? 1 : 0) - (L ? 1 : 0);
   S.fire = A;
   $('btnL').classList.toggle('pressed', L);
   $('btnR').classList.toggle('pressed', R);
@@ -225,7 +226,7 @@ function readTouches() {
 function sendInput() {
   if (!S.ws || S.ws.readyState !== 1 || !S.joined) return;
   const buttons = (S.fire ? BTN_FIRE : 0) | (document.hidden ? BTN_AWAY : 0) | (S.rev ? BTN_REV : 0) | (S.trap ? BTN_TRAP : 0);
-  const pkt = encodeInput(S.rev ? 0 : S.steer, buttons, S.seq++, buf);
+  const pkt = encodeInput(S.steer, buttons, S.seq++, buf);
   if (S.dc?.readyState === 'open') S.dc.send(pkt);
   else S.ws.send(pkt);
 }

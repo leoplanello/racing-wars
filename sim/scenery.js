@@ -15,8 +15,10 @@ const CELL = 24;
  * `circles`: deslocamentos ao longo do rumo para colisores em fila (ponto de onibus).
  */
 export const PROPS = {
-  lamp: { r: 0.4, top: 9, solid: true, blast: true },
-  light: { r: 0.5, top: 7, solid: true, blast: true }, // semaforo
+  lamp: { r: 0.4, top: 9, solid: true, blast: true, snap: 14, soft: 0.12 },
+  light: { r: 0.5, top: 7, solid: true, blast: true, snap: 14, soft: 0.12 }, // semaforo
+  orlapalm: { r: 0.45, top: 9, solid: true, blast: true, snap: 14, soft: 0.14 }, // palmeira e poste do Rio (desenho em render/rio.js)
+  orlalamp: { r: 0.35, top: 7, solid: true, blast: true, snap: 12, soft: 0.1 },
   sign: { r: 0.35, top: 3, knock: true, soft: 0.08 }, // placa de pare
   hydrant: { r: 0.55, top: 1.1, knock: true, soft: 0.2 },
   cone: { r: 0.5, top: 1, knock: true, soft: 0.04 },
@@ -336,6 +338,25 @@ export function buildScenery(track, seed = 99) {
     for (const [lx, lz] of [[0, 0], [8, -5], [-7, -6], [4, 8]]) {
       const wx = p.x + lx * cy + lz * sy, wz = p.z - lx * sy + lz * cy;
       addProp('tent', wx, wz, p.yaw, { y: gySim(wx, wz, p.y), render: false });
+    }
+  }
+
+  // Rio (1.5.0): palmeiras e postes da orla, da Lapa e da serra sao de verdade (quebram com o carro rapido); desenho em render/rio.js
+  if (track.theme?.kind === 'rio' && track.terrain) {
+    const T = track.terrain, cb = cityBlocks(track), nr = track.newNear(), r2 = makeRng(2016), def = track.def;
+    const gy = (x, z) => (T.contains(x, z) ? T.heightAt(x, z) : -4);
+    const free = (x, z, m) => { track.nearest(x, z, -1, nr); return nr.dist > track.edgeAt(nr.idx) + m && !track.branchAt(x, z, m); };
+    const put = (type, x, z, yaw, s = 1) => addProp(type, x, z, yaw, { y: gy(x, z), s, render: false });
+    for (let x = -295; x < 1150; x += 15) {
+      const z = -21 + (r2() - 0.5) * 3, a = r2() * 6, b = r2() * 0.35;
+      if (free(x, z, 1.5) && !cb.blocks(x, z, 7, gy(x, z) + 14)) put('orlapalm', x, z, a, 0.9 + b);
+      if (free(x + 7, 17.5, 1.5) && !cb.blocks(x + 7, 17.5, 7, gy(x + 7, 17.5) + 14)) put('orlapalm', x + 7, 17.5, a * 0.7, 0.8 + b);
+    }
+    for (let x = -178; x < 1150; x += 30) for (const z of [-15.6, 15]) if (free(x, z, 0.5)) put('orlalamp', x, z, Math.PI / 2);
+    for (let s = 0; s < L; s += 26) {
+      const f = s / L; if (f < def.districts[1].from || f > def.districts[3].to || (def.bigActions || []).some((b) => Math.abs(((b.from + b.to) / 2) * L - s) < 22)) continue;
+      const p = track.pointAt(s), sg = Math.round(s / 26) % 2 ? 1 : -1, d = sg * (track.edgeAt(p.idx) + 1.4), x = p.x + p.nx * d, z = p.z + p.nz * d;
+      if (Math.abs(gy(x, z) - track.elevAt(s)) < 2 && free(x, z, 0.5)) put('orlalamp', x, z, Math.atan2(p.nz, p.nx));
     }
   }
 

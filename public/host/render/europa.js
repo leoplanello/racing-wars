@@ -173,7 +173,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     } else if (b.kind === 'palazzo') {
       trim.push({ ...at, y: top - 0.3, sx: b.w + 0.9, sy: 0.5, sz: b.depth + 0.9, c: 0xfbeed6 }); hips.push({ ...at, y: top + 0.1, sx: b.w + 1.6, sy: 3.2 + v * 1.4, sz: b.depth + 1.6, c: pick(TILE, frac(v * 5)) });
       if (v < 0.6) chim.push({ ...loc(b, b.w * 0.22, 1.4), y: top + 1, s: 0.72 });
-    } else gab.push({ ...at, yaw: b.yaw + Math.PI / 2, y: top, sx: b.depth, sy: 3.6, sz: b.w, c: pick([0x7a5a50, 0xa8573a, 0x8a5240], v) });
+    } else gab.push({ ...at, yaw: b.yaw + Math.PI / 2, y: top, sx: b.depth, sy: 3.6, sz: b.w, c: pick([0xb8694a, 0xd87a4c, 0x9a6a5c, 0xe09060, 0x8c8490], v) });
     if (d < 62 && b.kind !== 'enxaimel') for (let a = -b.w / 2 + 3.2; a < b.w / 2 - 2.4; a += 6.2) {
       const y = b.y + b.base; shop.push({ ...loc(b, a, -b.depth / 2 - 0.09), y, yaw: b.yaw + Math.PI });
       if (frac(v * 13 + a) < 0.78) awn.push({ ...loc(b, a, -b.depth / 2 - 1.25), y: y + 3.7, rx: -0.28, c: pick([0xf6ead0, 0xb8283c, 0xf6ead0, 0x2f6b52, 0xd8742c, 0xf6ead0], frac(v * 7 + a)) });
@@ -231,6 +231,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
       lawns.push({ x, z, y, yaw, sx: 1, sy: 1, sz: 1 });
     };
     for (let x = -890; x < 1370; x += 23) for (const z of [-42, -29, -335, -350]) lawn(x, z, 0);
+    for (let x = 335; x < 760; x += 24) lawn(x, -33.4, 0);
     for (let x = -240; x < 60; x += 27) for (const z of [-486, -470, -440, -424]) lawn(x, z, 0);
     for (let s = 0; s < L; s += 7) { const p = track.pointAt(s); for (const sg of [-1, 1]) for (const o of [15, 28, 41]) { const d = sg * (track.edgeAt(p.idx) + o); lawn(p.x + p.nx * d, p.z + p.nz * d, Math.atan2(p.tz, p.tx)); } }
     inst(lawnModel(), V, lawns, { detail: 640, cast: false });

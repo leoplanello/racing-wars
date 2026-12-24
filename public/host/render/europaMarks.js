@@ -5,7 +5,7 @@ import { makeRng } from '/sim/rng.js';
 import { PLACES, FOUNTAIN } from '/sim/europaCity.js';
 import { box, cyl, P, join, pick, frac, tex } from './rio.js';
 
-const STONE = 0xead9ba, PALE = 0xf6ead2, IRON = 0x2f4a40, SLATE = 0x4a5c88;
+const STONE = 0xead9ba, PALE = 0xf6ead2, IRON = 0x4a7562, SLATE = 0x4a5c88;
 /** Arcos da Ponte dos Reis: altura da face de baixo em `s`, com pilares a cada BAY (compartilhado com a ponte que cai). */
 export const BAY = 40;
 export function archUnder(s0, s, deck) { const u = ((((s - s0) % BAY) + BAY) % BAY) - BAY / 2, h = BAY / 2 - 3.6; return Math.abs(u) >= h ? -10 : -3.4 + (deck - 1.5 + 3.4) * Math.sqrt(1 - (u / h) ** 2); }
@@ -28,7 +28,7 @@ const crag = () => join([[1, -1, 0.75], [0.9, -0.3, 0.5], [0.74, 0.18, 0.42], [0
 export function buildMarks(kit) {
   const { track, root, gy, inst, mesh, unit, loc, V, V2, PL, wall, slate, tiles, glow, lampMat, C, low } = kit, T = track.terrain;
   const near = track.newNear(), rng = makeRng(414), covers = [], spin = [];
-  const glass = glow(new THREE.MeshStandardMaterial({ color: 0xa9c6d4, emissive: 0xffa94d, emissiveIntensity: 0.2, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }), 0.16, 0.5);
+  const glass = glow(new THREE.MeshStandardMaterial({ color: 0xb9dce6, emissive: 0xffb866, emissiveIntensity: 0.2, transparent: true, opacity: 0.5, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }), 0.34, 0.75);
   const box3 = (list, b, a, q, y, w, h, d, c) => list.push({ ...loc(b, a, q), y, sx: w, sy: h, sz: d, c });
 
   // ---------------------------------------------------------------- pontes
@@ -183,7 +183,7 @@ export function buildMarks(kit) {
   {
     const [x0, z0, x1, z1] = PLACES.terminal, y = gy(810, 68), W = [{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y, sx: x1 - x0 - 6, sy: 12, sz: z1 - z0 - 6, c: 0xffffff }]; inst(unit, wall('classico'), W); inst(kit.mansard(), slate, [{ ...W[0], y: y + 12, sy: 5, c: 0x56668f }]);
     const rock = [], dam = track.def.bigActions[2].pos; // paredões que abraçam a represa
-    for (let k = 0; k < 230; k++) { const s = k % 2 ? 1 : -1, x = dam[0] - 60 + rng() * 150, u = rng(), z = -185 + s * (124 + u * 74), r = 11 + rng() * 11; rock.push({ x, z, y: rng() * (26 + u * 26) - 6, yaw: rng() * 6, rx: (rng() - 0.5) * 0.16, sx: r * 1.2, sy: r * 1.5, sz: r * 1.2, c: pick([0xc4aa9a, 0xb09a90, 0xd2bca6, 0xa08c84], rng()) }); } inst(crag(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), rock, { size: 600 });
+    for (let k = 0; k < 230; k++) { const s = k % 2 ? 1 : -1, x = dam[0] - 60 + rng() * 150, u = rng(), z = -185 + s * (124 + u * 74), r = 11 + rng() * 11; rock.push({ x, z, y: rng() * (26 + u * 26) - 6, yaw: rng() * 6, rx: (rng() - 0.5) * 0.16, sx: r * 1.2, sy: r * 1.5, sz: r * 1.2, c: pick([0xaeb0b4, 0x989ca4, 0xc2bfba, 0x8a8e98], rng()) }); } inst(crag(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), rock, { size: 600 });
     const lake = mesh(new THREE.PlaneGeometry(900, 330).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f6f86, roughness: 0.12, metalness: 0.2 }), dam[0] + 456, 34, -185); lake.castShadow = false; spin.lake = lake;
     const casc = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 0 } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float t, k; varying vec2 u; float h(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.2))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } void main() { float v = u.y, w = n(vec2(u.x * 60., v * 5. + t * 3.4)) * .6 + n(vec2(u.x * 140., v * 13. + t * 6.)) * .4; vec3 c = mix(vec3(.16, .44, .48), vec3(1., .95, .92), smoothstep(.3, .72, w + (1. - v) * .25)); c *= mix(1., .28, k); gl_FragColor = vec4(c, smoothstep(0., .06, u.x) * smoothstep(1., .94, u.x) * (.75 + .25 * w)); }' });
     const cp = new THREE.PlaneGeometry(150, 1, 30, 14), cpos = cp.getAttribute('position'); for (let i = 0; i < cpos.count; i++) { const e = cpos.getY(i) + 0.5, d = 1 - e; cpos.setXYZ(i, dam[0] - 4 - d * d * 46, -4 + 38 * (1 - d * d), -185 + cpos.getX(i)); } cp.computeVertexNormals(); const cas = mesh(cp, casc); cas.castShadow = cas.receiveShadow = false; cas.visible = false; cas.renderOrder = 3; spin.cascade = cas; spin.casc = casc;

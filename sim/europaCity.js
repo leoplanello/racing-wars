@@ -109,6 +109,13 @@ export function europaCity(track) {
     put(px, pz, hash(px, pz) < 0.5 ? 0 : Math.PI, 0.5);
   }
 
+  // casario nas encostas: aldeias soltas entre o bosque, com os telhados descendo o morro
+  for (let z = -1010; z < -455; z += 13) for (let x = 190; x < 1380; x += 13) {
+    const px = x + (hash(x, z) - 0.5) * 6, pz = z + (hash(z, x) - 0.5) * 6, y = ground(px, pz);
+    if (y < 9 || y > 95 || hash(Math.floor(x / 78), Math.floor(z / 78)) > 0.4 || (px > 800 && px < 1290 && pz > -800 && pz < -480)) continue;
+    const v = hash(px, pz); lot(px, pz, Math.atan2(ground(px, pz + 5) - ground(px, pz - 5), ground(px + 5, pz) - ground(px - 5, pz)) + Math.PI / 2, 8 + v * 3, 9, 6 + v * 4, 'enxaimel', 6);
+  }
+
   // -------------------------------------------------------------- árvores
   const tree = (kind, x, z, s, solid) => {
     if (inPlace(x, z, 1) || onStreet(track, x, z, 1) || crowded(x, z, 1) || !clear(x, z, 1.6, 0.3)) return;

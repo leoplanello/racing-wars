@@ -179,13 +179,8 @@ export const hipRoof = () => { // telhado de quatro águas, 1 x 1 x 1
   g.setAttribute('uv', new THREE.Float32BufferAttribute(f.flat().flatMap((i) => [p[i][0] * 4, p[i][1] * 2 + p[i][2] * 2]), 2));
   return g;
 };
-<<<<<<< HEAD
-function crownModel(seed, tufts = 10) { // copa tropical: tufos com a base escura e o topo claro
-  const rng = makeRng(seed), parts = [P(new THREE.CylinderGeometry(0.3, 0.5, 5, 5, 1, true), 0x5c412c, 0, 2.5, 0)]; // sem tampas: ficam no chão e dentro da copa
-=======
 export function crownModel(seed, tufts = 10) { // copa tropical: tufos com a base escura e o topo claro
-  const rng = makeRng(seed), parts = [P(cyl(0.3, 0.5, 5, 5), 0x5c412c, 0, 2.5, 0)];
->>>>>>> origin/integracao-140
+  const rng = makeRng(seed), parts = [P(new THREE.CylinderGeometry(0.3, 0.5, 5, 5, 1, true), 0x5c412c, 0, 2.5, 0)]; // sem tampas: ficam no chão e dentro da copa
   for (let q = 0; q < tufts; q++) {
     const a = q * 2.399, e = q / (tufts - 1), rad = 3.1 * Math.sqrt(1 - (e * 0.95) ** 2) * (q ? 1 : 0), x = Math.cos(a) * rad, z = Math.sin(a) * rad, y = 5.1 + e * 4.4 + rng() * 0.5, r = (1.8 + rng() * 0.85) * (tufts < 10 ? 1.45 : 1);
     const g = new THREE.IcosahedronGeometry(r, 0).rotateY(rng() * 6).rotateX(rng() * 6).scale(1.15, 0.8, 1.15).translate(x, y, z), pos = g.getAttribute('position'), n = pos.count, c = new Float32Array(n * 3), nor = new Float32Array(n * 3);
@@ -255,7 +250,7 @@ export function slabTexture() {
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root } = {}) => {
+  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root, far = null } = {}) => {
     if (!items.length) return [];
     const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
     items.forEach((o, i) => {
@@ -263,7 +258,7 @@ export function instancer(root, low) {
       if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
     });
     im.castShadow = cast && !low; im.receiveShadow = true;
-    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; if (reach) mesh.userData.reach = reach; }, 0, detail);
+    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; if (reach) mesh.userData.reach = reach; }, 0, detail, far);
     return out;
   };
   const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };
@@ -280,22 +275,6 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const G = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const C = new THREE.Color(), { inst, mesh } = instancer(root, low);
   const free = (x, z, m) => { track.nearest(x, z, -1, near); return near.dist > track.edgeAt(near.idx) + m && !track.branchAt(x, z, m); };
-<<<<<<< HEAD
-  /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, to = root, far = null } = {}) => {
-    if (!items.length) return [];
-    const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
-    items.forEach((o, i) => {
-      im.setMatrixAt(i, M4.compose(new THREE.Vector3(o.x, o.y, o.z), Q.setFromEuler(E.set(o.rx || 0, -(o.yaw || 0), o.rz || 0, 'YXZ')), new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1)));
-      if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
-    });
-    im.castShadow = cast && !low; im.receiveShadow = true;
-    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; }, 0, detail, far);
-    return out;
-  };
-  const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };
-=======
->>>>>>> origin/integracao-140
   const unit = box(1, 1, 1).translate(0, 0.5, 0);
   /** Ponto local de um prédio: a = ao longo da rua, b = para dentro do lote (a frente é -z local). */
   const loc = (b, a, q) => ({ x: b.x + a * Math.cos(b.yaw) - q * Math.sin(b.yaw), z: b.z + a * Math.sin(b.yaw) + q * Math.cos(b.yaw), yaw: b.yaw });

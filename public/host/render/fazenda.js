@@ -228,14 +228,16 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
       for (const [s, dy] of [[-1, -thick], [-1, 0.04], [1, 0.04], [1, -thick]]) { pos.push(p.x + nx * s * e, b.y[k] + dy, p.z + nz * s * e); uv.push(v / 5, (s * e) / 5 + (dy < 0 ? s * 0.3 : 0)); } if (n) { const a = (n - 1) * 4; for (const t of [0, 1, 2]) idx.push(a + t, a + t + 4, a + t + 1, a + t + 1, a + t + 4, a + t + 5); } n++; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return mesh(f, m);
   };
-  const yardM = new THREE.MeshStandardMaterial({ map: gravelTexture(), color: 0xc8b490, roughness: 1 });
+  const yardM = new THREE.MeshStandardMaterial({ map: gravelTexture(), color: 0xc8b490, roughness: 1, side: THREE.DoubleSide });
   const S = [], rails = [], bars = [], conc = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), redM = new THREE.MeshStandardMaterial({ color: 0xb02c20, roughness: 0.55, side: THREE.DoubleSide });
   for (const b of track.branches) {
     if (b.deck) {
       const dam = b.cover === 'barragem', twin = track.branches.find((o) => o.cover === b.cover) !== b; if (twin) continue; // os dois finais da barragem sao o mesmo tabuleiro
       const out = b.pts.findIndex((p, k) => roadD(p.x, p.z) > b.hw * 0.4 || b.y[k] - gy(p.x, p.z) > 0.5); // na boca, o piso e o da rua
-      ribbon(b, dam ? conc : plank, dam ? 1 : 0.6, Math.max(0, b.cover === 'patio' ? b.pts.findIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.5) : out));
-      if (b.cover === 'patio') ribbon(b, yardM, 0.1, Math.max(0, b.pts.findIndex((p) => roadD(p.x, p.z) > b.hw * 0.4)), b.pts.findIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.6)).castShadow = false;
+      if (b.cover === 'patio') { // chao de cascalho, rampa sobre os trilhos e chao de novo
+        const up = b.pts.findIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.6), dn = b.pts.findLastIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.6), far = (p) => roadD(p.x, p.z) > b.hw * 0.4;
+        ribbon(b, plank, 0.6, up - 1, dn + 2); for (const m of [ribbon(b, yardM, 0.3, b.pts.findIndex(far), up), ribbon(b, yardM, 0.3, dn + 1, b.pts.findLastIndex(far) + 1)]) { m.castShadow = false; m.position.y = 0.1; }
+      } else ribbon(b, dam ? conc : plank, dam ? 1 : 0.6, Math.max(0, out));
       along(b, dam ? 5 : 6, (q) => {
         if (b.lip && q.j >= b.lip - 1) return; const h = q.y - q.g; if (h < 0.7) return;
         if (dam) return;
@@ -260,7 +262,9 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
   {
     const b = track.branches.find((q) => q.cover === 'barragem'), body = [], cap = [], foam = [];
     along(b, 4.9, (q) => { if (q.x < 716 || q.g > 1.5) return; const gate = q.k % 5 < 3 && q.x > 790 && q.x < 930; body.push({ ...side(q, 0), y: -7, sx: 5, sy: q.y + 6.1, sz: b.hw * 2 + 1.8, c: q.k % 2 ? 0xb4aea2 : 0xaca69a }); for (const s of [-1, 1]) cap.push({ ...side(q, s * (b.hw + 1.25), 0), sx: 5, sy: 1.15, sz: 0.55, c: 0xcac4b8 }); if (q.k % 5 === 0 || q.k % 5 === 3) body.push({ ...side(q, b.hw + 3.4), y: -7, sx: 1.4, sy: q.y + 8.4, sz: 5.6, c: 0xc0baae }); if (gate) { body.push({ ...side(q, b.hw + 1.4), y: UPPER, sx: 4.6, sy: 2.2, sz: 0.5, c: 0x3f6a88 }); foam.push({ ...side(q, b.hw + 1.5), y: -1.3, sx: 5, sy: UPPER + 1.2, sz: 1 }); } });
-    inst(unit, PL, body); inst(unit, PL, cap, { cast: false }); const fm = new THREE.MeshStandardMaterial({ color: 0xf2fafc, transparent: true, opacity: 0.75, roughness: 0.6 }); inst(new THREE.PlaneGeometry(1, 1.12, 1, 1).rotateX(-0.45).translate(0, 0.5, 0.9), Object.assign(fm, { side: THREE.DoubleSide }), foam, { cast: false });
+    inst(unit, PL, body); inst(unit, PL, cap, { cast: false }); const fall = tex(128, 128, (g) => { g.fillStyle = 'rgba(150,205,225,.55)'; g.fillRect(0, 0, 128, 128); for (let k = 0; k < 170; k++) { const x = hash(k, 5) * 128, y = hash(5, k) * 128, h = 18 + hash(k, k) * 50; g.fillStyle = `rgba(255,255,255,${0.25 + hash(k, 9) * 0.6})`; for (const o of [0, -128]) g.fillRect(x, y + o, 1 + hash(9, k) * 3, h); } });
+    const fm = kit.fall = new THREE.MeshStandardMaterial({ map: fall, transparent: true, depthWrite: false, roughness: 0.5 }); inst(new THREE.PlaneGeometry(1, 1.12, 1, 1).rotateX(-0.45).translate(0, 0.5, 0.9), Object.assign(fm, { side: THREE.DoubleSide }), foam, { cast: false });
+    inst(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xf4fbfd, transparent: true, opacity: 0.8, roughness: 1 }), foam.flatMap((f) => [0, 1, 2, 3, 4].map((k) => { const c = Math.cos(f.yaw || 0), w = Math.sin(f.yaw || 0), a = (k - 2) * 1.1 + hash(k, f.x) * 0.5, d = 1.7 + hash(f.x, k) * 1.1; return { x: f.x + a * c - d * w, z: f.z + a * w + d * c, y: -1.05, sx: 0.9, sy: 0.35 + hash(k, f.z) * 0.3, sz: 0.8 }; })), { cast: false });
     kit.lake = makeWaterMaterial({ depth: false, flat: 5 }); const up = new THREE.Mesh(new THREE.PlaneGeometry(190, 520, 1, 1).rotateX(-Math.PI / 2), kit.lake); up.position.set(880, UPPER, -455 - 260); up.receiveShadow = true; up.userData.noBatch = true; root.add(up);
   }
 
@@ -350,6 +354,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     update(t, cars) {
       for (const [m, v] of spin) m.rotation.z = -t * v;
       kit.lake.userData.uTime.value = t;
+      kit.fall.map.offset.y = (t * 0.9) % 1;
       for (const { m } of arrows) if (m.visible) { const u = m.userData, k = 0.5 + 0.5 * Math.sin(t * 5 + u.x); m.position.set(u.x + u.dx * k * 1.8, u.y, u.z + u.dz * k * 1.8); m.scale.setScalar(u.s * (0.96 + 0.08 * k)); }
       for (const h of hides) h.g.visible = !cars.some((c) => c.alive !== false && h.in(c));
       life.update(t, cars);

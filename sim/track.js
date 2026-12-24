@@ -574,7 +574,7 @@ export function buildTrack(def, spacing = 1) {
     return y;
   };
   track.terrain = buildTerrain(track);
-  for (const b of track.decks) if (b.prof && track.terrain) { // depois do labio (altura 0 do perfil) nao ha tabuleiro: o carro pousa no terreno
+  for (const b of track.decks) if (b.prof && !b.grade && track.terrain) { // depois do labio (altura 0 do perfil) nao ha tabuleiro: o carro pousa no terreno
     const lip = b.y.indexOf(Math.max(...b.y), 0);
     let k = lip; while (k < b.y.length && b.y[k] > b.y[lip] - 3) k++;
     b.lip = k;

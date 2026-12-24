@@ -301,6 +301,7 @@ export function buildTerrain(track) {
   // desvios com `grade`: o relevo ao longo deles vira rampa entre as alturas das duas bocas (`dip` afunda o meio: garagem)
   for (const b of track.branches || []) {
     if (!b.grade) continue;
+    const deckY = b.deck && b.y; // tabuleiro com patio no chao: o relevo se alinha as bocas e o perfil do tabuleiro fica
     const far = new Float32Array(nx * nz).fill(1e9), ty = new Float32Array(nx * nz), rad = b.hw + 22;
     const y0 = track.elevAt(b.sFrom), y1 = track.elevAt(b.sTo), M = b.pts.length - 1;
     b.y = b.pts.map((p, k) => {
@@ -324,6 +325,7 @@ export function buildTerrain(track) {
         }
     });
     for (let c = 0; c < H.length; c++) if (far[c] < rad && !ROAD[c]) { H[c] += (ty[c] - H[c]) * (1 - smooth(b.hw + 5, rad, far[c])); if (far[c] < b.hw + 8) CORR[c] = 1; }
+    if (deckY) b.y = deckY;
   }
 
   // leitos com cais (`basins`: [{ poly, bed }]): borda vertical, sem margem em rampa (o render levanta o muro do cais)

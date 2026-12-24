@@ -607,9 +607,10 @@ const BW = {};
 function branchWall(car, track, cx, cz, events) {
   const b = car.near.br, R = CAR.circleR;
   if (!track.branchSide(b, cx, cz, car.near.brF, BW)) return;
-  const sg = BW.d > 0 ? 1 : -1, ad = Math.abs(BW.d), out = ad > b.hw + 0.6 ? -1 : 1; // out = -1: o carro esta do lado de fora
+  const sg = BW.d > 0 ? 1 : -1, ad = Math.abs(BW.d), lead = b.deck && b.grade && b.y[BW.k] - b.y[0] < 0.5 && BW.k < b.y.length / 2, out = ad > b.hw + 0.6 && !lead ? -1 : 1; // out = -1: o carro esta do lado de fora
   if (!(b.wall[BW.k] & (sg > 0 ? 2 : 1))) return;
-  const pen = out > 0 ? ad + R - b.hw : b.hw + 1.2 + R - ad;
+  let pen = out > 0 ? ad + R - b.hw : b.hw + 1.2 + R - ad;
+  if (lead && pen > 0.06 && pen < 7) pen = 0.06; // patio rente ao chao antes da rampa: a borda conduz para dentro quem abriu demais na boca
   if (pen <= 0 || pen > 2.5 || (b.y && Math.abs(car.y - b.y[BW.k]) > 3)) return;
   const nx = BW.nx * sg * out, nz = BW.nz * sg * out;
   car.contact = true;

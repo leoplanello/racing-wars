@@ -7,7 +7,8 @@ import { fazendaPlan, hash, PASS } from '/sim/fazendaPlan.js';
 import { makeWaterMaterial } from './water.js';
 import { gravelTexture } from './farm.js';
 import { Routes } from '/sim/routes.js';
-import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, arrowModel, instancer } from './rio.js';
+import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, instancer } from './rio.js';
+import { pulseArrow, routeArrow } from './arrows.js';
 import { tileInstances } from './tiles.js';
 import { buildFazendaLife } from './fazendaLife.js';
 
@@ -335,10 +336,10 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
   const life = buildFazendaLife(kit);
 
   // ---------------------------------------------------------------- porteiras dos desvios fechados, setas e estado
-  const gates = [], arrows = [], arrowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, side: THREE.DoubleSide }), aGeo = arrowModel();
+  const gates = [], arrows = [];
   const gateGeo = join([...[0.5, 1, 1.5, 2].map((y) => P(box(2.5, 0.2, 0.14), 0xffffff, 0, y, 0)), P(box(2.7, 0.18, 0.18), 0xf0f0f0, 0, 1.25, 0.08, 0, 0, 0.62), P(box(0.3, 2.5, 0.3), 0xe0e0e0, 1.25, 1.2, 0)]), doorGeo = join([P(box(2.5, 3, 0.25), 0xb8322a, 0, 1.5, 0), P(box(2.5, 0.3, 0.36), WHITE, 0, 0.3, 0), P(box(2.5, 0.3, 0.36), WHITE, 0, 2.8, 0), P(box(3.4, 0.28, 0.36), WHITE, 0, 1.55, 0, 0, 0, 0.8)]);
   const placeGates = (R) => R.gates.forEach((list, i) => { const b = track.branches[i], g = new THREE.Group(); root.add(g); const items = list.map((c, k) => { const n = list[k + 1] || list[k - 1]; return n ? { x: c.x, z: c.z, y: b.deck ? Math.max(c.y ?? -99, gy(c.x, c.z)) : gy(c.x, c.z), yaw: Math.atan2(n.z - c.z, n.x - c.x), c: b.door ? 0xffffff : WHITE } : null; }).filter(Boolean); inst(b.door ? doorGeo : gateGeo, V, items, { to: g }); gates.push({ b, g }); });
-  const arrow = (x, y, z, dx, dz, s, b) => { const m = mesh(aGeo, arrowMat, x, y, z, Math.atan2(dz, dx)); m.castShadow = m.receiveShadow = false; m.userData = { noCull: true, noBatch: true, x, y, z, dx, dz, s }; arrows.push({ m, b }); };
+  const arrow = (x, y, z, dx, dz, s, b) => { const m = routeArrow(x, y, z, dx, dz, s); m.userData.noBatch = true; root.add(m); arrows.push({ m, b }); };
   for (const b of def.blocks) if (['herd', 'combine'].includes(b.kind)) { const l = Math.hypot(...b.dir), fx = b.dir[0] / l, fz = b.dir[1] / l, sg = b.arrow === 'R' ? 1 : -1, dx = -fz * sg, dz = fx * sg, x = b.at[0] - fx * 9 + dx * 5, z = b.at[1] - fz * 9 + dz * 5; arrow(x, gy(x, z) + 7.6, z, dx, dz, 0.8); }
   for (const b of track.branches) if (b.route) { const q = track.branchPoint(b, Math.min(0.5, 26 / b.len), {}), p = track.pointAt(b.sFrom + 34), e = Math.sign((q.x - p.x) * p.nx + (q.z - p.z) * p.nz) || 1; arrow(q.x - p.nx * e * 3, track.elevAt(b.sFrom) + 7, q.z - p.nz * e * 3, p.nx * e * 0.8 + p.tx * 0.6, p.nz * e * 0.8 + p.tz * 0.6, 0.85, b); }
 
@@ -357,7 +358,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
       for (const [m, v] of spin) m.rotation.z = -t * v;
       kit.lake.userData.uTime.value = t;
       kit.fall.map.offset.y = (t * 0.9) % 1;
-      for (const { m } of arrows) if (m.visible) { const u = m.userData, k = 0.5 + 0.5 * Math.sin(t * 5 + u.x); m.position.set(u.x + u.dx * k * 1.8, u.y, u.z + u.dz * k * 1.8); m.scale.setScalar(u.s * (0.96 + 0.08 * k)); }
+      for (const { m } of arrows) pulseArrow(m, t);
       for (const h of hides) h.g.visible = !cars.some((c) => c.alive !== false && h.in(c));
       life.update(t, cars);
     },

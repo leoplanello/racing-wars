@@ -27,7 +27,7 @@ const PAL = {
   rock: C(0x80858f), cliff: C(0x434660), snow: C(0xf3f7fc), ice: C(0xc9dcee),
   sand: C(0xffda8f), dirt: C(0x8e6a46), wetSand: C(0xcdb98a), shallow: C(0x36cdc1), deep: C(0x123f68), bed: C(0x5b7a62), pit: C(0x090a0f), mud: C(0x6d6a48),
 };
-const RIO = { pave: C(0xb4aa9c), clay: C(0xa68468), granite: C(0x8a7468), leaf: C(0x4a7a34) };
+const RIO = { pave: C(0xb8bcc4), clay: C(0xa68468), granite: C(0x8a7468), leaf: C(0x4a7a34) };
 /** Cor do terreno a partir de altura, inclinacao e ruido (reaproveitada pelo chao do mundo: h = 0). */
 export const GROUND_COLOR = PAL.moss.clone().lerp(PAL.meadow, 0.45);
 

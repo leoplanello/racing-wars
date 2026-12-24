@@ -218,7 +218,7 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 
 Corrida normal de três voltas, com corte e eliminação; a volta leva uns 105 s. Fica na pasta Testes, que só aparece com o debug.
 
-- **Orla:** largada em frente ao Palace. Um ônibus atravessado trava a Avenida Atlântica e uma seta amarela gigante manda para a areia. Ali não há pista: os carros passam entre banhistas e guarda-sóis, que caem sem quase atrasar, e manchas de areia fofa seguram quem passa por cima.
+- **Orla:** largada em frente ao Palace. Um ônibus atravessado trava a Avenida Atlântica e uma seta amarela gigante manda para a areia. O asfalto segue reto na avenida; os carros sobem o meio-fio e cruzam o calçadão. Na praia não há pista: os carros passam entre banhistas e guarda-sóis, que caem sem quase atrasar, e manchas de areia fofa seguram quem passa por cima.
 - **Lapa:** sobrados, viaduto e os Arcos com o bonde. Outra fila de carros empurra para a ladeira.
 - **Morro:** beco de terra estreito, íngreme e esburacado, entre barracos de madeira. A escadaria de azulejo corta a última curva.
 - **Baile:** a multidão ocupa a laje e a caminhonete do DJ fica parada no meio da rua (sólida). Dá para passar dos dois lados dela.

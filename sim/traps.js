@@ -231,7 +231,7 @@ export class Traps {
 }
 
 /** Lugares das arvores: espalhados na volta, longe de ponte, precipicio, tunel, rampa e atalho; nunca em lavoura, agua ou lago. */
-function buildSites(track) {
+export function buildSites(track) {
   const def = track.def, L = track.length;
   const fracs = def.traps ?? autoFracs(track);
   const sites = [];

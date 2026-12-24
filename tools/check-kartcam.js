@@ -40,7 +40,6 @@ try {
   // ---- ferramentas no host: segurar o carro num lugar e medir pela camera Three da TV
   const race = async () => {
     await host.evaluate(() => { window.__oldGame = window.__rw.game; window.__start(); });
-    await pad.waitForFunction(() => window.__v3d && window.__v3d.on, { timeout: 60000 }).catch(() => {});
     await host.waitForFunction(() => window.__rw.game && window.__rw.game !== window.__oldGame, { timeout: 40000 });
     // o teste segura o carro fora: nada explode, e o carro do piloto nao morre (bots e armadilhas o matariam e ele ficaria
     // morto ate a rodada seguinte; o teste mediria outra coisa). So nesta instancia do jogo.
@@ -49,6 +48,7 @@ try {
       g.debug.noCut = true;
       for (const f of ['kill', 'explodeCar']) { const orig = g[f].bind(g); g[f] = (car, ...a) => (car && car.id === me ? undefined : orig(car, ...a)); }
     }, id);
+    await pad.waitForFunction(() => window.__v3d && window.__v3d.on, { timeout: 60000 }).catch(() => {});
     await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 4, { timeout: 40000 });
   };
   await host.evaluate(() => { for (let i = 0; i < 5; i++) window.__addBot?.(); });

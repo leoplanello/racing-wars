@@ -16,6 +16,7 @@ import ice from '../sim/tracks/ice.js';
 import farm from '../sim/tracks/farm.js';
 import water from '../sim/tracks/water.js';
 import desert from '../sim/tracks/desert.js';
+import rio from '../sim/tracks/rio.js';
 import lab from '../sim/tracks/lab.js';
 import { Game } from '../sim/game.js';
 import { makeBrain, think } from '../sim/ai.js';
@@ -24,7 +25,7 @@ import { CAMERA } from '../sim/camera.js';
 
 if (process.env.CAM) Object.assign(CAMERA, Object.fromEntries(Object.entries(JSON.parse(process.env.CAM)).map(([k, v]) => [k, /pitch/.test(k) ? (v * Math.PI) / 180 : v]))); // CAM='{"hMin":11,"pitchMax":40}' (graus)
 
-export const DEFS = { test: tc, mountain, ice, farm, water, desert, lab };
+export const DEFS = { test: tc, mountain, ice, farm, water, desert, lab, rio };
 
 export function audit(name, secs = 180, opts = {}) {
   const track = buildTrack(DEFS[name]);

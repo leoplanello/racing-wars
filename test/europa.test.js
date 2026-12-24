@@ -84,7 +84,7 @@ test('Europa: cidade igual pela semente e nada sólido na rua nem nos desvios', 
 test('Europa: a proteção do atalho vale em toda a extensão dele, também nos inclinados', () => {
   const g = new Game(bots(2), { track: buildTrack(europa), seed: 1 }), t = g.track, c = g.cars[0];
   for (const b of t.branches.filter((e) => !e.route)) {
-    g.routes.apply(b.when?.([]) === false ? [0, 1, 2].map((i) => i === (b.name.startsWith('Passadiço') ? 0 : 2)) : [], new Map(b.door ? [[b.door, 1]] : []), 0);
+    g.routes.apply(b.when && !b.when([]) ? [0, 1, 2].map((i) => i === (b.name.startsWith('Passadiço') ? 0 : 2)) : [], new Map(b.door ? [[b.door, 1]] : []), 0);
     for (let f = 0.1; f < 0.91; f += 0.05) {
       const q = t.branchPoint(b, f, {});
       c.x = q.x; c.z = q.z; c.y = b.deck ? b.y[Math.round(f * (b.y.length - 1))] : t.terrain.heightAt(q.x, q.z); c.air = false; c.shStop = 0; t.nearest(q.x, q.z, -1, c.near);

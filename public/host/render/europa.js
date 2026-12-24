@@ -11,7 +11,7 @@ import { buildMarks } from './europaMarks.js';
 import { buildSky, buildWater } from './europaSky.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const STONE = 0xe6d8bf, IRON = 0x25302e, SLATE = 0x4d5c80, TILE = [0xc2512f, 0xb0452a, 0xcf6a3e, 0xa84a30, 0xbd5a38];
+const STONE = 0xe6d8bf, IRON = 0x25302e, SLATE = 0x4d5c80, TILE = [0xe87848, 0xd86a3e, 0xf08a58, 0xcc6640, 0xe08050];
 
 // ------------------------------------------------------------------ texturas de parede (um vão por célula de 128 px)
 const flowers = (g, x, y, w, r, n = 16) => { for (let k = 0; k < n; k++) { g.fillStyle = pick(['#e0457f', '#f27aa6', '#c92f5f', '#f4c6d4', '#4f7a38', '#3f6a30', '#5f8a40'], r()); g.fillRect(x + r() * w, y + (r() - 0.5) * 9, 5, 5); } };
@@ -97,7 +97,7 @@ export const lampGlow = () => join([[-1, 6.2], [1, 6.2], [0, 7.3]].map(([x, y]) 
 const planter = () => { const parts = [P(box(2, 0.7, 0.8), 0xcdb99a, 0, 0.35, 0)], r = makeRng(9); for (let k = 0; k < 13; k++) parts.push(P(new THREE.IcosahedronGeometry(0.27 + r() * 0.16, 0), [0x4f8a3a, 0x3f7a34, 0xe2558c, 0xf08ab0, 0xd8356c][k % 5], -0.85 + r() * 1.7, 0.85 + r() * 0.3, (r() - 0.5) * 0.6)); return join(parts); };
 const ivy = () => { const parts = [], r = makeRng(12); for (let k = 0; k < 16; k++) { const d = r(); parts.push(P(new THREE.IcosahedronGeometry(0.42 + r() * 0.4, 0).scale(1, 0.8, 0.5), k % 5 === 4 ? 0xe05590 : [0x3f6f32, 0x52873c, 0x6b9a44][k % 3], (r() - 0.5) * 3.4 * (1 - d * 0.6), -d * 3.6 + 0.4, 0)); } return join(parts); };
 const bench = () => join([P(box(2.2, 0.1, 0.6), 0x7a4e2e, 0, 0.5, 0), P(box(2.2, 0.5, 0.08), 0x7a4e2e, 0, 0.95, 0.3), ...[-0.9, 0.9].map((x) => P(box(0.1, 0.5, 0.6), IRON, x, 0.25, 0))]);
-const cypress = () => { const f = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 7); return join([P(cyl(0.16, 0.24, 1.4, 4), 0x5a4030, 0, 0.7, 0), P(f([[0.05, 0.8], [1.02, 2], [1.28, 4.2], [1.12, 6]]), 0x24481f, 0, 0, 0), P(f([[1.14, 5.9], [0.8, 8.2], [0.36, 10.4], [0, 11.8]]), 0x36622c, 0, 0, 0)]); };
+const cypress = () => { const f = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 7); return join([P(cyl(0.16, 0.24, 1.4, 4), 0x5a4030, 0, 0.7, 0), P(f([[0.05, 0.8], [1.02, 2], [1.28, 4.2], [1.12, 6]]), 0x3d6b30, 0, 0, 0), P(f([[1.14, 5.9], [0.8, 8.2], [0.36, 10.4], [0, 11.8]]), 0x558a3e, 0, 0, 0)]); };
 const tuft = () => join([P(new THREE.IcosahedronGeometry(3.6, 0).scale(1.2, 1, 1.2), 0xd8d8c0, 0, 6.2, 0), P(new THREE.IcosahedronGeometry(2.4, 0), 0xffffff, 1.2, 8.6, 0.6)]);
 const vine = () => { const parts = [P(cyl(0.06, 0.08, 1.2, 4), 0x6a4a30, 0, 0.6, 0)], r = makeRng(3); for (let k = 0; k < 3; k++) parts.push(P(new THREE.IcosahedronGeometry(0.66 + r() * 0.15, 0).scale(1.6, 0.95, 0.76), [0x8aa83c, 0x6f9434, 0x9ab84a][k], -1.02 + k * 1.02, 1.15 + (k % 2) * 0.16, 0)); return join(parts); };
 const stall = () => { // banca do mercado: caixotes de flores e frutas sob lona listrada
@@ -261,7 +261,15 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
       im.userData.noCull = true; im.frustumCulled = false; im.receiveShadow = true; g.add(im); floats.push({ b, im, at: [] }); along(b, 5.8, (q) => { if (q.out || q.j > 4) floats[floats.length - 1].at.push(q); });
     } else if (b.deck) {
       const pos = [], uv = [], idx = [], P0 = b.pts; let v = 0;
-      P0.forEach((p, k) => { const q = P0[Math.min(P0.length - 1, k + 1)], o = P0[Math.max(0, k - 1)], l = Math.hypot(q.x - o.x, q.z - o.z) || 1, nx = -(q.z - o.z) / l, nz = (q.x - o.x) / l; if (k) v += Math.hypot(p.x - o.x, p.z - o.z); for (const s of [-1, 1]) { pos.push(p.x + nx * s * (b.hw + 1.4), b.y[k] + 0.07, p.z + nz * s * (b.hw + 1.4)); uv.push((s * (b.hw + 1.4)) / 9, v / 9); } if (k) { const a = k * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+      const W = 10; // colunas: sobre a rua o tabuleiro afunda, e a emenda segue a borda da calcada
+      P0.forEach((p, k) => {
+        const q = P0[Math.min(P0.length - 1, k + 1)], o = P0[Math.max(0, k - 1)], l = Math.hypot(q.x - o.x, q.z - o.z) || 1, nx = -(q.z - o.z) / l, nz = (q.x - o.x) / l; if (k) v += Math.hypot(p.x - o.x, p.z - o.z);
+        for (let c = 0; c <= W; c++) {
+          const d = (c / W * 2 - 1) * (b.hw + 1.4), x = p.x + nx * d, z = p.z + nz * d; track.nearest(x, z, -1, near);
+          pos.push(x, b.y[k] + (Math.abs(b.y[k] - track.elevAt(near.s)) < 1.2 ? Math.max(-0.4, Math.min(0.07, (near.dist - track.edgeAt(near.idx)) * 0.12)) : 0.07), z); uv.push(d / 9, v / 9);
+          if (k && c) { const a = k * (W + 1) + c, e = a - W - 1; idx.push(e - 1, e, a - 1, e, a, a - 1); }
+        }
+      });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
       const m = mesh(geo, b.cover === 'conves' ? plank : new THREE.MeshStandardMaterial({ map: deckMat[b.cover], roughness: 0.88, side: THREE.DoubleSide }), 0, 0, 0, 0, g); m.castShadow = false;
       const warm = { terraco: 'hotel', varanda: 'palazzo', arcada: 'palazzo', claustro: 'palazzo', telhados: 'porto', cais: 'porto', mezanino: 'classico', nave: 'liso' }[b.cover];

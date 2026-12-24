@@ -282,7 +282,7 @@ export function buildSites(track) {
   const T = track.terrain;
   const fields = track.fields || [];
   const blocked = (x, z) => (T && T.contains(x, z) && (T.waterAt(x, z) || T.heightAt(x, z) < -0.3))
-    || inCornfield(track, x, z) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
+    || (!def.routes && inCornfield(track, x, z)) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
     || track.chasmContains(x, z) || (track.branches?.length && track.branchAt(x, z, def.routes ? 1.5 : 4));
   fracs.forEach((spec, n) => {
     const at0 = typeof spec === 'number' ? spec : spec.at;

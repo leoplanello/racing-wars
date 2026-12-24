@@ -26,6 +26,12 @@ function catmull(p0, p1, p2, p3, t) {
   ];
 }
 
+/** Altura do perfil [[u, y], ...] em u (dois pontos no mesmo u = degrau). */
+function profAt(p, u) {
+  for (let i = p.length - 1; i >= 0; i--) if (u >= p[i][0]) { const n = p[i + 1]; return n ? p[i][1] + ((n[1] - p[i][1]) * (u - p[i][0])) / (n[0] - p[i][0] || 1) : p[i][1]; }
+  return p[0][1];
+}
+
 /** Polilinha reamostrada a cada ~2 u: { pts: [{x, z}], len }. */
 function evenPath(p) {
   const cum = [0];
@@ -100,6 +106,8 @@ export function buildTrack(def, spacing = 1) {
   // propria pista, com mureta, sem escavar ravina embaixo
   for (const b of def.bridges || []) mark(b.from, b.to, (i) => { BRIDGE[i] = b.overpass ? 2 : 1; SURFACE[i] = b.surface ?? (b.overpass ? 0 : 1); });
   for (const u of def.unmarked || []) mark(u.from, u.to, (i) => (UNMARKED[i] = 1));
+  const LEAP = new Uint8Array(N); // vao do salto garantido (`leap`): sem chao nem estrada, o carro passa voando (sim/car.js)
+  if (def.leap) mark(def.leap.from, def.leap.to, (i) => (LEAP[i] = UNMARKED[i] = 1));
   // elevacao visual do tabuleiro (a fisica continua 2D): rampas suaves nas cabeceiras
   const deck = def.deckHeight ?? 1.6;
   const ramp = def.rampLength ?? 45;
@@ -228,7 +236,7 @@ export function buildTrack(def, spacing = 1) {
   }
   const track = {
     def, name: def.name, N, ds, length: N * ds,
-    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, ELEV, RAILS, CH, CHW, CHG, CHWATER, DITCH, DITW, DITD, DITK, SOLID, WSLOPE, OPEN, WALL, HSKIN,
+    X, Z, TX, TZ, NX, NZ, SURFACE, HW, BRIDGE, UNMARKED, LEAP, ELEV, RAILS, CH, CHW, CHG, CHWATER, DITCH, DITW, DITD, DITK, SOLID, WSLOPE, OPEN, WALL, HSKIN,
     halfWidth, verge: def.verge ?? 0, boundary: def.boundary || 'wall',
     theme: def.theme || {},
     newNear: () => ({ idx: -1, s: 0, d: 0, nx: 0, nz: 1, tx: 1, tz: 0, cx: 0, cz: 0, dist: 0 }),
@@ -295,7 +303,7 @@ export function buildTrack(def, spacing = 1) {
     surfaceAt(idx) { return SURFACE[idx]; },
     /** Mancha de areia fofa sob (x,z)? (`def.sandPatches`: [{at, d, r}], posicoes em `sandPatches`) */
     sandAt(x, z) {
-      for (const p of this.sandPatches) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < p.r * p.r) return true; }
+      for (const p of this.sandPatches) { if (p.off) continue; const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < p.r * p.r) return true; }
       return false;
     },
     /** Altura visual do tabuleiro em s (interpolada). */
@@ -435,7 +443,7 @@ export function buildTrack(def, spacing = 1) {
   // manchas de areia fofa: circulos na pista (fracao `at`, deslocamento lateral `d`, raio `r`)
   track.sandPatches = (def.sandPatches || []).map((p) => {
     const pt = track.pointAt(p.at * track.length);
-    return { x: pt.x + pt.nx * (p.d ?? 0), z: pt.z + pt.nz * (p.d ?? 0), r: p.r ?? 7, y: track.elevAt(p.at * track.length) };
+    return { x: pt.x + pt.nx * (p.d ?? 0), z: pt.z + pt.nz * (p.d ?? 0), r: p.r ?? 7, y: track.elevAt(p.at * track.length), event: p.event, off: p.event !== undefined }; // `event`: lama que so existe depois da acao grande desse indice (sim/routes.js)
   });
   // ramos (atalhos): reta de terra que sai da linha central em `from` e volta em `to` (fracoes da volta), cortando as curvas.
   // O progresso, a volta e o renascimento continuam medidos na pista principal; so as checagens laterais sabem do ramo.
@@ -506,6 +514,8 @@ export function buildTrack(def, spacing = 1) {
     while (k1 < M && road[k1].on) k1++;
     while (k2 > k1 && road[k2].on) k2--;
     const st = b.len / M, ramp = Math.max(1, Math.min(b.ramp ?? 70, (k2 - k1) * st * 0.45));
+    // `prof` [[u desde a boca, altura], ...]: perfil livre (rampa que acaba em labio: o tabuleiro cai para o chao)
+    if (b.prof) { b.y = road.map((r, k) => (k < k1 || k > k2 ? r.y : r.y + profAt(b.prof, (k - k1) * st))); continue; }
     b.y = road.map((r, k) => (k < k1 || k > k2 ? r.y : (road[k1].y + (b.top - road[k1].y) * smooth(Math.min(1, ((k - k1) * st) / ramp))) + (road[k2].y - b.top) * (1 - smooth(Math.min(1, ((k2 - k) * st) / ramp)))));
   }
   // paredes dos desvios (`def.routes`): continuas dos dois lados, abertas onde a boca encontra a pista ou outro desvio
@@ -519,6 +529,7 @@ export function buildTrack(def, spacing = 1) {
         track.branchPoint(b, k / M, q);
         let bits = 0;
         b.lap[k] = [0, 0];
+        if (b.open) return 0; // desvio em campo aberto (lavoura, pasto): sem parede nenhuma
         for (const e of [1, -1]) {
           const x = q.x - q.tz * e * (b.hw + 1.2), z = q.z + q.tx * e * (b.hw + 1.2);
           track.nearest(x, z, -1, nr);

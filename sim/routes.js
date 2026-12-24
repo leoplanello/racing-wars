@@ -55,6 +55,7 @@ export class Routes {
     for (const b of T.branches) b.wall0.forEach((w, k) => { b.wall[k] = (w & 1 && !(b.lap[k][0] & m) ? 1 : 0) | (w & 2 && !(b.lap[k][1] & m) ? 2 : 0); });
     this.obs = this.gates.flatMap((g, i) => (T.branches.some((b, k) => (k === i || b.cover === T.branches[i].cover) && this.open(b)) ? [] : g)); // os dois finais do convés dividem a mesma boca
     T.water = this.level;
+    for (const p of T.sandPatches) if (p.event !== undefined) p.off = !this.d[p.event];
   }
 
   /** Estado vindo do Game no celular: estruturas acionadas e portas abertas. */
@@ -72,7 +73,8 @@ export class Routes {
     if (!this.on) return;
     let ch = false;
     this.sites.forEach((s, i) => {
-      if (s.state !== 'ready' && !this.d[i]) { this.d[i] = true; ch = true; }
+      const on = s.state !== 'ready' && s.state !== 'gone'; // 'gone': o trem que passou libera a rua
+      if (on !== this.d[i]) { this.d[i] = on; ch = true; }
       if (s.kind === 'dam' && s.state === 'down') { this.setFlood(Math.max(0, this.floodT) + dt); this.track.water = this.level; this.lift(); }
     });
     for (const [k, t] of this.doors) {
@@ -87,13 +89,16 @@ export class Routes {
   closed(s) {
     if (!this.on) return false;
     const L = this.track.length, q = ((s % L) + L) % L;
+    const lp = this.track.def.leap;
+    if (lp && q > lp.from * L - 60 && q < lp.to * L + 30) return true; // ninguem nasce no salto nem no pe dele
     return this.flooded(q) || this.track.branches.some((b) => b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo);
   }
   /** Progresso para renascer: num trecho fechado, volta para antes da boca do desvio. */
   entry(p) {
     if (!this.closed(p)) return p;
     const L = this.track.length, q = ((p % L) + L) % L;
-    let best = p;
+    const lp = this.track.def.leap;
+    let best = lp && q > lp.from * L - 60 && q < lp.to * L + 30 ? p - (q - lp.from * L) - 110 : p;
     for (const b of this.track.branches) if (b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo) best = Math.min(best, p - (q - b.sFrom) - 24);
     return best;
   }
@@ -107,7 +112,7 @@ export class Routes {
 
 /** Portao: circulos solidos de borda a borda, onde a boca ja saiu da pista e nao divide o chao com outro desvio. */
 function gate(track, b) {
-  if (!b.when && !b.door) return [];
+  if ((!b.when || b.open) && !b.door) return []; // campo aberto: nada para fechar
   const nr = track.newNear(), hit = {}, M = b.pts.length - 1, others = track.branches.filter((o) => o.cover !== b.cover);
   for (let k = 3; k < M * 0.6; k++) {
     const p = b.pts[k];

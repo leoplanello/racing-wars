@@ -135,7 +135,7 @@ export function buildTerrain(track) {
     if (X[i] < x0 - reach || X[i] > x1 + reach || Z[i] < z0 - reach || Z[i] > z1 + reach) continue;
     stamp(CORR, i, HW[i] + track.verge + 12);
     if (track.SURFACE[i] === 8) stampDist(SANDD, i, 70, HW[i] + track.verge);
-    if (BRIDGE[i]) continue;
+    if (BRIDGE[i] || track.LEAP?.[i]) continue;
     const k = key(Math.floor(X[i] / G), Math.floor(Z[i] / G));
     let l = grid.get(k);
     if (!l) grid.set(k, (l = []));

@@ -20,6 +20,7 @@ try {
     page.on('pageerror', (e) => { console.error(String(e)); process.exitCode = 1; });
     if (process.env.DETALHE === 'tudo') await page.evaluateOnNewDocument(() => { window.__allDetail = true; });
     if (process.env.DUMP) await page.exposeFunction('__dump', (f, a, b) => { for (const [k, u] of [['com', a], ['sem', b]]) fs.writeFileSync(`${process.env.DUMP}-${id}-${f}-${k}.png`, Buffer.from(u.split(',')[1], 'base64')); });
+    await page.evaluateOnNewDocument(() => { globalThis.__fullShadow = true; }); // a sombra simples das pessoas (people.js) mudaria so o contorno
     await page.goto(`http://127.0.0.1:${app.port}/?track=${id}&q=ultra`);
     await page.waitForFunction(() => window.__rw && window.__start);
     const r = await page.evaluate(async (frac, only) => {

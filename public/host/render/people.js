@@ -479,7 +479,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   // longe: uma malha simples para todo mundo (comeca escondida; a troca acontece em update)
   if (all.length) {
     const simple = farGeo();
-    if (!low) for (const lot of lots) lot.im.userData.shadowGeo = simple; // de perto a sombra tambem usa a malha simples (cull.js)
+    if (!low && !globalThis.__fullShadow) for (const lot of lots) lot.im.userData.shadowGeo = simple; // de perto a sombra tambem usa a malha simples (cull.js)
     far = new THREE.InstancedMesh(simple, material, all.length);
     far.frustumCulled = false;
     far.castShadow = !low;

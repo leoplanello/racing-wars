@@ -122,6 +122,21 @@ export class Game {
     this.sinceGo = 0; // segundos desde o ultimo GO
     // modo debug (so o host liga): corrida infinita, sem corte, carros imortais
     this.debug = { infinite: false, noCut: false };
+    this.track.scenery.restore?.(); // partida nova: o cenario volta inteiro (a pista pode vir de uma partida anterior)
+    this.startRound(-4);
+  }
+
+  /**
+   * Reiniciar corrida (menu de pausa): placar, rodadas e carcacas voltam ao comeco, mas o cenario destruido (estruturas, arvores,
+   * objetos, barris) e a barra de estilo continuam: so uma partida nova reconstroi.
+   */
+  restart() {
+    this.points = new Map(this.cars.map((c) => [c.id, this.mode === 'race' ? 0 : RULES.startPoints]));
+    this.round = 0;
+    this.hulks = []; this.wheels = []; this.solids = this.cars;
+    this.winner = null; this.endReason = null; this.pendingWinner = null; this.results = null; this.lastDelta = null;
+    this.finishCount = 0; this.firstFinishAt = -1; this.regrouping = false; this.sinceGo = 0;
+    for (const c of this.cars) { c.item = null; c.finished = false; c.deadT = 0; c.respawns = 0; c.safes = []; c.lostT = c.stuckT = c.safeT = 0; c.watchP = undefined; }
     this.startRound(-4);
   }
 
@@ -225,9 +240,10 @@ export class Game {
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
-    this.traps?.reset();
-    for (const c of this.cars) { c.bar = 0; c.cutT = 0; c.offT = 0; c.killBy = -1; }
-    if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
+    // a destruicao (arvores, objetos, barris, cercas, estruturas) e a barra de estilo ficam ate o fim da partida
+    this.traps?.settle();
+    for (const p of this.track.scenery?.settle?.() || []) this.events.push({ type: 'pumpBurn', idx: p.idx }); // a TV troca pelo modelo queimado
+    for (const c of this.cars) { c.cutT = 0; c.offT = 0; c.killBy = -1; }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
     this.clearGrid(front, cars.length);
@@ -252,8 +268,24 @@ export class Game {
     // fica para tras e sai do quadro e cortado (o lider nunca)
     const alive = this.aliveCars().filter((c) => c.state !== 'falling' && !(c.offT > 0)); // quem despenca ou saiu da pista nao puxa a camera
     this.camera.fast = 1;
+    this.camera.poi = this.poiAhead(alive);
     this.camera.computeTarget(alive.length ? alive : this.cars, this.track);
     if (snap) this.camera.snap();
+  }
+
+  /** O que da para destruir a frente do lider (estrutura de acao grande, arvore/objeto de acao pequena, barril): a camera mostra. */
+  poiAhead(cars) {
+    let lead = null;
+    for (const c of cars) if (!lead || c.progress > lead.progress) lead = c;
+    if (!lead || !lead.near) return null;
+    const p = this._poi || (this._poi = { x: 0, y: 0, z: 0 });
+    const b = this.big?.siteAhead(lead);
+    if (b) { p.x = b.x; p.z = b.z; p.y = (b.y || 0) + 3; return p; }
+    const t = this.traps?.targetAhead(lead);
+    if (!t) return null;
+    const o = t.kind === 'tree' ? { x: t.t.bx, z: t.t.bz, y: t.t.y } : t.p;
+    p.x = o.x; p.z = o.z; p.y = (o.y || 0) + 2;
+    return p;
   }
 
   ranking() {
@@ -280,6 +312,7 @@ export class Game {
     car.killBy = -1;
     const credit = creditKill(this, car, cause, by); // quem eliminou ganha ponto de estilo
     car.alive = false;
+    car.bar = 0; // a barra de estilo so zera na morte
     car.item = null;
     if (car.freeze > 0) { this.events.push({ type: 'unfreeze', car: car.id, x: car.x, y: car.y, z: car.z, shatter: true }); car.freeze = 0; }
     this.deaths.push(car.id);

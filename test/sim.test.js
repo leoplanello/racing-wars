@@ -314,6 +314,54 @@ test('camera (1.1.3): pelotao junto = camera baixa; espalhado = sobe e inclina; 
   assert.ok(cam.fov > f0 + 3, 'campo de visao abre: ' + cam.fov);
 });
 
+test('camera: carros escondidos na vegetacao alta (milharal) = camera sobe e inclina com suavidade e volta ao sair', async () => {
+  const farm = (await import('../sim/tracks/farm.js')).default;
+  const { buildScenery } = await import('../sim/scenery.js');
+  const { tallCover } = await import('../sim/farm.js');
+  const zt = buildTrack(farm);
+  buildScenery(zt); // gera as lavouras (track.fields)
+  const L = zt.length, c = farm.farm.cornfield, cam = new ChaseCamera(16 / 9);
+  const at = (s) => [0, 1].map((id) => { const p = zt.pointAt(s - id * 3); return { id, x: p.x, z: p.z, progress: s - id * 3, near: { s: zt.wrapS(s - id * 3) } }; });
+  const mid = ((c.from + c.to) / 2) * L, out = (c.from - 0.08) * L;
+  assert.equal(tallCover(zt, at(mid)[0].x, at(mid)[0].z), 1, 'o meio do milharal esconde');
+  const run = (s0, s1, secs) => { let maxDH = 0, h0 = cam.H; for (let t = 0; t < secs; t += 1 / 60) { cam.computeTarget(at(s0 + (s1 - s0) * t / secs), zt, null, 1 / 60); cam.update(1 / 60); maxDH = Math.max(maxDH, Math.abs(cam.H - h0)); h0 = cam.H; } return maxDH; };
+  cam.computeTarget(at(out - 60), zt); cam.snap();
+  run(out - 60, out, 3);
+  assert.equal(tallCover(zt, at(out)[0].x, at(out)[0].z), 0, 'antes do milharal: aberto');
+  const h0 = cam.H, p0 = cam.pitch;
+  const jump = run(out, mid, 8);
+  assert.ok(cam.H > Math.max(h0, 20), 'no milho sobe: ' + cam.H);
+  assert.ok(cam.pitch > p0 + 5 * Math.PI / 180, 'no milho inclina: ' + cam.pitch);
+  assert.ok(jump < 0.5, 'sem tranco na altura: ' + jump);
+  run(mid, (c.to + 0.08) * L, 10);
+  assert.ok(cam.pitch < p0 + 2 * Math.PI / 180, 'saiu do milho: volta a inclinacao normal ' + cam.pitch);
+});
+
+test('camera: destrutivel a frente fora do quadro entra no quadro e o lider continua na tela', () => {
+  const cam = new ChaseCamera(16 / 9), cars = fakeCars([[0, 300], [1, 296]]);
+  settle(cam, cars);
+  const p = track.pointAt(380), side = Math.sign(p.nx) || 1, o = { nx: 0, ny: 0, d: 0 };
+  let poi = null;
+  for (const k of [60, 80, 100, 120, 140]) { // o primeiro ponto ao lado que esta fora do quadro
+    const q = { x: p.x + p.nx * k * side, y: 3, z: p.z + p.nz * k * side };
+    cam.project(q.x, q.y, q.z, o);
+    if (Math.abs(o.nx) > CAMERA.poiNx) { poi = q; break; }
+  }
+  assert.ok(poi, 'nao achou ponto fora do quadro');
+  cam.poi = poi;
+  let maxTurn = 0, y0 = cam.yaw;
+  for (let t = 0; t < 4; t += 1 / 60) { cam.computeTarget(cars, track, null, 1 / 60); cam.update(1 / 60); maxTurn = Math.max(maxTurn, Math.abs(cam.yaw - y0)); y0 = cam.yaw; }
+  cam.project(poi.x, poi.y, poi.z, o);
+  const pin = Math.abs(o.nx) <= 1 && o.d > 0;
+  cam.project(cars[0].x, CAMERA.carY, cars[0].z, o);
+  assert.ok(Math.abs(o.nx) < CAMERA.leadSideNx + 0.05 && o.ny < CAMERA.topNy + 0.05 && o.ny > -1, 'o lider saiu do quadro');
+  assert.ok(pin && cam.pw > 0.9, 'o destrutivel nao entrou no quadro');
+  assert.ok(maxTurn < CAMERA.yawRate / 60 + 1e-6, 'giro sem tranco');
+  cam.poi = null;
+  for (let t = 0; t < 4; t += 1 / 60) { cam.computeTarget(cars, track, null, 1 / 60); cam.update(1 / 60); }
+  assert.ok(cam.pw < 0.01, 'sem destrutivel o ajuste sai');
+});
+
 test('camera: zoom out acompanha o retardatario e respeita o limite', () => {
   const cam = new ChaseCamera(16 / 9);
   settle(cam, fakeCars([[0, 300], [1, 296]]));

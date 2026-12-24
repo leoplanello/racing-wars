@@ -9,6 +9,8 @@
 //  - so e cortado quem fica para TRAS (borda de baixo) ou foge muito pelos lados. Nunca pela frente;
 //  - a camera sobe e desce com o chao sob o lider (rampas, plateau), suavizada; nada de tremor por colisoes.
 
+import { tallCover } from './farm.js';
+
 const RAD = Math.PI / 180;
 
 export const CAMERA = {
@@ -16,13 +18,15 @@ export const CAMERA = {
   // pela frente (pitch 20, hMin 14); espalhado, sobe ate hMax 52 (mais pelotao no quadro) e inclina so ate 30 graus (a 1.2.0 ficou perto e de cima demais). 1.1.3: camera baixa, atras do pelotao, mostrando o horizonte e a pista a frente. A inclinacao e o campo de visao mudam
   // com a corrida: pelotao junto = baixa e perto (pitch); pelotao espalhado = sobe e inclina ate pitchMax; velocidade alta
   // abre o campo de visao (fovBoost).
-  pitch: 20 * RAD, // inclinacao para baixo com o zoom minimo (o horizonte fica perto do topo da tela)
-  pitchMax: 30 * RAD, // inclinacao com o zoom maximo (mais que isso a camera perde quem vem atras)
+  // Farm Jump 2.0 (23-12-2026, pedido do Leonardo): a camera estava longe; mais perto (hMin 12, teto 44) e um grau a mais de
+  // inclinacao para o horizonte continuar no quadro
+  pitch: 21 * RAD, // inclinacao para baixo com o zoom minimo (o horizonte fica perto do topo da tela)
+  pitchMax: 31 * RAD, // inclinacao com o zoom maximo (mais que isso a camera perde quem vem atras)
   fov: 52, // graus, vertical (base)
   fovBoost: 6, // graus a mais com o pelotao rapido
   fovSpeed0: 34, fovSpeed1: 50, // u/s: velocidade media do pelotao em que o fovBoost comeca e chega ao maximo
-  hMin: 14, // altura minima
-  hMax: 52, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
+  hMin: 12, // altura minima
+  hMax: 44, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
   yawOff: 0, // 1.2.1: direcao da camera em relacao a pista (rad; + gira para a esquerda do rumo); ajustavel no F3 pela freecam
   leaderNy: 0.1, // posicao vertical da ancora (media do pelotao) na tela (-1 baixo .. +1 topo); baixo = mais pista a frente
   topNy: 0.62, // o carro da frente nunca passa disso (o zoom afasta): sobra pista a frente dele ate o horizonte
@@ -39,7 +43,7 @@ export const CAMERA = {
   kLat: 1.8, // ancora lateral
   kYaw: 3.2, // rumo da camera
   kHUp: 2.5, // zoom out
-  kHDown: 0.7, // zoom in
+  kHDown: 0.9, // zoom in (volta para perto mais depressa depois do pelotao espalhado)
   yawDead: 0.015, // rad: diferencas menores que isso nao mexem a camera
   hDead: 0.5, // unidades: o alvo de altura so muda se passar disso
   lead: 1, // compensacao do atraso da ancora (0 = desliga)
@@ -55,6 +59,12 @@ export const CAMERA = {
   clearMin: 4, // render: folga minima sobre o chao, o relevo e os objetos sob a camera
   liftMax: 30, // render: subida maxima por cima de relevo/objetos
   glideK: 2.4, glideMax: 260, // render: largada/reagrupamento deslizam da pose antiga (1/s; acima de glideMax u e corte seco)
+  // vegetacao alta (milharal, girassol, trigo: tallCover em sim/farm.js) esconde os carros: a camera sobe ate tallH e inclina
+  // ate tallPitch a mais, na proporcao dos carros escondidos; entra e sai aos poucos (kZone 1/s)
+  tallH: 24, tallPitch: 9 * RAD, kZone: 1.2,
+  // destrutivel a frente do lider (estrutura de acao grande, arvore/objeto de acao pequena, barril): a camera gira e sobe um
+  // pouco para ele entrar no quadro, sem tirar o lider nem o pelotao (poiYaw rad e poiH u no maximo; kPoi 1/s)
+  poiYaw: 0.3, poiH: 10, poiNx: 0.8, kPoi: 1.5,
   kickFov: 2.5, // render: graus de campo de visao a mais por unidade de tremor (explosao "empurra" a camera)
 };
 
@@ -70,6 +80,14 @@ export function pitchFor(H) {
 }
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Vegetacao alta sob os carros do enquadramento (media de tallCover): {h: altura minima, p: inclinacao extra}. */
+export function tallViewFor(track, cars, out = { h: 0, p: 0 }) {
+  let k = 0;
+  for (const c of cars) k += tallCover(track, c.x, c.z);
+  k = cars.length ? k / cars.length : 0;
+  out.h = CAMERA.tallH * k; out.p = CAMERA.tallPitch * k;
+  return out;
+}
 /** Mola criticamente amortecida (sem passar do alvo): devolve [posicao, velocidade] depois de dt. w = rapidez (1/s). */
 function spring(x, v, target, w, dt) {
   const e = Math.exp(-w * dt), d = x - target, c = v + w * d;
@@ -260,6 +278,8 @@ export class ChaseCamera {
     this.lift = 0; // render: quanto a camera sobe para passar por cima do relevo/objetos
     this.glide = null; // render: diferenca da pose antiga depois de um snap (some aos poucos)
     this.leadCar = null; // lider da ultima chamada de computeTarget (guarda final do enquadramento)
+    this.zh = 0; this.zp = 0; this.tZh = 0; this.tZp = 0; // vegetacao alta sob o pelotao (altura minima e inclinacao extra), suavizada
+    this.poi = null; this.pw = 0; this.pYaw = 0; this.pH = 0; // destrutivel a frente: peso suave, giro e subida aplicados
     this._w = new Map(); // carro -> peso suave no enquadramento (entra e sai sem tranco) e ultima posicao conhecida
     this._drop = new Set(); // carros que sairam do enquadramento por nao caber no zoom maximo (histerese para nao voltar e sair)
     this.ready = false;
@@ -267,7 +287,7 @@ export class ChaseCamera {
   }
 
   /** Inclinacao para a altura H, com o declive da pista. */
-  pitchAt(H) { return pitchFor(H) + (this.tilt || 0); }
+  pitchAt(H) { return pitchFor(H) + (this.tilt || 0) + (this.zp || 0); }
 
   /** Posicao da camera a partir de ancora (ax,az), yaw, altura H acima do chao `ay`. */
   posFor(ax, az, yaw, H, out = {}, ay = 0, fov = this.fov ?? CAMERA.fov) {
@@ -504,10 +524,15 @@ export class ChaseCamera {
     }
     // menor altura que mantem os carros do enquadramento visiveis (busca binaria; monotonica) com a ancora suave. So contam os que
     // ja entraram de verdade (peso >= metade): quem acabou de voltar nao faz a camera disparar para o zoom maximo num quadro
+    // vegetacao alta sob o pelotao (milharal): altura minima maior e mais inclinacao; o valor aplicado e suavizado em update
+    tallViewFor(track, [...set], this._zo || (this._zo = { h: 0, p: 0 }));
+    this.tZh = this._zo.h; this.tZp = this._zo.p;
+    let hLo = 0;
     const solveH = (list) => {
-      if (fits(CAMERA.hMin, list)) return CAMERA.hMin;
+      hLo = Math.min(CAMERA.hMax, Math.max(CAMERA.hMin, this.zh || 0)); // lido ao vivo: o snap ja aplica a zona antes
+      if (fits(hLo, list)) return hLo;
       if (!fits(CAMERA.hMax, list)) return CAMERA.hMax;
-      let lo = CAMERA.hMin, hi = CAMERA.hMax;
+      let lo = hLo, hi = CAMERA.hMax;
       for (let i = 0; i < 12; i++) {
         const mid = (lo + hi) / 2;
         if (fits(mid, list)) hi = mid; else lo = mid;
@@ -518,8 +543,42 @@ export class ChaseCamera {
     this._snapH = () => solveH([...set]); // snap: pesos ja no alvo, todos do enquadramento contam
     this.frameSet = set;
     // zona morta: o alvo de altura so muda de verdade se passar de hDead (ou chegar nos limites); acaba com o "respirar"
-    if (H <= CAMERA.hMin + 1e-6 || H >= CAMERA.hMax - 1e-6 || Math.abs(H - this.tHs) > CAMERA.hDead) this.tHs = H;
+    if (H <= hLo + 1e-6 || H >= CAMERA.hMax - 1e-6 || Math.abs(H - this.tHs) > CAMERA.hDead) this.tHs = H;
     this.tH = this.tHs;
+    this.aimPoi([...set], fits, dt);
+  }
+
+  /**
+   * Destrutivel a frente (`this.poi` = {x, y, z}, posto pela partida): se ele estiver fora do quadro, gira a camera (ate poiYaw) e
+   * sobe (ate poiH) o minimo para ele entrar, mas so se o enquadramento do pelotao (lider incluso) continuar valendo. Peso,
+   * giro e subida entram e saem aos poucos: nada de tranco.
+   */
+  aimPoi(set, fits, dt) {
+    const P = this.poi, o = this._po || (this._po = { nx: 0, ny: 0, d: 0 }), tmp = this._pt || (this._pt = {});
+    let wantYaw = 0, wantH = 0, want = 0;
+    if (P) {
+      const baseYaw = this.tyaw, baseH = this.tH;
+      const inFrame = (yaw, H) => {
+        this.posFor(this.tax, this.taz, yaw, H, tmp, this.tay);
+        projectWith(tmp.x, tmp.y, tmp.z, yaw, this.aspect, P.x, P.y, P.z, o, this.pitchAt(H), this.fov ?? CAMERA.fov);
+        return o.d > 1 && Math.abs(o.nx) < CAMERA.poiNx && o.ny < 0.9 && o.ny > -0.9;
+      };
+      if (!inFrame(baseYaw, baseH)) {
+        search: for (const dh of [0, 0.5, 1]) for (const f of [0.25, 0.5, 0.75, 1]) for (const sg of [1, -1]) {
+          const yaw = baseYaw + sg * f * CAMERA.poiYaw, H = Math.min(CAMERA.hMax, baseH + dh * CAMERA.poiH);
+          if (!inFrame(yaw, H)) continue;
+          this.tyaw = yaw;
+          const ok = fits(H, set);
+          this.tyaw = baseYaw;
+          if (ok) { wantYaw = wrap(yaw - baseYaw); wantH = H - baseH; want = 1; break search; }
+        }
+      }
+    }
+    const k = 1 - Math.exp(-CAMERA.kPoi * dt);
+    this.pw += (want - this.pw) * k;
+    if (want) { this.pYaw += (wantYaw - this.pYaw) * k; this.pH += (wantH - this.pH) * k; }
+    this.tyaw += this.pYaw * this.pw;
+    this.tH = Math.min(CAMERA.hMax, this.tH + this.pH * this.pw);
   }
 
   /** Foco fechado em um carro (zoom do sobrevivente). */
@@ -558,6 +617,8 @@ export class ChaseCamera {
     [this.H, this.vH] = spring(this.H, this.vH, this.tH, (this.tH > this.H ? CAMERA.kHUp : CAMERA.kHDown) * f, dt);
     if (this.H < Math.min(this.tH, CAMERA.hMin)) { this.H = Math.min(this.tH, CAMERA.hMin); this.vH = 0; }
     this.tilt += (this.tTilt - this.tilt) * (1 - Math.exp(-1.5 * dt));
+    const kz = 1 - Math.exp(-CAMERA.kZone * f * dt);
+    this.zh += (this.tZh - this.zh) * kz; this.zp += (this.tZp - this.zp) * kz;
     this.pitch = this.pitchAt(this.H);
     if (this.tFov !== undefined) this.fov += (this.tFov - this.fov) * (1 - Math.exp(-1.5 * dt));
     this.shake = Math.min(this.shake, CAMERA.shakeMax) * Math.exp(-5 * dt);
@@ -590,6 +651,7 @@ export class ChaseCamera {
     for (const s of this._w.values()) if (s.tw !== undefined) s.w = s.tw;
     if (this._anchorTw) this._anchorTw();
     this.tilt = this.tTilt; if (this.tFov !== undefined) this.fov = this.tFov;
+    this.zh = this.tZh; this.zp = this.tZp;
     if (this._snapH) this.tH = this.tHs = this._snapH();
     this.ax = this.tax + (this.lvx * CAMERA.lead) / CAMERA.kAlong; this.az = this.taz + (this.lvz * CAMERA.lead) / CAMERA.kAlong;
     this.svx = this.lvx; this.svz = this.lvz;

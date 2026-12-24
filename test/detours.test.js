@@ -24,6 +24,7 @@ for (const id of IDS) {
     const L = track.length, first = Math.min(...g.big.sites.map((t) => (t.br ? t.br.sFrom : t.s) - 120));
     g.startRound((first + L) % L);
     g.timer = 0.01;
+    g.debug.noCut = true; // o teste mede o desvio, nao o corte da camera (Farm 2.0: camera mais perto corta mais quem fica para tras)
     g.drainEvents(); // o que aconteceu antes da largada nao conta
     const start = new Map(g.cars.map((c) => [c.id, c.progress]));
     const deaths = [], rng = makeRng(3), br = new Map(g.cars.map((c) => [c.id, makeBrain(rng, 0.7)]));

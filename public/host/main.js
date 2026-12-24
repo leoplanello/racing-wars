@@ -437,6 +437,12 @@ const worldLast = new Map(), phoneFx = [];
 const ITEM_KEYS = ['boxes', 'mines', 'missiles', 'mortars', 'oils', 'trails', 'claws', 'lasers', 'shocks'];
 const SNAP_DROP = new Set(['near', 'hit', 'ref', 'cols', 'track', 'game', 'rng']);
 const snapRep = (k, v) => (SNAP_DROP.has(k) || v instanceof Set || v instanceof Map ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v);
+/** Arvores, pedras e objetos destruidos ate agora: [tipo, idx, queimado]. */
+function deadScenery(sc) {
+  const out = [], seen = new Set();
+  for (const c of sc?.colliders || []) if (c.dead && !seen.has(c.ref)) { seen.add(c.ref); out.push([c.kind, c.idx, c.ref.burnt ? 1 : 0]); }
+  return out;
+}
 function worldSnap(g, full) {
   const parts = [];
   const add = (k, json) => { if (full || worldLast.get(k) !== json) { worldLast.set(k, json); parts.push(`"${k}":${json}`); } };
@@ -444,6 +450,7 @@ function worldSnap(g, full) {
   // `from` (carro de origem): sem ele a carroceria da carcaca sem `body` saia NaN no celular e o lote quebrava (setColorAt)
   add('hulks', JSON.stringify(g.hulks.map((h) => ({ x: h.x, y: h.y, z: h.z, q: h.q, state: h.state, fall: h.fall, paint: h.paint, color: h.color, body: h.body, from: h.from })), snapRep));
   add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
+  add('scn', JSON.stringify(deadScenery(g.track.scenery))); // cenario destruido na partida: o celular apaga o mesmo (e quem entra depois tambem)
   // 1.2: garra (o que vai no teto) e arremessos em voo; sem `t`/`age` que mudam todo passo (o diff so manda o que mudou)
   add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0, c.cargo.id ?? -1])));
   add('throws', JSON.stringify((g.items.throws || []).filter((p) => p.kind !== 'car').map((p) => (p.loot
@@ -821,6 +828,16 @@ function pausePick() {
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
 function restartRace() {
   clearTimeout(S.resultsTimer);
+  if (S.game && !S.game.track.map) { // pistas de curva: mesma partida do comeco, com o cenario destruido e a barra de estilo de cada um
+    S.paused = false;
+    audio.setPaused(false);
+    ui.clear();
+    debris?.clear();
+    S.cine = null;
+    S.game.restart();
+    beginCountdown();
+    return;
+  }
   audio.setMusic(false);
   audio.motors?.stop();
   actors?.clear();
@@ -1001,6 +1018,7 @@ function handleEvents(events) {
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
+      case 'pumpBurn': world?.burnPump(e.idx); break; // pavio aceso na troca de rodada: queimou sem explodir
       case 'pumpBoom': {
         world?.burnPump(e.idx);
         fx.explosion(e.x, e.z, 1.5, e.y);
@@ -1543,6 +1561,7 @@ function debugActions(g) {
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
     else if (a.type === 'respawn' && (g.track.def.lab || g.track.def.freeDrive)) { // Campo de Provas: reconstroi tudo e todo mundo renasce
       g.big.rebuild(g);
+      g.traps.reset();
       if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }
       for (const c of g.cars) if (!c.alive) c.wreckT = 9;
     }

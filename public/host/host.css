@@ -326,6 +326,10 @@ body.split #hud .kill { top: auto; bottom: 8px; }
 #hud .card-p .nm { font: 600 12px var(--hudfont); -webkit-text-stroke: 0; text-transform: uppercase; letter-spacing: .04em; color: #e9ecef; max-width: 84px; }
 #hud .card-p .rk { font: 700 11px var(--hudfont); -webkit-text-stroke: 0; color: #f0b429; }
 #hud .card-p .pdelta { font: 700 18px var(--hudfont); -webkit-text-stroke: 0; text-shadow: 0 1px 3px #000; }
+/* pontos de estilo (acoes pequena e grande): 3 marcas inclinadas que enchem de baixo para cima */
+.card-p .sty { display: inline-flex; gap: 2px; align-self: center; }
+.card-p .sty i { --f: 0; width: 6px; height: 10px; transform: skewX(-18deg); border-radius: 1px; background: linear-gradient(to top, #f0b429 calc(var(--f) * 100%), rgba(255, 255, 255, .16) 0); }
+.card-p .sty i.full { background: #ffd23a; box-shadow: 0 0 5px #ffb800cc; }
 #hud .card-p .bar i { transform: none; background: rgba(255, 255, 255, .14); }
 #hud .card-p .bar i.on { background: #e9ecef; box-shadow: none; }
 #hud .lap { clip-path: none; background: rgba(8, 10, 12, .74); border-bottom: 2px solid #f0b429; filter: none; padding: 4px 22px 5px; }

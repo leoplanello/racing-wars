@@ -71,7 +71,9 @@ export function createPhoneView(canvas) {
       cine = null;
       carsKey = '';
     }
-    if (info.seed !== hzSeed) { hzSeed = info.seed; hz = new Hazards(track, info.seed ?? 1); track.hzLive = hz; if (game) game.hazards = hz; }
+    if (info.seed !== hzSeed) {
+      if (hiddenProps.size) { hiddenProps.clear(); world?.restoreScenery?.(); } // partida nova (semente nova): o cenario volta inteiro
+      hzSeed = info.seed; hz = new Hazards(track, info.seed ?? 1); track.hzLive = hz; if (game) game.hazards = hz; }
     const key = JSON.stringify(info.cars);
     if (key !== carsKey) {
       carsKey = key;
@@ -96,6 +98,12 @@ export function createPhoneView(canvas) {
     if (m.hulks) game.hulks = m.hulks;
     if (m.traps && traps) m.traps.forEach(([st, t], i) => { const site = traps.sites[i]; if (site) { site.state = st; site.t = t; } });
     if (m.lb != null) lapBest = m.lb;
+    if (m.scn) for (const [k, i, burnt] of m.scn) { // cenario destruido na partida (fica ate a partida acabar)
+      const key = k + ':' + i;
+      if (hiddenProps.has(key)) continue;
+      hiddenProps.add(key);
+      if (burnt) world?.burnPump?.(i); else world?.hideScenery?.(k, i);
+    }
     if (m.cargo) {
       for (const c of game.cars) c.cargo = null;
       for (const [id, kind, prop, idx, boom, critter, cid] of m.cargo) { const c = pose.get(id); if (c) c.cargo = { kind, prop, idx, boom: !!boom, critter, id: cid }; }

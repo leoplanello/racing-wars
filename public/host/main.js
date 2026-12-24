@@ -1265,6 +1265,7 @@ function warmShaders() {
   const auto = sc.sun.shadow.autoUpdate;
   sc.sun.shadow.autoUpdate = true; sc.sun.shadow.needsUpdate = true;
   try {
+    sc.renderer.compile(sc.scene, sc.camera); // pede todos os shaders de uma vez, sem esperar: o navegador os compila em paralelo
     sc.renderer.render(sc.scene, sc.camera); // na propria tela (mesmo espaco de cor e tonemapping): o quadro seguinte sobrescreve
   } finally {
     sc.sun.shadow.autoUpdate = auto;

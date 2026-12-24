@@ -100,7 +100,11 @@ export class Actors {
     };
     const lots = new Map();
     for (const t of trucks) {
-      if (!lots.has(t.kind)) lots.set(t.kind, t.panels.map((part) => batch(t, part, trucks.filter((o) => o.kind === t.kind).length)));
+      if (!lots.has(t.kind)) {
+        const lot = t.panels.map((part) => batch(t, part, trucks.filter((o) => o.kind === t.kind).length));
+        for (const mesh of lot) mesh.instanceMatrix = lot[0].instanceMatrix; // todas as pecas andam com o carro: um envio por quadro, nao um por peca
+        lots.set(t.kind, lot);
+      }
       t.lot = lots.get(t.kind);
     }
     this.fleet = [...lots.values()].flat();
@@ -158,10 +162,13 @@ export class Actors {
     if (wreck) return;
     truck.group.updateMatrix();
     const m = truck.group.matrix;
-    for (let i = 0; i < truck.panels.length; i++) {
-      const mesh = truck.lot[i];
-      if (mesh.material === this.paint) mesh.setColorAt(mesh.count, truck.body.color);
-      mesh.setMatrixAt(mesh.count++, m);
+    truck.lot[0].setMatrixAt(truck.lot[0].count, m);
+    for (const mesh of truck.lot) {
+      if (mesh.material === this.paint) {
+        const c = truck.body.color, A = mesh.instanceColor.array, j = mesh.count * 3;
+        if (A[j] !== Math.fround(c.r) || A[j + 1] !== Math.fround(c.g) || A[j + 2] !== Math.fround(c.b)) { mesh.setColorAt(mesh.count, truck.body.color); mesh.instanceColor.needsUpdate = true; }
+      }
+      mesh.count++;
     }
     const tires = this.fleet[this.fleet.length - 1];
     for (const { pivot, tire } of truck.wheels) {
@@ -304,7 +311,6 @@ export class Actors {
     }
     if (this.fleet) for (const mesh of this.fleet) {
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
     // caixas de item

@@ -179,7 +179,7 @@ export default {
       // subida, pouso e girassois
       ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([500, -85], [400, -30], 34, 'farmer', 2, 9, { act: 'cheer' }), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
     ],
-    chickens: [{ from: at(-300, 78), to: at(-420, 56), count: 26 }, { from: at(-438, -340), to: at(-340, -340), count: 34 }, { from: at(-330, -340), to: at(-215, -340), count: 22 }, { from: at(230, 70), to: at(180, 70), count: 10 }],
+    chickens: [{ from: at(-300, 78), to: at(-420, 56), count: 26 }, { from: at(-438, -340), to: at(-340, -340), count: 24 }, { from: at(-330, -340), to: at(-215, -340), count: 16 }, { from: at(230, 70), to: at(180, 70), count: 10 }],
     extra: [{ sp: 'dog', from: at(20, -760), to: at(262, -760), count: 7, d0: 1, d1: 5, walkR: 3 }, { sp: 'horse', from: at(-290, 76), to: at(-430, 50), count: 9, d0: 8, d1: 30, walkR: 3 }],
   },
   barrels: false, scenery: { trees: 0, rocks: 0, houses: 0 },

@@ -580,7 +580,8 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
       const im = new THREE.InstancedMesh(hg, std({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8, ...(track.def.farm?.face && { emissive: 0xffffff, emissiveMap: sunflowerHeadTexture(), emissiveIntensity: 0.5 }) }), heads.length);
       heads.forEach(([x, y, z, s], i) => im.setMatrixAt(i, matrix(x, y, z, (rng() - 0.5) * 0.14, s)));
       im.castShadow = !low;
-      tileInstances(group, im, 160, null, 0, 260);
+      const reach = track.def.farm?.face ? 430 : 0; // Fazenda: do celeiro nao da para ver flor a 500 u
+      tileInstances(group, im, 160, reach ? (i, mesh) => { mesh.userData.reach = reach; } : null, 0, 260);
     }
   }
   // ---- pasto: cerca de madeira em volta, vacas e alguns fardos

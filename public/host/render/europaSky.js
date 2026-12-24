@@ -86,7 +86,7 @@ export function buildWater(track, parent, max) {
         vec3 body = mix(mix(vec3(0.04, 0.27, 0.23), vec3(0.012, 0.15, 0.14), smoothstep(0.5, 6.0, vDep)), mix(vec3(0.018, 0.07, 0.12), vec3(0.008, 0.028, 0.06), smoothstep(0.5, 6.0, vDep)), k);
         body = mix(body, mix(vec3(0.22, 0.2, 0.14), vec3(0.05, 0.055, 0.06), k), 0.45 * step(-3.5, level) * (1.0 - smoothstep(4.0, 9.0, vDep)));  // barro na cheia
         body *= 0.82 + 0.4 * w;
-        vec3 c = mix(body, skyCol(R) * mix(vec3(0.26, 0.34, 0.44), vec3(1.0), k), clamp(fr, 0.0, mix(0.62, 0.8, k)));
+        vec3 c = mix(body, skyCol(R) * mix(vec3(0.26, 0.34, 0.44), vec3(0.62, 0.68, 0.8), k), clamp(fr, 0.0, mix(0.5, 0.52, k)));
         float gl = pow(max(dot(R, sunDir), 0.0), 160.0) * smoothstep(0.45, 0.62, w) * 0.6 * (1.0 - k) + pow(max(dot(R, moonDir), 0.0), 220.0) * k * 0.45;
         c += mix(vec3(1.0, 0.5, 0.2), vec3(0.7, 0.75, 0.9), k) * gl;
         // esteira do sol: riscos finos atravessados na direção do poente

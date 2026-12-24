@@ -64,7 +64,7 @@ try {
     };
     const seen = (c) => { const fx = Math.cos(c.h) * 1.9, fz = Math.sin(c.h) * 1.9, y = (c.y || 0) + 0.6; return [P(c.x, y, c.z), P(c.x + fx, y, c.z + fz), P(c.x - fx, y, c.z - fz)]; };
     // parado de proposito: zera os vigias de "preso" e "perdido" (senao renasce e o teste mede outra coisa)
-    H.put = (c, x, z, h) => { c.x = x; c.z = z; c.h = h; c.vx = c.vz = c.vy = 0; c.speed = 0; c.stuckT = c.lostT = c.watchT = 0; c.watchP = c.progress; };
+    H.put = (c, x, z, h) => { if (Math.hypot(c.x - x, c.z - z) > 25) { const T = window.__rw.game.track; c.near.br = null; T.nearest(x, z, -1, c.near); } c.x = x; c.z = z; c.h = h; c.vx = c.vz = c.vy = 0; c.speed = 0; c.stuckT = c.lostT = c.watchT = 0; c.watchP = c.progress; };
     H.hold = setInterval(() => {
       const g = window.__rw.game, c = g?.carById(me);
       if (!g || !c?.alive || !H.mode) return;
@@ -86,6 +86,7 @@ try {
       const pts = seen(c), flag = g.isOff(c);
       if (H.mode === 'pack') { if (!H.backAt && !flag) H.backAt = Date.now(); }
       else if (!H.goneAt && flag) H.goneAt = Date.now();
+      if (H.mode === 'off' && !H.sentAt && window.__rw.devices.get(me)?.kart?.off) H.sentAt = Date.now(); // a TV decidiu avisar
       H.e = pts[0].e; H.flag = flag;
     };
     setInterval(tick, 16);
@@ -117,6 +118,7 @@ try {
   const dark = async (mode) => {
     await hold(mode); await sleep(1800);
     const v = await look();
+    if (v.red) console.log('  pelotao:', await host.evaluate(() => { const g = window.__rw.game, c = g.carById(window.__kc.me); return JSON.stringify({ x: c.x, z: c.z, y: c.y, chao: g.track.groundAt?.(c.x, c.z, c.near.idx)?.y, s: c.near.s, d: c.near.d, br: c.near.br?.name, off: c.offT, st: c.state, lider: g.cars.filter((o) => o !== c && o.alive).map((o) => [o.near.s, o.near.br?.name]) }); }));
     ok(v.cam && v.dim > 0.5 && !v.red, `${mode}: camera ligada e escura ${JSON.stringify(v)}`);
     await shot(mode);
   };
@@ -125,7 +127,8 @@ try {
     await hold('off'); await sleep(1200);
     const v = await look(), gone = await host.evaluate(() => window.__kc.goneAt), on = await pad.evaluate(() => window.__off.on);
     ok(v.cam && v.dim < 0.05 && v.red, `off: camera clara com borda vermelha ${JSON.stringify(v)}`);
-    ok(gone && on >= gone - 20 && on - gone <= 300, `off: avisou ${on - gone} ms depois de sair da pista (<= 300)`);
+    const sent = await host.evaluate(() => window.__kc.sentAt); // separa atraso da TV do atraso do celular
+    ok(gone && on >= gone - 20 && on - gone <= 300, `off: avisou ${on - gone} ms depois de sair da pista (<= 300); a TV decidiu em ${sent - gone} ms`);
     await shot('off');
     await hold('pack'); await sleep(1800);
     const w = await look(), back = await host.evaluate(() => window.__kc.backAt), out = await pad.evaluate(() => window.__off.out);
@@ -137,7 +140,7 @@ try {
   if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) {
     await hold('branch'); await sleep(1500);
     const v = await look();
-    if (v.red) console.log('  atalho:', await host.evaluate((me) => { const g = window.__rw.game, c = g.carById(me); return JSON.stringify({ x: c.x, z: c.z, y: c.y, d: c.near.d, off: c.offT, parado: c.shStop, protegido: g.onShortcut(c), st: c.state }); }, await host.evaluate(() => window.__kc.me)));
+    if (v.red || v.dim > 0.05) console.log('  atalho:', await host.evaluate((me) => { const g = window.__rw.game, c = g.carById(me); return JSON.stringify({ x: c.x, z: c.z, y: c.y, d: c.near.d, off: c.offT, parado: c.shStop, protegido: g.onShortcut(c), st: c.state }); }, await host.evaluate(() => window.__kc.me)));
     ok(v.cam && v.dim < 0.05 && !v.red, `branch: no atalho a camera fica clara, sem borda ${JSON.stringify(v)}`);
     await shot('branch');
   }

@@ -8,7 +8,7 @@ import { makeBrain, think } from '../sim/ai.js';
 import { makeRng } from '../sim/rng.js';
 import { buildScenery, PROPS } from '../sim/scenery.js';
 
-const IDS = ['farm', 'testcircuit', 'mountain', 'ice', 'water', 'desert'];
+const IDS = ['farm', 'testcircuit', 'mountain', 'ice', 'water', 'desert', 'rio'];
 const run = (g, s) => { for (let t = 0; t < s; t += 1 / 120) g.update(1 / 120); };
 
 for (const id of IDS) {

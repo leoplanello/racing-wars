@@ -27,6 +27,7 @@ const PAL = {
   rock: C(0x80858f), cliff: C(0x434660), snow: C(0xf3f7fc), ice: C(0xc9dcee),
   sand: C(0xffda8f), dirt: C(0x8e6a46), wetSand: C(0xcdb98a), shallow: C(0x36cdc1), deep: C(0x123f68), bed: C(0x5b7a62), pit: C(0x090a0f), mud: C(0x6d6a48),
 };
+const RIO = { pave: C(0xb8bcc4), clay: C(0xa68468), granite: C(0x8a7468), leaf: C(0x4a7a34) };
 /** Cor do terreno a partir de altura, inclinacao e ruido (reaproveitada pelo chao do mundo: h = 0). */
 export const GROUND_COLOR = PAL.moss.clone().lerp(PAL.meadow, 0.45);
 
@@ -42,7 +43,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const c = new THREE.Color();
   const hAt = (jx, jz) => H[Math.max(0, Math.min(nz - 1, jz)) * nx + Math.max(0, Math.min(nx - 1, jx))];
   const { RD, SANDD, SD } = T;
-  const verge = track.def.dirtVerge !== false;
+  const verge = track.def.dirtVerge !== false, rio = track.theme?.kind === 'rio';
   for (let jz = 0; jz < nz; jz++) {
     for (let jx = 0; jx < nx; jx++) {
       const k = jz * nx + jx;
@@ -89,6 +90,18 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       if (verge && RD[k] < 14 && h > -0.25 && rock < 0.8) {
         const dv = 1 - sm(1, 11 + wob * 5, RD[k]);
         c.lerp(PAL.dirt, dv * 0.55 * (1 - Math.min(1, SANDD[k] < 60 ? 1 : 0)));
+      }
+      if (rio && h > -0.6) { // Rio: areia ate o calcadao, calcada na cidade, barro e concreto no morro, mata e granito na serra
+        const steep = sm(0.12, 0.3, slope);
+        c.copy(PAL.forest).lerp(PAL.moss, patch * 0.6).lerp(RIO.leaf, sm(0.4, 0.8, patch2) * 0.5);
+        const town = sm(-335, -300, x) * (z < 560 ? 1 : 0) * (1 - sm(9, 14, h)), hill = sm(130, 190, x) * (1 - sm(840, 900, x)) * sm(440, 475, z) * (1 - sm(900, 960, z)) * (1 - sm(128, 150, h));
+        c.lerp(RIO.pave, town).lerp(RIO.clay, hill * 0.85);
+        rock = Math.max(steep, town * 0.7, hill * 0.6);
+        c.lerp(RIO.granite, steep * (1 - hill));
+        if (steep > 0.2 && h > 8) c.multiplyScalar(0.82 + 0.18 * Math.sin(x * 0.19 + z * 0.13 + patch * 8)); // escorridos na pedra
+        const beach = (1 - (x < -190 ? sm(-20, -16, z) : sm(-29, -25, z))) * (1 - sm(5, 10, h));
+        c.lerp(PAL.sand, beach).lerp(PAL.wetSand, beach * sm(9, 1, -SD[k]) * 0.8);
+        rock *= 1 - beach;
       }
       c.multiplyScalar(0.92 + n * 0.16);
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;

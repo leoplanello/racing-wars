@@ -225,7 +225,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
       const flow = track.def.current;
       const inStream = flow && car.near.s >= flow.from * track.length && car.near.s <= flow.to * track.length;
       const boost = inStream ? Math.max(0, 1 - Math.abs(car.near.d) / flow.width) : 0;
-      driveStep(car, surf, dt, boost);
+      driveStep(car, surf, dt, boost, track.def?.climbEase);
     }
   }
 
@@ -235,7 +235,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
 
   // posicao na pista (centro de massa) e contato com muros/abismo
   const near = car.near;
-  track.nearest(car.x, car.z, near.idx, near);
+  if (track.follow) track.follow(car.x, car.z, near); else track.nearest(car.x, car.z, near.idx, near);
   const hw = track.hwAt(near.idx);
   const ad = Math.abs(near.d);
   car.onVerge = track.map ? false : ad > hw; // nas pistas de mapa o fora de pista e uma superficie (SURF.OFF*)
@@ -345,8 +345,12 @@ function verticalStep(car, track, dt, events, px, pz) {
     car.x = px; car.z = pz;
     car.vx *= -0.25; car.vz *= -0.25;
     car.contact = true;
-    track.nearest(car.x, car.z, near.idx, near);
+    if (track.follow) track.follow(car.x, car.z, near); else track.nearest(car.x, car.z, near.idx, near);
     if (track.map) track.map.groundAt(car.x, car.z, car.y, GP); else track.groundFromNear(near, GP, car.x, car.z);
+  }
+  if ((near.br || null) !== (car.brWas || null)) { // boca do desvio: a emenda pista/terreno nao pode virar trampolim
+    if (!car.air && Math.abs(GP.y - car.y) < 1.6) car.y = GP.y;
+    car.brWas = near.br;
   }
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
@@ -438,7 +442,7 @@ function cliffContact(car, track, i, events) {
 }
 
 /** Dinamica do carro rodando: motor no eixo traseiro, esterco no dianteiro. */
-function driveStep(car, surf, dt, boost) {
+function driveStep(car, surf, dt, boost, ease = 1) {
   const fx = Math.cos(car.h), fz = Math.sin(car.h);
   const rx = -fz, rz = fx;
   let u = car.vx * fx + car.vz * fz; // longitudinal
@@ -498,7 +502,7 @@ function driveStep(car, surf, dt, boost) {
   // controle de tracao: tira o pe quando o carro derrapa (evita sobreviragem incontrolavel)
   if (fx_drive > 0) fx_drive *= Math.max(0.55, 1 - 0.9 * (Math.abs(v) / (Math.abs(u) + 3)));
   // aclive (1.1.1): a gravidade puxa para tras e o motor perde forca na subida; quem chega devagar a rampa nao decola alto
-  const grade = Math.sin(car.pitch || 0);
+  const grade = Math.sin(car.pitch || 0) * ease;
   if (Math.abs(grade) < 0.03) car.rampIn = Math.hypot(u, v); // embalo: velocidade no plano, antes de comecar a subir
   if (grade > 0 && fx_drive > 0 && !(car.boost > 0)) fx_drive *= Math.max(0, 1 - CAR.climbLoss * grade);
   fx_drive -= CAR.gravity * grade;

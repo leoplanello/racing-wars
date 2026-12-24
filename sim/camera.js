@@ -653,7 +653,8 @@ export class ChaseCamera {
     this.ax += fx * da - fz * dl;
     this.az += fz * da + fx * dl;
     // chao e zoom com mola amortecida (2a ordem): comecam e param sem tranco
-    [this.ay, this.vAy] = spring(this.ay, this.vAy, this.tay, (this.tay > this.ay ? CAMERA.kGroundUp : CAMERA.kGroundDown) * f, dt);
+    const fall = this.track?.def.landing ? 1 + Math.max(0, this.ay - this.tay - 4) / 4 : 1; // queda longa (Rio): a mola aperta aos poucos para o lider nao sair por baixo do quadro
+    [this.ay, this.vAy] = spring(this.ay, this.vAy, this.tay, (this.tay > this.ay ? CAMERA.kGroundUp : CAMERA.kGroundDown * fall) * f, dt);
     let ey = wrap(this.tyaw - this.yaw);
     ey = Math.sign(ey) * Math.max(0, Math.abs(ey) - CAMERA.yawDead);
     const step = ey * ky, cap = CAMERA.yawRate * f * dt; // giro com teto: curva fechada sem chicote

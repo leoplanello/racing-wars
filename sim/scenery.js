@@ -1,3 +1,4 @@
+import { cityBlocks } from './cityBlocks.js';
 // Cenario solido determinístico: arvores, pedras e casas viram colisores circulares.
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
@@ -42,6 +43,7 @@ export const PROPS = {
   saloon: { r: 4.6, top: 10, solid: true, immune: true, circles: [-3.4, 3.4] },
   watertower: { r: 2.0, top: 13, solid: true, immune: true },
   windpump: { r: 1.5, top: 12, solid: true, immune: true },
+  djtruck: { r: 1.5, top: 5, solid: true, immune: true, circles: [-2.4, 0, 2.4] }, // caminhonete do DJ no meio do baile (render/rio.js)
   minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
   dynamite: { r: 0.95, top: 1.8, explosive: true },
   fuelbarrel: { r: 0.75, top: 1.8, explosive: true, respawn: true }, // barril vermelho (todas as pistas): volta na partida nova
@@ -353,7 +355,8 @@ export function buildScenery(track, seed = 99) {
   }
 
   // colisores (circulos) + grade para consulta rapida
-  const colliders = [];
+  const city = track.theme?.kind === 'rio' ? cityBlocks(track) : null;
+  const colliders = city?.colliders || [];
   // dead: arvore/pedra destruida por um poder (some do cenario); idx = indice no array do render
   // Geleira: arvores e blocos de gelo/neve tem fisica (tombam e quebram ao toque, tiram um pouco da velocidade) em vez de parede
   const icy = track.def.theme?.kind === 'snow';
@@ -390,7 +393,7 @@ export function buildScenery(track, seed = 99) {
   });
 
   return {
-    trees, rocks, houses, props, pumps, ignite, colliders, dist, inField, iceSeracs, igloos,
+    city, blocks:city?.blocks, trees, rocks, houses, props, pumps, ignite, colliders, dist, inField, iceSeracs, igloos,
     /** Colisores num raio em torno de (x,z). */
     query(x, z, r, out = []) {
       out.length = 0;
@@ -418,7 +421,7 @@ export function buildScenery(track, seed = 99) {
     freeze(x, z, r) {
       const hit = [];
       for (const c of colliders) {
-        if (c.dead || c.ref.frozen) continue;
+        if (c.dead || c.ref.frozen || c.kind === 'traffic' || c.kind === 'facade') continue;
         if (Math.hypot(c.x - x, c.z - z) > r + c.r) continue;
         c.ref.frozen = true;
         hit.push({ kind: c.kind, idx: c.idx, x: c.x, z: c.z });

@@ -15,8 +15,9 @@ test('campo de provas: cada acao grande tem desvio e cargas', () => {
   const g = mk();
   assert.equal(g.big.sites.length, 12);
   for (const t of g.big.sites) { assert.ok(t.br, t.name + ' sem desvio'); assert.ok(t.charges.length >= 2); assert.ok(t.detourAt && t.detour); }
-  // 2.0: um de cada tipo
-  assert.deepEqual([...new Set(g.big.sites.map((t) => t.kind))].sort(), Object.keys(KINDS).sort());
+  // 2.0: um de cada tipo (os tres do Rio so existem la: test/rio.test.js)
+  const rio = new Set(['worksite', 'landslide', 'laje']);
+  assert.deepEqual([...new Set(g.big.sites.map((t) => t.kind))].sort(), Object.keys(KINDS).filter((k) => !rio.has(k)).sort());
 });
 
 test('ponte: cargas em sequencia, desaba, e quem esta nela despenca com credito para quem acionou', () => {

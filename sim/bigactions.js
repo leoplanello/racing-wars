@@ -42,13 +42,19 @@ export const KINDS = {
   billboard: { place: 'side', style: 'tip', tall: 16, foot: [14, 2], charges: 2, fall: 1.1, d: 8, tilt: 1.3 },
   gasstation: { place: 'side', style: 'pancake', tall: 7, foot: [18, 12], charges: 5, fall: 1.0, d: 10, blast: 8.5, tilt: 0.18 },
   containers: { place: 'side', style: 'slide', tall: 8, foot: [19, 6], charges: 4, fall: 0.9, d: 6, tilt: 0.25 },
+  // Rio: `lead` = s ate a primeira carga (na laje, o voo do missil do submarino)
+  worksite: { place: 'side', style: 'pancake', tall: 36, foot: [20, 14], charges: 6, fall: 1.55, d: 16, tilt: 0.42 },
+  landslide: { place: 'side', style: 'slide', tall: 24, foot: [30, 12], charges: 3, fall: 1.4, d: 8, tilt: 0.25 },
+  laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 2.6, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
 };
 export const kindOf = (k) => KINDS[k] || KINDS.building;
 
 /** Duracao da demolicao (s de simulacao): do disparo ao impacto (quando o entulho passa a bater). */
-export const bigDur = (site) => BIG.lead + site.charges.length * BIG.gap + (site.fall ?? BIG.fall);
+export const bigDur = (site) => (site.lead ?? BIG.lead) + site.charges.length * BIG.gap + (site.fall ?? BIG.fall);
 /** Instante da ultima carga (a estrutura comeca a inclinar). */
-export const bigLast = (site) => BIG.lead + (site.charges.length - 1) * BIG.gap;
+export const bigLast = (site) => chargeAt(site, site.charges.length - 1);
+/** Instante da carga k. */
+export const chargeAt = (site, k) => (site.lead ?? BIG.lead) + k * BIG.gap;
 
 // 1.1.3: os escombros sao pedacos de entulho (sem parede invisivel): cada um e um circulo com o tamanho do pedaco que a TV
 // desenha no mesmo lugar. Bater rapido explode o carro; devagar ele so raspa.
@@ -123,14 +129,29 @@ export function bigSites(track) {
         detour = { x: ent.x, z: ent.z, lx: far.x, lz: far.z, cx: back.x + back.nx * dsd * 6, cz: back.z + back.nz * dsd * 6, cy: track.elevAt(((br.sFrom - 34) % L + L) % L) };
       }
       const site = {
-        i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, blast: K.blast ?? BIG.blast,
+        i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,
         bridge, over, sFrom, sTo, s, x: cx, z: cz, y: y0, hw: hw + track.verge, nx: pt.nx, nz: pt.nz, tx: pt.tx, tz: pt.tz, side, off, charges, rubble, br,
         detourAt: ent ? [ent.x, ent.z] : null, detour,
       };
+      site.gate = br?.gate ? gateOf(track, br) : [];
       site.dur = bigDur(site);
       return site;
     });
   return track.bigSites;
+}
+
+/** Portao do desvio (`gate`): circulos solidos de borda a borda, logo depois de a boca sair da pista. Abre quando a estrutura cai. */
+function gateOf(track, br) {
+  const nr = track.newNear();
+  for (let k = 6; k < br.pts.length; k++) {
+    const p = br.pts[k];
+    track.nearest(p.x, p.z, -1, nr);
+    if (nr.dist < track.edgeAt(nr.idx) + br.hw + 1) continue;
+    const q = track.branchPoint(br, k / (br.pts.length - 1), {}), out = [], y = track.terrain ? track.terrain.heightAt(p.x, p.z) : 0;
+    for (let d = -br.hw; d <= br.hw + 0.01; d += br.hw / 3) out.push({ x: q.x - q.tz * d, z: q.z + q.tx * d, r: 1.4, y, active: true, gate: true });
+    return out;
+  }
+  return [];
 }
 
 export class BigActions {
@@ -138,7 +159,7 @@ export class BigActions {
     this.track = track;
     // estado por partida (a pista pode ser a mesma de outra partida): copias com os escombros proprios
     this.sites = bigSites(track).map((d) => ({ ...d, rubble: d.rubble.map((r) => ({ ...r })), state: 'ready', t: 0, k: 0, by: -1 }));
-    this._obs = [];
+    this._obs = this.sites.flatMap((t) => t.gate);
   }
 
   /** Circulos solidos dos escombros (estruturas ja derrubadas). */
@@ -149,7 +170,7 @@ export class BigActions {
     const L = this.track.length, s = ((p % L) + L) % L;
     for (const t of this.sites) {
       if (t.state === 'ready') continue;
-      const a = t.sFrom - m, b = t.sTo + 10;
+      const a = (t.br?.sync ? t.br.sFrom : t.sFrom) - m, b = t.sTo + 10;
       if ((s >= a && s <= b) || (s + L >= a && s + L <= b) || (s - L >= a && s - L <= b)) return true;
     }
     return false;
@@ -195,7 +216,7 @@ export class BigActions {
   /** Volta tudo ao normal (Campo de Provas, tecla R). Numa partida normal nada se reconstroi. */
   rebuild(game) {
     for (const t of this.sites) { t.state = 'ready'; t.t = 0; t.k = 0; t.by = -1; for (const r of t.rubble) r.active = false; }
-    this._obs.length = 0;
+    this._obs = this.sites.flatMap((t) => t.gate);
     game?.events.push({ type: 'bigRebuild' });
   }
 
@@ -203,7 +224,7 @@ export class BigActions {
     for (const t of this.sites) {
       if (t.state === 'arming') {
         t.t += dt;
-        while (t.k < t.charges.length && t.t >= BIG.lead + t.k * BIG.gap) {
+        while (t.k < t.charges.length && t.t >= chargeAt(t, t.k)) {
           const c = t.charges[t.k];
           game.events.push({ type: 'bigCharge', i: t.i, k: t.k, x: c.x, y: c.y, z: c.z, last: t.k === t.charges.length - 1 });
           // a carga mata quem estiver dentro do raio
@@ -215,6 +236,7 @@ export class BigActions {
         }
         if (t.t >= t.dur) {
           t.state = 'down';
+          if (t.gate.length) this._obs = this._obs.filter((o) => !t.gate.includes(o));
           for (const r of t.rubble) { r.active = true; this._obs.push(r); }
           game.events.push({ type: 'bigCollapse', i: t.i, kind: t.kind, x: t.x, y: t.y, z: t.z });
           // quem esta no trecho quando a estrutura cai: despenca (ponte) ou, embaixo de um pedaco de entulho, e esmagado

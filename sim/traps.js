@@ -40,6 +40,24 @@ export const TRAP_KINDS = {
   newsstand: { cover: 0.42, r: 1.4, slide: true, trunk: 1.8 }, // banca de jornal que tomba e escorrega
   stall: { cover: 0.5, r: 0.85, scatter: 8, trunk: 1.6 }, // barraca de feira: a lona desaba e os caixotes rolam
   parkedcar: { cover: 0.4, r: 1.5, slide: true, boom: true, trunk: 1.6 }, // carro estacionado que explode e capota na pista
+  // Rio de Janeiro (render/rio.js desenha os tipos proprios)
+  palm: { cover: 0.62, r: 0.8, trunk: 0.7 },
+  beachtent: { cover: 0.5, r: 0.8, scatter: 8, trunk: 1.8 },
+  kiosk: { cover: 0.42, r: 1.6, slide: true, trunk: 2.2 },
+  taxi: { cover: 0.4, r: 1.5, slide: true, boom: true, trunk: 1.6 },
+  marquee: { cover: 0.45, r: 1.4, drop: true, trunk: 1.4 },
+  crates: { cover: 0.5, r: 0.9, scatter: 9, trunk: 1.6 },
+  gate: { cover: 0.55, r: 0.7 },
+  cart: { cover: 0.42, r: 1.2, slide: true, trunk: 1.4 },
+  hoarding: { cover: 0.58, r: 0.7 },
+  speakers: { cover: 0.62, r: 1.3, scatter: 9, trunk: 2.2 },
+  spotlight: { cover: 0.6, r: 0.7 },
+  truss: { cover: 0.55, r: 1.0 },
+  generator: { cover: 0.4, r: 1.2, slide: true, boom: true, trunk: 1.8 },
+  rocks: { cover: 0.5, r: 1.3, scatter: 7, trunk: 2.2 },
+  pickup: { cover: 0.42, r: 1.6, slide: true, boom: true, trunk: 1.7 },
+  pine: { cover: 0.62, r: 1.0 },
+  railing: { cover: 0.55, r: 0.6 },
 };
 /** Sequencia por pista (um tipo por lugar, em ordem; as pistas tem 2 a 8 lugares); pista sem lista: arvores. */
 const KINDS_BY_TRACK = {
@@ -213,7 +231,7 @@ export class Traps {
 }
 
 /** Lugares das arvores: espalhados na volta, longe de ponte, precipicio, tunel, rampa e atalho; nunca em lavoura, agua ou lago. */
-function buildSites(track) {
+export function buildSites(track) {
   const def = track.def, L = track.length;
   const fracs = def.traps ?? autoFracs(track);
   const sites = [];
@@ -231,6 +249,7 @@ function buildSites(track) {
       for (const side of [pref, -pref]) {
         const kinds = def.trapKinds || KINDS_BY_TRACK[def.id] || ['tree'];
         const site = makeSite(track, at * L, side, sites.length, (typeof spec === 'object' && spec.kind) || kinds[sites.length % kinds.length]);
+        if (spec.name) site.name = spec.name;
         if (blocked(site.bx, site.bz) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
         if (sites.some((o) => Math.abs(o.s - site.s) < 60)) continue;
         sites.push(site);

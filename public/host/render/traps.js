@@ -100,7 +100,7 @@ function parts() {
     build(shadow = true) {
       const g = new THREE.Group();
       for (const [mat, list] of buckets) {
-        const m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], mat);
+        const m = new THREE.Mesh(list.length > 1 ? mergeGeometries(list.some((q) => !q.index) ? list.map((q) => (q.index ? q.toNonIndexed() : q)) : list) : list[0], mat);
         m.castShadow = shadow && !mat.transparent; m.receiveShadow = true;
         g.add(m);
       }
@@ -167,9 +167,42 @@ function fallingModel(kind, H, dir, tan, M, seed, out) {
     for (const s of [1, -1]) P.add(new THREE.PlaneGeometry(8.3, 3.5), face, dir.x * 0.37 * s, top - 1.9, dir.z * 0.37 * s, yT + (s > 0 ? Math.PI : 0));
     P.add(box(8.8, 0.14, 0.8), M.neon, 0, top + 0.05, 0, yT);
     P.add(box(8.8, 0.14, 0.8), M.neon, 0, top - 3.85, 0, yT);
+  } else if (kind === 'palm') { // coqueiro da orla: tronco anelado, folhas arqueadas e cocos
+    for (let k = 0; k < 7; k++) P.add(cyl(0.3 - k * 0.015, 0.34 - k * 0.015, top / 7 + 0.1, 8), k % 2 ? M.wood : M.plank, 0, (top * (k + 0.5)) / 7, 0);
+    for (let k = 0; k < 11; k++) { const a = (k / 11) * 6.283, c = Math.cos(a), s = Math.sin(a), up = k % 2 ? 0.35 : 0; P.add(box(2.6, 0.08, 0.9), M.leaf, c * 1.3, top + 0.35 + up, s * 1.3, -a, 0, 0.25 + up); P.add(box(2.6, 0.08, 0.6), M.leaf, c * 3.5, top + 0.1 + up, s * 3.5, -a, 0, -0.5); }
+    for (let k = 0; k < 5; k++) P.add(new THREE.IcosahedronGeometry(0.32, 0), M.wood, Math.cos(k * 1.26) * 0.45, top - 0.3, Math.sin(k * 1.26) * 0.45);
+  } else if (kind === 'pine') { // araucaria da serra: tronco reto e copa em taca
+    P.add(cyl(0.3, 0.6, top), M.wood, 0, top / 2, 0);
+    for (let l = 0; l < 4; l++) for (let k = 0; k < 9; k++) { const a = k * 0.698 + l, r = 3.6 - l * 0.6; P.add(box(r, 0.18, 0.18), M.wood, Math.cos(a) * r / 2, top * 0.55 + l * 1.5, Math.sin(a) * r / 2, -a, 0, 0.2); P.add(new THREE.IcosahedronGeometry(1.0 - l * 0.1, 0), M.leafDark, Math.cos(a) * r, top * 0.55 + l * 1.5 + 0.6, Math.sin(a) * r); }
+  } else if (kind === 'gate') { // portao da ladeira: dois pilares, verga com o nome e grade de ferro
+    for (const a of [-3.6, 3.6]) { const [x, z] = at(a, 0); P.add(box(1, top, 1), M.brick, x, top / 2, z, yT); }
+    P.add(box(8.4, 1.6, 0.8), M.plaster, 0, top - 0.8, 0, yT);
+    for (let k = -8; k <= 8; k++) { const [x, z] = at(k * 0.38, 0); P.add(box(0.1, top - 2, 0.1), M.steelDark, x, (top - 2) / 2, z, yT); }
+    for (const y of [1, 4, top - 2.2]) P.add(box(6.4, 0.16, 0.16), M.steelDark, 0, y, 0, yT);
+  } else if (kind === 'hoarding') { // tapume de obra com cartaz
+    P.add(box(8.6, top, 0.25), M.plank, 0, top / 2, 0, yT);
+    for (const a of [-4, -1.3, 1.3, 4]) { const [x, z] = at(a, 0.25); P.add(box(0.25, top + 0.4, 0.25), M.wood, x, top / 2, z, yT); }
+    const ad = new THREE.MeshStandardMaterial({ map: adTexture(seed), roughness: 0.8 });
+    P.add(new THREE.PlaneGeometry(7.4, 3.4), ad, dir.x * 0.42, top * 0.62, dir.z * 0.42, yT + Math.PI);
+  } else if (kind === 'spotlight') { // torre de refletores do baile
+    for (const [a, b] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { const [x, z] = at(a, b); P.add(cyl(0.07, 0.07, top, 5), M.steel, x, top / 2, z); }
+    for (let y = 0.8; y < top; y += 1.3) P.add(box(1.3, 0.08, 1.3), M.steelDark, 0, y, 0, yT);
+    for (const y of [top - 0.5, top - 2]) for (const a of [-1.6, 0, 1.6]) { const [x, z] = at(a, 0.8); P.add(box(1.2, 1.1, 0.7), M.steelDark, x, y, z, yT); P.add(box(1, 0.9, 0.1), a ? M.glowOn : M.glowOn, x + dir.x * 0.38, y, z + dir.z * 0.38, yT); }
+  } else if (kind === 'truss') { // portico de aluminio do palco, com faixa de LED
+    for (const a of [-4, 4]) for (const o of [-0.4, 0.4]) { const [x, z] = at(a + o, 0); P.add(cyl(0.1, 0.1, top, 5), M.galv, x, top / 2, z); }
+    for (let y = 1; y < top; y += 1.2) for (const a of [-4, 4]) { const [x, z] = at(a, 0); P.add(box(0.9, 0.08, 0.4), M.galv, x, y, z, yT); }
+    for (const y of [top - 0.1, top - 1]) P.add(box(9, 0.18, 0.5), M.galv, 0, y, 0, yT);
+    P.add(box(7, 2.2, 0.2), M.glowOn, 0, top - 2.4, 0, yT);
+  } else if (kind === 'railing') { // tela de contencao da encosta, com guarda-corpo embaixo
+    for (const a of [-4.4, -1.5, 1.5, 4.4]) { const [x, z] = at(a, 0); P.add(box(0.3, top, 0.3), M.galv, x, top / 2, z, yT); }
+    for (let y = 0.4; y < top; y += 0.8) P.add(box(9, 0.06, 0.06), M.steel, 0, y, 0, yT);
+    for (let a = -4.2; a <= 4.2; a += 0.7) { const [x, z] = at(a, 0); P.add(box(0.05, top - 0.4, 0.05), M.steel, x, top / 2, z, yT); }
+    P.add(box(9, 0.5, 0.3), M.plaster, 0, 1, 0, yT);
   }
   return P.build();
 }
+
+const BOOM = new Set(['parkedcar', 'taxi', 'generator', 'pickup']); // explodem, voam e param queimados
 
 /** Liga um cilindro de altura 1 (base em y = 0) entre dois pontos. */
 const DOWN = new THREE.Vector3(0, -1, 0), UPV = new THREE.Vector3(0, 1, 0), segV = new THREE.Vector3(), segQ = new THREE.Quaternion();
@@ -232,8 +265,9 @@ export function buildTraps(game, parent, hooks = {}) {
     newsFace: std(0xffffff, 0.6, 0, { map: newsTexture() }),
     paper: std(0xece6d6, 0.9),
     car: [0xd8d8d8, 0x2b5fa8, 0xb3261e, 0x23272e, 0xe0c341].map((c) => std(c, 0.35, 0.5)),
-    burnt: std(0x1d1b1a, 0.95, 0.2),
+    burnt: std(0x1d1b1a, 0.95, 0.2), patio: std(0x9c8468, 0.95),
     chrome: std(0x9da3aa, 0.25, 0.9),
+    leaf: std(0x4a9a3c, 0.85), leafDark: std(0x2f6a34, 0.9), taxi: std(0xffc928, 0.4, 0.3), taxiBand: std(0x24509c, 0.5), rock: std(0x8a7468, 0.95, 0, { flatShading: true }), black: std(0x17171b, 0.7), pvc: std(0xfaf3e4, 0.9),
   };
   M.canvas.map.magFilter = THREE.NearestFilter;
   const tireGeo = new THREE.TorusGeometry(0.62, 0.3, 8, 14).rotateX(Math.PI / 2);
@@ -247,10 +281,19 @@ export function buildTraps(game, parent, hooks = {}) {
   const blastMat = iconBlast;
   const bombIcons = new Map();
   const M4 = new THREE.Matrix4(), S3 = new THREE.Vector3(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
-  const TOMB = new Set(['tree', 'pole', 'billboard', 'tank', 'scaffold', 'facade', 'shopsign', 'lamppost']);
+  const TOMB = new Set(['tree', 'pole', 'billboard', 'tank', 'scaffold', 'facade', 'shopsign', 'lamppost', 'palm', 'pine', 'gate', 'hoarding', 'spotlight', 'truss', 'railing']);
 
   for (const t of sites) {
-    const gy = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
+    const gT = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
+    const gy = track.theme?.kind === 'rio' ? t.y : gT; // no morro o chao ao lado fica bem abaixo da rua: preso nele, o objeto cairia enterrado
+    if (gy - gT > 0.4) { // base de alvenaria do chao ate o nivel da rua
+      const p = track.pointAt(t.s), lat = (t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz, sg = Math.sign(lat), e = track.edgeAt(p.idx) - 0.2, w = Math.abs(lat) + 2.2 - e, m = sg * (e + w / 2); // patamar encostado na rua
+      let foot = gT; // o canto mais baixo: na beira do barranco a base continua ate o chao
+      for (const o of [sg * e, sg * (e + w)]) for (const a of [-2.6, 2.6]) { const cx = p.x + p.nx * o + p.tx * a, cz = p.z + p.nz * o + p.tz * a; if (track.terrain.contains(cx, cz)) foot = Math.min(foot, track.terrain.heightAt(cx, cz)); }
+      const pl = new THREE.Mesh(box(w, gy - foot + 1, 5.2), M.patio);
+      pl.position.set(p.x + p.nx * m, (gy + foot - 1) / 2 + 0.02, p.z + p.nz * m); pl.rotation.y = -Math.atan2(p.nz, p.nx); pl.castShadow = pl.receiveShadow = true;
+      parent.add(pl);
+    }
     const kindT = t.kind || 'tree';
     if (!TOMB.has(kindT)) { items.push(specialTrap(t, gy)); continue; }
     const H = Math.max(10, t.len + 1.5);
@@ -327,7 +370,7 @@ export function buildTraps(game, parent, hooks = {}) {
     parent.add(icon);
     const it = { t, pivot, shadow, axis, rest, icon, charge, glow, th: 0, w: 0, bounces: 0, landed: false, H, gy, dir, tan: tan0, prev: 'idle',
       spin: kindT === 'tree' ? (hash(t.id + 3) < 0.5 ? -1 : 1) * (1.6 + hash(t.id) * 0.8) : 0 }; // ~100 a 140 graus: de cima da para ver a copa rodando
-    if (info.wires) it.wires = buildWires(t, gy, H, info.wires, dir0, tan0);
+    if (info.wires && !(track.theme?.kind === 'rio' && kindT === 'lamppost')) it.wires = buildWires(t, gy, H, info.wires, dir0, tan0);
     items.push(it);
   }
 
@@ -338,10 +381,11 @@ export function buildTraps(game, parent, hooks = {}) {
   function buildWires(t, gy, H, list, dir, tan) {
     const SPAN = 22, P0 = track.pointAt(t.s), lat = (t.bx - P0.x) * P0.nx + (t.bz - P0.z) * P0.nz; // vizinhos seguem a curva
     const nb = [-1, 1].map((s) => { const q = track.pointAt(t.s + SPAN * s); return new THREE.Vector3(q.x + q.nx * lat, 0, q.z + q.nz * lat); });
-    const pole = parts();
+    const pole = parts(), wnr = track.newNear();
     for (const p of nb) {
-      p.y = groundY(p.x, p.z);
-      pole.add(cyl(0.3, 0.42, H - 0.6), M.concrete, p.x, p.y + (H - 0.6) / 2, p.z);
+      const g0 = groundY(p.x, p.z), up = track.theme?.kind === 'rio' ? track.elevAt(track.nearest(p.x, p.z, -1, wnr).s) - g0 : 0; // Rio: topo no nivel da rua, pe no barranco
+      p.y = g0 + up;
+      pole.add(cyl(0.3, 0.42, H - 0.6 + Math.max(0, up)), M.concrete, p.x, p.y + (H - 0.6 - Math.max(0, up)) / 2, p.z);
       pole.add(box(3.2, 0.18, 0.18), M.wood, p.x, p.y + H - 1.8, p.z, -Math.atan2(dir.z, dir.x));
     }
     const g = pole.build();
@@ -443,6 +487,42 @@ export function buildTraps(game, parent, hooks = {}) {
       pile.forEach((m) => { m.rotation.y = yT; m.userData.r0 = yT; });
       return { ...base, special: 'scatter', canopy, lift: 0.35, fruit };
     }
+    if (t.kind === 'beachtent' || t.kind === 'crates' || t.kind === 'speakers' || t.kind === 'rocks') { // Rio: pilhas que se espalham
+      const pile = [], n = t.circles.length;
+      let home, lift = 0.5, canopy = null;
+      if (t.kind === 'speakers') { // paredao de som: caixas pretas empilhadas com os alto-falantes para a rua
+        for (let k = 0; k < n; k++) { const m = new THREE.Mesh(box(2.4, 2.2, 1.6), M.black); for (const [y, r] of [[-0.35, 0.68], [0.65, 0.3]]) { const c = new THREE.Mesh(cyl(r, r, 0.08, 14).rotateX(Math.PI / 2), M.chrome); c.position.set(0, y, 0.84); m.add(c); } pile.push(m); }
+        home = (k) => new THREE.Vector3(t.bx + tan.x * ((k % 2) - 0.5) * 2.5, gy + 1.1 + Math.floor(k / 2) * 2.22, t.bz + tan.z * ((k % 2) - 0.5) * 2.5); lift = 1;
+      } else if (t.kind === 'rocks') { // matacoes soltos no alto do barranco
+        for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), M.rock); m.scale.set(1, 0.8 + hash(t.id + k) * 0.3, 0.9); pile.push(m); }
+        home = (k) => new THREE.Vector3(t.bx + tan.x * ((k % 3) - 1) * 2.1 - dir.x * 0.6, gy + 1 + Math.floor(k / 3) * 1.7, t.bz + tan.z * ((k % 3) - 1) * 2.1 - dir.z * 0.6); lift = 0.9;
+      } else if (t.kind === 'crates') {
+        for (let k = 0; k < n; k++) pile.push(new THREE.Mesh(box(1.35, 1.2, 1.35), k % 3 ? M.crate : M.plank));
+        home = (k) => new THREE.Vector3(t.bx + tan.x * ((k % 3) - 1) * 1.45, gy + 0.6 + Math.floor(k / 3) * 1.22, t.bz + tan.z * ((k % 3) - 1) * 1.45); lift = 0.6;
+      } else { // barraca de praia: tenda branca, isopores e cadeiras
+        canopy = new THREE.Group(); canopy.position.set(t.bx, gy, t.bz);
+        const P = parts(); for (const a of [-2.4, 2.4]) for (const b of [-1.8, 1.8]) P.add(cyl(0.07, 0.07, 2.8, 5), M.steel, tan.x * a + dir.x * b, 1.4, tan.z * a + dir.z * b);
+        P.add(new THREE.ConeGeometry(3.9, 1.6, 4).rotateY(Math.PI / 4), M.pvc, 0, 3.6, 0, yT); canopy.add(P.build()); g.add(canopy);
+        for (let k = 0; k < n; k++) pile.push(new THREE.Mesh(box(1.1, 0.75, 0.8), k % 2 ? M.pvc : M.gas[k % 3]));
+        home = (k) => new THREE.Vector3(t.bx + tan.x * ((k % 4) - 1.5) * 1.15, gy + 0.4 + Math.floor(k / 4) * 0.78, t.bz + tan.z * ((k % 4) - 1.5) * 1.15);
+      }
+      Object.assign(base, scatter(pile, home, t.kind === 'rocks' ? 1.5 : 3, 0.65));
+      pile.forEach((m) => { m.rotation.y = m.userData.r0 = yT + Math.PI; });
+      icon.position.y = gy + 7; icon.userData.h0 = 7;
+      return { ...base, special: 'scatter', lift, canopy };
+    }
+    if (t.kind === 'marquee') { // marquise do teatro: a laje iluminada se solta da fachada e despenca na rua
+      const P = parts(), hb = 7;
+      P.add(box(9, 10, 1), M.plaster, t.bx - dir.x * 0.8, gy + 5, t.bz - dir.z * 0.8, yT);
+      for (const a of [-3, 0, 3]) { P.add(box(1.7, 3, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 1.7, t.bz + tan.z * a - dir.z * 0.25, yT); P.add(box(1.3, 1.8, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 8.4, t.bz + tan.z * a - dir.z * 0.25, yT); }
+      g.add(P.build());
+      const tank = new THREE.Group(), S = parts();
+      S.add(box(8.4, 0.9, 3.2), M.pvc, 0, 0, 0, yT); S.add(box(8.5, 0.16, 3.3), M.steelDark, 0, 0.5, 0, yT); S.add(new THREE.PlaneGeometry(8, 1.4), M.canvas, dir.x * 1.64, 1.1, dir.z * 1.64, yT);
+      tank.add(S.build()); tank.position.set(t.bx + dir.x * 1.7, gy + hb, t.bz + dir.z * 1.7); g.add(tank);
+      const mx = (c0.x + c1.x) / 2, mz = (c0.z + c1.z) / 2;
+      icon.position.set(t.bx, gy + 12, t.bz); icon.userData.h0 = 0;
+      return { ...base, special: 'rooftank', dry: true, tank, home: tank.position.clone(), to: new THREE.Vector3(mx, groundY(mx, mz) + 2, mz), pivot: { position: { y: gy + 12 } }, yD };
+    }
     if (t.kind === 'crane') { // guindaste: torre trelicada na beira, lanca sobre a pista e o conteiner atravessado no gancho
       const cx = (c0.x + c1.x) / 2, cz = (c0.z + c1.z) / 2;
       const ox = cx - t.bx, oz = cz - t.bz, reach = Math.hypot(ox, oz);
@@ -500,8 +580,28 @@ export function buildTraps(game, parent, hooks = {}) {
       P.add(box(3.8, 0.18, 2.6), M.kiosk, 0, 2.7, 0.2);
       P.add(new THREE.PlaneGeometry(3, 0.9), M.newsFace, 0, 2.2, 1.02);
       for (let k = 0; k < 6; k++) P.add(box(0.42, 0.56, 0.04), std([0xd8342a, 0x2a6fb0, 0xf2d43a, 0xffffff][k % 4], 0.7), -1.25 + k * 0.5, 1.1, 1.03);
-    } else { // sedan parado no meio-fio, ao longo da pista
-      const paint = M.car[t.id % M.car.length];
+    } else if (t.kind === 'kiosk') { // quiosque da orla: balcao aberto, telhado largo e letreiro
+      P.add(box(5, 1.1, 3), M.kiosk, 0, 0.55, 0); P.add(box(4.6, 1.5, 2.6), M.glass, 0, 1.8, -0.1);
+      for (const a of [-2.4, 2.4]) for (const b of [-1.4, 1.4]) P.add(box(0.2, 1.7, 0.2), M.pvc, a, 1.9, b);
+      P.add(box(6.6, 0.3, 4.6), M.pvc, 0, 2.85, 0); P.add(new THREE.PlaneGeometry(5, 0.9), M.canvas, 0, 3.4, 1.8);
+    } else if (t.kind === 'cart') { // carrinho de feira: caixa de madeira, duas rodas e frutas
+      P.add(box(3, 0.8, 1.6), M.plank, 0, 1.2, 0); for (const b of [-0.95, 0.95]) P.add(cyl(0.7, 0.7, 0.14, 14), M.wood, 0.3, 0.7, b, 0, Math.PI / 2);
+      for (const b of [-0.6, 0.6]) P.add(box(1.8, 0.1, 0.1), M.wood, -2.2, 1.2, b);
+      for (let k = 0; k < 14; k++) P.add(new THREE.IcosahedronGeometry(0.3, 0), [M.taxi, M.kiosk, M.car[2]][k % 3], -1.1 + (k % 5) * 0.55, 1.75, -0.4 + Math.floor(k / 5) * 0.42);
+      P.add(new THREE.PlaneGeometry(3.4, 2.2), M.canvas, 0, 3.1, 0, 0, -Math.PI / 2); for (const a of [-1.4, 1.4]) P.add(cyl(0.05, 0.05, 1.6, 5), M.steel, a, 2.35, 0);
+    } else if (t.kind === 'generator') { // gerador do baile: caixa amarela com venezianas, escapamento e cabos
+      P.add(box(4.4, 2.4, 2), M.crane, 0, 1.6, 0); for (let k = 0; k < 6; k++) P.add(box(1.6, 0.12, 2.06), M.black, 1, 0.9 + k * 0.28, 0);
+      P.add(cyl(0.16, 0.16, 1.4, 8), M.chrome, -1.6, 3.4, 0); P.add(box(4.8, 0.3, 2.3), M.black, 0, 0.3, 0); P.add(box(0.9, 0.7, 2.06), M.glass, -1.2, 1.9, 0);
+      mats = { paint: M.crane, glass: M.glass };
+    } else if (t.kind === 'pickup') { // caminhonete da serra, com a cacamba carregada
+      const paint = M.car[1];
+      P.add(box(5.4, 0.85, 2.1), paint, 0, 0.95, 0); P.add(box(1.9, 0.95, 1.9), paint, 0.5, 1.8, 0); P.add(box(1.7, 0.7, 1.96), M.glass, 0.5, 1.85, 0);
+      for (const b of [-0.98, 0.98]) P.add(box(2.3, 0.5, 0.12), paint, -1.55, 1.6, b); for (const [a, b] of [[-2, 0.3], [-1.2, -0.3], [-1.5, 0.4]]) P.add(box(0.8, 0.8, 0.8), M.crate, a, 1.8, b);
+      for (const a of [-1.75, 1.75]) for (const b of [-1.02, 1.02]) P.add(cyl(0.46, 0.46, 0.32, 12), M.tire, a, 0.46, b, 0, Math.PI / 2);
+      mats = { paint, glass: M.glass };
+    } else { // sedan parado no meio-fio, ao longo da pista (o taxi e o mesmo carro, amarelo com faixa azul)
+      const taxi = t.kind === 'taxi', paint = taxi ? M.taxi : M.car[t.id % M.car.length];
+      if (taxi) { P.add(box(4.44, 0.2, 1.94), M.taxiBand, 0, 0.8, 0); P.add(box(0.5, 0.25, 1), M.lamp, -0.2, 1.9, 0); }
       P.add(box(4.4, 0.75, 1.9), paint, 0, 0.75, 0);
       P.add(box(2.4, 0.65, 1.7), paint, -0.2, 1.45, 0);
       P.add(box(2.2, 0.55, 1.75), M.glass, -0.2, 1.45, 0);
@@ -517,7 +617,7 @@ export function buildTraps(game, parent, hooks = {}) {
     obj.position.set(t.bx, gy, t.bz); obj.rotation.y = homeYaw;
     g.add(obj);
     let blink = null;
-    if (t.kind === 'parkedcar') { // pisca-alerta durante o aviso (alarme disparando)
+    if (BOOM.has(t.kind)) { // pisca-alerta durante o aviso (alarme disparando)
       blink = new THREE.Mesh(box(4.5, 0.18, 1.95), new THREE.MeshBasicMaterial({ color: 0xffa21a, toneMapped: false, transparent: true, opacity: 0 }));
       blink.position.y = 0.95; obj.add(blink);
     }
@@ -617,15 +717,15 @@ export function buildTraps(game, parent, hooks = {}) {
       if (st === 'warn') {
         const k = Math.min(1, t.t * 1.6);
         it.tank.rotation.set(0, 0, 0); it.tank.rotateOnWorldAxis(ax, Math.max(0, Math.sin(time * 14)) * 0.08 * k);
-        if (fx && Math.random() < dt * 14) fx.emit({ x: it.home.x + it.dir.x * 1.5, z: it.home.z + it.dir.z * 1.5, y: it.home.y + 1, vx: it.dir.x * 1.5, vz: it.dir.z * 1.5, vy: 0, g: 22, life: 0.8, s0: 0.5, s1: 0.3, c0: [0.7, 0.88, 1], a0: 0.85, a1: 0.2 });
+        if (!it.dry && fx && Math.random() < dt * 14) fx.emit({ x: it.home.x + it.dir.x * 1.5, z: it.home.z + it.dir.z * 1.5, y: it.home.y + 1, vx: it.dir.x * 1.5, vz: it.dir.z * 1.5, vy: 0, g: 22, life: 0.8, s0: 0.5, s1: 0.3, c0: [0.7, 0.88, 1], a0: 0.85, a1: 0.2 });
       } else if (st === 'down') {
         if (fresh) { it.e = 0; for (let i = 0; i < 6 && fx; i++) fx.chunk({ x: it.home.x, y: it.home.y, z: it.home.z, vx: it.dir.x * rnd(2, 6) + rnd(-2, 2), vy: rnd(1, 5), vz: it.dir.z * rnd(2, 6) + rnd(-2, 2), sx: 0.5, sy: 0.25, sz: 0.3, color: 0xa8a49b, gy: it.gy, life: 3 }); }
         if (!it.landed) {
           it.e = Math.min(1, it.e + dt / 0.85);
           const e = it.e, h = it.home, to = it.to;
           it.tank.position.set(h.x + (to.x - h.x) * e, h.y + (to.y - h.y) * e * e + Math.sin(Math.PI * e) * 1.5, h.z + (to.z - h.z) * e);
-          it.tank.rotation.set(0, 0, 0); it.tank.rotateOnWorldAxis(ax, e * Math.PI / 2);
-          if (e >= 1) { it.landed = true; hooks.land?.(t, 7); if (fx) for (let i = 0; i < 5; i++) fx.splash(to.x + it.dir.x * rnd(-2.5, 2.5), to.z + it.dir.z * rnd(-2.5, 2.5)); }
+          it.tank.rotation.set(0, 0, 0); it.tank.rotateOnWorldAxis(ax, e * (it.dry ? 0.12 : Math.PI / 2));
+          if (e >= 1) { it.landed = true; hooks.land?.(t, 7); if (fx) for (let i = 0; i < 5; i++) it.dry ? fx.dust(to.x + it.dir.x * rnd(-3, 3), to.z + it.dir.z * rnd(-3, 3), undefined, it.gy) : fx.splash(to.x + it.dir.x * rnd(-2.5, 2.5), to.z + it.dir.z * rnd(-2.5, 2.5)); }
         }
       } else if (it.landed || it.e) {
         it.landed = false; it.e = 0; it.tank.position.copy(it.home); it.tank.rotation.set(0, 0, 0);
@@ -633,7 +733,7 @@ export function buildTraps(game, parent, hooks = {}) {
       return;
     }
     // slide: banca e carro
-    const car = t.kind === 'parkedcar';
+    const car = BOOM.has(t.kind);
     if (st === 'warn') {
       if (it.blink) it.blink.material.opacity = Math.sin(time * 16) > 0 ? 0.75 : 0;
       it.obj.position.x = it.home.x + Math.sin(time * 40) * 0.04;
@@ -641,7 +741,7 @@ export function buildTraps(game, parent, hooks = {}) {
       if (fresh) {
         it.e = 0; if (it.blink) it.blink.material.opacity = 0;
         if (car) { burnModel(it, true); fx?.shockRing(t.bx, t.bz, 7, it.gy); fx?.flash(t.bx, t.bz, 1.6, it.gy + 2, 0xffa040); if (fx) for (let i = 0; i < 10; i++) fx.chunk({ x: it.home.x, y: it.gy + 1, z: it.home.z, vx: rnd(-9, 9), vy: rnd(6, 16), vz: rnd(-9, 9), sx: rnd(0.3, 1), sy: 0.08, sz: rnd(0.3, 0.9), color: i % 3 ? it.mats.paint.color.getHex() : 0xdfeaf2, gy: it.gy, life: rnd(3, 4.5), spin: 14, trail: i < 3 ? 'smoke' : null }); }
-        else if (fx) for (let i = 0; i < 22; i++) fx.chunk({ x: it.home.x + rnd(-1, 1), y: it.gy + rnd(0.5, 2.5), z: it.home.z + rnd(-1, 1), vx: it.dir.x * rnd(2, 8) + rnd(-3, 3), vy: rnd(2, 6), vz: it.dir.z * rnd(2, 8) + rnd(-3, 3), sx: 0.45, sy: 0.02, sz: 0.6, color: i % 4 ? 0xece6d6 : 0xd8342a, gy: it.gy, life: rnd(4, 6), spin: 6, g: 5, drag: 1.6 }); // jornais voando
+        else if (fx) for (let i = 0; i < 22; i++) fx.chunk({ x: it.home.x + rnd(-1, 1), y: it.gy + rnd(0.5, 2.5), z: it.home.z + rnd(-1, 1), vx: it.dir.x * rnd(2, 8) + rnd(-3, 3), vy: rnd(2, 6), vz: it.dir.z * rnd(2, 8) + rnd(-3, 3), sx: 0.45, sy: t.kind === 'newsstand' ? 0.02 : 0.3, sz: 0.6, color: t.kind === 'cart' ? [0xff8a1a, 0xd6271c, 0xf2d43a, 0x6fbf3a][i % 4] : i % 4 ? 0xece6d6 : 0xd8342a, gy: it.gy, life: rnd(4, 6), spin: 6, g: 5, drag: 1.6 }); // jornais voando
       }
       if (!it.landed) {
         it.e = Math.min(1, it.e + dt / (car ? 1.05 : 0.7));

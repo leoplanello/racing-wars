@@ -207,7 +207,7 @@ export function think(brain, car, game, dt) {
   let onBr = false;
   if (track.branches?.length && !jumpNear) {
     const L = track.length, lapS = ((near.s % L) + L) % L, lap = Math.floor(car.progress / L);
-    for (const b of track.branches) {
+    if (!near.br) for (const b of track.branches) { // num desvio longo o progresso passa por outras entradas: nao troca de rota
       const toFrom = b.sFrom - lapS;
       if (toFrom > 0 && toFrom < 45 && brain.brLap !== lap * 100 + track.branches.indexOf(b)) {
         brain.brLap = lap * 100 + track.branches.indexOf(b);
@@ -224,7 +224,11 @@ export function think(brain, car, game, dt) {
         if (hit.f > 0.985) brain.br = null; // saiu do outro lado
         else { const q = track.branchPoint(b, Math.min(1, hit.f + look / b.len)); tx = q.x; tz = q.z; }
       } else if (lapS2 > b.sFrom - 45 && lapS2 < b.sFrom + 8) { const q = track.branchPoint(b, Math.min(1, 12 / b.len)); tx = q.x; tz = q.z; } // entrada
-      else if (lapS2 > b.sFrom + 8) brain.br = null; // passou da entrada sem pegar: segue a pista
+      else if (lapS2 > b.sFrom + 8 && game.big?.sites.some((t) => t.br === b && t.state !== 'ready' && lapS2 < t.sFrom)) { // rodou na entrada com a rua fechada: volta para o desvio
+        let near2 = 0, best = Infinity;
+        b.pts.forEach((p, k) => { const d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < best) { best = d; near2 = k; } });
+        const q = b.pts[Math.min(b.pts.length - 1, near2 + 2)]; tx = q.x; tz = q.z;
+      } else if (lapS2 > b.sFrom + 8) brain.br = null; // passou da entrada sem pegar: segue a pista
     }
   }
   brain.onBranch = onBr;
@@ -284,7 +288,7 @@ export function think(brain, car, game, dt) {
     for (const h of game.hazards.list) if (h.poolsActive || (h.bombs && h.phase === 'warn')) for (const p of h.pools) if (car.y <= p.y + 2) avoid(p.x, p.z, p.r + 1.2, 1.35);
     for (const o of game.obstacleList ? game.obstacleList() : game.hazards.obstacles) if (o.active && !o.log && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
     if (game.traps) for (const t of game.traps.sites) {
-      if (t.state === 'idle') continue;
+      if (t.state === 'idle' || near.br) continue; // no desvio: a armadilha esta na pista, longe daqui
       if (t.state === 'warn') for (const o of t.circles) avoid(o.x, o.z, o.r + 1.5, 1.4); // arvore rangendo: sai de baixo
       // rangendo ou deitada a frente: mira a brecha do outro lado (desviar circulo a circulo se anula e bate no tronco)
       let ds = t.s - near.s;
@@ -395,7 +399,7 @@ export function think(brain, car, game, dt) {
   } else { brain.slow = false; brain.slowH = false; }
   car.throttle = brain.slowH ? d.rubber.humanThrottle : brain.slow ? d.rubber.throttle : 1;
   // pistas de mapa: freia nas curvas fechadas (velocidade segura pela curvatura)
-  if ((track.map || track.def.brakePlan) && !jumpNear && !AI.off.plan) { // 2.0: pistas de ruas reais com curvas fechadas tambem (def.brakePlan)
+  if ((track.map || track.def.brakePlan) && !near.br && !jumpNear && !AI.off.plan) { // 2.0: pistas de ruas reais com curvas fechadas tambem (def.brakePlan)
     const plan = speedPlan(track), N = track.N;
     const vp = plan[(near.idx + Math.round(car.speed * AI.planLead / track.ds)) % N];
     const mu = SURF_MU[car.surf || 0] ?? 1; // terra/grama: menos aderencia lateral
@@ -421,11 +425,11 @@ export function think(brain, car, game, dt) {
   steer = clamp(steer, -1, 1);
   // pistas de mapa: parado (encostado em parede/encaixado) engata re e sai virando o nariz para a linha
   let rev = false;
-  if (track.map) {
+  if (track.map || track.def.botReverse) {
     if (car.speed < 2 && car.state === 'run') brain.blockT = (brain.blockT || 0) + dt; else if (car.speed > 4) brain.blockT = 0;
     // sem progresso (vai-e-vem na parede, rodando fora da pista, preso em outro carro): a cada janela confere o quanto avancou e escala a manobra
     if (brain.pa === undefined || car.air || car.finished) { brain.pa = car.progress; brain.pw = 0; } else if ((brain.pw += dt) >= AI.progWin) {
-      brain.noProg = car.progress - brain.pa < AI.progMin ? (brain.noProg || 0) + 1 : 0;
+      brain.noProg = car.progress - brain.pa < AI.progMin && (track.map || car.speed < 5) ? (brain.noProg || 0) + 1 : 0;
       brain.pa = car.progress; brain.pw = 0;
       if (brain.noProg > 0 && !((brain.revT || 0) > 0)) {
         brain.revT = AI.reverseTime * (1 + 0.5 * Math.min(2, brain.noProg - 1));

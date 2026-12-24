@@ -244,7 +244,7 @@ export function createPhoneView(canvas) {
     /** Acao grande vinda da TV: `c` = {i, simT} enquanto a cena roda; `down` = indices ja derrubados. */
     setBig(c, down = []) {
       if (!bigView) return;
-      if (track.def.baile) world.setBaileDown(down.includes(track.def.baile.action));
+      world.setBigDown(down);
       for (const i of down) if (!(c && c.i === i)) bigView.snapDown(i);
       if (c && (!cine || cine.i !== c.i)) { bigView.start(c.i, c.simT || 0); cine = { i: c.i, real: 0, realD: 0 }; }
       if (!c && !down.length && bigView.list.some((st) => st.t >= 0)) { bigView.rebuild(); cine = null; } // Campo de Provas: reconstruido

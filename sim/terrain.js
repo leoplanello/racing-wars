@@ -298,6 +298,27 @@ export function buildTerrain(track) {
     }
   }
 
+  // desvios com `grade`: o relevo ao longo deles vira rampa entre as alturas das duas bocas (`dip` afunda o meio: garagem)
+  for (const b of track.branches || []) {
+    if (!b.grade) continue;
+    const far = new Float32Array(nx * nz).fill(1e9), ty = new Float32Array(nx * nz), rad = b.hw + 22;
+    const y0 = track.elevAt(b.sFrom), y1 = track.elevAt(b.sTo), M = b.pts.length - 1;
+    b.y = b.pts.map((p, k) => {
+      const v = (k / M) * b.len, w = b.len - v;
+      const y = y0 + (y1 - y0) * (k / M) - (b.dip || 0) * smooth(20, 70, Math.min(v, w)), m = Math.min(80, b.len * 0.4);
+      const a = track.elevAt(b.sFrom + v), c = track.elevAt(b.sTo - w); // nas bocas acompanha a pista
+      return y + (a - y) * (1 - smooth(m * 0.3, m, v)) + (c - y) * (1 - smooth(m * 0.3, m, w));
+    });
+    b.pts.forEach((p, k) => {
+      for (let jz = Math.max(0, Math.floor((p.z - rad - z0) / cell)); jz <= Math.min(nz - 1, (p.z + rad - z0) / cell); jz++)
+        for (let jx = Math.max(0, Math.floor((p.x - rad - x0) / cell)); jx <= Math.min(nx - 1, (p.x + rad - x0) / cell); jx++) {
+          const d = Math.hypot(x0 + jx * cell - p.x, z0 + jz * cell - p.z), c = jz * nx + jx;
+          if (d < far[c]) { far[c] = d; ty[c] = b.y[k]; }
+        }
+    });
+    for (let c = 0; c < H.length; c++) if (far[c] < rad && !ROAD[c]) { H[c] += (ty[c] - H[c]) * (1 - smooth(b.hw + 5, rad, far[c])); if (far[c] < b.hw + 8) CORR[c] = 1; }
+  }
+
   const terrain = {
     tunnelDistance: track.def.bridges?.some(b => b.dip) ? BD : null,
     box: def.box, cell, nx, nz, H, ROAD, CORR, RD, SANDD, SD, baseAt,

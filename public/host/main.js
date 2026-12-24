@@ -64,7 +64,7 @@ const TRACKS = [
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Área livre • Copacabana, Arcos da Lapa, baile de rua e salto do Corcovado. Protótipo em construção.', def: rio },
+  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
   { id: 'lab', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
@@ -910,12 +910,12 @@ function handleEvents(events) {
     switch (e.type) {
       case 'countdown':
         if (e.n === 3) { debris.clear(); ui.fadeDeltas(); world?.living?.releaseAll(); actors.clearHoles(); }
-        world?.gantry.countdown(e.n);
+        world?.gantry?.countdown(e.n);
         ui.banner(trafficLight(e.n), 1100);
         audio.play('count');
         break;
       case 'go':
-        world?.gantry.go();
+        world?.gantry?.go();
         ui.banner(trafficLight('go'), 900);
         audio.play('go');
         break;
@@ -1177,7 +1177,7 @@ function handleEvents(events) {
       }
       case 'respawn': if (e.cause !== 'fall') vib(e.car, [40]); break;
       case 'roundEnd': {
-        world?.gantry.off();
+        world?.gantry?.off();
         for (const [id, dv] of Object.entries(e.delta)) ui.showDelta(Number(id), dv);
         const d = e.delta[e.survivor];
         ui.banner(`<div style="position:relative;top:22vh"><div class="mid" style="color:${hexOf(e.survivor)}">${nameOf(e.survivor)} sobreviveu!</div><div class="sub">+${d} pontos</div></div>`, 1100);
@@ -1326,7 +1326,7 @@ function tick(dt, now, runAi = true) {
         }
       }
       const gd = dbg.flags;
-      const isLab = !!(g.track.def.lab || g.track.def.freeDrive); // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
+      const isLab = !!g.track.def.lab; // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
       dbg.lab = isLab;
       g.debug.infinite = gd.infinite || isLab;
       g.debug.noCut = gd.noCut || isLab;
@@ -1369,7 +1369,7 @@ function tick(dt, now, runAi = true) {
     if (!S.paused) {
       const zone = g.track.def.baile;
       const ended = zone && g.big.sites[zone.action]?.state === 'down';
-      if (zone) world?.setBaileDown(ended);
+      world?.setBigDown(g.big.sites.filter((s) => s.state === 'down').map((s) => s.i));
       const funk = zone && !ended && g.cars.some(c => {
         const f = g.track.wrapS(c.progress) / g.track.length;
         return c.alive && f >= zone.from && f <= zone.to;
@@ -1542,7 +1542,7 @@ function debugActions(g) {
   for (const a of dbg.takeActions()) {
     const humans = g.cars.filter((c) => S.kinds.get(c.id) !== 'bot');
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
-    else if (a.type === 'respawn' && (g.track.def.lab || g.track.def.freeDrive)) { // Campo de Provas: reconstroi tudo e todo mundo renasce
+    else if (a.type === 'respawn' && g.track.def.lab) { // Campo de Provas: reconstroi tudo e todo mundo renasce
       g.big.rebuild(g);
       g.traps.reset();
       if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }

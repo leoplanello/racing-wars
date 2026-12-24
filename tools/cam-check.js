@@ -38,7 +38,7 @@ export async function check(id, n, secs, seed = 2) {
   const ct = cam.computeTarget.bind(cam);
   cam.computeTarget = (...a) => { const t0 = performance.now(); ct(...a); r.us += performance.now() - t0; r.usN++; };
   const seen = (x, y, z) => { cam.projectView(x, y, z, o); return o.d > 0.1 && Math.abs(o.nx) <= 1 && Math.abs(o.ny) <= 1; };
-  if (process.env.DOWN) for (const s of g.big.sites) if (s.br) { s.state = 'down'; for (const q of s.rubble) { q.active = true; g.big._obs.push(q); } }
+  if (process.env.DOWN) for (const s of g.big.sites) if (s.br) { s.state = 'down'; g.big._obs = g.big._obs.filter((o) => !s.gate?.includes(o)); for (const q of s.rubble) { q.active = true; g.big._obs.push(q); } }
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   for (; t < secs && g.state !== 'MATCH_END'; t += dt) {
     for (const c of g.cars) if (c.alive && c.near) { const b = think(br.get(c.id), c, g, dt); g.setInput(c.id, b.steer, b.fire, b.rev); }

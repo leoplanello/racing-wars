@@ -824,7 +824,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     for (const r of runs) {
       if (r.cls === 'unmarked') continue; // trecho aberto sem cerca de metal (guiado pelo cenario)
       const isBridge = !!BRIDGE[r.a];
-      if (isBridge && BIGB[r.a]) continue; // ponte de acao grande: guarda-corpo proprio
+      if (isBridge && (eu || BIGB[r.a])) continue; // ponte de acao grande: guarda-corpo proprio
       for (const sg of [-1, 1]) {
         let flip = 1;
         for (let i = r.a; i < r.b; i += seg) {
@@ -848,6 +848,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
             jersey.push(matrix((x0 + x1) / 2, y0 + 0.55, (z0 + z1) / 2, yaw, len + 0.1, 1.1, 0.7));
           } else if (wst === 'fence' && track.RAILS[k0] && SURFACE[k0] !== 8 && !nearChasm(k0, sg) && !onBranch((x0 + x1) / 2, (z0 + z1) / 2, 2)) { // sem cerca na praia nem na boca do atalho
             const bk = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: y0, kind: 'iron', broken: false, parts: [['lposts', lposts.length], ['lrails', lrails.length], ['lrails', lrails.length + 1]] };
+            if (eu) { // parapeito de pedra no lugar da grade
+              lposts.push(matrix(x0, y0 + 0.75, z0, yaw, 1, 1.5, 1)); lrails.push(matrix((x0 + x1) / 2, y0 + 0.5, (z0 + z1) / 2, yaw, len, 1, 0.62), matrix((x0 + x1) / 2, y0 + 1.08, (z0 + z1) / 2, yaw, len, 0.18, 0.84));
+              breakables.push(bk); continue;
+            }
             lposts.push(matrix(x0, y0 + 1.8, z0, yaw, 0.38, 3.6, 0.38));
             lrails.push(matrix((x0 + x1) / 2, y0 + 3.0, (z0 + z1) / 2, yaw, len, 0.16, 0.16));
             lrails.push(matrix((x0 + x1) / 2, y0 + 1.1, (z0 + z1) / 2, yaw, len, 0.16, 0.16));
@@ -869,9 +873,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     }
     if (jersey.length) group.add(instanced(box, new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), roughness: 0.9 }), jersey));
     if (lposts.length) {
-      group.add((meshes.lposts = instanced(box, M.iron, lposts)));
-      group.add((meshes.lrails = instanced(box, M.iron, lrails)));
-      group.add((meshes.pickets = instanced(box, M.iron, pickets)));
+      const mat = eu ? new THREE.MeshStandardMaterial({ map: TX.rockDetailTexture(), color: 0xe6d3b4, roughness: 0.95 }) : M.iron;
+      group.add((meshes.lposts = instanced(box, mat, lposts)));
+      group.add((meshes.lrails = instanced(box, mat, lrails)));
+      if (pickets.length) group.add((meshes.pickets = instanced(box, M.iron, pickets)));
     }
   }
 

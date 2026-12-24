@@ -82,15 +82,15 @@ export function buildWater(track, parent, max) {
         vec3 body = mix(mix(vec3(0.045, 0.2, 0.2), vec3(0.014, 0.085, 0.115), smoothstep(0.5, 6.0, vDep)), mix(vec3(0.018, 0.07, 0.12), vec3(0.008, 0.028, 0.06), smoothstep(0.5, 6.0, vDep)), k);
         body = mix(body, mix(vec3(0.22, 0.2, 0.14), vec3(0.05, 0.055, 0.06), k), 0.45 * step(-3.5, level) * (1.0 - smoothstep(4.0, 9.0, vDep)));  // barro na cheia
         body *= 0.82 + 0.4 * w;
-        vec3 c = mix(body, skyCol(R), clamp(fr, 0.0, 0.8));
-        float gl = pow(max(dot(R, sunDir), 0.0), 60.0) * (1.0 - k) + pow(max(dot(R, moonDir), 0.0), 220.0) * k * 0.9;
+        vec3 c = mix(body, skyCol(R) * mix(0.42, 1.0, k), clamp(fr, 0.0, 0.8));
+        float gl = pow(max(dot(R, sunDir), 0.0), 160.0) * smoothstep(0.45, 0.62, w) * 0.6 * (1.0 - k) + pow(max(dot(R, moonDir), 0.0), 220.0) * k * 0.45;
         c += mix(vec3(1.0, 0.5, 0.2), vec3(0.7, 0.75, 0.9), k) * gl;
         // luzes do cais: colunas trêmulas que se alongam na direção de quem olha
         float bank = min(abs(vW.z + 58.0), abs(vW.z + 312.0)), col = floor(vW.x / 13.0 + (w - 0.5) * 0.55);
         float on = step(0.32, h2(vec2(col, sign(vW.z + 185.0)))), core = smoothstep(0.5, 0.06, abs(fract(vW.x / 13.0 + (w - 0.5) * 0.55) - 0.5));
-        c += vec3(1.0, 0.62, 0.22) * on * core * exp(-bank * 0.026) * smoothstep(0.4, 0.62, w) * (0.22 + 0.7 * k) * step(vW.z, -56.0) * step(-314.0, vW.z);
+        c += vec3(1.0, 0.62, 0.22) * on * core * exp(-bank * 0.034) * smoothstep(0.44, 0.7, w) * (0.2 + 0.5 * k) * step(vW.z, -56.0) * step(-314.0, vW.z);
         float n = vn(p * 1.3), e = vDep + (n - 0.5) * 0.5, foam = smoothstep(-0.02, 0.06, e) * (1.0 - smoothstep(0.1, 0.42, e));
-        foam += flow * smoothstep(0.66, 0.82, vn(p * vec2(0.18, 0.7))) * 0.4;
+        foam += flow * smoothstep(0.74, 0.9, vn(p * vec2(0.18, 0.7))) * 0.3;
         c = mix(c, mix(vec3(0.95, 0.8, 0.72), vec3(0.4, 0.46, 0.56), k), clamp(foam, 0.0, 1.0) * 0.7);
         gl_FragColor = vec4(c, max(smoothstep(-0.05, 0.7, vDep) * 0.94, foam * 0.7));
         #include <tonemapping_fragment>

@@ -29,7 +29,7 @@ const PAL = {
   sand: C(0xffda8f), dirt: C(0x8e6a46), wetSand: C(0xcdb98a), shallow: C(0x36cdc1), deep: C(0x123f68), bed: C(0x5b7a62), pit: C(0x090a0f), mud: C(0x6d6a48),
 };
 const RIO = { pave: C(0xb4aa9c), clay: C(0xa68468), granite: C(0x8a7468), leaf: C(0x4a7a34) };
-const EU = { pave: C(0xd8c4ac), grass: C(0x7f8f3e), gold: C(0xb09a4a), soil: C(0x96683f), rock: C(0x94806f) };
+const EU = { pave: C(0xcdc4ba), grass: C(0x8a9c44), gold: C(0xb09a4a), soil: C(0x8c7a42), rock: C(0x94806f) };
 /** Cor do terreno a partir de altura, inclinacao e ruido (reaproveitada pelo chao do mundo: h = 0). */
 export const GROUND_COLOR = PAL.moss.clone().lerp(PAL.meadow, 0.45);
 
@@ -108,9 +108,9 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       if (eur && h > -0.6) { // Europa: lajes na cidade, capim dourado nas colinas, terra nos vinhedos e rocha nas encostas
         const steep = sm(0.12, 0.3, slope), low9 = 1 - sm(9, 15, h);
         c.copy(EU.grass).lerp(EU.gold, patch * 0.7).lerp(PAL.moss, sm(0.5, 0.9, patch2) * 0.4);
-        const paved = Math.max((z > -330 || x < 780 ? 1 : 0) * low9, (1 - sm(135, 165, Math.hypot(x - 592, (z + 795) * 1.5))) * sm(84, 90, h)), vine = sm(790, 815, x) * (1 - sm(1290, 1315, x)) * sm(-825, -805, z) * (1 - sm(-485, -470, z)) * sm(9, 14, h);
+        const paved = Math.max((z > -474 || x < 780 ? 1 : 0) * low9, (1 - sm(135, 165, Math.hypot(x - 592, (z + 795) * 1.5))) * sm(84, 90, h)), vine = sm(790, 815, x) * (1 - sm(1290, 1315, x)) * sm(-825, -805, z) * (1 - sm(-485, -470, z)) * sm(9, 14, h);
         c.lerp(EU.soil, vine * 0.75).lerp(EU.pave, paved);
-        rock = Math.max(steep * (1 - paved), vine * 0.5); // acima de 1: lajes no lugar da rocha
+        rock = Math.max(steep * (1 - paved), vine * 0.25); // acima de 1: lajes no lugar da rocha
         if (paved > 0.02) rock = 1 + paved;
         c.lerp(EU.rock, steep * (1 - paved) * 0.9);
       }

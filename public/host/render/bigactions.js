@@ -13,7 +13,7 @@ import { arrowBoard } from './streetkit.js';
 import { archUnder, clockTex } from './europaMarks.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
-const WATER_Y = -1.1; // nivel da agua desenhada (render/world.js)
+let WATER_Y = -1.1; // nivel da agua desenhada (render/world.js); a Europa tem o rio em -4
 const FLY = 0.62; // s antes do impacto em que as pecas se soltam (e o entulho sai voando)
 const FRAGS = 48; // estilhacos por estrutura (pecas que se partem no chao)
 const m4 = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -157,6 +157,7 @@ const FX = {
 class Structure {
   constructor(site, track, ground) {
     shared();
+    WATER_Y = track.theme?.kind === 'europa' ? -4 : -1.1;
     this.site = site; this.track = track; this.ground = ground;
     this.group = new THREE.Group();
     this.group.name = 'big-' + site.kind;

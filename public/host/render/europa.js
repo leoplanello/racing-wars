@@ -223,10 +223,10 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     pl.forEach((l, k) => inst(crownModel(51 + k), leaf, l, { size: 130 })); inst(cypress(), leaf, cy, { size: 130, detail: 420 }); inst(crownModel(60, 4), leaf, far, { size: 130, detail: 420, cast: false });
     const rows = []; // fileiras de videira que seguem a curva de nível
     for (let z = -812; z < -478; z += 5.2) for (let x = 806; x < 1296; x += 3.05) {
-      const y = gy(x, z); if (y < 10 || !free(x, z, 3.2) || frac(Math.floor(x / 74) * 0.37 + Math.floor(z / 60) * 0.71) < 0.1 || (x % 74 < 5) || Math.hypot(gy(x + 3, z) - gy(x - 3, z), gy(x, z + 3) - gy(x, z - 3)) / 6 > 0.7) continue;
+      const y = gy(x, z); if (y < 10 || !free(x, z, 3.2) || frac(Math.floor(x / 74) * 0.37 + Math.floor(z / 60) * 0.71) < 0.1 || (x % 74 < 5) || Math.hypot(gy(x + 3, z) - gy(x - 3, z), gy(x, z + 3) - gy(x, z - 3)) / 6 > 1.15) continue;
       rows.push({ x, z, y, yaw: 0, rz: Math.atan2(gy(x + 1.5, z) - gy(x - 1.5, z), 3), s: 0.92 + frac(x * 0.31 + z) * 0.24 });
     }
-    inst(vine(), leaf, rows, { size: 110, detail: 420, cast: false });
+    inst(vine(), leaf, rows, { size: 110, detail: 620, cast: false });
     // serras em camadas azuis e lilases atrás de tudo
     const hill = (r0, h, seed, col) => { const pos = [], c = [], idx = [], n = 120, a = new THREE.Color(col); for (let i = 0; i <= n; i++) { const t = (i / n) * Math.PI * 2, y = h * (0.55 + 0.25 * Math.sin(t * 5 + seed) + 0.16 * Math.sin(t * 11 + seed * 2) + 0.08 * Math.sin(t * 23 + seed)), x = 280 + Math.cos(t) * r0 * 1.15, z = -330 + Math.sin(t) * r0; const gap = Math.min(1, Math.max(0, (Math.abs(z + 185) - 120) / 160)); pos.push(x, -30, z, x, Math.max(6, y * (0.25 + 0.75 * gap)), z); c.push(a.r * 0.8, a.g * 0.8, a.b * 0.85, a.r, a.g, a.b); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = mesh(g, hillMat); m.castShadow = m.receiveShadow = false; m.userData.noCull = true; m.frustumCulled = false; };
     const hillMat = glow(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: false }), 1, 0.22, 'bright');

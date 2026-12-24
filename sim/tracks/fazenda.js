@@ -28,10 +28,10 @@ const branches = [
   route('Entrada pelo milho', [-262, -560], [-335, -807], [[-300, -512, 40], [-460, -500, 50], [-578, -640, 60], [-500, -822, 70]], { cover: 'milho', open: true, when: (d) => d[SILO] }),
   route('Oficina azul', [46, -760], [194, -760], [[82, -727, 30], [158, -727, 30]], { hw: 6, cover: 'oficina', when: (d) => d[TORRE] }),
   route('Rampa dos vagões', [352, -600], [508, -600], [[388, -571, 30], [472, -571, 30]], { ...deck(9), prof: [[0, 0], [16, 0], [52, 8], [64, 8], [64.01, 0]], hw: 6.5, cover: 'vagoes', when: (d) => d[VAGOES] }),
-  route('Crista da barragem', [708, -590], [1026, -356], DAM, { ...deck(6), ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
+  route('Crista da barragem', [708, -590], [1026, -356], DAM, { ...deck(6), clear: true, ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
   route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', when: (d) => d[COLHEDORAS] }),
   route('Acostamento dos fardos', [551, -600], [662, -599], [[582, -632, 26], [632, -632, 26]], { cover: 'carreta', when: (d) => d[CARRETA] }),
-  route('Pátio da cooperativa', [300, -600], [546, -600], [[338, -641, 40], [508, -641, 36]], { ...deck(9), grade: true, prof: [[0, 0], [82, 0], [128, 9], [146, 9], [192, 0]], hw: 6.5, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
+  route('Pátio da cooperativa', [275, -652], [546, -600], [[320, -641, 30], [508, -641, 36]], { ...deck(9), grade: true, prof: [[0, 0], [124, 0], [170, 9], [188, 9], [234, 0]], hw: 9, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
   cut('Abertura da boiada', [-222, 58], [-465, 28], [[-290, 122, 50], [-420, 122, 50]], { hw: 8, cover: 'boiada', open: true, when: (d) => d[BOIADA] }),
   // os doze atalhos: dez abrem com um ponto ou explosao (`door`), dois sao livres
   cut('Porteira do bebedouro', [-262, 74], [-440, 40], [[-320, 26, 40], [-400, 20, 40]], { door: 'Porteira do bebedouro', cover: 'bebedouro' }),

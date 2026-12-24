@@ -107,6 +107,8 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     const v = b.seed, brick = v < 0.62, c = brick ? pick([0xb4553c, 0x9c4632, 0xc2694a, 0xe0c8a4, 0xa85a44], frac(v * 7)) : pick([0xf4ead4, 0xdfe8e4, 0xf2dcb4, 0xc8d8dc], frac(v * 5));
     body(brick ? 'tijolo' : 'tabua', b, c); const cap = brick ? 0xe8dcc4 : pick([0x8a3a2c, 0x3d5a4c, 0x2f4a66], frac(v * 11));
     trims.push({ ...loc(b, 0, 0, b.h), sx: b.w + 0.2, sy: 0.5, sz: b.d + 0.2, c: 0x6a645c }, { ...loc(b, 0, b.d / 2 - 0.3, b.h), sx: b.w + 0.3, sy: 1.6 + (v > 0.5 ? 0.8 : 0), sz: 0.7, c }, { ...loc(b, 0, b.d / 2 - 0.2, b.h + 1.5 + (v > 0.5 ? 0.8 : 0)), sx: b.w + 0.9, sy: 0.4, sz: 1.2, c: cap }, { ...loc(b, 0, b.d / 2 - 0.1, 4.7), sx: b.w + 0.2, sy: 0.35, sz: 0.7, c: cap });
+    for (const e of [-1, 1]) trims.push({ ...loc(b, (e * b.w) / 2, 0, b.h), sx: 0.5, sy: 1.1, sz: b.d, c }); // platibanda e caixas no telhado: a camera da TV passa por cima
+    trims.push({ ...loc(b, 0, -b.d / 2, b.h), sx: b.w, sy: 1.1, sz: 0.5, c }, { ...loc(b, b.w * (v - 0.5) * 0.5, -2.5, b.h + 0.4), sx: 2.4, sy: 1.5, sz: 2, c: 0xb4bcc0 }, { ...loc(b, b.w * (0.3 - v * 0.5), 2.2, b.h + 0.4), sx: 1.4, sy: 0.9, sz: 1.4, c: 0x8c969c }, { ...loc(b, b.w * (0.24 - v * 0.2), -4.6, b.h + 0.4), sx: 0.9, sy: 2.4, sz: 0.9, c: 0x9c5a44 });
     if (v > 0.6) trims.push({ ...loc(b, 0, b.d / 2 - 0.3, b.h + 2), sx: b.w * 0.42, sy: 1.5, sz: 0.6, c: cap });
     fronts.push({ ...loc(b, 0, b.d / 2 + 0.08), sx: b.w * 0.97, sy: 4.6, sz: 1 });
     awn.push({ ...loc(b, 0, b.d / 2 + 1.35, 3.5), sx: b.w * 0.94, c: pick([0xb8322a, 0x2f6b3c, 0x27588e, 0xe0a030, 0x8a3a2c], frac(v * 13)) }); for (const e of [-1, 1]) posts.push({ ...loc(b, e * b.w * 0.45, b.d / 2 + 2.6), sx: 0.18, sy: 3.3, sz: 0.18, c: WHITE });
@@ -235,8 +237,8 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
       const dam = b.cover === 'barragem', twin = track.branches.find((o) => o.cover === b.cover) !== b; if (twin) continue; // os dois finais da barragem sao o mesmo tabuleiro
       const out = b.pts.findIndex((p, k) => roadD(p.x, p.z) > b.hw * 0.4 || b.y[k] - gy(p.x, p.z) > 0.5); // na boca, o piso e o da rua
       if (b.cover === 'patio') { // chao de cascalho, rampa sobre os trilhos e chao de novo
-        const up = b.pts.findIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.6), dn = b.pts.findLastIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.6), far = (p) => roadD(p.x, p.z) > b.hw * 0.4;
-        ribbon(b, plank, 0.6, up - 1, dn + 2); for (const m of [ribbon(b, yardM, 0.3, b.pts.findIndex(far), up), ribbon(b, yardM, 0.3, dn + 1, b.pts.findLastIndex(far) + 1)]) { m.castShadow = false; m.position.y = 0.1; }
+        const high = (p, k) => b.y[k] - gy(p.x, p.z) > 0.6, far = (p) => roadD(p.x, p.z) > b.hw * 0.4, last = (fn) => b.pts.reduce((r, p, k) => (fn(p, k) ? k : r), 0), up = b.pts.findIndex(high), dn = last(high);
+        ribbon(b, plank, 0.6, up - 1, dn + 2); for (const m of [ribbon(b, yardM, 0.3, b.pts.findIndex(far), up), ribbon(b, yardM, 0.3, dn + 1, last(far) + 1)]) { m.castShadow = false; m.position.y = 0.1; }
       } else ribbon(b, dam ? conc : plank, dam ? 1 : 0.6, Math.max(0, out));
       along(b, dam ? 5 : 6, (q) => {
         if (b.lip && q.j >= b.lip - 1) return; const h = q.y - q.g; if (h < 0.7) return;

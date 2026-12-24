@@ -94,6 +94,19 @@ test('Fazenda: o trem fecha a rua por 6 s, libera e nao volta', () => {
   tick(6); assert.equal(t.state, 'gone'); assert.equal(g.routes.d[9], false); assert.equal(g.big.blockedAt(t.s), false);
 });
 
+test('Fazenda: seis carros juntos entram no patio e saem vivos, mesmo com a rua ja liberada', () => {
+  for (const late of [false, true]) {
+    const g = game(6), t = g.big.sites[9], b = t.br, dead = [];
+    g.luck = null; g.debug.noCut = !late; drive(g, { time: 4 });
+    down(g, 9); g.big.update(t.dur + 0.1, g); g.routes.update(DT); t.t = t.dur - (late ? 0 : 60);
+    g.cars.forEach((c, i) => place(g, i, b.sFrom - 60 - 6 * i));
+    if (late) { while (!g.cars.every((c) => c.progress > b.sFrom + 12)) drive(g, { time: 0.1, dead }); t.t = t.dur + t.pass + 4.95; } // o prazo acaba com todos ainda la dentro
+    drive(g, { time: late ? 9 : 20, dead });
+    assert.deepEqual([dead.map((e) => e.cause), g.cars.filter((c) => c.alive && c.progress < b.sTo).map((c) => [c.id, c.x | 0, c.z | 0])], [[], []], late ? 'atrasados' : 'pelotao');
+    if (late) assert.equal(t.state, 'gone');
+  }
+});
+
 test('Fazenda: sorteio de 2 a 4 acontecimentos, sem repetir, igual pela semente', () => {
   const seen = new Set();
   for (let s = 1; s < 60; s++) {

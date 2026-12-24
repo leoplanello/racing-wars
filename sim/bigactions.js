@@ -272,7 +272,7 @@ export class BigActions {
         t.t += dt;
         // o ultimo vagao passou: a rua abre na hora e o desvio continua valendo mais um pouco para quem ja escolheu
         if (t.t >= t.dur + t.pass && t.rubble[0]?.active) { this._obs = this._obs.filter((o) => !t.rubble.includes(o)); for (const r of t.rubble) r.active = false; }
-        if (t.t >= t.dur + t.pass + 5) this.clear(t);
+        if (t.t >= t.dur + t.pass + 5 && !(t.br && game.cars.some((c) => c.alive && game.routes?.under(c, 6)?.b === t.br))) this.clear(t); // espera o desvio esvaziar
       } else if (t.state === 'down' && t.bridge) {
         // ponte no chao: quem entra no vao pela pista principal despenca
         for (const car of game.cars) if (car.alive && car.state === 'run' && !car.air && this.onSpan(t, car)) this.hit(t, car, game);

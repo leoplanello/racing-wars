@@ -70,7 +70,16 @@ const TRACKS = [
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
 
-for (const t of TRACKS) if (t.def) { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
+// 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
+// a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
+const MAP_ART = new Set(['rio']);
+for (const t of TRACKS) if (t.def) {
+  if (MAP_ART.has(t.id)) {
+    const at = (f) => new URL('./maps/' + t.id + f + '.jpg', import.meta.url).href;
+    t.art = { whole: at(''), ruin: at('-ruina') };
+    t.thumb = at('-mini'); t.padThumb = '../host/maps/' + t.id + '-mini.jpg'; // relativo a /pad/
+  } else { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
+}
 const CHAMP_LENS = [1, 3, 5]; // pistas por campeonato (corrida)
 
 // Pistas importadas do SRB2Kart (opcionais): tools/srb2kart/build.js gera public/tracks/srb2kart/index.json a partir do jogo instalado.
@@ -665,6 +674,8 @@ async function startGame(opts = {}) {
   syncPhones();
   try {
     if (!await stage('Preparando a pista…')) return;
+    await ui.artReady(); // as duas artes decodificadas: a transicao comeca antes do trabalho pesado
+    if (token !== generation) return;
     await ensureEngine();
     if (token !== generation) return;
     await prepareGame(entry, opts, stage);
@@ -758,6 +769,7 @@ async function prepareGame(entry, opts, stage) {
   sc.frame(game.camera);
   warmShaders();
   if (!await stage('Tudo pronto!')) return;
+  if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
   audio.setMusic(true);
   if (!capture && !opts.skipIntro && hasTour(entry.id)) {
@@ -1629,6 +1641,7 @@ requestAnimationFrame(frame);
 syncMutes();
 ui.splash();
 window.__rw = S; // depuracao
+window.__goto = goto;
 window.__tracks = TRACKS;
 if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.

@@ -27,6 +27,7 @@ const TIPS = [
 ];
 
 const LOGO = new URL('./logo.png', import.meta.url).href;
+const ART_MS = 5000; // da cidade inteira a destruida, no carregamento (igual a animacao `ruin` em host.css)
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Foto (data URL) ou emoji do perfil do celular; '' sem avatar. Revalida porque vem da rede. */
@@ -77,10 +78,33 @@ export class UI {
     if (!el.classList.contains('track-loading')) this.showTip(); // dica nova a cada pista carregando
     el.classList.add('track-loading');
     el.querySelector('.ld-title').textContent = entry.name;
-    const img = el.querySelector('img');
+    const img = el.querySelector(':scope > img');
     if (entry.thumb && img.getAttribute('src') !== entry.thumb) img.src = entry.thumb;
+    this.showArt(entry.art);
     this.setLoading(true, stage);
   }
+
+  /** Arte do mapa no carregamento: a cidade inteira vai virando a destruida. So `opacity` anima (roda no compositor, entao
+   *  segue lisa enquanto a pista e montada). */
+  showArt(art) {
+    const el = this.loaderEl;
+    el.classList.toggle('has-art', !!art);
+    let box = el.querySelector('.ld-art');
+    if (!art) { box?.remove(); this.art = null; return; }
+    if (box) return; // ja esta rodando neste carregamento
+    box = document.createElement('div');
+    box.className = 'ld-art';
+    box.innerHTML = `<img src="${esc(art.whole)}" alt=""><img class="ruin" src="${esc(art.ruin)}" alt="">`;
+    el.prepend(box);
+    const a = (this.art = { ends: 0 });
+    a.ready = Promise.race([
+      Promise.all([...box.children].map((i) => i.decode())).then(() => { box.classList.add('go'); a.ends = performance.now() + ART_MS; }),
+      new Promise((r) => setTimeout(r, 3000)), // rede lenta nao segura a corrida
+    ]).catch((e) => console.warn('arte do mapa:', e.message));
+  }
+  artReady() { return this.art?.ready; }
+  /** Espera a transicao acabar (mais um respiro com tudo destruido). */
+  artDone() { return new Promise((r) => setTimeout(r, this.art?.ends ? Math.max(0, this.art.ends + 500 - performance.now()) : 0)); }
 
   showTour(name) {
     this.screen.innerHTML = `<div class="tour">
@@ -116,6 +140,7 @@ export class UI {
     if (!this.loaderEl) return;
     if (!on && this.loaderEl.classList.contains('track-loading')) {
       this.loaderEl.classList.remove('track-loading');
+      this.showArt(null);
       this.loaderEl.querySelector('img').src = LOGO;
       this.loaderEl.querySelector('.ld-title').textContent = 'RACING WARS';
     }
@@ -243,8 +268,9 @@ export class UI {
     this.setTeaser(true, { captions: false });
     const cur = list[sel];
     const fallback = (icon) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><rect width="200" height="120" fill="#20262d"/><g transform="translate(70 30) scale(2.5)" fill="#f0b429">${ICONS[icon] || ''}</g></svg>`);
-    const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">' + icon('folder') + ' PASTA</span>' : c.locked ? '<span class="tl tl-lock">' + icon('lock') + ' BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${icon(c.icon)} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
-    this.screen.innerHTML = `<div class="scr tracks">
+    const card = (c, i) => `<div class="tcard ${i === sel ? 'sel' : ''} ${c.art ? 'art' : ''} ${c.locked ? 'lock' : ''} ${c.folder ? 'folder' : ''}" data-nav="pick" data-i="${i}">${c.folder ? '<span class="tl">' + icon('folder') + ' PASTA</span>' : c.locked ? '<span class="tl tl-lock">' + icon('lock') + ' BLOQUEADO</span>' : ''}<img src="${esc(c.thumb || fallback(c.icon))}" alt="" loading="lazy"><div class="tn">${icon(c.icon)} ${esc(c.name)}</div><div class="ts">${esc(c.locked ? 'Em breve' : c.folder ? `${c.subtitle} · abrir ▸` : c.subtitle || (c.def ? 'Circuito próprio' : ''))}</div></div>`;
+    if (cur.art) new Image().src = cur.art.ruin; // ja baixa a destruida, para o carregamento comecar na hora
+    this.screen.innerHTML = `<div class="scr tracks${cur.art ? ' has-art' : ''}">${cur.art ? `<img class="tart" src="${esc(cur.art.whole)}" alt="">` : ''}
       <div class="thead">
         <button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button>
         <h2>${folder === 'testes' ? 'Circuitos › Testes' : folder ? 'Circuitos › Sonic' : 'Escolha o circuito'}</h2>

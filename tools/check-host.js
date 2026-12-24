@@ -72,7 +72,7 @@ try {
     await page.waitForFunction(() => window.__rw.devices.size === 30 &&
       [...window.__rw.devices.values()].every(d => Math.abs(d.steer - (d.id + 1) / 32) < 0.005));
     await page.evaluate(() => window.__start());
-    await page.waitForFunction(() => document.querySelectorAll('.card-p .rk').length === 30);
+    await page.waitForFunction(() => { const r = [...document.querySelectorAll('.card-p .rk')]; return r.length === 30 && r.every((el) => el.textContent); }); // o placar escreve as posicoes no quadro seguinte
     const result = await page.evaluate(() => {
       const ranks = [...document.querySelectorAll('.card-p .rk')].map(el => el.textContent);
       return { phones: window.__rw.game.cars.filter(c => !c.isBot).length, ranks: new Set(ranks).size, last: ranks.includes('30º') };

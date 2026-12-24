@@ -52,6 +52,16 @@ export const KINDS = {
   fortress: { place: 'side', style: 'slide', tall: 30, foot: [26, 14], charges: 5, fall: 1.5, d: 10, tilt: 0.35 },
   train: { place: 'side', style: 'slide', tall: 9, foot: [40, 8], charges: 3, lead: 1.4, fall: 1.2, d: 14, tilt: 0.3 },
   ship: { place: 'side', style: 'slide', tall: 24, foot: [60, 16], charges: 3, lead: 1.0, fall: 1.8, d: 22, tilt: 0.25 },
+  // Fazenda (render/fazendaBig.js). `auto` na definicao = acontecimento sorteado (sim/luck.js), que piloto nenhum aciona
+  plane: { place: 'side', style: 'slide', tall: 6, foot: [12, 8], charges: 1, lead: 1.7, fall: 0.35, d: -10, blast: 9, tilt: 0.1 },
+  grain: { place: 'side', style: 'tip', tall: 24, foot: [12, 12], charges: 3, fall: 1.5, d: 13, tilt: 1.1 },
+  watertower: { place: 'side', style: 'tip', tall: 30, foot: [9, 9], charges: 4, fall: 1.5, d: 10, tilt: 1.2 },
+  derail: { place: 'side', style: 'slide', tall: 6, foot: [30, 6], charges: 2, lead: 0.9, fall: 1.0, d: 6, tilt: 0.2 },
+  stampede: { place: 'side', style: 'slide', tall: 3, foot: [16, 12], charges: 0, lead: 0.6, fall: 1.4, d: 14, tilt: 0 },
+  harvesters: { place: 'side', style: 'slide', tall: 6, foot: [16, 8], charges: 0, lead: 0.8, fall: 1.2, d: -10, tilt: 0 },
+  haytruck: { place: 'side', style: 'slide', tall: 5, foot: [18, 5], charges: 0, lead: 0.8, fall: 1.4, d: -9, tilt: 0 },
+  pipe: { place: 'side', style: 'slide', tall: 9, foot: [6, 6], charges: 0, lead: 0.6, fall: 1.2, d: 4, tilt: 0 },
+  freight: { place: 'side', style: 'slide', tall: 6, foot: [60, 6], charges: 0, lead: 1.2, fall: 1.2, d: 14, tilt: 0 },
   laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 2.6, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
 };
 export const kindOf = (k) => KINDS[k] || KINDS.building;
@@ -112,7 +122,7 @@ export function bigSites(track) {
       // escombros: pedacos espalhados pelo trecho, numa grade com sorteio fixo e vaos entre eles (so estruturas que caem na pista)
       const rubble = [];
       if (!bridge && !far) {
-        const R = RUBBLE, rows = Math.max(1, Math.min(R.rows, Math.floor((sTo - sFrom) / R.along) + 1));
+        const R = RUBBLE, rows = d.free ? 0 : Math.max(1, Math.min(d.rows ?? R.rows, Math.floor((sTo - sFrom) / R.along) + 1));
         let n = 0;
         for (let row = 0; row < rows; row++) {
           const sk = s + (row - (rows - 1) / 2) * R.along, q = track.pointAt(sk), h = track.HW[q.idx] + track.verge;
@@ -177,7 +187,7 @@ export class BigActions {
   blockedAt(p, m = 30) {
     const L = this.track.length, s = ((p % L) + L) % L;
     for (const t of this.sites) {
-      if (t.state === 'ready' || t.far) continue;
+      if (t.state === 'ready' || t.state === 'gone' || t.far || t.free) continue;
       const a = (t.br?.sync ? t.br.sFrom : t.sFrom) - m, b = t.sTo + 10;
       if ((s >= a && s <= b) || (s + L >= a && s + L <= b) || (s - L >= a && s - L <= b)) return true;
     }
@@ -190,7 +200,7 @@ export class BigActions {
     const L = this.track.length, s0 = ((car.progress % L) + L) % L;
     let best = null, bd = Infinity;
     for (const t of this.sites) {
-      if (t.state !== 'ready' || t.far) continue;
+      if (t.state !== 'ready' || t.far || t.auto) continue;
       let ds = t.sFrom - s0;
       if (ds < -40) ds += L;
       if (ds >= BIG.reachMin - 40 && ds <= BIG.reachMax && ds < bd) { bd = ds; best = t; }
@@ -211,6 +221,7 @@ export class BigActions {
   /** Comeca a sequencia de demolicao (tambem chamado pelas placas do Campo de Provas, com by = -1). */
   arm(t, game, by = -1) {
     if (t.state !== 'ready') return false;
+    if (t.kind === 'derail') for (const o of this.sites) if (o.pass && o.state !== 'gone') this.clear(o); // e o mesmo trem que descarrila
     t.state = 'arming'; t.t = 0; t.k = 0; t.by = by;
     const dur = t.dur;
     const entry = t.br ? this.track.branchPoint(t.br, 0.12, {}) : null;
@@ -219,6 +230,13 @@ export class BigActions {
       charges: t.charges.map((c) => [c.x, c.y, c.z]), detour: entry ? [entry.x, entry.z] : null,
     });
     return true;
+  }
+
+  /** Trem que passou (`pass`: s com a rua fechada): a cancela abre e o trecho volta ao normal. */
+  clear(t) {
+    t.state = 'gone';
+    this._obs = this._obs.filter((o) => !t.rubble.includes(o));
+    for (const r of t.rubble) r.active = false;
   }
 
   /** Volta tudo ao normal (Campo de Provas, tecla R). Numa partida normal nada se reconstroi. */
@@ -250,6 +268,11 @@ export class BigActions {
           // quem esta no trecho quando a estrutura cai: despenca (ponte) ou, embaixo de um pedaco de entulho, e esmagado
           for (const car of game.cars) if (car.alive && (t.bridge ? this.onSpan(t, car) : this.under(t, car))) this.hit(t, car, game);
         }
+      } else if (t.state === 'down' && t.pass) {
+        t.t += dt;
+        // o ultimo vagao passou: a rua abre na hora e o desvio continua valendo mais um pouco para quem ja escolheu
+        if (t.t >= t.dur + t.pass && t.rubble[0]?.active) { this._obs = this._obs.filter((o) => !t.rubble.includes(o)); for (const r of t.rubble) r.active = false; }
+        if (t.t >= t.dur + t.pass + 5 && !(t.br && game.cars.some((c) => c.alive && game.routes?.under(c, 6)?.b === t.br))) this.clear(t); // espera o desvio esvaziar
       } else if (t.state === 'down' && t.bridge) {
         // ponte no chao: quem entra no vao pela pista principal despenca
         for (const car of game.cars) if (car.alive && car.state === 'run' && !car.air && this.onSpan(t, car)) this.hit(t, car, game);

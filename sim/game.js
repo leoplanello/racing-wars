@@ -8,6 +8,7 @@ import { ChaseCamera } from './camera.js';
 import { Items, BLAST } from './items.js';
 import { buildScenery, PUMP } from './scenery.js';
 import { Traps } from './traps.js';
+import { Luck } from './luck.js';
 import { Routes, FLOOD } from './routes.js';
 import { BigActions } from './bigactions.js';
 import { makeRng } from './rng.js';
@@ -109,6 +110,7 @@ export class Game {
     this.big = new BigActions(this.track); // acoes grandes (3 pontos): o estado dura a partida toda
     this.routes = new Routes(this.track); // desvios abertos e nivel da agua (Europa)
     this.routes.sites = this.big.sites; this.traps.routes = this.routes;
+    this.luck = this.track.def.luck ? new Luck(this.track, opts.seed ?? 1234) : null; // acontecimentos sorteados (Fazenda)
     this.camera = new ChaseCamera(opts.aspect || 16 / 9);
     this.camera.track = this.track;
     this.events = [];
@@ -633,6 +635,7 @@ export class Game {
     this.hazards.update(this.time, this);
     this.traps.update(dt, this);
     this.big.update(dt, this);
+    this.luck?.update(dt, this);
     this.routes.update(dt);
     if (this.state === 'RACING') styleTick(this, dt);
     this.updatePumps(dt);
@@ -683,6 +686,7 @@ export class Game {
     this.hazards.update(this.time, this);
     this.traps.update(dt, this);
     this.big.update(dt, this);
+    this.luck?.update(dt, this);
     this.routes.update(dt);
     if (this.state === 'RACING') styleTick(this, dt);
     this.frameCamera(false, dt);
@@ -1053,7 +1057,8 @@ export class Game {
       this.leaveWrecks([c]);
       // renasce junto do pelotao (se renascesse onde morreu, a camera o cortaria de novo)
       const alive = this.cars.filter((o) => o.alive);
-      const front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
+      let front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
+      if (this.track.def.leap && this.routes.closed(front)) front = this.routes.entry(front); // com o pelotao no ar, nasce antes da rampa
       // varios renascendo juntos usam espacos da grade diferentes (nunca um dentro do outro)
       const slot = gridSlot(n++);
       placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));

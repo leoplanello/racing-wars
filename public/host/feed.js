@@ -58,6 +58,14 @@ const OWN = {
 const RUN = ['{k} já atropelou {n} pessoas', 'Alguém segura o {k}: {n} atropelados', 'Os pedestres estão fugindo do {k} ({n})', '{k} não respeita a faixa: {n} pessoas'];
 const ANIMAL = ['{k} já acertou {n} bichos', 'Os bichos fogem do {k} ({n})', 'O fazendeiro quer falar com o {k}: {n} animais'];
 const FENCE = ['{k} já quebrou {n} cercas', '{k} não acredita em cerca: {n}', 'A conta das cercas vai para o {k} ({n})'];
+// Acontecimentos sorteados da Fazenda (ninguem os aciona)
+const AUTO = {
+  stampede: ['A boiada estourou a cerca!', 'Estouro da boiada: siga pelo rastro do gado', 'O gado resolveu atravessar agora'],
+  harvesters: ['Duas colheitadeiras se enroscaram na estrada', 'Colheitadeira contra colheitadeira: ninguém passa'],
+  haytruck: ['A carreta de feno tombou!', 'Chuva de fardos na estrada'],
+  pipe: ['O cano da irrigação estourou: lama na pista', 'Banho de irrigação: cuidado com a lama'],
+  freight: ['Lá vem o trem! Corte pelo pátio da cooperativa', 'Trem na passagem de nível: saia pelo pátio'],
+};
 const MILE_RUN = new Set([5, 10, 20, 30, 50, 75, 100]), MILE_ANIMAL = new Set([5, 10, 20, 40, 80]), MILE_FENCE = new Set([10, 25, 50, 100]);
 
 export function createFeed({ post, nameOf, hexOf, game }) {
@@ -105,7 +113,9 @@ export function createFeed({ post, nameOf, hexOf, game }) {
       else if (e.kind === 'drift' && e.t >= 2.5) say(['{k} derrapou {t} s sem soltar', '{k} desenhou a curva de lado ({t} s)'], e.car, { k, t: sec(e.t) });
     },
 
-    big(e, site) { const what = site?.name || 'a estrutura'; if (e.by != null && e.by >= 0) say([`{k} vai mandar ${what} pelos ares`, `{k} vai redesenhar o mapa: adeus, ${what}`, `{k} chamou a demolição: ${what}`], e.by, { k: nameOf(e.by) }); else say([`${what} vai cair!`], -1); },
+    big(e, site) {
+      if (site?.auto) { say(AUTO[site.kind] || [site.name], -1); return; }
+      const what = site?.name || 'a estrutura'; if (e.by != null && e.by >= 0) say([`{k} vai mandar ${what} pelos ares`, `{k} vai redesenhar o mapa: adeus, ${what}`, `{k} chamou a demolição: ${what}`], e.by, { k: nameOf(e.by) }); else say([`${what} vai cair!`], -1); },
     bomb(e) { if (e.by != null && e.by >= 0) say(e.kind === 'dynamite' ? ['{k} acendeu a dinamite', '{k} achou que era fogos de artificio'] : e.kind === 'pump' ? ['{k} explodiu o posto', '{k} não vai pagar a gasolina'] : ['{k} detonou um barril', '{k} chutou o barril errado', 'O barril não gostou do {k}'], e.by, { k: nameOf(e.by) }); },
     trap(e) {
       if (e.by == null || e.by < 0) return;

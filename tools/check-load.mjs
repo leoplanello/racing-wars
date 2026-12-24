@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
 
-const ids = (process.argv[2] || 'test,farm,mountain,ice,water,desert,rio,europa,lab,test-v1,farm-v1,mountain-v1,ice-v1,water-v1,desert-v1').split(',');
+const ids = (process.argv[2] || 'test,farm,mountain,ice,water,desert,rio,europa,fazenda,lab,test-v1,farm-v1,mountain-v1,ice-v1,water-v1,desert-v1').split(',');
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
 const app = await start(0);

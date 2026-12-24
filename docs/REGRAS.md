@@ -263,3 +263,25 @@ Corrida normal de três voltas, com corte e eliminação; a volta leva uns 2 min
 **45 ações pequenas** com nome próprio, quatro ou cinco por setor. Todas deixam passagem.
 
 `node tools/check-europa.mjs <pasta> [trechos]` fotografa cada trecho com a câmera da TV. `DOWN=all` ou `DOWN=0,2` derruba as estruturas antes e `K=0..1` fixa a hora do dia.
+
+## Fazenda
+
+Corrida normal de três voltas ao meio-dia de verão, com corte e eliminação; a volta leva perto de 1 min 45 s. São sete setores: portal e pasto, celeiro e curral, silos e milharal, rua principal e ferrovia, ponte e encosta, salto do açude, girassóis e chegada.
+
+**Desvios fixos.** A boiada fecha o asfalto e a saída é pela cerca do pasto. Uma colheitadeira parada manda todos por dentro do celeiro. O milharal não tem estrada marcada, não tira velocidade, e as trilhas ficam até o fim da partida. O salto do açude dura de 4 a 6 s, com caixas flutuando no caminho; quem chega devagar recebe o impulso mínimo.
+
+**Cinco ações grandes** (3 pontos, permanentes até o fim da partida):
+
+1. Avião pulverizador: passagem entre a asa e a fuselagem.
+2. Silo de grãos: entrada pelo milho.
+3. Torre de água: por dentro da oficina azul.
+4. Trem de carga: rampa de vagões sobre os trilhos.
+5. Ponte do açude: crista da barragem.
+
+**Acontecimentos sorteados.** De 2 a 4 por partida, sem repetir, com cena na TV e nos celulares. Ninguém pontua. Boiada, colheitadeiras, carreta de feno e irrigação ficam até o fim; o trem fecha a rua por 6 s e manda pelo pátio da cooperativa.
+
+**12 atalhos.** Dez abrem com uma ação pequena na porta; o Pomar do moinho e o Claro dos pinheiros são livres.
+
+**45 ações pequenas** com nome próprio. Todas deixam passagem.
+
+`node tools/check-fazenda.mjs <pasta> [trechos]` fotografa cada trecho com a câmera da TV. `DOWN=all` ou `DOWN=0,2` derruba as estruturas antes; `RUN=5` fotografa depois de 5 s de corrida.

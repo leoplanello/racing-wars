@@ -102,7 +102,7 @@ const wheatSideTexture = () => once('wheatSide', () => {
   return toTex(c);
 });
 
-const sunflowerStemTexture = () => once('sfStem', () => {
+export const sunflowerStemTexture = () => once('sfStem', () => {
   const rng = makeRng(53);
   const [c, g] = canvas(256, 128);
   for (let k = 0; k < 8; k++) {
@@ -572,15 +572,16 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     if (heads.length) {
       const hg = new THREE.CircleGeometry(0.9, 8);
       // face olhando exatamente para a direcao do sol (theme.sun = [cor, int, sx, sy, sz])
-      const sn = track.theme?.sun || [0, 0, -95, 62, 55];
+      const sn = track.def.farm?.face || track.theme?.sun || [0, 0, -95, 62, 55]; // face: para onde olham (na Fazenda, para quem chega)
       const sunYaw = Math.atan2(sn[4], sn[2]); // angulo no plano XZ apontando para o sol
       const sunElev = Math.atan2(sn[3], Math.hypot(sn[2], sn[4]));
       hg.rotateX(-Math.min(0.55, sunElev * 0.65)); // inclina para cima, olhando o sol (limitado ao meio-dia)
       hg.rotateY(Math.PI / 2 - sunYaw); // normal (+Z do CircleGeometry) aponta para (sx, sz)
-      const im = new THREE.InstancedMesh(hg, std({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), heads.length);
+      const im = new THREE.InstancedMesh(hg, std({ map: sunflowerHeadTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8, ...(track.def.farm?.face && { emissive: 0xffffff, emissiveMap: sunflowerHeadTexture(), emissiveIntensity: 0.5 }) }), heads.length);
       heads.forEach(([x, y, z, s], i) => im.setMatrixAt(i, matrix(x, y, z, (rng() - 0.5) * 0.14, s)));
       im.castShadow = !low;
-      tileInstances(group, im, 160, null, 0, 260);
+      const reach = track.def.farm?.face ? 430 : 0; // Fazenda: do celeiro nao da para ver flor a 500 u
+      tileInstances(group, im, 160, reach ? (i, mesh) => { mesh.userData.reach = reach; } : null, 0, 260);
     }
   }
   // ---- pasto: cerca de madeira em volta, vacas e alguns fardos
@@ -725,11 +726,11 @@ function cornfield(track, group, { low, rng, gy }) {
     for (let o = -cf.width; o <= cf.width; o += step) {
       const k = i % N, oo = o + (rng() - 0.5) * step * 0.8, along = (rng() - 0.5) * step * 0.8;
       const x = X[k] + NX[k] * oo - NZ[k] * along, z = Z[k] + NZ[k] * oo + NX[k] * along;
-      if (track.terrain?.waterAt(x, z)) continue;
+      if (track.terrain?.waterAt(x, z) || cf.clear?.(x, z)) continue;
       const onRoad = Math.abs(oo) <= track.HW[k] + track.verge;
       // nas bordas do milharal o milho rareia (sem degrau reto)
       if (Math.abs(oo) > cf.width - 12 && rng() < (Math.abs(oo) - (cf.width - 12)) / 12) continue;
-      stalks.push({ x, z, y: onRoad ? ELEV[k] : gy(x, z), yaw: rng() * 6.28, h: 4.2 + rng() * 1.2, s: 0.9 + rng() * 0.3, state: 0, t0: 0, dx: 1, dz: 0 });
+      stalks.push({ x, z, y: onRoad ? ELEV[k] : gy(x, z), yaw: rng() * 6.28, h: (4.2 + rng() * 1.2) * (cf.high ?? 1), s: 0.9 + rng() * 0.3, state: 0, t0: 0, dx: 1, dz: 0 });
     }
   }
   // Cor e sombra das folhas pintadas na textura. O verso usa a mesma luz.

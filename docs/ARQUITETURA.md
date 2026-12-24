@@ -27,6 +27,12 @@ celulares (/pad) --WebSocket--> servidor Node <--WebSocket-- host (/ , tela prin
 - `boxes: [{x,z,h}]`: caixas de item avulsas (`h` = suspensa, só quem está no ar pega); `structures`: piso, posto, pórtico (`render/structures.js`).
 - `theme`: `kind:'city'`, `sky`, `fog`, `hemi`, `sun`, `exposure` (`scene.applyTheme`). `laps` opcional.
 
+**Campos de `def` da Fazenda** (qualquer pista pode usar):
+- `luck: true` + `auto` em `bigActions`: acontecimentos sorteados (`sim/luck.js`); `pass: s` libera a rua depois desse tempo, `free: true` não derruba a pista (só atrapalha), `view.hit` fixa a câmera da cena.
+- `leap: {...}`: salto com impulso mínimo garantido; `landing` limita a velocidade no pouso.
+- desvio com `deck: true` + `prof`: tabuleiro com perfil próprio que acaba em lábio seco; com `grade: true` o relevo se alinha às bocas e o perfil vale até o fim.
+- `farm.high` (altura do milho, 1 = Farm Jump) e `farm.face` (direção para onde os girassóis olham).
+
 ## Logo (exceção a "sem assets binários")
 
 O logo é o único asset binário do projeto: `public/host/logo.png` (256x256, PNG de 256 cores, ~26 KB) e `public/host/favicon.png` (48x48, ~1,4 KB), reduzidos do arte original sem distorcer. As três páginas (`host`, `pad`, `editor`) o referenciam por `/host/...`; `tools/page.js` reescreve para caminho relativo e versionado (`_v/<ver>/`). Na tela principal o `ui.js` monta a URL com `import.meta.url`. Não adicionar outros binários sem registrar aqui.

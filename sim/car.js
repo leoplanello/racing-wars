@@ -114,7 +114,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.vy = 0;
   car.spin = car.spinVel = 0;
   car.pitch = car.roll = car.ox = car.oz = 0;
-  car.air = false; car.rampJump = false; car.asleep = false; car.thrust = 0; car.restT = 0; car.grounded = true; car.upY = 1;
+  car.air = false; car.rampJump = car.leap = false; car.asleep = false; car.thrust = 0; car.restT = 0; car.grounded = true; car.upY = 1;
   car.q = orient(car.h, 0, 0);
   car.catchup = car.destab = 0;
   car.throttle = 1;
@@ -331,6 +331,10 @@ function airStep(car, dt, track) {
     car.vx += impulse * n.nx;
     car.vz += impulse * n.nz;
   }
+  if (car.leap) { // trombada no ar nao tira o alcance; nitro nao passa da faixa de pouso
+    const lp = track.def.leap, f = car.vx * n.tx + car.vz * n.tz, k = f < lp.speed ? lp.speed - f : (Math.min(f, lp.cap) - f) * (1 - Math.exp(-3 * dt));
+    car.vx += n.tx * k; car.vz += n.tz * k;
+  }
   car.steerSm += Math.max(-CAR.steerRate * dt, Math.min(CAR.steerRate * dt, car.steer - car.steerSm));
   car.w *= Math.exp(-0.6 * dt);
   car.h += car.w * dt;
@@ -339,7 +343,7 @@ function airStep(car, dt, track) {
 
 /** Altura: segue o chao (rampa/plateau) e decola quando o chao some mais rapido que a gravidade permite. */
 function verticalStep(car, track, dt, events, px, pz) {
-  const near = car.near, G = CAR.gravity, step = track.stepUp ?? (track.map ? 0.8 : 2.4);
+  const near = car.near, lp = track.def?.leap, G = car.leap ? lp.g : CAR.gravity, step = track.stepUp ?? (track.map ? 0.8 : 2.4);
   if (track.map) track.map.groundAt(car.x, car.z, car.y, GP); else track.groundFromNear(near, GP, car.x, car.z);
   if (car.locked) { car.y = GP.y; car.vy = 0; car.air = false; return; }
   // degrau alto demais a frente (face da falesia): bate e volta
@@ -355,6 +359,14 @@ function verticalStep(car, track, dt, events, px, pz) {
   if ((near.br || null) !== (car.brWas || null)) { // boca do desvio: a emenda pista/terreno nao pode virar trampolim
     if (!car.air && Math.abs(GP.y - car.y) < 1.6) car.y = GP.y;
     car.brWas = near.br;
+  }
+  if (lp && !car.air && track.LEAP[near.idx] && Math.abs(near.d) <= track.edgeAt(near.idx)) {
+    if (near.s > lp.from * track.length + 14) { startFall(car, events, 'fall'); return; } // perdeu o voo: cai no acude
+    // salto garantido: subida igual para todos e so o impulso que faltar para a outra margem
+    const f = car.vx * near.tx + car.vz * near.tz, add = Math.max(0, lp.speed - f);
+    car.vx += near.tx * add; car.vz += near.tz * add;
+    car.air = car.leap = car.rampJump = true; car.vy = lp.vy;
+    if (events) events.push({ type: 'leap', car: car.id, x: car.x, y: car.y, z: car.z });
   }
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
@@ -388,7 +400,7 @@ function verticalStep(car, track, dt, events, px, pz) {
       // com nitro o carro e estavel: so um pouso muito mais violento o faz capotar
       const boosted = car.boost > 0;
       const ramp = car.rampJump;
-      car.rampJump = false;
+      car.rampJump = car.leap = false;
       const landing = track.def?.landing;
       const soft = landing && near.s >= landing.from * track.length && near.s <= landing.to * track.length;
       const limit = soft ? landing.limit : CAR.crashSpeed * (boosted ? 1.4 : ramp ? CAR.rampLandTol : 1);
@@ -595,9 +607,10 @@ const BW = {};
 function branchWall(car, track, cx, cz, events) {
   const b = car.near.br, R = CAR.circleR;
   if (!track.branchSide(b, cx, cz, car.near.brF, BW)) return;
-  const sg = BW.d > 0 ? 1 : -1, ad = Math.abs(BW.d), out = ad > b.hw + 0.6 ? -1 : 1; // out = -1: o carro esta do lado de fora
+  const sg = BW.d > 0 ? 1 : -1, ad = Math.abs(BW.d), lead = b.deck && b.grade && b.y[BW.k] - b.y[0] < 0.5 && BW.k < b.y.length / 2, out = ad > b.hw + 0.6 && !lead ? -1 : 1; // out = -1: o carro esta do lado de fora
   if (!(b.wall[BW.k] & (sg > 0 ? 2 : 1))) return;
-  const pen = out > 0 ? ad + R - b.hw : b.hw + 1.2 + R - ad;
+  let pen = out > 0 ? ad + R - b.hw : b.hw + 1.2 + R - ad;
+  if (lead && pen > 0.06 && pen < 7) pen = 0.06; // patio rente ao chao antes da rampa: a borda conduz para dentro quem abriu demais na boca
   if (pen <= 0 || pen > 2.5 || (b.y && Math.abs(car.y - b.y[BW.k]) > 3)) return;
   const nx = BW.nx * sg * out, nz = BW.nz * sg * out;
   car.contact = true;

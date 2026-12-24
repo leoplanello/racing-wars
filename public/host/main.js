@@ -29,6 +29,7 @@ import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
 import europa from '/sim/tracks/europa.js';
+import fazenda from '/sim/tracks/fazenda.js';
 import { DOOR, FLOOD } from '/sim/routes.js';
 import lab from '/sim/tracks/lab.js';
 import { HostNet } from './net.js';
@@ -68,6 +69,7 @@ const TRACKS = [
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
   { id: 'europa', icon: 'bridge', name: 'Europa', desc: 'Hotéis, ponte de pedra, mercado, catedral, castelo, vinhedos, estação e porto, do entardecer à noite. As destruições mudam o caminho (~2,3 min por volta).', def: europa },
+  { id: 'fazenda', icon: 'wheat', name: 'Fazenda', desc: 'Fazenda americana no verão: celeiro por dentro, milharal, cidade com ferrovia, ponte de madeira e um salto por cima do açude. As destruições mudam o caminho (~1,8 min por volta).', def: fazenda },
   { id: 'lab', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
@@ -82,7 +84,7 @@ for (const t of TRACKS) t.row = t.def?.noStyle ? 1 : 0;
 
 // 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
 // a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
-const MAP_ART = new Set(['rio', 'europa']);
+const MAP_ART = new Set(['rio', 'europa', 'fazenda']);
 for (const t of TRACKS) if (t.def) {
   if (MAP_ART.has(t.id)) {
     const at = (f) => new URL('./maps/' + t.id + f + '.jpg', import.meta.url).href;
@@ -736,7 +738,7 @@ async function prepareGame(entry, opts, stage) {
   world.matClones = sc.splitSharedMaterials(world.group);
   if (track.def.lab) buildLabSigns(track, world.group); // Campo de Provas: nomes no chao
   bigView = track.def.bigActions?.length ? new BigView(track, world.group, (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0)) : null;
-  S.cine = null;
+  S.cine = S.cineNext = null;
   trapsView = buildTraps(game, world.group, {
     land: (t) => { // o tronco bateu no chao: tremor, poeira ao longo dele e o estalo
       if (!onScreen(t.bx, t.y + 2, t.bz, 16)) return;
@@ -1123,7 +1125,8 @@ function handleEvents(events) {
       case 'bigArm': { // acao grande: cargas piscando, camera lenta e a cena na TV e nos celulares
         bigView?.start(e.i);
         const site = g.big.sites[e.i];
-        S.cine = { i: e.i, real: 0, simT: 0, realD: 0, simDur: cineSimDur(site) };
+        const scene = { i: e.i, real: 0, simT: 0, realD: 0, simDur: cineSimDur(site) };
+        if (S.cine && site.auto) S.cineNext = scene; else S.cine = scene; // sorteio durante outra cena espera a vez
         audio.play('creak', 0.9);
         S.game.camera.shake = Math.max(S.game.camera.shake, 0.8);
         feed.big?.(e, site);
@@ -1141,7 +1144,7 @@ function handleEvents(events) {
         break;
       case 'bigRebuild':
         bigView?.rebuild();
-        S.cine = null;
+        S.cine = S.cineNext = null;
         break;
       case 'bombArm': { // acao pequena: explosivo do cenario detonado a distancia (pavio curto com faisca)
         if (onScreen(e.x, e.y + 2, e.z, 14)) audio.play('creak', 0.5);
@@ -1388,6 +1391,7 @@ function tick(dt, now, runAi = true) {
     if (!S.paused) {
       const zone = g.track.def.baile;
       const ended = zone && g.big.sites[zone.action]?.state === 'down';
+      world?.faz?.sync(g.routes);
       if (world?.eu) { world.eu.sync(g.routes); const k = nightOf(g); world.eu.mood = k; sc.setMood(k); }
       world?.setBigDown(g.big.sites.filter((s) => s.state === 'down').map((s) => s.i));
       const funk = zone && !ended && g.cars.some(c => {
@@ -1443,7 +1447,7 @@ function cineTick(dt) {
   c.real += dt;
   c.simT = st ? st.t : c.simT + dt * cineRate(S.game?.big.sites[c.i], c.simT);
   if (c.simT >= c.simDur) c.realD += dt;
-  if (c.realD >= cineDetour(S.game?.big.sites[c.i])) { c.total = c.real; S.cine = null; }
+  if (c.realD >= cineDetour(S.game?.big.sites[c.i])) { c.total = c.real; S.cine = S.cineNext || null; S.cineNext = null; }
 }
 const cineV = {};
 let camLook = null, camDir = null;

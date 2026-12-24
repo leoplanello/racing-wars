@@ -16,7 +16,7 @@ const plank = () => { const parts = []; for (let k = 0; k < 9; k++) parts.push(P
 const RAMP = plank;
 
 /** kind -> { mode, base?: peça que fica de pé, body?: a que cai, piece?: pedaço(s), pal?: cores, col?: cor da poça ou nuvem }. */
-const MODEL = {
+export const MODEL = {
   awning: () => ({ mode: 'drop', h: 6, base: join(frame(7, 6)), body: join(Array.from({ length: 10 }, (_, k) => P(box(0.8, 0.14, 4), k % 2 ? RED : CREAM, -3.6 + k * 0.8, 0.4, 0, 0.12)).concat([P(box(8, 0.2, 0.2), BRASS, 0, 0.3, 2)])) }),
   luggage: () => ({ mode: 'scatter', base: cart(RED), piece: join([P(box(1.4, 0.9, 0.6), 0xffffff, 0, 0, 0), P(box(0.16, 0.92, 0.64), BRASS, -0.4, 0, 0), P(box(0.16, 0.92, 0.64), BRASS, 0.4, 0, 0), P(box(0.5, 0.14, 0.14), 0x3a2a20, 0, 0.52, 0)]), pal: [0x8a4a2c, 0x35506e, 0x7a2434, 0xc49a5c] }),
   hydrant: () => ({ mode: 'soft', jet: 9, col: 0x4a8a98, body: join([P(cyl(0.42, 0.5, 1.5, 10), 0xc82f2f, 0, 0.75, 0), P(new THREE.SphereGeometry(0.44, 10, 6), 0xc82f2f, 0, 1.55, 0), P(cyl(0.2, 0.2, 1.4, 8).rotateZ(Math.PI / 2), BRASS, 0, 1, 0)]) }),

@@ -515,7 +515,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
       }
     }
 
-    if (!lab) buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }); // cenario proprio do mapa (depende das fracoes dele)
+    if (!lab && track.def.id !== 'fazenda') buildFarmSetPieces(track, { group, anims, rng, gy, atFrac, low }); // cenario proprio do mapa (depende das fracoes dele)
   }
 
   // ==================================================================== WATER HILL (e a praia da ilha do Vulcao)

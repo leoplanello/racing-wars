@@ -23,6 +23,7 @@ import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
 import europa from '/sim/tracks/europa.js';
+import fazenda from '/sim/tracks/fazenda.js';
 import { Routes } from '/sim/routes.js';
 import { BigView } from './bigactions.js';
 import { bigSites } from '/sim/bigactions.js';
@@ -30,7 +31,7 @@ import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from
 import lab from '/sim/tracks/lab.js';
 import { V1 } from '/sim/tracks/v1.js';
 
-const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, europa, lab, ...V1 };
+const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, europa, fazenda, lab, ...V1 };
 export const phoneTracks = Object.keys(DEFS);
 // 1.2: interpolacao com buffer. O celular desenha um pouco no passado (DELAY) entre dois pacotes de verdade: o movimento
 // fica liso mesmo com os pacotes chegando a 20 Hz e com tremor de rede (antes perseguia o ultimo pacote e dava trancos).
@@ -207,8 +208,8 @@ export function createPhoneView(canvas) {
       holdCritters(now / 1000);
       if (routes) {
         if (routes.floodT >= 0) { routes.setFlood(routes.floodT + dt); track.water = routes.level; routes.lift(); }
-        if (Math.abs(moodTo - mood) > 0.002) { mood = mood < 0 ? moodTo : mood + (moodTo - mood) * Math.min(1, dt); world.eu.mood = mood; sc.setMood(mood); }
-        world.eu.sync(routes);
+        if (Math.abs(moodTo - mood) > 0.002) { mood = mood < 0 ? moodTo : mood + (moodTo - mood) * Math.min(1, dt); if (world.eu) world.eu.mood = mood; sc.setMood(mood); }
+        (world.eu || world.faz).sync(routes);
       }
       world.update(now / 1000, game.cars);
       if (hz) {

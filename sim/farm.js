@@ -44,6 +44,7 @@ export function farmFields(track, dist) {
   for (const o of track.def.decor || []) yard.push([o.x, o.z]); // 2.0: galpoes e casebres da beira da estrada
   const near = (x, z) => { let m = Infinity; for (let i = 0; i < N; i += 16) m = Math.min(m, Math.hypot(x - X[i], z - Z[i])); return m; };
   const fixed = (track.def.farm?.fields || []).map((f) => ({ ...f })); // 2.0: lavouras declaradas (miolo e volta das invasoes)
+  if (track.def.farm?.only) return fixed; // Fazenda: planta propria, nada sorteado
   const ok = (cx, cz, w, d) => {
     if (near(cx, cz) > 640) return false; // so perto da estrada (o resto e pasto sob a nevoa)
     for (const f of fixed) if (Math.abs(f.x - cx) < (f.w + w) / 2 + 9 && Math.abs(f.z - cz) < (f.d + d) / 2 + 9) return false;

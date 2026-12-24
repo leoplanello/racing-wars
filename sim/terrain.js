@@ -135,7 +135,7 @@ export function buildTerrain(track) {
     if (X[i] < x0 - reach || X[i] > x1 + reach || Z[i] < z0 - reach || Z[i] > z1 + reach) continue;
     stamp(CORR, i, HW[i] + track.verge + 12);
     if (track.SURFACE[i] === 8) stampDist(SANDD, i, 70, HW[i] + track.verge);
-    if (BRIDGE[i]) continue;
+    if (BRIDGE[i] || track.LEAP?.[i]) continue;
     const k = key(Math.floor(X[i] / G), Math.floor(Z[i] / G));
     let l = grid.get(k);
     if (!l) grid.set(k, (l = []));
@@ -301,6 +301,7 @@ export function buildTerrain(track) {
   // desvios com `grade`: o relevo ao longo deles vira rampa entre as alturas das duas bocas (`dip` afunda o meio: garagem)
   for (const b of track.branches || []) {
     if (!b.grade) continue;
+    const deckY = b.deck && b.y; // tabuleiro com patio no chao: o relevo se alinha as bocas e o perfil do tabuleiro fica
     const far = new Float32Array(nx * nz).fill(1e9), ty = new Float32Array(nx * nz), rad = b.hw + 22;
     const y0 = track.elevAt(b.sFrom), y1 = track.elevAt(b.sTo), M = b.pts.length - 1;
     b.y = b.pts.map((p, k) => {
@@ -324,7 +325,12 @@ export function buildTerrain(track) {
         }
     });
     for (let c = 0; c < H.length; c++) if (far[c] < rad && !ROAD[c]) { H[c] += (ty[c] - H[c]) * (1 - smooth(b.hw + 5, rad, far[c])); if (far[c] < b.hw + 8) CORR[c] = 1; }
+    if (deckY) b.y = deckY;
   }
+
+  // tabuleiro rente ao chao nas pontas (`clear`): sem capim nem enfeite atravessando o piso
+  for (const b of track.branches || []) if (b.clear) for (const p of b.pts) for (let jz = Math.max(0, Math.floor((p.z - z0 - b.hw - 4) / cell)); jz <= Math.min(nz - 1, (p.z - z0 + b.hw + 4) / cell); jz++)
+    for (let jx = Math.max(0, Math.floor((p.x - x0 - b.hw - 4) / cell)); jx <= Math.min(nx - 1, (p.x - x0 + b.hw + 4) / cell); jx++) CORR[jz * nx + jx] = 1;
 
   // leitos com cais (`basins`: [{ poly, bed }]): borda vertical, sem margem em rampa (o render levanta o muro do cais)
   for (const b of def.basins || []) for (let jz = 0; jz < nz; jz++) for (let jx = 0; jx < nx; jx++) {

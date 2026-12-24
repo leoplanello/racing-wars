@@ -74,6 +74,15 @@ export const TRAP_KINDS = {
   cleaning: { cover: 0.4, r: 1.1, slide: true, trunk: 1.2 }, gangway: { cover: 0.55, r: 4.2, soft: 'ramp', trunk: 1 }, hose: { cover: 0.6, r: 5, soft: 'slick', trunk: 0.8 },
   terminalgate: { cover: 0.5, r: 0.7, trunk: 0.7 }, door: { cover: 0, r: 0, soft: 'door', trunk: 0.4 },
 };
+// Fazenda (render/fazendaTraps.js): fora de TRAP_KINDS para o Campo de Provas continuar igual
+const FAZENDA_KINDS = {
+  haybale: { cover: 0.42, r: 1.5, slide: true, trunk: 1.4 }, tireswing: { cover: 0.5, r: 0.8, scatter: 6, trunk: 0.6 }, stakes: { cover: 0.55, r: 0.7, scatter: 9, trunk: 0.8 }, haystack: { cover: 0.5, r: 1, scatter: 9, trunk: 1.8 },
+  feedsacks: { cover: 0.5, r: 0.8, scatter: 9, trunk: 1.4 }, hoist: { cover: 0.4, r: 1.5, drop: true, trunk: 0.9 }, compressor: { cover: 0.7, r: 7, soft: 'fog', trunk: 1.4 }, trough: { cover: 0.6, r: 5, soft: 'slick', trunk: 1.5 },
+  hopper: { cover: 0.62, r: 5, soft: 'slick', trunk: 1.8 }, conveyor: { cover: 0.55, r: 0.9, trunk: 1.3 }, graincart: { cover: 0.42, r: 1.6, slide: true, trunk: 1.8 }, wagondoor: { cover: 0.45, r: 1, trunk: 0.9 }, pricesign: { cover: 0.55, r: 1, trunk: 1 },
+  valve: { cover: 0.6, r: 5, soft: 'slick', trunk: 1.2 }, logs: { cover: 0.5, r: 1.1, scatter: 7, trunk: 1.7 }, branches: { cover: 0.55, r: 1, trunk: 0.8 }, pump: { cover: 0.6, r: 5, soft: 'slick', trunk: 1.4 }, winch: { cover: 0.5, r: 0.8, trunk: 1.3 },
+  pumpkins: { cover: 0.55, r: 0.8, scatter: 10, trunk: 1.8 }, seedboxes: { cover: 0.5, r: 0.9, scatter: 8, trunk: 1.2 }, petals: { cover: 0.5, r: 0.8, trunk: 0.7 },
+};
+const kindOf = (k) => TRAP_KINDS[k] || FAZENDA_KINDS[k];
 /** Sequencia por pista (um tipo por lugar, em ordem; as pistas tem 2 a 8 lugares); pista sem lista: arvores. */
 const KINDS_BY_TRACK = {
   test: ['pole', 'crane', 'lamppost', 'tires', 'billboard', 'facade', 'gas', 'stall'],
@@ -219,7 +228,7 @@ export class Traps {
         }
         // botijao e carro estacionado: explodem onde estao, na beira (o mesmo raio de barril e mina); quem esta embaixo
         // do que se espalhou na pista morre esmagado logo abaixo, como nos outros tipos
-        if (TRAP_KINDS[t.kind]?.boom && game.items) game.items.explode(game, t.bx, t.bz, t.kind === 'gas' ? 'gas' : 'carbomb', 1, t.by ?? -1);
+        if (kindOf(t.kind)?.boom && game.items) game.items.explode(game, t.bx, t.bz, t.kind === 'gas' ? 'gas' : 'carbomb', 1, t.by ?? -1);
         // quem esta embaixo do tronco na hora da queda explode
         for (const car of game.cars) {
           if (!car.alive || car.state === 'falling') continue;
@@ -283,7 +292,7 @@ export function buildSites(track) {
   const T = track.terrain;
   const fields = track.fields || [];
   const blocked = (x, z) => (T && T.contains(x, z) && (T.waterAt(x, z) || T.heightAt(x, z) < -0.3))
-    || inCornfield(track, x, z) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
+    || (!def.routes && inCornfield(track, x, z)) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
     || track.chasmContains(x, z) || (track.branches?.length && track.branchAt(x, z, def.routes ? 1.5 : 4));
   fracs.forEach((spec, n) => {
     const at0 = typeof spec === 'number' ? spec : spec.at;
@@ -313,7 +322,7 @@ export function buildSites(track) {
 }
 
 function makeSite(track, s, side, id, kind = 'tree') {
-  const K = TRAP_KINDS[kind] || TRAP_KINDS.tree;
+  const K = kindOf(kind) || TRAP_KINDS.tree;
   const p = track.pointAt(s), i = p.idx;
   const hw = track.HW[i], edge = hw + track.verge;
   const out = track.def.routes && track.BRIDGE[i] ? -1 : 4; // na ponte da Europa o objeto fica em cima do tabuleiro, junto ao parapeito

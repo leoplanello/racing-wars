@@ -7,7 +7,7 @@ import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
-import { CINE, cinePose, cineWeight, cineSimDur } from './render/cine.js';
+import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
@@ -744,6 +744,7 @@ async function prepareGame(entry, opts, stage) {
   feed.reset();
   debris.clear(); scrap.clear();
   fx.clearScorch();
+  { const g = { y: 0, nx: 0, ny: 1, nz: 0 }; fx.ground = (x, z) => track.groundAt(x, z, -1, g).y; } // marcas de queimado acompanham o chao
   // pre-compila os shaders antes da largada para evitar engasgos no meio da corrida
   if (!await stage('Preparando luzes e sombras…')) return;
   sc.frame(game.camera);
@@ -1412,17 +1413,18 @@ ${rt}`);
 function cineSlow() {
   const c = S.cine;
   if (!c) return 1;
-  if (c.realD <= 0) return c.real < 0.35 ? 1 - (1 - CINE.slow) * (c.real / 0.35) : CINE.slow;
-  return CINE.slow + (1 - CINE.slow) * Math.min(1, c.realD / CINE.detour);
+  const site = S.game.big.sites[c.i], r = cineRate(site, c.simT);
+  if (c.realD <= 0) return c.real < 0.35 ? 1 - (1 - r) * (c.real / 0.35) : r;
+  return r + (1 - r) * Math.min(1, c.realD / cineDetour(site));
 }
 function cineTick(dt) {
   const c = S.cine;
   if (!c) return;
   const st = bigView?.list[c.i];
   c.real += dt;
-  c.simT = st ? st.t : c.simT + dt * CINE.slow;
+  c.simT = st ? st.t : c.simT + dt * cineRate(S.game?.big.sites[c.i], c.simT);
   if (c.simT >= c.simDur) c.realD += dt;
-  if (c.realD >= CINE.detour) { c.total = c.real; S.cine = null; }
+  if (c.realD >= cineDetour(S.game?.big.sites[c.i])) { c.total = c.real; S.cine = null; }
 }
 const cineV = {};
 let camLook = null, camDir = null;
@@ -1430,7 +1432,7 @@ function cineCamera(g) {
   const c = S.cine;
   if (!c) return;
   const site = g.big.sites[c.i];
-  const est = c.real + Math.max(0, c.simDur - c.simT) / CINE.slow + Math.max(0, CINE.detour - c.realD); // duracao total prevista
+  const est = c.real + cineLeft(site, c.simT) + Math.max(0, cineDetour(site) - c.realD); // duracao total prevista
   const w = cineWeight(c.real, est);
   cinePose(site, c.simT, c.realD, cineV);
   const cam = sc.camera;

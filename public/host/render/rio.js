@@ -9,6 +9,8 @@ import { buildSites } from '/sim/traps.js';
 import { colored } from './colored.js';
 import { tileInstances } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
+import { FX } from './fx.js';
+import { buildRioLife } from './riolife.js';
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
@@ -271,14 +273,58 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   /** Ponto local de um prédio: a = ao longo da rua, b = para dentro do lote (a frente é -z local). */
   const loc = (b, a, q) => ({ x: b.x + a * Math.cos(b.yaw) - q * Math.sin(b.yaw), z: b.z + a * Math.sin(b.yaw) + q * Math.cos(b.yaw), yaw: b.yaw });
 
+  // ---------------------------------------------------------------- míssil: a onda apaga a favela do centro para fora e deixa a ruína
+  const favela = new THREE.Group(), nets = new THREE.Group(), blastR = { value: 0 }, hub = bigSites(track)[def.baile.action] || { x: 0, z: 0 }; root.add(favela, nets);
+  const [bx0, bx1, bz0, bz1] = def.baile.ruin, clock = { value: 0 };
+  /** Queima o que ficou depois da onda, em coordenadas do mundo: fuligem em leque a partir do impacto, cinza e frestas em brasa. */
+  const charred = (mat) => {
+    const own = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+    mat.onBeforeCompile = (sh, r) => {
+      own.call(mat, sh, r); sh.uniforms.uChar = blastR; sh.uniforms.uCharT = clock;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vChar;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 cw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncw = instanceMatrix * cw;\n#endif\nvChar = (modelMatrix * cw).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vChar; uniform float uChar, uCharT;
+float chH(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 17.0); }
+float chN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(chH(i), chH(i + vec2(1, 0)), f.x), mix(chH(i + vec2(0, 1)), chH(i + vec2(1, 1)), f.x), f.y); }
+float chF(vec2 p){ return chN(p) * 0.55 + chN(p * 2.13 + 7.0) * 0.3 + chN(p * 4.7 + 3.0) * 0.15; }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+vec3 chGlow = vec3(0.0);
+if (uChar > 0.0) {
+  vec2 cp = vChar.xz + vChar.y * vec2(0.73, 0.61), cd = vChar.xz - vec2(${hub.x.toFixed(1)}, ${hub.z.toFixed(1)}); float cr = length(cd);
+  vec2 ce = min(vChar.xz - vec2(${bx0.toFixed(1)}, ${bz0.toFixed(1)}), vec2(${bx1.toFixed(1)}, ${bz1.toFixed(1)}) - vChar.xz);
+  float n1 = chF(cp * 0.05), burn = smoothstep(uChar, uChar - 25.0, cr) * smoothstep(-6.0, 34.0, min(ce.x, ce.y) + (n1 - 0.5) * 50.0);
+  if (burn > 0.0) {
+    float n2 = chF(cp * 0.42), n3 = chF(cp * 1.9), fan = chN(vec2(atan(cd.y, cd.x) * 46.0, cr * 0.025));
+    float soot = smoothstep(0.3, 0.68, n1 * 0.45 + n2 * 0.33 + fan * 0.22), ash = smoothstep(0.52, 0.7, n2 * 0.45 + n3 * 0.55) * (1.0 - soot * 0.55);
+    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+    vec3 cc = mix(mix(diffuseColor.rgb, vec3(lum), 0.55) * vec3(0.5, 0.45, 0.41), vec3(0.03, 0.026, 0.024) + lum * 0.12, soot * 0.85);
+    cc = mix(cc, vec3(0.21, 0.2, 0.19) * (0.6 + 0.6 * n3), ash * 0.6);
+    diffuseColor.rgb = mix(diffuseColor.rgb, cc, burn);
+    chGlow = vec3(1.0, 0.24, 0.03) * burn * smoothstep(0.03, 0.0, abs(chF(cp * 0.8 + 5.0) - 0.5)) * smoothstep(0.62, 0.74, n1 * 0.6 + n2 * 0.4) * soot * (1.0 - smoothstep(0.04, 0.16, fwidth(cp.x) + fwidth(cp.y))) * (0.7 + 0.5 * sin(uCharT * 1.7 + n1 * 40.0));
+  }
+}`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += chGlow;');
+    };
+    mat.customProgramCacheKey = () => `${key}-charred`;
+    return mat;
+  };
+  /** O que está de pé some quando a onda passa; a ruína (`ruin`) só aparece depois dela. */
+  const swept = (mat, ruin = false) => {
+    const own = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+    mat.onBeforeCompile = (sh, r) => { own.call(mat, sh, r); sh.uniforms.uBlast = blastR; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uBlast;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (distance(instanceMatrix[3].xz, vec2(${hub.x.toFixed(1)}, ${hub.z.toFixed(1)})) ${ruin ? '>' : '<'} uBlast) transformed *= 0.0;\n#endif`); };
+    mat.customProgramCacheKey = () => `${key}-swept-${ruin}`;
+    return mat;
+  };
+
   // ---------------------------------------------------------------- prédios
   const TONE = { hotel: [0xf6efe2, 0xf2e2c4, 0xe9efe9, 0xf3dcc8, 0xbfdcd2, 0xefe6da], predio: [0xf4eee4, 0xe2d6c4, 0xcfcac2, 0xf3d9ae, 0xc6d3d6, 0xe6b99c, 0xb9cdbd, 0xf0c9b4], sobrado: [0xf4cf82, 0xf2a98a, 0xa9d3c4, 0xf6efe0, 0xe8b7b0, 0xb9cfe6, 0xf0dca0], barraco: [0xffffff, 0xe8d8c4, 0xd8c0a4, 0xb8d8d8, 0xf0d8a8, 0xe8c0b0, 0xc8d8b0, 0xc8b8a8], casa: [0xd98a62, 0xd07f58, 0xe09a70, 0xc9744e, 0xe2a57e, 0xd98a62, 0xf2c14a, 0x4fb8b0, 0xe8788c, 0x7fa8d8, 0xf0e6d4, 0x9ac46a] };
   const roofTile = new THREE.MeshStandardMaterial({ roughness: 0.85, map: tex(128, 128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { const q = g.createLinearGradient(x, 0, x + 16, 0); q.addColorStop(0, 'rgba(60,15,5,.45)'); q.addColorStop(0.5, 'rgba(255,220,190,.15)'); q.addColorStop(1, 'rgba(60,15,5,.45)'); g.fillStyle = q; g.fillRect(x, 0, 16, 128); } }) });
-  const slabs = [], roofs = [], tanks = [], dishes = [], shops = [], awn = [], houseRefs = [];
+  const slabs = [], roofs = [], hutSlabs = [], hutRoofs = [], huts = [], tanks = [], dishes = [], shops = [], awn = [];
   const by = { hotel: [], predio: [], sobrado: [], casa: [], barraco: [] }, zinc = [];
   for (const b of city.buildings) {
     const v = b.seed, wood = b.kind === 'casa' && frac(v * 41) < 0.68, kind = wood ? 'barraco' : b.kind, tone = pick(TONE[kind], v), top = b.y + b.h, body = { x: b.x, y: b.y - 1, z: b.z, yaw: b.yaw, sx: b.w, sy: b.h + 1, sz: b.depth, c: tone, b };
     by[kind].push(body);
+    if (b.kind === 'casa') huts.push(b);
     if (wood) { // telhado de zinco torto, com pedras em cima para o vento não levar
       zinc.push({ x: b.x, z: b.z, yaw: b.yaw + (frac(v * 7) - 0.5) * 0.08, y: top + 0.35, rx: (frac(v * 29) < 0.5 ? 1 : -1) * (0.08 + frac(v * 3) * 0.1), rz: (frac(v * 11) - 0.5) * 0.1, sx: b.w + 1.3, sy: 1, sz: b.depth + 1.3, c: pick([0xb9bfc0, 0xa8623c, 0x8f979a, 0xc08a60, 0x9aa8a4], frac(v * 61)) });
       if (frac(v * 13) < 0.3) tanks.push({ ...loc(b, (v - 0.5) * 3, 1), y: top + 0.6 });
@@ -291,22 +337,23 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
     } else if (b.kind === 'predio') slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 0.4, sy: 0.7, sz: b.depth + 0.4, c: 0xe8e0d2 }, { ...loc(b, (v - 0.5) * 6, 1), y: top + 0.6, sx: 6, sy: 2.8, sz: 5, c: 0xcfc6b8 }, ...(v < 0.35 ? [{ ...loc(b, -b.w * 0.28, 0), y: top + 0.3, sx: b.w * 0.4, sy: 1.6, sz: b.depth * 0.7, c: 0x7a9a5a }] : [])); // cobertura com jardim
     else if (b.kind === 'sobrado') { roofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1.4, sy: 3, sz: b.depth + 1.4, c: pick([0xc8553a, 0xd86a48, 0xb84a34], v) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
     else {
-      slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.1, sx: b.w + 0.5, sy: 0.35, sz: b.depth + 0.5, c: 0xb5aca0 });
+      hutSlabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.1, sx: b.w + 0.5, sy: 0.35, sz: b.depth + 0.5, c: 0xb5aca0 });
       if (v < 0.55) tanks.push({ ...loc(b, (v - 0.3) * 5, 1.2), y: top + 0.2 });
       if (frac(v * 31) < 0.3) dishes.push({ ...loc(b, -2, -2), y: top + 0.2 });
-      if (frac(v * 17) < 0.3) slabs.push({ ...loc(b, 1.2, 1), y: top + 0.2, sx: b.w * 0.55, sy: 2.4, sz: b.depth * 0.6, c: pick(TONE.casa, frac(v * 53)) }); // puxadinho
-      else if (frac(v * 23) < 0.25) roofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top + 0.2, sx: b.w + 0.6, sy: 1.4, sz: b.depth + 0.6, c: 0xb8593c });
+      if (frac(v * 17) < 0.3) hutSlabs.push({ ...loc(b, 1.2, 1), y: top + 0.2, sx: b.w * 0.55, sy: 2.4, sz: b.depth * 0.6, c: pick(TONE.casa, frac(v * 53)) }); // puxadinho
+      else if (frac(v * 23) < 0.25) hutRoofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top + 0.2, sx: b.w + 0.6, sy: 1.4, sz: b.depth + 0.6, c: 0xb8593c });
     }
     if (b.kind === 'hotel' || b.kind === 'sobrado') for (let a = -b.w / 2 + 3.2; a < b.w / 2 - 2; a += 6.2) {
       shops.push({ ...loc(b, a, -b.depth / 2 - 0.08), y: b.y + b.base, yaw: b.yaw + Math.PI });
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
-  for (const [kind, items] of Object.entries(by)) { const refs = inst(unit, FACADES[kind](), items); if (kind === 'casa' || kind === 'barraco') items.forEach((o, i) => houseRefs.push({ ...refs[i], b: o.b, c: o.c })); }
+  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root }); }
   inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), slabs);
   inst(hipRoof(), roofTile, roofs);
-  inst(box(1, 0.16, 1), new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) }), zinc);
-  inst(tankModel(), V, tanks, { cast: false }); inst(dishModel(), V2, dishes, { cast: false, detail: 200 });
+  inst(unit, swept(new THREE.MeshStandardMaterial({ roughness: 0.85 })), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
+  inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
+  inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
   inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false });
   inst(box(5.4, 0.1, 2.3), new THREE.MeshStandardMaterial({ roughness: 0.9 }), awn, { cast: false });
 
@@ -369,7 +416,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   {
     const post = join([P(cyl(0.16, 0.22, 1, 6), 0xffffff, -0.8, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0.8, 0.5, 0), P(box(2.5, 0.24, 0.5), 0xffffff, 0, 1.12, 0), P(box(2.5, 0.18, 0.55), 0xffffff, 0, 0.06, 0)]);
     inst(post, V, city.rails.filter((r) => r.kind === 'mirante').map((r) => ({ ...r, c: 0xfbf5e8 })));
-    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.9 }), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
+    inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.9 })), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
     // a grade da frente do mirante, no lábio do salto: quem passa a rompe (world.js guarda a quebra)
     const p = track.pointAt(def.landing.from * L), y = track.elevAt(def.landing.from * L), hw = track.edgeAt(p.idx);
     for (let d = -hw + 1.2; d < hw; d += 2.5) lip.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, y, yaw: Math.atan2(p.nz, p.nx) });
@@ -406,7 +453,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
     if (Math.abs(y - track.elevAt(s)) < 2 && free(x, z, 0.5)) lamps.push({ x, z, y, yaw: Math.atan2(p.nz, p.nx) });
   }
   for (const c of city.cars) (c.seed > 0.72 ? taxis : parked).push({ ...c, c: c.seed > 0.72 ? 0xffc928 : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0xa8231d, 0x27508c, 0xe8e2d4, 0x5c646c], frac(c.seed * 9173.7)) });
-  inst(palmModel(), V2, palms); inst(lampModel(), V, lamps, { cast: false }); inst(lampGlow(), G, lamps, { cast: false });
+  inst(palmModel(), V2, palms); inst(lampModel(), V, lamps, { cast: false }); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; inst(lampGlow(), G, lamps.filter((o) => !hill(o)), { cast: false }); inst(lampGlow(), G, lamps.filter(hill), { cast: false, to: nets }); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
   inst(carModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), parked); inst(taxiModel(), V, taxis);
 
@@ -465,7 +512,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
     } else if (b.cover === 'escada') { // degraus de azulejo colorido (Escadaria Selarón)
       along(b, 1.3, (q, k) => { if (!q.out) return; out.push({ ...sideAt(q, 0, -0.42), sx: 0.7, sy: 0.55, sz: b.hw * 2, c: pick([0xc9302a, 0xf2c12e, 0x2a8a5a, 0x2f66b4, 0xe8e0d0, 0xc9302a], frac(k * 0.381)) }); if (k % 3 === 0) for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 0.5), -0.3), sx: 4, sy: 1.5, sz: 0.6, c: 0xb8302a }); });
     }
-    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.8 }), out, { to: g });
+    inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.8 })), out, { to: g });
     if (glass.length) inst(unit, new THREE.MeshStandardMaterial({ color: 0xbfe4ea, transparent: true, opacity: 0.2, roughness: 0.1, depthWrite: false }), glass, { cast: false, to: g });
     if (lights.length) inst(unit, new THREE.MeshBasicMaterial({ color: 0xffe0a0, toneMapped: false }), lights, { cast: false, to: g });
   }
@@ -490,16 +537,77 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
     const o = def.objects.find((q) => q.type === 'djtruck');
     if (o) mesh(djTruck(), V, o.x, track.elevAt(near.s = track.nearest(o.x, o.z, -1, near).s) + 0.02, o.z, o.yaw, party);
   }
-  const flame = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
-    vertexShader: 'varying vec2 vU; varying float vS; void main(){ vU = uv; vec4 o = instanceMatrix * vec4(0.,0.,0.,1.); vS = fract(o.x * 0.37 + o.z * 0.21); float s = length(instanceMatrix[1].xyz); vec4 p = viewMatrix * modelMatrix * o; p.xy += vec2((uv.x - .5) * s * .7, uv.y * s); gl_Position = projectionMatrix * p; }',
+  const ageU = { value: 0 }, flame = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+    vertexShader: '#include <common>\nvarying vec2 vU; varying float vS; void main(){\n#include <begin_vertex>\nvU = uv; vec4 o = instanceMatrix * vec4(0.,0.,0.,1.); vS = fract(o.x * 0.37 + o.z * 0.21); float s = length(instanceMatrix[1].xyz) * step(.001, dot(transformed, transformed)); vec4 p = viewMatrix * modelMatrix * o; p.xy += vec2((uv.x - .5) * s * .7, uv.y * s); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform float t; varying vec2 vU; varying float vS; void main(){ float y = vU.y, w = sin(y * 9. - t * 9. + vS * 40.) * .12 * y + sin(y * 21. - t * 15. + vS * 9.) * .05; float d = abs(vU.x - .5 + w) * 2.; float a = smoothstep(1. - y, .0, d) * smoothstep(1., .35, y + .15 * sin(t * 7. + vS * 30.)); vec3 c = mix(vec3(1., .22, .03), vec3(1., .85, .35), a * (1. - y)); gl_FragColor = vec4(c * a * 1.4, a); }' });
-  const burnt = [], fires = [], hot = track.branches.find((b) => b.cover === 'casas');
-  if (hot) for (const h of houseRefs) {
-    let d = 1e9; for (let k = 0; k < hot.pts.length; k += 3) d = Math.min(d, Math.hypot(hot.pts[k].x - h.b.x, hot.pts[k].z - h.b.z));
-    if (d > 34) continue;
-    burnt.push(h); if (frac(h.b.seed * 19) < 0.45) fires.push({ x: h.b.x, z: h.b.z, y: h.b.y + h.b.h - 1, s: 6 + h.b.seed * 7 });
+  // favela depois do míssil: alicerce queimado, paredes quebradas, entulho, focos de fogo, colunas de fumaça e o cogumelo
+  const hot = track.branches.find((b) => b.cover === 'casas'), front = huts.map((b) => ({ b, d: Math.hypot(b.x - hub.x, b.z - hub.z) })).sort((a, b) => a.d - b.d);
+  {
+    const roadD = (b) => { track.nearest(b.x, b.z, -1, near); return near.dist; }, base = [], wrecks = [[], [], []], fires = [], cols = [];
+    for (const b of huts) {
+      const v = b.seed, dark = 0.55 + frac(v * 73) * 0.6, top = b.y + b.base;
+      base.push({ x: b.x, z: b.z, yaw: b.yaw, y: b.y - 1, sx: b.w, sy: b.base + 1.3, sz: b.depth, c: C.setRGB(0.09 * dark, 0.07 * dark, 0.06 * dark).getHex() });
+      wrecks[Math.floor(frac(v * 47) * 3)].push({ x: b.x, z: b.z, y: top + 0.2, yaw: b.yaw + (frac(v * 5) < 0.5 ? Math.PI : 0), sx: b.w, sy: 2 + frac(v * 19) * 3.6, sz: b.depth, c: C.setScalar(dark).getHex() });
+      let h = 1e9; if (hot) for (let k = 0; k < hot.pts.length; k += 3) h = Math.min(h, Math.hypot(hot.pts[k].x - b.x, hot.pts[k].z - b.z));
+      if (frac(v * 19) < (h < 34 ? 0.4 : 0.09)) fires.push({ x: b.x, z: b.z, y: top + 0.2, s: 5 + v * 8 });
+      if (frac(v * 83) < 0.013 && h > 40 && roadD(b) > 36) cols.push(b);
+    }
+    inst(unit, swept(charred(new THREE.MeshStandardMaterial({ roughness: 1 })), true), base, { to: ruins });
+    const wreck = (seed) => { const r = makeRng(seed), l = [], c = () => pick([0x8a5a44, 0x6b5a50, 0x9a8a7c, 0x4a3e38], r()); // 1 x 1 x 1: escala da casa
+      for (const [ax, z] of [[1, -0.47], [1, 0.47], [0, -0.47], [0, 0.47]]) for (let k = 0; k < 2; k++) { if (r() < 0.15) continue; const h = 0.12 + r() * r() * 0.95, o = -0.25 + k * 0.5, w = 0.3 + r() * 0.2; l.push(P(ax ? box(w, h, 0.05) : box(0.05, h, w), c(), ax ? o : z, h / 2, ax ? z : o)); }
+      for (let k = 0; k < 4; k++) l.push(P(box(0.2 + r() * 0.3, 0.14 + r() * 0.16, 0.16 + r() * 0.22), c(), (r() - 0.5) * 0.7, 0.08 + r() * 0.12, (r() - 0.5) * 0.7, r() * 0.7, r() * 3, r() * 0.7));
+      for (let k = 0; k < 2; k++) l.push(P(box(0.04, 0.8, 0.04), 0x14100d, (r() - 0.5) * 0.6, 0.35, (r() - 0.5) * 0.6, (r() - 0.5) * 1.6, 0, (r() - 0.5) * 1.6)); // viga carbonizada
+      return join(l); };
+    const wm = swept(charred(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), true); wrecks.forEach((l, k) => inst(wreck(300 + k), wm, l, { to: ruins, detail: 420, cast: false }));
+    for (const o of fires.length ? inst(new THREE.PlaneGeometry(1, 1), swept(flame, true), fires, { cast: false, to: ruins }).map((r) => r.mesh) : []) { o.receiveShadow = false; o.userData.noCull = true; }
+    // fumaça: cada bolha sobe em ciclo; o cogumelo (matriz = [alvo, tamanho/semente, -, base]) sobe uma vez e se desfaz
+    const puff = tex(64, 64, (g) => { const r = makeRng(3); for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = r() * 17, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, 7 + r() * 8); q.addColorStop(0, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); } }, false);
+    const smoke = (list, body, color) => {
+      const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: flame.uniforms.t, age: ageU, map: { value: puff } },
+        vertexShader: `uniform float t, age; varying vec2 vU; varying float vK, vA; void main(){ vU = uv; vec3 o = instanceMatrix[3].xyz; float s, k, a; ${body} vec4 p = viewMatrix * vec4(o, 1.); a *= smoothstep(30., 75., -p.z); if (a < .02) s = 0.; vK = k; vA = a; float r = o.x * .3 + o.z * .2 + t * .06; vec2 q = uv - .5; p.xy += mat2(cos(r), sin(r), -sin(r), cos(r)) * q * s; gl_Position = projectionMatrix * p; }`,
+        fragmentShader: `uniform sampler2D map; varying vec2 vU; varying float vK, vA; void main(){ float a = texture2D(map, vU).a * vA; if (a < .01) discard; vec3 c = ${color}; gl_FragColor = vec4(c * (.75 + .5 * vU.y), a); }` }), list.length);
+      list.forEach((e, i) => m.setMatrixAt(i, M4.fromArray(e))); m.frustumCulled = false; m.userData.noCull = true; m.renderOrder = 3; ruins.add(m);
+    };
+    const rising = []; for (const b of cols) { const h = 90 + b.seed * 80, z = 30 + frac(b.seed * 7) * 18; for (let k = 0; k < 11; k++) rising.push([z, h, 0, 0, k / 11 + b.seed * 0.1, 0, 0, 0, 0, 0, 1, 0, b.x, b.y + b.base, b.z, 1]); }
+    smoke(rising, 'float h = instanceMatrix[0].y; k = fract(t * .07 + instanceMatrix[1].x); s = instanceMatrix[0].x * (.5 + 1.8 * k); o.y += k * h; o.x += k * k * h * .35; a = smoothstep(0., .1, k) * (1. - smoothstep(.5, 1., k)) * .7 * smoothstep(1.5, 5., age);', 'mix(vec3(.85, .3, .06), vec3(.075, .065, .06), smoothstep(0., .14, vK))');
+    const mush = [], r = makeRng(41), hy = hub.y || 0;
+    for (let k = 0; k < 26; k++) mush.push([(r() - 0.5) * 22, (k / 26) * 118, (r() - 0.5) * 22, 0, 26 + r() * 16, r(), 0, 0, 0, 0, 1, 0, hub.x, hy, hub.z, 1]);
+    for (let k = 0; k < 54; k++) { const a = r() * 6.28, q = 24 + r() * 46; mush.push([Math.cos(a) * q, 128 + (r() - 0.35) * 34 * (1.2 - q / 90), Math.sin(a) * q, 0, 44 + r() * 26, r(), 0, 0, 0, 0, 1, 0, hub.x, hy, hub.z, 1]); }
+    smoke(mush, 'float g = 1. - exp(-age * .75); vec3 e = instanceMatrix[0].xyz; o += vec3(e.x, 0., e.z) * (.35 + .65 * g) * (1. + age * .012) + vec3(age * .9, e.y * g + age * .8, 0.); s = instanceMatrix[1].x * (.45 + .75 * g + age * .015); k = clamp((age - instanceMatrix[1].y * 1.4) / 4.5, 0., 1.); a = smoothstep(0., .2, age) * (1. - smoothstep(10., 24., age)) * .85;', 'mix(vec3(1., .5, .12), mix(vec3(.4, .12, .04), vec3(.11, .09, .08), smoothstep(.35, 1., vK)), smoothstep(.0, .4, vK))');
   }
-  if (fires.length) for (const o of inst(new THREE.PlaneGeometry(1, 1), flame, fires, { cast: false, to: ruins }).map((r) => r.mesh)) { o.receiveShadow = false; o.userData.noCull = true; }
+  // céu de fumaça e luz abafada enquanto o pelotão atravessa as ruínas (a cor base volta sozinha na saída)
+  const pall = { value: 0 }, dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, uniforms: { k: pall },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.); gl_Position = vec4(p.xy, p.w * .99999, p.w); }',
+    fragmentShader: 'uniform float k; varying vec3 vP; void main(){ float h = normalize(vP).y; gl_FragColor = vec4(mix(vec3(.56, .27, .13), vec3(.15, .11, .1), smoothstep(-.02, .5, h)), k * .94); }' }));
+  dome.frustumCulled = false; dome.renderOrder = -5; dome.userData.noCull = true; dome.visible = false; root.add(dome);
+  let scene = null, blastT = null, fired = 0, prevT = 0;
+  const HAZE = new THREE.Color(0x9a5a38), FAV = def.baile.ruin, inFavela = (x, z) => x > FAV[0] && x < FAV[1] && z > FAV[2] && z < FAV[3];
+  const relight = (k) => {
+    if (!scene) { for (scene = root; scene.parent;) scene = scene.parent; }
+    const u = scene.userData;
+    if (k > 0 && !u.rioLight) { const l = []; scene.traverse((o) => { if (o.isDirectionalLight || o.isHemisphereLight) l.push([o, o.intensity]); }); u.rioLight = { l, fog: scene.fog?.color.clone() }; }
+    if (!u.rioLight) return;
+    for (const [o, i] of u.rioLight.l) o.intensity = i * (1 - (o.isDirectionalLight ? 0.36 : 0.08) * k);
+    scene.fog?.color.copy(u.rioLight.fog).lerp(HAZE, k);
+    if (k <= 0) delete u.rioLight;
+  };
+  /** Avança a destruição: a onda, as explosões na frente dela, cinza caindo e o céu. */
+  function doom(t, cars) {
+    clock.value = t; const dt = Math.min(0.05, Math.max(0, t - prevT)), fx = FX.current, R0 = blastR.value; prevT = t;
+    let age = 99;
+    if (ruins.visible) {
+      blastT ??= t; age = t - blastT; ageU.value = age; blastR.value = age * 270; favela.visible = age < 3; flame.uniforms.t.value = t;
+      if (fx && age < 3) for (let big = 0; fired < front.length && front[fired].d < blastR.value; fired++) {
+        const { b } = front[fired], y = b.y + b.base; if (front[fired].d < R0 - 40) continue;
+        if (b.seed < 0.04 && !big++) fx.explosion(b.x, b.z, 2.4, y);
+        if (fired % 5 === 0) fx.emit({ x: b.x, z: b.z, y: y + 2, vx: (b.x - hub.x) * 0.06, vz: (b.z - hub.z) * 0.06, vy: 8 + b.seed * 10, life: 1.1 + b.seed * 1.1, s0: 12 + b.seed * 12, s1: 40, c0: [1, 0.62, 0.2], c1: [0.16, 0.12, 0.1], a0: 0.95, a1: 0, drag: 1.2 });
+      }
+    }
+    const live = cars.filter((c) => c.alive !== false), here = live.filter((c) => inFavela(c.x, c.z)), want = ruins.visible && (age < 5 || here.length > live.length / 2) ? 1 : 0;
+    const k = Math.abs(want - pall.value) < 0.01 ? want : pall.value + (want - pall.value) * Math.min(1, dt * (age < 5 ? 2.5 : 0.9));
+    if (k !== pall.value || (!k && !scene)) { pall.value = k; dome.visible = k > 0; relight(k); }
+    if (fx && ruins.visible && here.length && Math.random() < dt * 40) { const c = here[0], x = c.x + (Math.random() - 0.4) * 60, z = c.z + (Math.random() - 0.5) * 60, hot2 = Math.random() < 0.25; fx.emit({ x, z, y: (c.y || 0) + 8 + Math.random() * 8, vx: 2, vz: Math.random() * 2 - 1, vy: -2, life: 4, s0: 0.35, s1: 0.3, c0: hot2 ? [1, 0.45, 0.1] : [0.62, 0.6, 0.58], a0: 0.9, a1: 0.2, drag: 0 }); } // cinza e brasa
+  }
 
   // portões dos desvios fechados: tapume e tela; somem quando a estrutura cai
   for (const s of bigSites(track)) {
@@ -515,15 +623,15 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   }
   // rede elétrica do morro e da serra: postes de concreto em fila, fio de poste em poste e ramal até as casas; entulho no beco
   {
-    const m = def.districts[2], pts = [], junk = [], poles = [], arms = [], lampRange = (f) => buildSites(track).filter((t) => t.kind === 'pole' && t.s > f[0] && t.s < f[1]);
-    const wire = (a, b, sag) => { for (let k = 0; k < 8; k++) for (const j of [k, k + 1]) { const t = j / 8; pts.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * sag, a[2] + (b[2] - a[2]) * t); } };
+    const m = def.districts[2], junk = [], lampRange = (f) => buildSites(track).filter((t) => t.kind === 'pole' && t.s > f[0] && t.s < f[1]);
+    let pts, poles, arms; const wire = (a, b, sag) => { for (let k = 0; k < 8; k++) for (const j of [k, k + 1]) { const t = j / 8; pts.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * sag, a[2] + (b[2] - a[2]) * t); } };
     const inHouse = (x, z) => city.buildings.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c + dz * n) < b.w / 2 + 0.5 && Math.abs(-dx * n + dz * c) < b.depth / 2 + 0.5; });
     for (const [f0, f1, sg] of [[m.from, def.baile.from, -1], [def.districts[3].from, track.nearest(-372, 278, -1, near).s / L, -1]]) {
       const own = lampRange([f0 * L, f1 * L]).filter((t) => { const p = track.pointAt(t.s); return ((t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz) * sg > 0; }), nodes = [];
       for (let s = Math.ceil((f0 * L) / 26) * 26 + 13; s < f1 * L; s += 26) if (!own.some((t) => Math.abs(t.s - s) < 34)) nodes.push({ s });
       for (const t of own) for (const o of [-22, 22]) nodes.push({ s: t.s + o, trap: t, cut: o > 0 }); // os vizinhos do poste que cai já existem: a rede emenda neles
       nodes.sort((p, q) => p.s - q.s);
-      let prev = null;
+      let prev = null; pts = []; poles = []; arms = [];
       for (const q of nodes) {
         const p = track.pointAt(q.s), e = track.edgeAt(p.idx), y = track.elevAt(q.s);
         let d = q.trap ? e + 4 : [4, 2.6, 1.5].map((o) => e + o).find((o) => { const x = p.x + p.nx * o * sg, z = p.z + p.nz * o * sg; return !inHouse(x, z) && !track.branchAt(x, z, 1) && !track.bigSites?.some((b) => Math.hypot(b.x - x, b.z - z) < 13); });
@@ -532,36 +640,43 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
         if (!q.trap) {
           const g0 = Math.min(gy(x, z), y) - 0.6;
           poles.push({ x, z, y: g0, sy: y + 9.4 - g0, sx: 1, sz: 1 }); arms.push({ x, z, y: top - 0.25, yaw: Math.atan2(p.nz, p.nx), sx: 3.2, sy: 0.2, sz: 0.2 });
-          houseRefs.map((h) => [Math.hypot(h.b.x - x, h.b.z - z), h.b]).filter((h) => h[0] < 24 && h[1].y + h[1].h < top + 3).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([l, b], k) => { const w = Math.min(b.w, b.depth) / 2; wire([x, top - 0.4 - k * 0.25, z], [b.x + ((x - b.x) / l) * w, b.y + b.h - 0.4, b.z + ((z - b.z) / l) * w], 0.7); });
+          huts.map((b) => [Math.hypot(b.x - x, b.z - z), b]).filter((h) => h[0] < 24 && h[1].y + h[1].h < top + 3).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([l, b], k) => { const w = Math.min(b.w, b.depth) / 2; wire([x, top - 0.4 - k * 0.25, z], [b.x + ((x - b.x) / l) * w, b.y + b.h - 0.4, b.z + ((z - b.z) / l) * w], 0.7); });
         }
         if (prev && !(prev.cut === false && q.cut) && Math.hypot(x - prev.x, z - prev.z) < 85) tops.forEach((t, k) => wire(prev.tops[k], t, Math.hypot(x - prev.x, z - prev.z) * 0.03));
         prev = { x, z, tops, cut: q.trap ? q.cut : undefined };
       }
+      const hill = f0 === m.from, to = hill ? nets : root, post = cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      to.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1a1a })));
+      inst(post, new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 }), poles, { to }); inst(unit, new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 0.95 }), arms, { cast: false, to });
+      if (hill) inst(post, swept(new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: 1 }), true), poles.map((o) => ({ ...o, sy: o.sy * (0.35 + frac(o.x) * 0.6), rx: (frac(o.x * 7) - 0.5) * 0.9, rz: (frac(o.z * 7) - 0.5) * 0.9 })), { to: ruins }); // tortos e queimados
     }
-    inst(cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 }), poles); inst(unit, new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 0.95 }), arms, { cast: false });
     for (let s = m.from * L; s < def.baile.from * L; s += 13) {
       const p = track.pointAt(s), v = frac(Math.sin(s) * 437.5);
       const sg = v < 0.5 ? -1 : 1, o = sg * (track.edgeAt(p.idx) + 0.3), x = p.x + p.nx * o, z = p.z + p.nz * o;
       if (!track.branchAt(x, z, 2)) for (let q = 0; q < 4; q++) junk.push({ x: x + Math.sin(s + q * 2) * 0.9, z: z + Math.cos(s * 2 + q) * 0.9, y: gy(x, z) - 0.05, yaw: s + q, rz: (v - 0.5) * 0.6, sx: 0.5 + frac(v * 7 + q * 0.3), sy: 0.25 + frac(v * 3 + q * 0.4) * 0.7, sz: 0.5 + frac(v * 11 + q * 0.2) * 0.7, c: pick([0x7a5a3c, 0x9a9184, 0xa8573a, 0x4a4a4a, 0x2f6f9a, 0xc9b898], frac(v * 19 + q * 0.17)) });
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); root.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1a1a })));
     inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), junk, { cast: false, detail: 220 });
   }
-  let state = '';
+  let state = '', quiet = false; // quiet: acabou de cair algo grande, a cidade para 15 s
+  const cell = new Map(), ck = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30); for (const b of city.buildings) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const k = ck(b.x + i * 30, b.z + j * 30); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(b); }
+  const inside = (x, z) => (cell.get(ck(x, z)) || []).some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c + dz * n) < b.w / 2 + 1 && Math.abs(-dx * n + dz * c) < b.depth / 2 + 1; });
+  const sites = fast ? [] : buildSites(track).map((s) => [s.bx, s.bz, 5]).concat(bigSites(track).map((s) => [s.x, s.z, 45]), def.blocks.map((b) => [b.at[0], b.at[1], 12]));
+  const life = fast ? null : buildRioLife(track, root, { low, blocked: (x, z) => inside(x, z) || !!track.branchAt(x, z, 2) || T.waterAt(x, z) || (ruins.visible && inFavela(x, z)) || sites.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2]) });
   return {
-    lip, lipGeo: join([P(box(2.4, 0.16, 0.2), 0xf6f0e2, 0, 1.2, 0), P(box(2.4, 0.12, 0.16), 0xf6f0e2, 0, 0.62, 0), ...[-1.1, -0.37, 0.37, 1.1].map((a) => P(box(0.14, 1.2, 0.14), 0xf6f0e2, a, 0.6, 0))]), mat: V,
+    charred, life, lip, lipGeo: join([P(box(2.4, 0.16, 0.2), 0xf6f0e2, 0, 1.2, 0), P(box(2.4, 0.12, 0.16), 0xf6f0e2, 0, 0.62, 0), ...[-1.1, -0.37, 0.37, 1.1].map((a) => P(box(0.14, 1.2, 0.14), 0xf6f0e2, a, 0.6, 0))]), mat: V,
     /** Estruturas já derrubadas (índices de def.bigActions): abre os portões e, na laje, troca a festa pelas ruínas. */
     setDown(down) {
-      const key = down.join(); if (key === state) return; state = key;
+      const key = down.join(); if (key === state) return; state = key; quiet = true;
       gates.forEach((g, i) => { g.visible = !down.includes(i); });
-      const over = down.includes(bz.action); party.visible = !over; ruins.visible = over;
-      for (const h of burnt) { h.mesh.setColorAt(h.slot, C.set(over ? 0x7a6258 : h.c)); h.mesh.instanceColor.needsUpdate = true; }
+      const over = down.includes(bz.action); if (over !== ruins.visible) { blastT = null; fired = 0; blastR.value = 0; favela.visible = true; }
+      party.visible = nets.visible = !over; ruins.visible = over;
     },
     update(t, cars) {
       if (tram) { const u = tram.userData, o = 96 * Math.sin(t * 0.055); tram.position.x = u.x + u.dx * o; tram.position.z = u.z + u.dz * o; }
       const k = 0.5 - 0.5 * Math.cos(t * 0.06); gondola.position.lerpVectors(A, B, k); gondola.position.y -= Math.sin(Math.PI * k) * 14;
       if (party.visible && bz.lights) { beams.forEach((m, i) => m.rotation.set(Math.sin(t * 1.3 + i * 2) * 0.55, 0, Math.cos(t * 1.1 + i) * 0.5)); party.userData.pool.opacity = 0.3 + 0.35 * Math.max(0, Math.sin(t * 13.6)); }
-      if (ruins.visible) flame.uniforms.t.value = t;
+      doom(t, cars);
+      life?.update(t, cars, quiet); quiet = false;
       arrows.forEach((m, i) => { const k = 0.5 + 0.5 * Math.sin(t * 5 + i); m.position.set(m.userData.x + m.userData.dx * k * 2.2, m.userData.y, m.userData.z + m.userData.dz * k * 2.2); m.scale.setScalar(m.userData.s * (0.96 + 0.08 * k)); });
       for (const c of covers) c.g.visible = !cars.some((q) => q.alive !== false && track.branchAt(q.x, q.z, 1)?.b === c.b);
     },

@@ -725,3 +725,48 @@ export function beamTexture() {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** Ruido de valor que se repete, `n` celulas por lado, somado em oitavas (0..1). */
+function tileNoise(size, n, oct, seed) {
+  let h = seed; const rnd = () => ((h = (h * 16807) % 2147483647) / 2147483647), out = new Float32Array(size * size);
+  let amp = 1, sum = 0;
+  for (let o = 0; o < oct; o++, n *= 2, amp *= 0.5) {
+    const g = Array.from({ length: n * n }, rnd); sum += amp;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const fx = (x / size) * n, fy = (y / size) * n, x0 = fx | 0, y0 = fy | 0, u = (fx - x0) ** 2 * (3 - 2 * (fx - x0)), v = (fy - y0) ** 2 * (3 - 2 * (fy - y0)), x1 = (x0 + 1) % n, y1 = (y0 + 1) % n;
+      out[y * size + x] += amp * ((g[y0 * n + x0] * (1 - u) + g[y0 * n + x1] * u) * (1 - v) + (g[y1 * n + x0] * (1 - u) + g[y1 * n + x1] * u) * v);
+    }
+  }
+  return out.map((q) => q / sum);
+}
+/** Ruido macio para a fumaca, a poeira e o fogo (render/fx.js). */
+export function smokeNoiseTexture() {
+  const S = 128, n = tileNoise(S, 4, 4, 911), d = new Uint8Array(S * S * 4);
+  for (let i = 0; i < n.length; i++) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.max(0, Math.min(255, (n[i] - 0.5) * 420 + 128)); d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+/** Marcas de explosao: atlas 2x2. `map` = carvao, cinza e borda tostada com alfa; `glow` = frestas em brasa. */
+export function scorchTextures() {
+  const S = 256, W = S * 2, big = tileNoise(S, 5, 4, 77), fine = tileNoise(S, 24, 3, 402), N = 256;
+  const map = document.createElement('canvas'), glow = document.createElement('canvas'); map.width = map.height = glow.width = glow.height = W;
+  const mg = map.getContext('2d'), gg = glow.getContext('2d'), mi = mg.createImageData(W, W), gi = gg.createImageData(W, W);
+  const mix = (a, b, k) => a + (b - a) * k, sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let v = 0; v < 4; v++) {
+    const ray = tileNoise(N, 14 + v * 3, 3, 1300 + v * 97), ox = v * 61, oy = v * 113; // comprimento dos respingos por angulo
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = (x + 0.5) / S * 2 - 1, dy = (y + 0.5) / S * 2 - 1, r = Math.hypot(dx, dy), a = Math.floor(((Math.atan2(dy, dx) / 6.28319 + 1) % 1) * N) % N;
+      const i = ((y + oy) % S) * S + ((x + ox) % S), b = big[i], f = fine[i], spike = ray[a + N * 40];
+      const edge = 0.36 + (b - 0.5) * 0.5 + (spike - 0.5) * 0.3, core = 1 - sm(edge - 0.1, edge + 0.07, r), toast = (1 - sm(edge, edge + 0.3, r)) * (0.35 + 0.65 * f);
+      const jet = sm(0.5, 0.8, spike) * (1 - sm(0.35, 0.96, r)) * sm(0.35, 0.65, f), ash = sm(0.5, 0.68, b * 0.4 + f * 0.6) * (1 - sm(0.05, edge, r) * 0.55);
+      const fleck = f > 0.72 ? (1 - sm(0.5, 0.95, r)) * 0.7 : 0, al = Math.max(core * (0.8 + 0.18 * f), toast * 0.6, jet * 0.8, fleck) * (1 - sm(0.86, 0.98, r));
+      const p = (((v >> 1) * S + y) * W + (v & 1) * S + x) * 4, k = core * 0.9;
+      mi.data[p] = mix(mix(46, 17, k), 118, ash * core * 0.75); mi.data[p + 1] = mix(mix(31, 14, k), 112, ash * core * 0.75); mi.data[p + 2] = mix(mix(21, 13, k), 106, ash * core * 0.75); mi.data[p + 3] = al * 255;
+      const e = core * (1 - sm(0, 0.045, Math.abs(f - 0.5))) * sm(0.4, 0.6, b);
+      gi.data[p] = 255 * e; gi.data[p + 1] = 88 * e; gi.data[p + 2] = 16 * e; gi.data[p + 3] = 255;
+    }
+  }
+  mg.putImageData(mi, 0, 0); gg.putImageData(gi, 0, 0);
+  return { map: canvasTex(map), glow: canvasTex(glow) };
+}
+function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }

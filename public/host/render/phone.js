@@ -24,7 +24,7 @@ import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
 import { BigView } from './bigactions.js';
 import { bigSites } from '/sim/bigactions.js';
-import { CINE, cinePose, cineWeight, cineSimDur } from './cine.js';
+import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './cine.js';
 import lab from '/sim/tracks/lab.js';
 import { V1 } from '/sim/tracks/v1.js';
 
@@ -71,6 +71,7 @@ export function createPhoneView(canvas) {
       bigView = track.def.bigActions?.length ? new BigView(track, world.group, (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0)) : null;
       cine = null;
       carsKey = '';
+      const g = { y: 0, nx: 0, ny: 1, nz: 0 }; fx.ground = (x, z) => track.groundAt(x, z, -1, g).y;
     }
     if (info.seed !== hzSeed) {
       if (hiddenProps.size) { hiddenProps.clear(); world?.restoreScenery?.(); } // partida nova (semente nova): o cenario volta inteiro
@@ -182,15 +183,15 @@ export function createPhoneView(canvas) {
       kc.forward(fwd);
       let cam = { x: kc.x, y: kc.vy, z: kc.z };
       if (bigView) {
-        const slow = cine && cine.realD <= 0 ? CINE.slow : 1;
+        const slow = cine && cine.realD <= 0 ? cineRate(bigSites(track)[cine.i], bigView.list[cine.i]?.t ?? 0) : 1;
         bigView.update(dt * slow, { fx, debris: null });
         if (cine) {
           const st = bigView.list[cine.i], site = bigSites(track)[cine.i];
           cine.real += dt;
           if (st && st.t >= cineSimDur(site)) cine.realD += dt;
-          if (cine.realD >= CINE.detour || !site) cine = null;
+          if (!site || cine.realD >= cineDetour(site)) cine = null;
           else {
-            const est = cine.real + Math.max(0, cineSimDur(site) - (st?.t ?? 0)) / CINE.slow + Math.max(0, CINE.detour - cine.realD);
+            const est = cine.real + cineLeft(site, st?.t ?? 0) + Math.max(0, cineDetour(site) - cine.realD);
             const w = cineWeight(cine.real, est);
             cinePose(site, st?.t ?? 0, cine.realD, cineV);
             cam = { x: cam.x + (cineV.x - cam.x) * w, y: cam.y + (cineV.y - cam.y) * w, z: cam.z + (cineV.z - cam.z) * w };

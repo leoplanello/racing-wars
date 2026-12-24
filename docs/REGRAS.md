@@ -233,7 +233,11 @@ As ladeiras pesam um terço do normal no motor (`climbEase`), senão ninguém su
 1. Prédio em obras cai na avenida: rota pela galeria ao lado do Palace.
 2. Viaduto da Lapa cede: rota pela garagem subterrânea.
 3. Deslizamento no Corcovado: rota pelo túnel de manutenção.
-4. Um submarino dispara um míssil na laje: a festa acaba e a rota passa pelas casas em chamas.
+4. Um submarino dispara um míssil na laje: a onda de choque arrasa a favela inteira. As casas viram ruínas em chamas, todos os moradores e o público do baile morrem e o morro fica queimado até o fim da partida. Os carros só explodem perto da laje. A rota passa pelas ruínas.
+
+Cada uma tem uma cena curta (7 a 8 s em câmera lenta leve) que mostra a queda e depois a entrada do desvio (`brief` e `view` em `bigActions`).
+
+**A cidade age sozinha** (`render/incidents.js`, `render/riolife.js`): a cada 8 a 16 s acontece algo perto dos carros, sem repetir o último trecho: ciclista que cai e levanta, carrinho de picolé solto, músico que tropeça, bola com um menino atrás, revoada, rajada de folhas. É só visual, não vale ponto nem atrasa ninguém. Depois de uma ação grande há 15 s de calma.
 
 **32 ações pequenas** com nome próprio, espalhadas pelos cinco trechos (`traps` em `sim/tracks/rio.js`). Todas deixam passagem.
 

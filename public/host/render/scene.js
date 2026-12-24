@@ -152,7 +152,7 @@ export function createScene(canvas, quality = 'high') {
   const shadows = quality !== 'low';
   if (shadows) {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = ultra ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // o PCFSoft saiu do Three: ele trocava por este no 1o quadro e invalidava os shaders pedidos na carga
     // o passe de sombra so precisa da profundidade: sem escrever a cor (que ninguem le), a placa pula o shader de cada pixel
     const sm = renderer.shadowMap, draw = sm.render, color = renderer.state.buffers.color;
     sm.render = function () {

@@ -432,9 +432,13 @@ export class FX {
     this.beam(0, 1, 0, 5, 1, 5); this.beam(0, 1, 0, 5, 1, 5, 0.1, true); this.warp(0, 0); this.clang(0, 0);
     this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0);
     this.barrelBlast(0, 0); this.wireSparks(0, 0, 1); this.bricks(0, 0, 1, 1, 0, 2); this.chunk({ disc: true, x: 0, y: 1, z: 0, sx: 1, sy: 1, sz: 1, color: 0xffffff });
+    // sombra de malha avulsa com recorte (cerca, tela): so nasce quando algo cai
+    this.cut = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: this.burstMat.map, alphaTest: 0.5 }));
+    this.cut.castShadow = true; this.scene.add(this.cut);
     this.ground = ground;
   }
   unwarm() {
+    this.scene.remove(this.cut); this.cut.geometry.dispose(); this.cut.material.dispose();
     this.burstLoad = 0;
     this.burns.length = 0;
     for (const list of this.chunks) for (const p of list) p.life = 0;
@@ -495,13 +499,14 @@ export class FX {
     this.mat.uniforms.uScale.value = scale;
     if (this.lightT > 0) { this.lightT -= dt; this.light.intensity = Math.max(0, this.lightT / 0.45) * 900; } else this.light.intensity = 0;
     const pos = this.pos, size = this.size, col = this.col;
+    let moved = false;
     for (let i = 0; i < MAX; i++) {
       const p = this.p[i];
       if (p.life <= 0) {
-        size[i] = 0;
+        if (size[i]) { size[i] = 0; moved = true; }
         continue;
       }
-      p.life -= dt;
+      p.life -= dt; moved = true;
       const k = Math.exp(-p.drag * dt);
       p.vx *= k; p.vz *= k;
       p.vy -= p.g * dt;
@@ -515,6 +520,7 @@ export class FX {
       col[i * 4 + 2] = p.b0 + (p.b1 - p.b0) * t;
       col[i * 4 + 3] = p.a0 + (p.a1 - p.a0) * t;
     }
+    if (!moved) return;
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.size.needsUpdate = true;
     this.geo.attributes.pcol.needsUpdate = true;

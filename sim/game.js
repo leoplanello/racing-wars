@@ -254,8 +254,24 @@ export class Game {
     // fica para tras e sai do quadro e cortado (o lider nunca)
     const alive = this.aliveCars().filter((c) => c.state !== 'falling' && !(c.offT > 0)); // quem despenca ou saiu da pista nao puxa a camera
     this.camera.fast = 1;
+    this.camera.poi = this.poiAhead(alive);
     this.camera.computeTarget(alive.length ? alive : this.cars, this.track);
     if (snap) this.camera.snap();
+  }
+
+  /** O que da para destruir a frente do lider (estrutura de acao grande, arvore/objeto de acao pequena, barril): a camera mostra. */
+  poiAhead(cars) {
+    let lead = null;
+    for (const c of cars) if (!lead || c.progress > lead.progress) lead = c;
+    if (!lead || !lead.near) return null;
+    const p = this._poi || (this._poi = { x: 0, y: 0, z: 0 });
+    const b = this.big?.siteAhead(lead);
+    if (b) { p.x = b.x; p.z = b.z; p.y = (b.y || 0) + 3; return p; }
+    const t = this.traps?.targetAhead(lead);
+    if (!t) return null;
+    const o = t.kind === 'tree' ? { x: t.t.bx, z: t.t.bz, y: t.t.y } : t.p;
+    p.x = o.x; p.z = o.z; p.y = (o.y || 0) + 2;
+    return p;
   }
 
   ranking() {

@@ -111,11 +111,12 @@ export default {
   landing: { from: LIP, to: at(-160, -46), limit: 118 },
   streets, blocks, traps, branches,
   signs: [{ at: [94, 18], dir: [1, 0], arrow: 'L' }, { at: [842, -18], dir: [1, 0], arrow: 'R' }, { at: [897, 470], dir: [0, 1], arrow: 'R' }],
+  // view: enquadramentos próprios da cena: `hit` = [câmera, alvo] da fase 1, `way` = entrada do desvio (câmera em cy + 8)
   bigActions: [
-    big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1 }),
-    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true }),
-    big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1 }),
-    big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190] }), // de onde sai o missil do submarino
+    big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1, brief: true }),
+    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true, brief: true, view: { way: { cx: 877, cy: 5, cz: 134, lx: 880, ly: 3, lz: 190 } } }),
+    big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1, brief: true, view: { way: { cx: 62, cy: 144, cz: 612, lx: 28, ly: 150, lz: 556 } } }),
+    big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190], fall: 0.45, brief: true, view: { hit: [360, 205, 490, 445, 98, 748], way: { cx: 815, cy: 18, cz: 520, lx: 700, ly: 22, lz: 517 } } }), // de onde sai o missil do submarino
   ],
   boxGroups: [at(20, 0), at(250, -46), at(500, 0), at(880, 40), at(850, 370), at(720, 535), at(560, 675), at(480, 779), at(20, 608), at(-180, 354), at(-455, 188)],
   boxes,
@@ -138,7 +139,7 @@ export default {
     { kind: 'laje', from: at(570, 778), to: at(262, 780), side: 0 }, { kind: 'mirante', from: at(-499, 60), to: LIP - u(2), side: 0 },
     { kind: 'laje', from: at(790, 526), to: at(596, 778), side: 0 }, { kind: 'mirante', from: at(-372, 278), to: at(-499, 58), side: -1 }, { kind: 'mirante', from: at(-120, 372) + u(12), to: at(-372, 278), side: 1 }, // muros do beco e guarda-corpo da serra
   ],
-  baile: { from: at(590, 778), to: at(262, 780), action: 3 },
+  baile: { from: at(590, 778), to: at(262, 780), action: 3, ruin: [95, 890, 412, 950] }, // ruin: [x0, x1, z0, z1] da favela que o míssil arrasa
   living: { people: [
     // praia e calçadão
     { from: LIP + u(225), to: at(-10, 0), count: 70, outfit: 'bather', d0: 1, d1: 26, side: -1 }, { from: at(-60, 0), to: at(100, 0), count: 60, outfit: 'tourist', d0: 1, d1: 14, side: -1, act: 'cheer' },

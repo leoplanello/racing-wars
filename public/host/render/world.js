@@ -757,6 +757,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (terrainView.lava) group.add(terrainView.lava);
     if (terrainView.decor) decor.add(terrainView.decor);
   }
+  if (rio) // chao que o missil queima
+    { for (const m of new Set([...Object.values(M), ...Object.values(BR), terrainView?.mesh.material])) if (m?.isMeshStandardMaterial) rio.charred(m); }
   // pilares do viaduto (colinas com skin 'viaduct')
   {
     const pil = [], beams = [];

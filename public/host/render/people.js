@@ -262,7 +262,7 @@ function farGeo() {
 }
 
 const uTime = { value: 0 };
-const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+export const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
 material.onBeforeCompile = (sh) => {
   sh.uniforms.uTime = uTime;
   sh.vertexShader = sh.vertexShader
@@ -567,7 +567,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     eyes.length = 0;
     for (const s of seen) if (now - s.t < 200) eyes.push(s);
     for (const r of all) {
-      if (r.state === 'absent') continue;
+      if (r.state === 'absent' || r.state === 'dead') continue;
       if (r.demo) demoStep(r, time, dt);
       else if (r.state === 'held') { // na garra: critters.hold() escreve a matriz
         if (r.far) lod(r, false);
@@ -671,8 +671,15 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   function endDance(down) {
     if (ended === down) return;
     ended = down;
-    for (const r of all) if (r.street && r.act === 'dance' && r.state !== 'held') {
-      if (!down) { revive(r); put(r,r.ry); continue; }
+    const q = track.def.baile?.ruin; // Rio: o míssil mata todo mundo na favela
+    for (const r of all) if ((q ? r.homeX > q[0] && r.homeX < q[1] && r.homeZ > q[2] && r.homeZ < q[3] : r.street && r.act === 'dance') && r.state !== 'held') {
+      if (!down) { if (r.shirt !== undefined) r.pk = r.shirt; revive(r); put(r,r.ry); paint(r); continue; }
+      if (q && r.sd2 === undefined) r.sd2 = Math.sin(r.homeX * 91.7 + r.homeZ * 37.3) * 0.5 + 0.5;
+      if (r.sd2 < 0.35) { // corpo carbonizado onde estava
+        lod(r, true); r.state = 'dead'; r.shirt ??= r.pk; r.pk = 0x1c1816 + Math.floor(r.sd2 * 9);
+        r.x = r.homeX; r.z = r.homeZ; r.y = floorAt(r, r.x, r.z) + 0.25; r.sa = r.sb = ACT.down; r.w = 1; r.ph = -100;
+        paint(r); put(r, 0, Q2.setFromEuler(E.set(0, r.ry + r.sd2 * 9, Math.PI / 2))); continue;
+      }
       lod(r,false);
       r.state = 'absent';
       r.sp.im.setMatrixAt(r.idx,HIDE);

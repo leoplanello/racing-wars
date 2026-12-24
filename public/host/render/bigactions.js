@@ -147,6 +147,10 @@ const FX = {
   },
 };
 
+/** Entulho do Rio: coberto de po de cimento (a cor viva da peca so aparece de leve). */
+const DUSTY = new THREE.Color();
+const dusty = (c, site, sd) => (site.brief && site.kind !== 'landslide' ? c.lerp(DUSTY.setHex(0x8f887e), 0.62).multiplyScalar(0.72 + sd * 0.4) : c);
+
 /**
  * Uma estrutura. As pecas vivem em malhas instanciadas (ou, raras, em malhas proprias) e guardam:
  * { p, q, sc (atual), rest: {p, q}, v, w (velocidades), live, settled, delay, half, sink, fixed, burn, broke }.
@@ -191,7 +195,7 @@ class Structure {
           const slab = gi === 0, hh = slab ? r.r * flat * 0.62 : r.r * flat * 1.1 * 0.45;
           const scl = slab ? new THREE.Vector3(r.r * 1.56, r.r * flat * 1.24, r.r * 1.24) : new THREE.Vector3(r.r * 1.02, r.r * flat * 1.1, r.r * 0.96);
           const rot = slab ? tmpE.set((sd - 0.5) * 0.5, sd * 6.28, (sd - 0.5) * 0.4) : tmpE.set(sd * 2.1, sd * 6.28, (sd - 0.5) * 0.6);
-          im.setColorAt(j, tmpC.setHex(this.pal[Math.floor(sd * 997) % this.pal.length]));
+          im.setColorAt(j, dusty(tmpC.setHex(this.pal[Math.floor(sd * 997) % this.pal.length]), site, sd));
           im.setMatrixAt(j, ZERO);
           const c = { im, slot: j, to: new THREE.Vector3(r.x, gy + hh, r.z), p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(rot), sc: scl, v: new THREE.Vector3(), t: 0, T: FLY + ((i(j, gi) * 37) % 10) * 0.025, live: false, shown: false, w: (sd - 0.5) * 5 };
           this.chunks.push(c);
@@ -204,16 +208,26 @@ class Structure {
       const base = this.chunks.slice(), im = this.inst(GEO.rub[1], site.kind === 'containers' ? MAT.metal : MAT.plain, base.length);
       base.forEach((b, j) => {
         const sd = ((j * 0.6180339) % 1), a = sd * 6.28, k = 0.5 + sd * 0.25, off = b.sc.x * 0.18;
-        im.setColorAt(j, tmpC.setHex(this.pal[(j + 1) % this.pal.length]));
+        im.setColorAt(j, dusty(tmpC.setHex(this.pal[(j + 1) % this.pal.length]), site, sd));
         im.setMatrixAt(j, ZERO);
         const top = b.to.clone(); top.x += Math.cos(a) * off; top.z += Math.sin(a) * off; top.y += b.sc.y * 0.55 + b.sc.x * k * 0.25;
         this.chunks.push({ im, slot: j, to: top, p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(tmpE.set(sd * 3, sd * 9, sd * 2)), sc: new THREE.Vector3(b.sc.x * k * 0.5, b.sc.y * k * 0.7, b.sc.z * k * 0.5), v: new THREE.Vector3(), t: 0, T: b.T + 0.08, live: false, shown: false, w: (sd - 0.5) * 6 });
       });
     }
+    // Rio: vergalhao torto saindo do concreto, tronco no meio do barro
+    if (site.brief && this.chunks.length) {
+      const base = this.chunks.slice(0, site.rubble.length), log = site.kind === 'landslide', im = this.inst(GEO.box, log ? MAT.plain : MAT.metal, base.length * 2);
+      for (let j = 0; j < base.length * 2; j++) {
+        const b = base[j >> 1], sd = (j * 0.7548777) % 1, len = log ? 2.4 + sd * 2 : 1.6 + sd * 1.8;
+        im.setColorAt(j, tmpC.setHex(log ? 0x4a3322 : 0x5e3626)); im.setMatrixAt(j, ZERO);
+        const to = b.to.clone(); to.x += (sd - 0.5) * b.sc.x * 0.5; to.z += (((sd * 7) % 1) - 0.5) * b.sc.z * 0.5; to.y += b.sc.y * 0.4 + len * 0.14;
+        this.chunks.push({ im, slot: j, to, p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(tmpE.set((sd - 0.5) * 2.2, sd * 9, (((sd * 5) % 1) - 0.5) * 2.2)), sc: new THREE.Vector3(log ? 0.42 : 0.1, len, log ? 0.42 : 0.1), v: new THREE.Vector3(), t: 0, T: b.T, live: false, shown: false, w: 3 });
+      }
+    }
     // estilhacos: pecas que se partem no chao viram 2 ou 3 menores (sem criar malha nova)
     this.frags = [];
-    const fim = this.inst(GEO.box, MAT.plain, FRAGS);
-    for (let j = 0; j < FRAGS; j++) { fim.setColorAt(j, tmpC.setHex(this.pal[j % this.pal.length])); fim.setMatrixAt(j, ZERO); this.frags.push({ im: fim, slot: j, p: new THREE.Vector3(), q: new THREE.Quaternion(), sc: new THREE.Vector3(1, 1, 1), v: new THREE.Vector3(), w: new THREE.Vector3(), live: false, half: 0.3 }); }
+    const nf = site.brief ? 120 : FRAGS, fim = this.inst(GEO.box, MAT.plain, nf);
+    for (let j = 0; j < nf; j++) { fim.setColorAt(j, tmpC.setHex(this.pal[j % this.pal.length])); fim.setMatrixAt(j, ZERO); this.frags.push({ im: fim, slot: j, p: new THREE.Vector3(), q: new THREE.Quaternion(), sc: new THREE.Vector3(1, 1, 1), v: new THREE.Vector3(), w: new THREE.Vector3(), live: false, half: 0.3 }); }
     this.nextFrag = 0;
     // cargas
     this.cim = this.inst(GEO.box, MAT.charge.clone(), site.charges.length);
@@ -468,11 +482,18 @@ class Structure {
       // a caixa d'agua arrebenta: jorro de agua onde o tanque bate
       if (s.kind === 'tower') for (const f of [0.72, 0.84, 0.95]) FX.splash(fx, x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, 1.5, this.g0, true);
     } else if (s.bridge) {
-      for (let k = 0; k < 5; k++) { const q = this.track.pointAt(s.sFrom + ((k + 0.5) / 5) * (s.sTo - s.sFrom)); FX.splash(fx, q.x, q.z, 1.4); }
+      for (let k = 0; k < 5; k++) { const q = this.track.pointAt(s.sFrom + ((k + 0.5) / 5) * (s.sTo - s.sFrom)); s.street ? FX.dustWall(fx, q.x, this.ground(q.x, q.z), q.z, 8, col, 16) : FX.splash(fx, q.x, q.z, 1.4); }
     } else {
       const q = this.track.pointAt(s.s);
       FX.dustWall(fx, q.x, s.y, q.z, 12, col, 34);
       FX.dustWall(fx, s.x, this.g0, s.z, 8, col, 20);
+    }
+    if (s.brief) { // Rio: nuvem que continua saindo da pilha, chao queimado, cascalho que fica e fogo por mais tempo
+      const q = this.track.pointAt(s.s), y = s.street ? this.ground(q.x, q.z) : s.y;
+      this.burns.push({ x: q.x, y, z: q.z, until: this.t + 1.8, dust: col, r: s.hw * 0.8, acc: 0 });
+      if (!s.street) for (const [k, r] of [[0, 8], [-9, 5], [9, 5]]) fx.scorch(q.x + q.tx * k, q.z + q.tz * k, r, y);
+      for (let k = 0; k < 70; k++) { const a = rnd(0, 6.28), sp = rnd(5, 19); this.frag(q.x + Math.cos(a) * 3, y + rnd(1, 4), q.z + Math.sin(a) * 3, rnd(0.14, 0.34), this.pal[k % this.pal.length], Math.cos(a) * sp, rnd(4, 13), Math.sin(a) * sp); }
+      for (let k = 0; k < 5; k++) { const r = s.rubble.length ? s.rubble[(k * 5 + 1) % s.rubble.length] : s.charges[k % s.charges.length]; this.burns.push({ x: r.x, y: (r.y ?? y) + 0.8, z: r.z, until: this.t + 26, fire: k % 2 ? 0.8 : 0, smoke: 1.1, acc: 0 }); }
     }
     // fumaca (e fogo) saindo do entulho por alguns segundos
     const T = this.t, src = s.rubble.length ? s.rubble : s.charges;
@@ -565,6 +586,7 @@ class Structure {
       b.acc += dt;
       for (; b.acc > 0.045; b.acc -= 0.045) {
         if (b.flare) { FX.flare(fx, b.x, b.y, b.z); continue; }
+        if (b.dust) { const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * b.r; fx.emit({ x: b.x + Math.cos(a) * r, z: b.z + Math.sin(a) * r, y: b.y + rnd(0.5, 3), vx: Math.cos(a) * rnd(3, 9), vz: Math.sin(a) * rnd(3, 9), vy: rnd(2, 6), life: rnd(2.4, 3.8), s0: 6, s1: 19, c0: b.dust.map((v) => v * 0.9), a0: 0.62, a1: 0, drag: 1.1 }); continue; }
         if (b.fire && Math.random() < left) FX.fire(fx, b.x, b.y, b.z, b.fire);
         if (b.smoke && Math.random() < 0.3 * left) FX.smoke(fx, b.x, b.y + 1.5, b.z, b.smoke);
       }
@@ -594,14 +616,14 @@ class Structure {
         continue;
       }
       if (pc.p.y - pc.half <= g) {
-        if (s.bridge || pc.sink) { // fundo do vao seco: afunda e some
+        if ((s.bridge && !s.street) || pc.sink) { // fundo do vao seco: afunda e some
           pc.p.y -= dt * 3;
           if (pc.p.y < g - 3) { this.hide(pc); continue; }
           this.write(pc);
           continue;
         }
         // 1.1.3: peca que cai na pista (ou no desvio) some na poeira; ali so fica o entulho que bate de verdade
-        if (this.onRoad(pc.p.x, pc.p.z)) {
+        if (!s.street && this.onRoad(pc.p.x, pc.p.z)) {
           if (fx && Math.random() < 0.6) fx.dust(pc.p.x, pc.p.z, dustOf(s.kind), g);
           if (!quiet && pc.half > 0.5) for (let i = 0; i < 2; i++) { this.frag(pc.p.x, g + 0.6, pc.p.z, rnd(0.3, 0.7), pc.color, rnd(-6, 6), rnd(4, 9), rnd(-6, 6)); fragDirty = true; }
           this.hide(pc);
@@ -634,7 +656,7 @@ class Structure {
       const g = this.ground(f.p.x, f.p.z);
       if (f.p.y < WATER_Y && g < WATER_Y && this.water(f.p.x, f.p.z)) { f.live = false; f.im.setMatrixAt(f.slot, ZERO); if (fx && Math.random() < 0.5) FX.splash(fx, f.p.x, f.p.z, 0.4); continue; }
       if (f.p.y - f.half <= g) {
-        if (this.onRoad(f.p.x, f.p.z) || s.bridge) { f.live = false; f.im.setMatrixAt(f.slot, ZERO); continue; }
+        if (!s.street && !(s.brief && f.sc.x < 0.42) && (this.onRoad(f.p.x, f.p.z) || s.bridge)) { f.live = false; f.im.setMatrixAt(f.slot, ZERO); continue; }
         f.p.y = g + f.half; f.v.y = Math.abs(f.v.y) * 0.3; f.v.x *= 0.5; f.v.z *= 0.5; f.w.multiplyScalar(0.5);
         if (f.v.lengthSq() < 1) f.live = false; // pousou: fica onde esta
       }

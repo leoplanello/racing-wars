@@ -287,7 +287,7 @@ export class UI {
       const c = list[el.dataset.i];
       if (on && c.photo && !el.querySelector('.pf')) { // a foto grande so e baixada quando o mapa e escolhido
         const im = Object.assign(new Image(), { className: 'pf', alt: '' });
-        im.onload = () => im.classList.add('on');
+        im.onload = () => { el.style.setProperty('--ar', im.naturalHeight / im.naturalWidth); im.classList.add('on'); }; // o cartao toma a proporcao da foto: nada e cortado
         im.src = c.photo; el.querySelector('.pm').after(im);
       }
     }

@@ -1,17 +1,23 @@
 // Particulas compactas (um unico Points com shader) para fumaca, fogo, faiscas, explosoes.
 import * as THREE from 'three';
-import { starburstTexture } from './textures.js';
+import { smokeNoiseTexture, starburstTexture, scorchTextures } from './textures.js';
 
 const MAX = 2400; // Plano 2.0: barris em cadeia e objetos que caem soltam mais fogo e fumaca
 const CHUNKS = 260; // pedacos solidos (tijolo, chapa, tampa, caixote, jornal) de render/traps.js e dos barris
 const rnd = (a, b) => a + Math.random() * (b - a);
 const SKIDS = 700;
 const VERT = `
-attribute float size; attribute vec4 pcol; varying vec4 vCol; uniform float uScale;
-void main(){ vCol = pcol; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = clamp(size * uScale / max(0.5, -mv.z), 1.0, 256.0); gl_Position = projectionMatrix * mv; }`;
+attribute float size; attribute vec4 pcol; varying vec4 vCol; varying vec4 vPuff; uniform float uScale;
+void main(){ vCol = pcol; float id = float(gl_VertexID) * 0.618034, a = fract(id) * 6.2832; vPuff = vec4(cos(a), sin(a), fract(id * 7.31), smoothstep(0.9, 3.5, size)); vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = clamp(size * uScale / max(0.5, -mv.z), 1.0, 256.0); gl_Position = projectionMatrix * mv; }`;
 const FRAG = `
-varying vec4 vCol;
-void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard; float a = smoothstep(0.5, 0.15, r) * vCol.a; gl_FragColor = vec4(vCol.rgb, a); }`;
+varying vec4 vCol; varying vec4 vPuff; uniform sampler2D uNoise;
+// faisca pequena: disco macio; bolha grande de fumaca, poeira e fogo: borda roida por ruido, relevo e topo mais claro
+void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); if (r > 0.5) discard;
+  vec2 q = vec2(d.x * vPuff.x - d.y * vPuff.y, d.x * vPuff.y + d.y * vPuff.x);
+  float n = texture2D(uNoise, q * 0.55 + vPuff.z).r, k = vPuff.w;
+  float a = smoothstep(0.5, mix(0.15, 0.2, k), r + k * (0.62 - n) * 0.42) * vCol.a;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(vCol.rgb * mix(1.0, 0.62 + 0.62 * n - d.y * 0.5, k), a); }`;
 
 export class FX {
   constructor(scene) {
@@ -22,7 +28,7 @@ export class FX {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.geo.setAttribute('size', new THREE.BufferAttribute(this.size, 1));
     this.geo.setAttribute('pcol', new THREE.BufferAttribute(this.col, 4));
-    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, uniforms: { uScale: { value: 10 } } });
+    this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, uniforms: { uScale: { value: 10 }, uNoise: { value: smokeNoiseTexture() } } });
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 10;
@@ -41,14 +47,10 @@ export class FX {
     this.light.position.set(0, 3, 0);
     scene.add(this.light);
     this.lightT = 0;
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g = c.getContext('2d');
-    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.55, 'rgba(10,8,6,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    this.scorchMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
-    this.scorchGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    // queimado no chao: nucleo carbonizado de borda irregular, cinza, respingos radiais e brasa que apaga (4 desenhos)
+    const sc = scorchTextures();
+    this.scorchMat = new THREE.MeshStandardMaterial({ map: sc.map, emissiveMap: sc.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6 });
+    this.ground = null; // (x, z, y) => altura do chao, dada pela pagina: a marca acompanha a ladeira
     this.scorches = [];
     // marcas de pneu: faixas reaproveitadas em uma malha so (1 desenho); as mais antigas somem
     this.skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b0a0a, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }), SKIDS);
@@ -176,16 +178,26 @@ export class FX {
   }
 
   /** Remove marcas de queimado (novo round). */
-  clearScorch() { this.clearSkids(); for (const m of this.scorches) this.scene.remove(m); this.scorches.length = 0; }
+  clearScorch() { this.clearSkids(); for (const m of this.scorches) this.dropScorch(m); this.scorches.length = 0; }
   scorch(x, z, r = 4, y = 0.06) {
-    const m = new THREE.Mesh(this.scorchGeo, this.scorchMat);
-    m.position.set(x, y, z);
-    m.rotation.y = Math.random() * 6.28;
-    m.scale.set(r * 2, 1, r * 2);
+    const G = 6, h0 = this.ground ? this.ground(x, z, y) : y;
+    if (Math.abs(h0 - y) > 3) return; // explodiu no ar ou sobre um telhado: nada a queimar no chao
+    const v = Math.floor(Math.random() * 4), a = Math.random() * 6.283, half = r * 1.75, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= G; i++) for (let j = 0; j <= G; j++) {
+      const u = i / G, w = j / G, dx = (u - 0.5) * 2 * half, dz = (w - 0.5) * 2 * half, px = x + dx * Math.cos(a) - dz * Math.sin(a), pz = z + dx * Math.sin(a) + dz * Math.cos(a);
+      const g = this.ground ? this.ground(px, pz, y) : y;
+      pos.push(px, (Math.abs(g - h0) < half * 0.7 ? g : h0) + 0.07, pz); uv.push((u * 0.98 + 0.01 + (v & 1)) / 2, (w * 0.98 + 0.01 + (v >> 1)) / 2);
+      if (i < G && j < G) { const k = i * (G + 1) + j; idx.push(k, k + 1, k + G + 1, k + 1, k + G + 2, k + G + 1); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, this.scorchMat.clone());
+    m.receiveShadow = true; m.userData.t = 0;
     this.scene.add(m);
     this.scorches.push(m);
-    if (this.scorches.length > 14) this.scene.remove(this.scorches.shift());
+    if (this.scorches.length > 14) this.dropScorch(this.scorches.shift());
   }
+  dropScorch(m) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
 
   /** Lascas de madeira e poeira empurradas na direcao do impacto (cerca quebrando). */
   woodChips(x, z, dx, dz, speed = 12, y = 1) {
@@ -415,10 +427,12 @@ export class FX {
   /** scale = altura do buffer em px / (2 * tan(fov/2)); o tamanho do ponto diminui com a distancia. */
   /** Cria um de cada efeito (para compilar os shaders na carga da pista); `unwarm` apaga tudo em seguida. */
   warm() {
+    const ground = this.ground; this.ground = null;
     this.flash(0, 0); this.explosion(0, 0); this.frost(0, 0); this.splash(0, 0);
     this.beam(0, 1, 0, 5, 1, 5); this.beam(0, 1, 0, 5, 1, 5, 0.1, true); this.warp(0, 0); this.clang(0, 0);
     this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0);
     this.barrelBlast(0, 0); this.wireSparks(0, 0, 1); this.bricks(0, 0, 1, 1, 0, 2); this.chunk({ disc: true, x: 0, y: 1, z: 0, sx: 1, sy: 1, sz: 1, color: 0xffffff });
+    this.ground = ground;
   }
   unwarm() {
     this.burstLoad = 0;
@@ -428,6 +442,7 @@ export class FX {
     this.clearScorch?.();
   }
   update(dt, scale) {
+    for (const m of this.scorches) if (m.userData.t < 9) { const t = (m.userData.t += dt); m.material.emissiveIntensity = 2.2 * Math.max(0, 1 - t / 9) ** 2 * (0.85 + 0.15 * Math.sin(t * 7)); } // brasa apagando
     this.updateChunks(dt);
     for (let i = this.burns.length - 1; i >= 0; i--) {
       const b = this.burns[i];

@@ -25,8 +25,18 @@ export function missileAt(site, t, out) {
 }
 const mA = {}, mB = {};
 
-/** Duracao da fase 1 em tempo de simulacao. */
-export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + CINE.after; }
+/** Duracao da fase 1 em tempo de simulacao. `site.brief` (Rio): cena de 6 a 8 s, com camera lenta so na queda. */
+const BRIEF = { slow: 0.55, fast: 0.9, after: 0.7, detour: 1.9 };
+export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + (site.brief ? BRIEF.after : CINE.after); }
+/** Escala de tempo da simulacao no instante `simT` da fase 1. */
+export function cineRate(site, simT) { return !site?.brief ? CINE.slow : simT < bigLast(site) - 0.1 ? BRIEF.fast : BRIEF.slow; }
+/** Segundos reais da fase 2 (o desvio). */
+export function cineDetour(site) { return site?.brief ? BRIEF.detour : CINE.detour; }
+/** Segundos reais que faltam da fase 1. */
+export function cineLeft(site, simT) {
+  const end = cineSimDur(site), cut = site.brief ? Math.min(end, Math.max(simT, bigLast(site) - 0.1)) : simT;
+  return Math.max(0, cut - simT) / BRIEF.fast + Math.max(0, end - cut) / cineRate(site, end);
+}
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -37,7 +47,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
  */
 export function cinePose(site, simT, realD, out = {}) {
   const tall = site.tall ?? 10, td = site.dur ?? bigDur(site), tl = bigLast(site);
-  const u = smooth(0, td + CINE.after, simT), k = smooth(tl - 0.15, td + 0.15, simT);
+  const u = smooth(0, cineSimDur(site), simT), k = smooth(tl - 0.15, td + 0.15, simT);
   const tx = site.tx ?? -(site.nz ?? 0), tz = site.tz ?? (site.nx ?? 1), nx = site.nx ?? 1, nz = site.nz ?? 0, side = site.side || 1;
   const hw = site.hw ?? 18, y0 = site.y;
   let x, y, z, lx, ly, lz;
@@ -66,6 +76,10 @@ export function cinePose(site, simT, realD, out = {}) {
     // o olhar sai da estrutura (um pouco abaixo do meio, com a pista embaixo) e desce ate a pista onde ela cai
     lx = lerp(site.x - vx * 4, (site.x + rx) / 2, k); lz = lerp(site.z - vz * 4, (site.z + rz) / 2, k); ly = lerp(y0 + tall * 0.33, y0 + 1.5, k);
   }
+  if (site.view?.hit) { // enquadramento proprio da fase 1 (Rio: a favela inteira sendo varrida), recuando devagar
+    const v = site.view.hit, b = 1 + 0.12 * u;
+    [lx, ly, lz] = v.slice(3); x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b; z = lz + (v[2] - lz) * b;
+  }
   if (site.launch && simT < site.lead) {
     if (simT < 1.05) { // o submarino emerge na baia e dispara, com a orla e o morro ao fundo
       const [sx, sz] = site.launch, u2 = simT / 1.05; missileAt(site, simT, mA);
@@ -81,10 +95,10 @@ export function cinePose(site, simT, realD, out = {}) {
   }
   if (realD > 0 && site.detour) {
     // fase 2: sobe num arco e para na pista principal, antes da entrada do desvio, olhando para dentro dele
-    const d = site.detour, m = smooth(0, CINE.detour * 0.75, realD);
+    const d = site.view?.way || site.detour, m = smooth(0, cineDetour(site) * (site.brief ? 0.5 : 0.75), realD);
     const cy = (d.cy ?? y0) + 8;
     x = lerp(x, d.cx, m); z = lerp(z, d.cz, m); y = lerp(y, cy, m) + Math.sin(Math.PI * m) * 10;
-    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, (d.cy ?? y0) + 1, m);
+    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, d.ly ?? (d.cy ?? y0) + 1, m);
   } else if (realD > 0 && site.detourAt) {
     const [dx, dz] = site.detourAt, m = smooth(0, CINE.detour, realD);
     x = lerp(x, dx - (dx - site.x) * 0.4, m); z = lerp(z, dz - (dz - site.z) * 0.4, m); y = lerp(y, y0 + 30, m);

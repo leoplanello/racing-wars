@@ -90,7 +90,30 @@ const traps = [
   TR('Carroça de abóboras', 416, -36, 'pumpkins', 1), TR('Pulverizador', 366, 14, 'coldroom', -1), TR('Caixas de sementes', 316, 62, 'seedboxes', 1), TR('Pilha de tábuas', 236, 70, 'pallets', -1), TR('Portão de serviço', 164, 62, 'opengate', 1), TR('Cata-vento', 112, 10, 'petals', -1), TR('Reboque de pneus', 40, 0, 'tires', 1),
 ];
 
-const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, ...more });
+// Lavouras: tabuleiros de `w` x `d` que cabem na area, longe da pista, dos desvios, das ruas e dos trilhos (x = 442)
+const lines = [...branches.map((b) => [at2(b.from), ...b.via, at2(b.to)]), ...streets.map((s) => s.pts), [[442, -1080], [442, -240]]];
+function at2(f) { return R.points[Math.min(R.points.length - 1, Math.round(((f % 1) + 1) % 1 * R.points.length))]; }
+const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+const plots = (crops, x0, z0, x1, z1, w, d, m = 17) => {
+  const out = [];
+  for (let z = z0 + d / 2, j = 0; z + d / 2 <= z1; z += d + 5, j++) for (let x = x0 + w / 2, i = 0; x + w / 2 <= x1; x += w + 5, i++) {
+    let ok = true;
+    for (let a = -1; ok && a <= 1; a += 0.5) for (let b = -1; ok && b <= 1; b += 0.5) {
+      const px = x + (a * w) / 2, pz = z + (b * d) / 2;
+      ok = R.points.every((p) => Math.hypot(p[0] - px, p[1] - pz) > m) && lines.every((l) => l.every((q, k) => !k || segD(px, pz, l[k - 1], q) > 13));
+    }
+    if (ok) out.push({ x, z, w, d, crop: crops[(i + j * 2) % crops.length], alongX: j % 2 > 0 });
+  }
+  return out;
+};
+const fields = [
+  ...plots(['pasture'], -378, -206, -196, -40, 86, 76), ...plots(['pasture', 'wheat'], -470, 142, -110, 330, 84, 60), ...plots(['wheat', 'sunflower', 'wheat'], -96, 168, 110, 330, 64, 50),
+  ...plots(['wheat', 'plowed', 'corn', 'wheat'], -70, -550, 270, -330, 78, 48), ...plots(['plowed', 'wheat', 'pasture'], -180, -300, 60, -70, 72, 66), ...plots(['corn', 'wheat'], 290, -520, 600, -330, 62, 54),
+  ...plots(['sunflower'], 90, -322, 610, -20, 44, 30, 30), ...plots(['sunflower'], 120, 104, 580, 330, 46, 32, 30), ...plots(['sunflower'], 420, -30, 580, 100, 40, 28, 34),
+  ...plots(['wheat', 'corn'], -806, -470, -652, -40, 68, 58), ...plots(['wheat', 'plowed'], -806, -960, -606, -540, 60, 56, 100), ...plots(['pasture', 'wheat'], -300, -742, -70, -640, 66, 46, 22), ...plots(['plowed', 'wheat'], -806, 40, -520, 330, 70, 56, 40),
+];
+
+const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, brief: true, ...more });
 
 export default {
   id: 'fazenda', name: 'Fazenda', scale: 1, halfWidth: 11, verge: 2,
@@ -129,7 +152,7 @@ export default {
       { x: 230, z: -690, h: 4, plateau: 350, r1: 520 }, { x: -330, z: -345, h: 2, plateau: 130, r1: 230 }, { x: -330, z: -560, h: 3, plateau: 60, r1: 160 }, { x: 40, z: 20, h: 1.5, plateau: 160, r1: 260 }, // cidade, terreiro, silos e sede em patamares
       { x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
   },
-  farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86 } },
+  farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86 }, fields, only: true },
   boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(600, -600), at(1050, -450), at(400, -20), at(200, 70)],
   boxes: [40, 80, 120, 160, 196].flatMap((d, i) => [[6, 0], [-6, 18]].map(([lat, s]) => ({ at: [LIP + u(d + s), lat], h: airY(d + s) - 1, outer: i % 2 }))),
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),

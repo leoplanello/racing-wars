@@ -725,7 +725,7 @@ function cornfield(track, group, { low, rng, gy }) {
     for (let o = -cf.width; o <= cf.width; o += step) {
       const k = i % N, oo = o + (rng() - 0.5) * step * 0.8, along = (rng() - 0.5) * step * 0.8;
       const x = X[k] + NX[k] * oo - NZ[k] * along, z = Z[k] + NZ[k] * oo + NX[k] * along;
-      if (track.terrain?.waterAt(x, z)) continue;
+      if (track.terrain?.waterAt(x, z) || cf.clear?.(x, z)) continue;
       const onRoad = Math.abs(oo) <= track.HW[k] + track.verge;
       // nas bordas do milharal o milho rareia (sem degrau reto)
       if (Math.abs(oo) > cf.width - 12 && rng() < (Math.abs(oo) - (cf.width - 12)) / 12) continue;

@@ -2,6 +2,7 @@ import { tileInstances, dedupe } from './tiles.js';
 // Mundo 3D: ponte/estrada com texturas, rio, muros por trecho, largada e cenario (tudo procedural).
 import * as THREE from 'three';
 import { buildRio, alleyTexture, slabTexture } from './rio.js';
+import { buildFazenda } from './fazenda.js';
 import { buildEuropa, floorAt, setts, slabs, gravel as saibro, asphalt as euAsphalt } from './europa.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
@@ -211,6 +212,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (!track.scenery && !fast) track.scenery = buildScenery(track);
   const rio = track.theme?.kind === 'rio' ? buildRio(track, group, { fast, low }) : null;
   const eu = track.theme?.kind === 'europa' ? buildEuropa(track, group, { fast, low }) : null, town = rio || eu;
+  const faz = track.def.id === 'fazenda' ? buildFazenda(track, group, { fast, low }) : null, blend = town || faz; // blend: um piso se desfaz no outro
   const breakables = []; // trechos de cerca que quebram quando um carro passa
   const onBranch = (x, z, m = 0) => (track.branches?.length ? !!track.branchAt(x, z, m) : false);
   const meshes = {};
@@ -268,7 +270,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const cem = track.def.cement, onCement = (i) => !!cem && i / N >= cem.from && i / N <= cem.to;
   if (rio) { M.dirt = new THREE.MeshStandardMaterial({ map: alleyTexture(), roughness: 0.96, side: THREE.DoubleSide }); M.cement = new THREE.MeshStandardMaterial({ map: slabTexture(), roughness: 0.9, side: THREE.DoubleSide }); }
   if (eu) for (const [k, f] of Object.entries({ dirt: saibro, cobble: setts, cement: slabs, asphalt: euAsphalt })) M[k] = new THREE.MeshStandardMaterial({ map: f(), roughness: k === 'asphalt' ? 0.72 : 0.88, side: THREE.DoubleSide });
-  const classOf = (i) => (town && BIGB[i] ? 'vao' : eu ? floorAt(track, i) : onLaje(i) ? 'laje' : onCement(i) ? 'cement' : BRIDGE[i] === 2 ? 'cobble' : BRIDGE[i] ? (volcano ? 'cobble' : rio ? 'asphalt' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const classOf = (i) => (blend && BIGB[i] ? 'vao' : eu ? floorAt(track, i) : onLaje(i) ? 'laje' : onCement(i) ? 'cement' : BRIDGE[i] === 2 ? (faz ? 'wood' : 'cobble') : BRIDGE[i] ? (volcano ? 'cobble' : rio ? 'asphalt' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -315,8 +317,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     add(strip(r.a, r.b, (k) => -half(k), half, 0.02, r.cls === 'dirt' || r.cls === 'sand' || r.cls === 'gravel' ? 12.8 : r.cls === 'cobble' ? 12.8 : 6.4, r.cls === 'cobble' || r.cls === 'gravel' ? 12.8 : 6.4), M[r.cls]);
     if ((!BRIDGE[r.a] || (r.cls !== 'wood' && !volcano)) && r.cls !== 'steel') {
       // berma de pedra entre a pista e o muro
-      add(strip(r.a, r.b, HWf, EDGEf, 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : rio && r.cls === 'dirt' ? M.dirt : M.verge);
-      add(strip(r.a, r.b, (k) => -EDGEf(k), (k) => -HWf(k), 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : rio && r.cls === 'dirt' ? M.dirt : M.verge);
+      add(strip(r.a, r.b, HWf, EDGEf, 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : (rio || faz) && r.cls === 'dirt' ? M.dirt : M.verge);
+      add(strip(r.a, r.b, (k) => -EDGEf(k), (k) => -HWf(k), 0.01, 12.8, 6.4), r.cls === 'sand' ? M.sand : (rio || faz) && r.cls === 'dirt' ? M.dirt : M.verge);
     }
     if (eu) continue; // rua de cidade: sem linha de pista
     // linhas laterais brancas (a estrada de terra/areia/cascalho/gelo e pontes de deserto/vulcao nao tem)
@@ -341,8 +343,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (g.getAttribute('normal').getY(w + 1) < 0) { g.setIndex(idx.reverse()); g.computeVertexNormals(); } // de costas o piso sai preto
     return g;
   };
-  if (town) M.vao = eu ? M.cobble : new THREE.MeshStandardMaterial({ color: 0x4d5162, roughness: 0.88, side: THREE.DoubleSide }); // tom do tabuleiro do viaduto (render/bigactions.js)
-  if (town) for (let q = 1; q < runs.length; q++) {
+  if (blend) M.vao = eu ? M.cobble : faz ? M.wood : new THREE.MeshStandardMaterial({ color: 0x4d5162, roughness: 0.88, side: THREE.DoubleSide }); // tom do tabuleiro do viaduto (render/bigactions.js)
+  if (blend) for (let q = 1; q < runs.length; q++) {
     const A = runs[q - 1], B = runs[q], back = B.cls === 'vao', src = back ? B : A, dst = back ? A : B;
     if (A.cls === 'unmarked' || B.cls === 'unmarked') continue; // na praia a rua acaba no meio-fio (render/streetkit.js segue a avenida)
     const len = Math.min(72, (dst.b - dst.a) * ds * 0.8), i0 = B.a, dir = back ? -1 : 1, vSc = src.cls === 'cobble' ? 12.8 : 6.4, uSc = /dirt|cobble/.test(src.cls) ? 12.8 : 6.4;
@@ -353,13 +355,13 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     }), fadeMat(m));
   }
   if (eu) for (const r of runs) if (r.cls === 'vao') { const m = add(strip(r.a, r.b, (k) => -EDGEf(k), EDGEf, 0.03, 12.8, 12.8), M.cobble); eu.span = m; } // calcamento da ponte que cai
-  const BR = town ? { dirt: M.dirt.clone(), cobble: M.cobble.clone(), asphalt: M.asphalt.clone(), cement: M.cement.clone(), tile: M.cement.clone() } : null; // desvio colado no relevo: ganha do terreno, perde da pista
+  const BR = blend ? { dirt: M.dirt.clone(), cobble: M.cobble.clone(), asphalt: M.asphalt.clone(), cement: (M.cement || M.verge).clone(), tile: (M.cement || M.verge).clone() } : null; // desvio colado no relevo: ganha do terreno, perde da pista
   if (town) BR.tile.color.set(0xfff1dc); // galeria: piso claro de loja
-  if (town) for (const m of Object.values(BR)) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; }
+  if (blend) for (const m of Object.values(BR)) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; }
   // atalhos (track.branches): faixa de terra sobre o chao, um pouco abaixo do asfalto (nos cruzamentos o asfalto aparece por cima)
   for (const b of track.branches || []) {
-    if (eu && b.deck) continue; // tabuleiro proprio em europa.js
-    const pos = [], uv = [], idx = [], P = b.pts, ter = track.terrain, across = town ? 8 : 1; // Rio: segue o relevo da ladeira na largura
+    if ((eu || faz) && b.deck) continue; // tabuleiro proprio em europa.js
+    const pos = [], uv = [], idx = [], P = b.pts, ter = track.terrain, across = blend ? 8 : 1; // Rio: segue o relevo da ladeira na largura
     let v = 0;
     for (let k = 0; k < P.length; k++) {
       const p = P[k], q = P[Math.min(P.length - 1, k + 1)], o = P[Math.max(0, k - 1)];
@@ -367,7 +369,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       if (k) v += Math.hypot(p.x - P[k - 1].x, p.z - P[k - 1].z);
       for (let j = 0; j <= across; j++) {
         const sg = (2 * j) / across - 1, x = p.x + nx * sg * b.hw, z = p.z + nz * sg * b.hw;
-        pos.push(x, (ter && ter.contains(x, z) ? ter.heightAt(x, z) : 0) + (town ? 0.1 : 0.012), z);
+        pos.push(x, (ter && ter.contains(x, z) ? ter.heightAt(x, z) : 0) + (blend ? 0.1 : 0.012), z);
         uv.push(sg * b.hw / 12.8, v / 12.8);
       }
       if (k) for (let j = 0; j < across; j++) { const w = across + 1, a = (k - 1) * w + j; idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
@@ -380,7 +382,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const nrm = g.getAttribute('normal');
     for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
     const ownFloor = rio && !/casas|escada/.test(b.cover);
-    if (ownFloor || eu) { // galeria, garagem e túnel: piso próprio que começa no meio-fio (na galeria, depois do calçadão)
+    if (ownFloor || eu || faz) { // galeria, garagem e túnel: piso próprio que começa no meio-fio (na galeria, depois do calçadão)
       const keep = [], nr = track.newNear(), A = g.getIndex().array, c = [0, 0];
       for (let t = 0; t < A.length; t += 3) {
         for (const q of [0, 1]) c[q] = (pos[A[t] * 3 + q * 2] + pos[A[t + 1] * 3 + q * 2] + pos[A[t + 2] * 3 + q * 2]) / 3;
@@ -389,7 +391,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       }
       g.setIndex(keep);
     }
-    if (town && !ownFloor) for (const end of [0, 1]) { // boca do desvio: o piso da rua entra uns metros e some; onde os dois se encostam, a rua cobre
+    if (blend && !ownFloor) for (const end of [0, 1]) { // boca do desvio: o piso da rua entra uns metros e some; onde os dois se encostam, a rua cobre
       const sE = end ? b.sTo : b.sFrom, clsE = classOf(((Math.round(sE / ds) % N) + N) % N), W = across + 1, nr = track.newNear(), over = [], id = (i, j) => (end ? P.length - 1 - i : i) * W + j;
       let n = 1, l = 0;
       for (; n < P.length * 0.45; n++) {
@@ -402,11 +404,11 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         if (!M[cls]) continue;
         add(fadeGeo(n, across, (t, c) => {
           const i = Math.round(t * n), j = Math.round(c * across), v0 = id(i, j), o = over[i * W + j];
-          return [pos[v0 * 3], pos[v0 * 3 + 1] + 0.05, pos[v0 * 3 + 2], uv[v0 * 2] * 2, uv[v0 * 2 + 1] * 2, eu && o[2] ? 0 : cls === clsE ? 1 : 0, eu && o[2] ? 0 : o[0] === cls ? o[1] : 0];
+          return [pos[v0 * 3], pos[v0 * 3 + 1] + 0.05, pos[v0 * 3 + 2], uv[v0 * 2] * 2, uv[v0 * 2 + 1] * 2, (eu || faz) && o[2] ? 0 : cls === clsE ? 1 : 0, (eu || faz) && o[2] ? 0 : o[0] === cls ? o[1] : 0];
         }), fadeMat(M[cls]));
       }
     }
-    add(g, eu ? ({ descida: BR.dirt, escada: BR.cobble, galeria: BR.asphalt, alfandega: BR.asphalt }[b.cover] || BR.cement) : rio ? ({ casas: BR.dirt, escada: BR.cobble, tunel: BR.cement, garagem: BR.cement, galeria: BR.tile }[b.cover] || BR.asphalt) : M.dirt);
+    add(g, eu ? ({ descida: BR.dirt, escada: BR.cobble, galeria: BR.asphalt, alfandega: BR.asphalt }[b.cover] || BR.cement) : rio ? ({ casas: BR.dirt, escada: BR.cobble, tunel: BR.cement, garagem: BR.cement, galeria: BR.tile }[b.cover] || BR.asphalt) : (BR || M).dirt);
   }
   // tracejado central (so asfalto/terra)
   {
@@ -808,7 +810,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       return false;
     };
     const high = [];
-    for (const run of eu ? [] : bridgeRuns) { // Europa: arcos e trelica em europaMarks.js
+    for (const run of eu || faz ? [] : bridgeRuns) { // Europa: arcos e trelica em europaMarks.js
       const hi = ELEV[run[Math.floor(run.length / 2)]] > 6;
       for (let j = 0; j < run.length; j += Math.round((hi ? 30 : 18) / ds)) {
         const k = run[j];
@@ -847,7 +849,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     for (const r of runs) {
       if (r.cls === 'unmarked') continue; // trecho aberto sem cerca de metal (guiado pelo cenario)
       const isBridge = !!BRIDGE[r.a];
-      if (isBridge && (eu || BIGB[r.a])) continue; // ponte de acao grande: guarda-corpo proprio
+      if (isBridge && (eu || faz || BIGB[r.a])) continue; // ponte de acao grande: guarda-corpo proprio
       for (const sg of [-1, 1]) {
         let flip = 1;
         for (let i = r.a; i < r.b; i += seg) {
@@ -1124,6 +1126,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   return {
     group,
     gantry,
+    faz, // Fazenda: portoes e setas dos desvios (render/fazenda.js)
     eu, // Europa: rotas, nivel da agua e hora do dia (render/europa.js)
     /** Rio: estruturas ja derrubadas (portoes dos desvios abertos, baile em ruinas). */
     setBigDown(down) {
@@ -1198,6 +1201,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       clubView?.update(t, cars);
       rio?.update(t, cars);
       eu?.update(t, cars);
+      faz?.update(t, cars);
       cityView?.update(t, cars, !!clubView?.occupied);
       living?.update(t, cars);
       const broke = [];
@@ -1219,6 +1223,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
           }
         }
       }
+      if (faz) broke.push(...faz.broke.splice(0));
       return broke;
     },
   };

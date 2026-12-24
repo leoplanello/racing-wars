@@ -1,5 +1,6 @@
 import { cityBlocks } from './cityBlocks.js';
 import { europaCity } from './europaCity.js';
+import { fazendaPlan } from './fazendaPlan.js';
 // Cenario solido determinístico: arvores, pedras e casas viram colisores circulares.
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
@@ -356,7 +357,7 @@ export function buildScenery(track, seed = 99) {
   }
 
   // colisores (circulos) + grade para consulta rapida
-  const city = track.theme?.kind === 'rio' ? cityBlocks(track) : track.theme?.kind === 'europa' ? europaCity(track) : null;
+  const city = track.theme?.kind === 'rio' ? cityBlocks(track) : track.theme?.kind === 'europa' ? europaCity(track) : track.def.id === 'fazenda' ? fazendaPlan(track) : null;
   const colliders = city?.colliders || [];
   // dead: arvore/pedra destruida por um poder (some do cenario); idx = indice no array do render
   // Geleira: arvores e blocos de gelo/neve tem fisica (tombam e quebram ao toque, tiram um pouco da velocidade) em vez de parede

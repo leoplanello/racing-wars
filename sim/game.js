@@ -1027,7 +1027,8 @@ export class Game {
       this.leaveWrecks([c]);
       // renasce junto do pelotao (se renascesse onde morreu, a camera o cortaria de novo)
       const alive = this.cars.filter((o) => o.alive);
-      const front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
+      let front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
+      if (this.track.def.leap && this.routes.closed(front)) front = this.routes.entry(front); // com o pelotao no ar, nasce antes da rampa
       // varios renascendo juntos usam espacos da grade diferentes (nunca um dentro do outro)
       const slot = gridSlot(n++);
       placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));

@@ -343,6 +343,7 @@ function blockParts(b, rng) {
   } else if (b.kind === 'cars') {
     out.push(group([carGeo(0xc0392b)], -hw * 0.45, 0, 0, 0, 0.15, 0), group([carGeo(0xe8e2d0)], hw * 0.5, 0, -1.5, 0, -0.2, 0));
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 2 + k * hw * 0.45, 4));
+  } else if (b.kind === 'herd' || b.kind === 'combine') { // manada e colheitadeira da Fazenda: render/fazendaLife.js
   } else { // cones e cavaletes (rua lateral fechada)
     for (const x of [-hw * 0.5, hw * 0.5]) out.push(sawhorse(x, 0));
     for (let x = -hw + 0.8; x <= hw - 0.8; x += 2.1) out.push(cone(x, 2.4));

@@ -11,6 +11,7 @@ import { BIG, bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
 import { missileAt } from './cine.js';
 import { arrowBoard } from './streetkit.js';
 import { archUnder, clockTex } from './europaMarks.js';
+import { farmScene } from './fazendaBig.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
 let WATER_Y = -1.1; // nivel da agua desenhada (render/world.js); a Europa tem o rio em -4
@@ -148,6 +149,8 @@ const FX = {
     if (Math.random() < 0.3) fx.emit({ x, z, y: y + 0.5, vx: rnd(-3, 3), vz: rnd(-3, 3), vy: rnd(4, 8), g: 20, life: 0.4, s0: 0.6, s1: 0.2, c0: [1, 0.9, 0.5], c1: [1, 0.3, 0.1], a0: 1, a1: 0 });
   },
 };
+
+export { FX as EFX };
 
 /** Entulho do Rio: coberto de po de cimento (a cor viva da peca so aparece de leve). */
 const DUSTY = new THREE.Color();
@@ -1014,7 +1017,7 @@ export class BigView {
     const sites = bigSites(track);
     const boardMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
     for (const s of sites) {
-      const st = new Structure(s, track, ground);
+      const st = track.def.id === 'fazenda' ? farmScene(s, track, ground, this.list) : new Structure(s, track, ground);
       parent.add(st.group);
       this.list.push(st);
       // Farm 2.0: com a estrutura no chao, placa larga de chevrons na bifurcacao, no meio da estrada fechada e de frente para

@@ -26,12 +26,12 @@ export function missileAt(site, t, out) {
 const mA = {}, mB = {};
 
 /** Duracao da fase 1 em tempo de simulacao. `site.brief` (Rio): cena de 6 a 8 s, com camera lenta so na queda. */
-const BRIEF = { slow: 0.55, fast: 0.9, after: 0.7, detour: 1.9 };
+const BRIEF = { slow: 0.55, fast: 0.9, after: 0.7, detour: 1.9 }, AUTO = 1.1; // `auto` (sorteio da Fazenda): mostra o desvio so de passagem
 export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + (site.brief ? BRIEF.after : CINE.after); }
 /** Escala de tempo da simulacao no instante `simT` da fase 1. */
 export function cineRate(site, simT) { return !site?.brief ? CINE.slow : simT < bigLast(site) - 0.1 ? BRIEF.fast : BRIEF.slow; }
 /** Segundos reais da fase 2 (o desvio). */
-export function cineDetour(site) { return site?.brief ? BRIEF.detour : CINE.detour; }
+export function cineDetour(site) { return site?.auto ? AUTO : site?.brief ? BRIEF.detour : CINE.detour; }
 /** Segundos reais que faltam da fase 1. */
 export function cineLeft(site, simT) {
   const end = cineSimDur(site), cut = site.brief ? Math.min(end, Math.max(simT, bigLast(site) - 0.1)) : simT;

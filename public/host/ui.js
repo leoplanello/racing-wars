@@ -311,9 +311,9 @@ export class UI {
       el.className = 'card-p';
       el.style.setProperty('--c', COLORS[c.color].hex);
       const ticks = Array.from({ length: 20 }, () => '<i></i>').join('');
-      el.innerHTML = `<div class="av">${avatarHtml(avatars.get(c.id)) || GLYPH[c.color % 8]}</div><div class="bd"><div class="l1"><span class="nm">${esc(names.get(c.id) || 'Piloto')}</span><span class="rk"></span><span class="it"></span></div><div class="bar">${ticks}</div></div>`;
+      el.innerHTML = `<div class="av">${avatarHtml(avatars.get(c.id)) || GLYPH[c.color % 8]}</div><div class="bd"><div class="l1"><span class="nm">${esc(names.get(c.id) || 'Piloto')}</span><span class="rk"></span><span class="sty" title="Pontos de estilo"><i></i><i></i><i></i></span><span class="it"></span></div><div class="bar">${ticks}</div></div>`;
       top.appendChild(el);
-      this.chips.set(c.id, { el, it: el.querySelector('.it'), rk: el.querySelector('.rk'), ticks: [...el.querySelectorAll('.bar i')], last: -1 });
+      this.chips.set(c.id, { el, it: el.querySelector('.it'), rk: el.querySelector('.rk'), ticks: [...el.querySelectorAll('.bar i')], sty: [...el.querySelectorAll('.sty i')], last: -1 });
     }
     this.info = this.hud.querySelector('.info');
     this.killEl = this.hud.querySelector('.kill');
@@ -383,6 +383,9 @@ export class UI {
         ch.ticks.forEach((t, i) => t.classList.toggle('on', i < pts));
         ch.last = pts;
       }
+      // pontos de estilo: 3 marcas que enchem aos poucos (como o anel do botao no celular)
+      const sb = Math.floor(Math.max(0, Math.min(3, c.bar || 0)) * 8) / 8;
+      if (ch.sb !== sb) { ch.sb = sb; ch.sty.forEach((m, i) => { const f = Math.max(0, Math.min(1, sb - i)); m.style.setProperty('--f', f); m.classList.toggle('full', f >= 1); }); }
       ch.el.classList.toggle('dead', !c.alive);
       const pos = order.indexOf(c.id);
       if (ch.pos !== pos) {

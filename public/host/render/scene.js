@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
-import { DETAIL, LOD } from './tiles.js';
+import { DETAIL } from './tiles.js';
 import { setCarEnv } from './models.js';
 import { Batcher } from './batch.js';
 import { Culler } from './cull.js';
@@ -52,6 +52,8 @@ function worldSky([top, mid, hor]) {
 // Agora ela cresce em exponencial quadrada, e mais densa abaixo da camera (vales e chao distante) que acima (cumes, que
 // ficam como silhuetas mais claras). Fecha de vez em fog.far, onde o Culler corta. Vale para todo shader com o trecho
 // de nevoa do Three; a altura sai da propria matriz de vista (vale tambem para sprites e shaders proprios).
+// luz pontual apagada ou fora do alcance (o clarao das explosoes, quase sempre): a conta dela dava zero em cada pixel
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo\([\s\S]*?)(RE_Direct\()/, '$1if ( directLight.visible ) $2');
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying float vFogH;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvFogH = ( mvPosition.xyz * mat3( viewMatrix ) ).y;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
@@ -151,6 +153,13 @@ export function createScene(canvas, quality = 'high') {
   if (shadows) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = ultra ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    // o passe de sombra so precisa da profundidade: sem escrever a cor (que ninguem le), a placa pula o shader de cada pixel
+    const sm = renderer.shadowMap, draw = sm.render, color = renderer.state.buffers.color;
+    sm.render = function () {
+      color.setMask(false); color.setLocked(true);
+      draw.apply(this, arguments);
+      color.setLocked(false); color.setMask(true);
+    };
   }
 
   if (quality !== 'low') setCarEnv(studioEnv(renderer));
@@ -383,27 +392,16 @@ export function createScene(canvas, quality = 'high') {
       m.visible = dx * dx + dz * dz < reach * reach;
     }
   }
-  const LOD_FAR = 120; // u da camera ate a borda do setor: dai em diante o caule da flor tem menos de um pixel
-  const lodSwap = [];
-  function pickLod() {
-    if (capture || debug) return;
-    for (const m of LOD) if (m.visible && m.boundingSphere.center.distanceTo(camera.position) - m.boundingSphere.radius > LOD_FAR) {
-      m.visible = false; m.userData.far.visible = true; lodSwap.push(m);
-    }
-  }
   function render(crowded = false) {
     splitOn = false;
     sun.shadow.autoUpdate = !shadowOff; // sombra redesenhada em todo quadro: reaproveitar um quadro fazia a imagem alternar
     const kd = detailStep ? detailSteps[detailStep] : crowded ? 1 : 0;
     if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
-    pickLod();
     cull([camera]);
     scene.matrixWorldAutoUpdate = false;
     farCut([camera]);
     renderer.render(scene, camera);
     farBack();
-    for (const m of lodSwap) { m.visible = true; m.userData.far.visible = false; }
-    lodSwap.length = 0;
     scene.matrixWorldAutoUpdate = true;
     if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
@@ -497,7 +495,7 @@ export function createScene(canvas, quality = 'high') {
   }
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
-  function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => { DETAIL.delete(o); LOD.delete(o); }); }
+  function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => { DETAIL.delete(o); }); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
   function setWorld(root) {
     batcher = capture || debug ? null : new Batcher(root); // antes do Culler: as originais juntadas ficam fora das listas dele

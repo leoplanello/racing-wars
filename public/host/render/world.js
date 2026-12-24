@@ -326,7 +326,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   }
   // Rio: cada piso se desfaz no seguinte (copia do piso por cima, sumindo aos poucos e com borda irregular)
   const faded = new Map();
-  const fadeMat = (m) => { if (!faded.has(m)) { const f = m.clone(); Object.assign(f, { transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); faded.set(m, f); } return faded.get(m); };
+  const fadeMat = (m) => { if (!faded.has(m)) { const f = m.clone(); Object.assign(f, { transparent: true, depthWrite: false, forceSinglePass: true, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }); faded.set(m, f); } return faded.get(m); };
   const fadeA = (t, x, z) => { const q = Math.min(1, Math.max(0, 1 - t + Math.min(1, t * 5) * (0.17 * Math.sin(x * 0.31 + z * 0.17) + 0.13 * Math.sin(z * 0.53 - x * 0.41)))) * (t < 0.12 ? 1 : 1 - (t - 0.12) / 0.88); return q * q * (3 - 2 * q); };
   const fadeGeo = (rows, cols, at) => { // at(linha 0..1, coluna 0..1) -> [x, y, z, u, v]
     const pos = [], uv = [], col = [], idx = [], w = cols + 1;

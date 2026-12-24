@@ -36,6 +36,18 @@ try {
     await p.screenshot({ path: `${dir}/menu-${w}.png` });
   }
   await p.setViewport({ width: 1280, height: 720 });
+  await p.evaluate(() => [...document.querySelectorAll('.pcard')].find((c) => /Rio de Janeiro/.test(c.textContent)).click());
+  for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768], [2560, 1080]]) { // a foto do Rio e 3:2: tem de aparecer inteira
+    await p.setViewport({ width: w, height: h }); await wait(1300);
+    const r = await p.evaluate(() => {
+      const s = document.querySelector('.pcard.sel'), f = s.querySelector('.pf'), rows = [...document.querySelectorAll('.prow')].map((e) => e.getBoundingClientRect());
+      return { rio: /rio\.jpg/.test(f.src), cut: Math.abs(f.clientHeight / f.clientWidth / (f.naturalHeight / f.naturalWidth) - 1), over: rows[0].bottom > rows[1].top + 1 || rows[1].bottom > document.querySelector('.scr.pick .tfoot').getBoundingClientRect().top + 1 || document.querySelector('.scr.pick .thead').getBoundingClientRect().top < 0 };
+    });
+    ok(r.rio && r.cut < 0.02 && !r.over, `${w}x${h}: foto do Rio inteira ${JSON.stringify(r)}`);
+    await p.screenshot({ path: `${dir}/menu-rio-${w}.png` });
+  }
+  await p.setViewport({ width: 1280, height: 720 });
+  await p.evaluate(() => document.querySelector('.pcard[data-i="0"]').click());
   await p.keyboard.press('ArrowRight'); const a = await sel();
   await p.keyboard.press('ArrowDown'); const c = await sel();
   ok(c === a + '-v1', `direita -> ${a}; baixo -> ${c}`);

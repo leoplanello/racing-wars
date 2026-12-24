@@ -80,8 +80,10 @@ export function farShape(geo, down = false) {
 // (`detail` = alcance em u); de longe a nevoa e o terreno ja escondem. Ver renderViews em scene.js.
 export const DETAIL = new Set();
 
-// `farGeo`: mesma forma com menos triangulos; o Culler a usa nos blocos distantes (cull.js), com as mesmas matrizes e cores.
-export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0, farGeo = null) {
+// `far`: a mesma forma com menos triangulos, [[geometria, distancia], ...]; o Culler a usa nos blocos distantes (cull.js), com as mesmas
+// matrizes e cores.
+export const FAR = 120; // u da camera: dai em diante o caule da flor tem menos de um pixel
+export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0, far = null) {
   const cells = new Map(), a = source.instanceMatrix.array;
   for (let i = 0; i < source.count; i++) {
     const key = Math.floor(a[i * 16 + 12] / size) + ',' + Math.floor(a[i * 16 + 14] / size);
@@ -108,7 +110,7 @@ export function tileInstances(parent, source, size = 160, bind, padding = 0, det
     mesh.boundingSphere = mesh.boundingBox.getBoundingSphere(new THREE.Sphere());
     mesh.boundingSphere.radius += padding;
     if (detail) { mesh.userData.detail = detail; DETAIL.add(mesh); }
-    if (farGeo) mesh.userData.farGeo = farGeo;
+    if (far) mesh.userData.farGeos = far;
     parent.add(mesh);
   }
 }

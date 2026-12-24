@@ -7,16 +7,18 @@ import { cityBlocks } from '/sim/cityBlocks.js';
 import { bigSites } from '/sim/bigactions.js';
 import { buildSites } from '/sim/traps.js';
 import { colored } from './colored.js';
-import { tileInstances, farShape } from './tiles.js';
+import { tileInstances, farShape, FAR } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
 import { FX } from './fx.js';
 import { buildRioLife } from './riolife.js';
 
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-let lite = false;
-/** O mesmo modelo para longe: cilindros com ate 5 lados e, nos compridos, sem tampas. */
-export const farOf = (make) => { lite = true; try { return make(); } finally { lite = false; } };
-export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, 5) : n, 1, lite && h > 3 * Math.max(a, b));
+let lite = 0;
+/** O mesmo modelo para longe (nivel 1) ou muito longe (2): as mesmas pecas, com menos lados e sem as tampas dos cilindros compridos. */
+const farOf = (make, level) => { lite = level; try { return make(); } finally { lite = 0; } };
+export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, lite > 1 ? 4 : 5) : n, 1, lite && h > 3 * Math.max(a, b));
+/** Tufo, flor, fruta: 20 faces de perto; de longe, 8 faces com o mesmo volume. */
+export const blob = (r) => (lite > 1 || (lite && r < 0.5) ? new THREE.OctahedronGeometry(r * 1.18, 0) : new THREE.IcosahedronGeometry(r, 0));
 export const P = (g, hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
   const c = colored(g, hex);
   if (rz) c.rotateZ(rz); if (rx) c.rotateX(rx); if (ry) c.rotateY(ry);
@@ -186,11 +188,12 @@ export function crownModel(seed, tufts = 10) { // copa tropical: tufos com a bas
   const rng = makeRng(seed), parts = [P(new THREE.CylinderGeometry(0.3, 0.5, 5, 5, 1, true), 0x5c412c, 0, 2.5, 0)]; // sem tampas: ficam no chão e dentro da copa
   for (let q = 0; q < tufts; q++) {
     const a = q * 2.399, e = q / (tufts - 1), rad = 3.1 * Math.sqrt(1 - (e * 0.95) ** 2) * (q ? 1 : 0), x = Math.cos(a) * rad, z = Math.sin(a) * rad, y = 5.1 + e * 4.4 + rng() * 0.5, r = (1.8 + rng() * 0.85) * (tufts < 10 ? 1.45 : 1);
-    const g = new THREE.IcosahedronGeometry(r, 0).rotateY(rng() * 6).rotateX(rng() * 6).scale(1.15, 0.8, 1.15).translate(x, y, z), pos = g.getAttribute('position'), n = pos.count, c = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    const g = blob(r).rotateY(rng() * 6).rotateX(rng() * 6).scale(1.15, 0.8, 1.15).translate(x, y, z), pos = g.getAttribute('position'), n = pos.count, c = new Float32Array(n * 3), nor = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), l = Math.hypot(px, py - 5, pz) || 1, k = Math.min(1, Math.max(0, (py - 3.5) / 7)) * 0.85 + 0.22 + rng() * 0.22;
       c.set([k * 0.92, k, k * 0.72], i * 3); nor.set([px / l, (py - 5) / l, pz / l], i * 3); // normais para fora: copa macia
     }
+    for (let i = n; i < 60; i++) rng(); // a versao de longe tem menos cantos: o sorteio dos proximos tufos nao pode mudar
     g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     parts.push(g);
   }
@@ -249,17 +252,19 @@ export function slabTexture() {
   });
 }
 
+const FAR2 = 500; // u: a 300 as copas do morro do Rio ainda mostravam pontas diferentes
 const shapes = new WeakMap();
 const shapeOf = (geo, down) => { const k = down ? 'a' : 'b', s = shapes.get(geo) || {}; shapes.set(geo, s); return (s[k] ||= farShape(geo, down)); };
 /** Ferramentas de montagem de um grupo: `inst` (malhas instanciadas por setor) e `mesh` (avulsa). */
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root, far = null } = {}) => {
+  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root, make = null } = {}) => {
     if (!items.length) return [];
-    // versao de longe automatica quando o lote pesa (cada uma e mais uma chamada de desenho)
-    const painted = geo.getAttribute('color'), tris = (geo.index || geo.attributes.position).count / 3;
-    if (far || (far === null && painted && tris >= 40 && tris * items.length > 15000 && !mat.transparent)) far = shapeOf(far || geo, !cast);
+    // versoes de longe quando o lote pesa (cada uma e mais uma chamada de desenho); `make` monta o modelo com menos lados
+    const tris = (geo.index || geo.attributes.position).count / 3, load = tris * items.length;
+    const far = geo.getAttribute('color') && tris >= 40 && load > 15000 && !mat.transparent ? [[shapeOf(make ? farOf(make, 1) : geo, !cast), FAR]] : null;
+    if (far && make && load > 60000) far.push([shapeOf(farOf(make, 2), !cast), FAR2]);
     const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
     items.forEach((o, i) => {
       im.setMatrixAt(i, M4.compose(new THREE.Vector3(o.x, o.y, o.z), Q.setFromEuler(E.set(o.rx || 0, -(o.yaw || 0), o.rz || 0, 'YXZ')), new THREE.Vector3(o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1)));
@@ -475,9 +480,9 @@ if (uChar > 0.0) {
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra
     for (const t of city.trees) { const o = { x: t.x, z: t.z, y: t.y - 0.4, yaw: t.seed * 6.28, s: t.s, c: C.setHSL(0.25 + frac(t.seed * 37) * 0.1, 0.45 + frac(t.seed * 11) * 0.2, 0.25 + frac(t.seed * 71) * 0.15).getHex() }; if (t.d > 44) back.push(o); else if (frac(t.seed * 7) < 0.13) wild.push({ ...o, s: t.s * 1.05, c: undefined }); else lots[Math.floor(t.seed * 3)].push(o); }
     const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    const crowns = (g, list, o) => inst(g, leaf, list, { size: 130, detail: 420, ...o });
-    crowns(crownModel(40, 4), back, { cast: false });
-    lots.forEach((l, k) => crowns(crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
+    const crowns = (make, list, o) => inst(make(), leaf, list, { size: 130, detail: 420, make, ...o });
+    crowns(() => crownModel(40, 4), back, { cast: false });
+    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
   }
 
   // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, ilhas, veleiros e submarino

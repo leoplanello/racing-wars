@@ -40,13 +40,27 @@ const routes = {
 
 export const SHOT = 3.2;
 export const DURATION = SHOT * 4;
+// V1: a Ponte e a Farm Jump antigas tem outro tracado (tomadas da 1.2.1); as demais reaproveitam as da V2
+Object.assign(routes, {
+  'test-v1': [
+    ['Ponte de madeira', .055, 0, 1, 94, 42, -1.25, -.55],
+    ['À beira da pista', .15, 0, 1.3, 9, 8, -.8, .15, 'tourist'],
+    ['Pastagem', .42, 0, 1.1, 10, 10, 1, .1, 'goat'],
+  ],
+  'farm-v1': [
+    ['Voo sobre os girassóis', .137, 0, 14, 22, 8, .92, .15, 'plane'],
+    ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],
+    ['Celeiro', .598, -40, 7, 48, 18, 1.25, 2.08],
+  ],
+  'mountain-v1': routes.mountain, 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': routes.desert,
+});
 export const hasTour = id => !!routes[id];
 
 export function flight(track, elapsed) {
   const index = Math.min(3, Math.floor(elapsed / SHOT));
   const t = Math.min(1, elapsed / SHOT - index);
   const u = t * (.65 + t * (1.05 - .7 * t));
-  const [label, at, side, lift, range, height, a, b, subject] = routes[track.def.id][index] || ['Largada', 0, 0, 1, 54, 42, -.6, 0];
+  const [label, at, side, lift, range, height, a, b, subject] = routes[track.def.tour || track.def.id][index] || ['Largada', 0, 0, 1, 54, 42, -.6, 0];
   const s = (at + (subject === 'plane' ? (t - .5) * .018 : 0)) * track.length;
   const p = track.pointAt(s);
   let x = p.x + side * p.nx, z = p.z + side * p.nz;

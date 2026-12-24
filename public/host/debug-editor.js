@@ -14,16 +14,16 @@ import { AI, DIFFICULTY } from '/sim/ai.js';
 import { ITEMS } from '/shared/protocol.js';
 import { describe } from './debug-desc.js';
 
-const LS_VALUES = 'rw-debug-values', LS_TRACK = 'rw-debug-track';
+const LS_VALUES = 'rw-debug-values', LS_TRACK = 'rw-debug-track', LS_CAM = 'rw-debug-cam', CAM_VER = '1.2.5';
 const SURF_NAME = ['asfalto', 'madeira', 'terra', 'paralelepipedo', 'mato1', 'mato2', 'mato3', 'gelo', 'areia', 'mangue', 'cascalho'];
 const RAD = Math.PI / 180;
 
 /** Grupos de valores. `sl` = slider [min, max, passo]; `deg` = guarda em radianos, mostra em graus. */
 const GROUPS = [
   { id: 'camera', name: 'Câmera (ajuste fino)', open: true, objs: { CAMERA }, sl: {
-    pitch: [5, 80, 0.5], pitchMax: [5, 80, 0.5], yawOff: [-60, 60, 0.5], fov: [30, 90, 1], fovBoost: [0, 20, 0.5], hMin: [8, 60, 0.5], hMax: [12, 90, 0.5], leaderNy: [0, 0.9, 0.01], topNy: [0, 1, 0.01], rearNy: [-1, 0, 0.01], cutNy: [-2, -0.5, 0.01], cutNx: [0.8, 4, 0.05],
-    yawLook: [0, 60, 1], carY: [0, 3, 0.1], shakeMax: [0, 4, 0.05], kAlong: [1, 20, 0.1], kLat: [0.3, 12, 0.1], kYaw: [0.3, 12, 0.1], kHUp: [0.3, 12, 0.1], kHDown: [0.1, 12, 0.1],
-    yawDead: [0, 0.2, 0.001], hDead: [0, 3, 0.05], lead: [0, 2, 0.05] }, deg: ['pitch', 'pitchMax', 'yawOff'] },
+    pitch: [5, 80, 0.5], pitchMax: [5, 80, 0.5], yawOff: [-60, 60, 0.5], fov: [30, 90, 1], fovBoost: [0, 20, 0.5], hMin: [8, 60, 0.5], hMax: [12, 90, 0.5], leaderNy: [-0.9, 0.9, 0.01], topNy: [0, 1, 0.01], cutNy: [-2, -0.5, 0.01], cutNx: [0.8, 4, 0.05],
+    yawLook: [0, 140, 1], yawTurn: [0, 90, 1], spread0: [0, 60, 1], spreadH: [0, 1, 0.01], spreadMax: [40, 250, 5], carY: [0, 3, 0.1], shakeMax: [0, 4, 0.05], kAlong: [1, 20, 0.1], kLat: [0.3, 12, 0.1], kYaw: [0.3, 12, 0.1], kHUp: [0.3, 12, 0.1], kHDown: [0.1, 12, 0.1],
+    yawDead: [0, 0.2, 0.001], hDead: [0, 3, 0.05], lead: [0, 2, 0.05] }, deg: ['pitch', 'pitchMax', 'yawOff', 'yawTurn'] },
   { id: 'car', name: 'Carro', objs: { CAR, BOX, BOX_WRECK, WHEEL } },
   { id: 'items', name: 'Itens', objs: { POWER, WHOMP, TRAIL, ICE, MISSILE } },
   { id: 'free', name: 'Freecam', objs: { FREECAM } },
@@ -103,6 +103,11 @@ export class DebugEditor {
   loadSaved() {
     try {
       const d = JSON.parse(localStorage.getItem(LS_VALUES) || '{}');
+      // a camera mudou de regra (o ultimo carro na base da tela): valores de camera salvos antes disso nao valem mais
+      if (localStorage.getItem(LS_CAM) !== CAM_VER) {
+        for (const k of Object.keys(d)) if (/^(CAMERA|CATCHUP)\./.test(k)) delete d[k];
+        localStorage.setItem(LS_VALUES, JSON.stringify(d)); localStorage.setItem(LS_CAM, CAM_VER);
+      }
       for (const [path, v] of Object.entries(d)) { const { o, k } = this.resolve(path); if (o && typeof o[k] === 'number') { o[k] = v; this.diff[path] = v; } }
     } catch { /* sem storage */ }
   }
@@ -197,7 +202,7 @@ export class DebugEditor {
     const pitch = Math.max(3 * RAD, Math.min(80 * RAD, p.pitch)), H = Math.max(4, +p.H.toFixed(1));
     if (together) {
       this.setVal('CAMERA.hMin', H); this.setVal('CAMERA.pitch', pitch);
-      this.setVal('CAMERA.leaderNy', +Math.max(-0.6, Math.min(0.9, p.ny)).toFixed(2));
+      this.setVal('CAMERA.leaderNy', +Math.max(-0.85, Math.min(0.9, p.ny)).toFixed(2));
       this.setVal('CAMERA.yawOff', p.off); this.setVal('CAMERA.fov', Math.round(p.fov));
       if (CAMERA.hMax < H) this.setVal('CAMERA.hMax', H);
       if (CAMERA.pitchMax < pitch) this.setVal('CAMERA.pitchMax', pitch);
@@ -209,8 +214,10 @@ export class DebugEditor {
     this.render();
   }
   camValuesText() {
-    const d = (r) => +(r / RAD).toFixed(1);
-    return `Câmera (F3): carros juntos altura ${CAMERA.hMin}, inclinação ${d(CAMERA.pitch)}°; pelotão espalhado altura ${CAMERA.hMax}, inclinação ${d(CAMERA.pitchMax)}°; ` +
+    const d = (r) => +(r / RAD).toFixed(1), p = this.camPose();
+    // com a freecam ligada o que interessa e a pose dela, nao a camera do jogo
+    const free = p ? `Freecam: altura ${p.H.toFixed(1)}, atrás ${p.back.toFixed(1)}, inclinação ${d(p.pitch)}°, direção ${d(p.off)}°, último carro na tela ${p.ny.toFixed(2)}, campo de visão ${p.fov.toFixed(0)}°\n` : '';
+    return free + `Câmera (F3): carros juntos altura ${CAMERA.hMin}, inclinação ${d(CAMERA.pitch)}°; pelotão espalhado altura ${CAMERA.hMax}, inclinação ${d(CAMERA.pitchMax)}°; ` +
       `direção ${d(CAMERA.yawOff || 0)}°; âncora na tela ${CAMERA.leaderNy}; campo de visão ${CAMERA.fov}°\n` +
       JSON.stringify({ hMin: CAMERA.hMin, hMax: CAMERA.hMax, pitch: d(CAMERA.pitch), pitchMax: d(CAMERA.pitchMax), yawOff: d(CAMERA.yawOff || 0), leaderNy: CAMERA.leaderNy, fov: CAMERA.fov });
   }

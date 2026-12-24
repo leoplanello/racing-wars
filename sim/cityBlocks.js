@@ -58,6 +58,15 @@ export function cityBlocks(track) {
     colliders.push({ x, z, r: 1.3, top: y + 1.4, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
   }
 
+  // paredes da galeria, da garagem e do túnel: sólidas onde o desenho as mostra (render/rio.js usa os mesmos afastamentos)
+  const WALL = { galeria: 1.4, garagem: 0.9, tunel: 2.2 }, wn = track.newNear();
+  for (const b of track.branches) if (WALL[b.cover]) for (let l = 0; l <= b.len; l += 2.4) {
+    const q = track.branchPoint(b, l / b.len, {});
+    track.nearest(q.x, q.z, -1, wn);
+    if (wn.dist < track.edgeAt(wn.idx) + b.hw + 1) continue; // boca aberta para a rua
+    for (const e of [-1, 1]) { const d = e * (b.hw + WALL[b.cover] + 1); colliders.push({ x: q.x - q.tz * d, z: q.z + q.tx * d, r: 1.3, top: ground(q.x, q.z) + 5, kind: 'facade', ref: b, dead: false, beh: { immune: true } }); }
+  }
+
   const zoneOf = (f) => track.def.districts.find((d) => (d.from < d.to ? f >= d.from && f <= d.to : f >= d.from || f <= d.to))?.kind;
   // fileiras coladas na rua: hotéis na orla, sobrados na Lapa, casas no morro
   for (let i = 0; i < L; i += 4) {

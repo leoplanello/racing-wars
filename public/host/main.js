@@ -10,7 +10,7 @@ import { BigView } from './render/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
-import { newKartShow, tvSight, kartShowStep } from '/sim/kartshow.js';
+import { newKartOff, kartOffStep } from '/sim/kartshow.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
@@ -25,6 +25,7 @@ import testCircuit from '/sim/tracks/testcircuit.js';
 import mountain from '/sim/tracks/mountain.js';
 import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
+import { V1 } from '/sim/tracks/v1.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
@@ -69,8 +70,23 @@ const TRACKS = [
   { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
+// 1.2.5: cada pista tem a versao antiga guardada sem alteracao (V1, sim/tracks/v1.js) e a nova (V2), lado a lado no menu
+for (const [id, def] of Object.entries(V1)) {
+  const i = TRACKS.findIndex((t) => t.id === def.id), v2 = TRACKS[i];
+  TRACKS.splice(i, 0, { ...v2, id, name: v2.name + ' V1', subtitle: 'Versão original', def });
+  v2.name += ' V2'; v2.subtitle = 'Ruas reais';
+}
 
-for (const t of TRACKS) if (t.def) { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
+// 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
+// a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
+const MAP_ART = new Set(['rio']);
+for (const t of TRACKS) if (t.def) {
+  if (MAP_ART.has(t.id)) {
+    const at = (f) => new URL('./maps/' + t.id + f + '.jpg', import.meta.url).href;
+    t.art = { whole: at(''), ruin: at('-ruina') };
+    t.thumb = at('-mini'); t.padThumb = '../host/maps/' + t.id + '-mini.jpg'; // relativo a /pad/
+  } else { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
+}
 const CHAMP_LENS = [1, 3, 5]; // pistas por campeonato (corrida)
 
 // Pistas importadas do SRB2Kart (opcionais): tools/srb2kart/build.js gera public/tracks/srb2kart/index.json a partir do jogo instalado.
@@ -238,20 +254,10 @@ const S = {
   champLen: 1, // pistas do proximo campeonato (CHAMP_LENS)
   champ: null, // Championship em andamento (so corridas)
   preload: null, // { id, p } proxima pista ja baixando
-  camMode: loadCamMode(), // 'classic' (camera compartilhada de sempre) | 'split' (tela dividida, camera de kart por jogador)
+  camMode: 'classic', // a TV mostra sempre a camera compartilhada (1.2.5); 'split' so nas ferramentas de medicao (tools/)
   kcams: new Map(), // id -> KartCamera (so visual)
 };
 
-function loadCamMode() {
-  try { return localStorage.getItem('rw-camera-mode') === 'split' ? 'split' : 'classic'; } catch { return 'classic'; }
-}
-/** Alterna a camera (menu ou tecla C) e lembra a escolha. */
-function toggleCam() {
-  S.camMode = S.camMode === 'split' ? 'classic' : 'split';
-  try { localStorage.setItem('rw-camera-mode', S.camMode); } catch {}
-  ui.toast(S.camMode === 'split' ? 'Câmera: tela dividida (kart)' : 'Câmera: estilo atual');
-  if (S.phase === 'lobby') refresh();
-}
 
 // ---------------------------------------------------------------- jogadores
 const phoneName = (d) => d.name || `Jogador ${d.id + 1}`;
@@ -347,9 +353,9 @@ function phoneView(id) {
   const g = S.game;
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
-    // a camera do celular so aparece quando o piloto some da TV (kartTick: fora do quadro, coberto, fora da pista, atalho, tunel)
-    const show = !!d?.kart?.hid;
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, show, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
+    const off = !!d?.kart?.off, lit = !off && !!d?.kart?.sc?.off; // `lit` (atalho): clara, sem borda
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, lit, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -387,31 +393,22 @@ function syncPhone(d) {
 }
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
-// 1.2: a camera de kart liga quando o carro some da TV e desliga quando ele volta (sim/kartshow.js, com histerese).
-// "Some" e medido na camera que a TV acabou de desenhar; na tela dividida cada um tem a sua celula e nada liga sozinho.
-let kartVP = null, kartLast = 0;
+// 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
+// (sim/kartshow.js, com histerese). Atalho e tunel sao caminho: nao contam como fora.
+let kartLast = 0;
 const KART_PLAYING = new Set(['RACING', 'LAST_STAND']);
 function kartTick() {
   const now = performance.now(), dt = kartLast ? Math.min(0.2, (now - kartLast) / 1000) : 0.05;
   kartLast = now;
   const g = S.game;
   if (S.paused) return; // pausado: congela
-  const cam = sc?.camera, live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state) && S.camMode !== 'split' && cam;
-  if (live) {
-    if (!kartVP) kartVP = new cam.projectionMatrix.constructor();
-    kartVP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-  }
+  const live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state);
   for (const d of S.devices.values()) {
-    const st = d.kart || (d.kart = newKartShow());
+    const st = d.kart || (d.kart = Object.assign(newKartOff(), { sc: newKartOff() })), sc = st.sc, was = st.off + 2 * sc.off;
     const c = live && g.carById(d.id);
-    const was = st.hid;
-    if (!c || !c.alive || c.state === 'falling') { st.hid = false; st.t = 0; }
-    else {
-      const flags = c.offT > 0 || g.isOff(c) || g.onBranch(c) || !!(c.near && g.track.inTunnel?.(c.near));
-      st.sight = tvSight(g.track, kartVP.elements, cam.position, c, flags);
-      kartShowStep(st, st.sight, dt);
-    }
-    if (st.hid !== was) { st.at = Date.now(); syncPhone(d); } // envia na hora (nao espera o proximo syncPhones)
+    if (!c || !c.alive || c.state === 'falling') { st.off = sc.off = false; st.t = sc.t = 0; }
+    else { const cut = g.onShortcut(c); kartOffStep(sc, cut, dt); kartOffStep(st, !cut && (c.offT > 0 || g.isOff(c)), dt); }
+    if (st.off + 2 * sc.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
 // estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
@@ -437,6 +434,12 @@ const worldLast = new Map(), phoneFx = [];
 const ITEM_KEYS = ['boxes', 'mines', 'missiles', 'mortars', 'oils', 'trails', 'claws', 'lasers', 'shocks'];
 const SNAP_DROP = new Set(['near', 'hit', 'ref', 'cols', 'track', 'game', 'rng']);
 const snapRep = (k, v) => (SNAP_DROP.has(k) || v instanceof Set || v instanceof Map ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v);
+/** Arvores, pedras e objetos destruidos ate agora: [tipo, idx, queimado]. */
+function deadScenery(sc) {
+  const out = [], seen = new Set();
+  for (const c of sc?.colliders || []) if (c.dead && !seen.has(c.ref)) { seen.add(c.ref); out.push([c.kind, c.idx, c.ref.burnt ? 1 : 0]); }
+  return out;
+}
 function worldSnap(g, full) {
   const parts = [];
   const add = (k, json) => { if (full || worldLast.get(k) !== json) { worldLast.set(k, json); parts.push(`"${k}":${json}`); } };
@@ -444,6 +447,7 @@ function worldSnap(g, full) {
   // `from` (carro de origem): sem ele a carroceria da carcaca sem `body` saia NaN no celular e o lote quebrava (setColorAt)
   add('hulks', JSON.stringify(g.hulks.map((h) => ({ x: h.x, y: h.y, z: h.z, q: h.q, state: h.state, fall: h.fall, paint: h.paint, color: h.color, body: h.body, from: h.from })), snapRep));
   add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
+  add('scn', JSON.stringify(deadScenery(g.track.scenery))); // cenario destruido na partida: o celular apaga o mesmo (e quem entra depois tambem)
   // 1.2: garra (o que vai no teto) e arremessos em voo; sem `t`/`age` que mudam todo passo (o diff so manda o que mudou)
   add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0, c.cargo.id ?? -1])));
   add('throws', JSON.stringify((g.items.throws || []).filter((p) => p.kind !== 'car').map((p) => (p.loot
@@ -487,7 +491,7 @@ function refresh() {
     const m = S.devices.get(S.masterId);
     ui.lobby({
       qr: S.code ? qrSvg(p.url) : '', code: S.code || '····', padUrl: `${p.base}/pad`,
-      slots: slots(), bots: S.bots.size, difficulty: DIFFICULTY_LABEL[S.difficulty], kbd: S.kbd !== null, cam: S.camMode, masterName: m ? phoneName(m) : '',
+      slots: slots(), bots: S.bots.size, difficulty: DIFFICULTY_LABEL[S.difficulty], kbd: S.kbd !== null, masterName: m ? phoneName(m) : '',
       ips: S.ips.length, ipIdx: S.ipIdx,
     });
   } else if (S.phase === 'cups') ui.cups(CUPS, S.cupIdx);
@@ -526,7 +530,6 @@ function nav(k, idx, fromPhone = false) {
       if (k === 'right') { if (participants().length < MAX_PLAYERS) addBot(); refresh(); }
       else if (k === 'left') { removeBot(); refresh(); }
       else if (k === 'up' || k === 'down') cycleDifficulty(k === 'up' ? 1 : -1);
-      else if (k === 'cam') toggleCam();
       else if (k === 'ok') goto('cups');
       else if (k === 'back') goto('splash');
       break;
@@ -599,7 +602,6 @@ kbd.onKey = (ch) => {
     else if (ch === 'g') cycleDifficulty(1);
     else if (ch === 'i') { S.ipIdx = (S.ipIdx + 1) % Math.max(1, S.ips.length); refresh(); }
   }
-  if (ch === 'c' && (S.phase === 'lobby' || S.phase === 'game')) toggleCam();
   if (S.phase === 'game' && ch === 'p') nav('back');
 };
 
@@ -667,6 +669,8 @@ async function startGame(opts = {}) {
   syncPhones();
   try {
     if (!await stage('Preparando a pista…')) return;
+    await ui.artReady(); // as duas artes decodificadas: a transicao comeca antes do trabalho pesado
+    if (token !== generation) return;
     await ensureEngine();
     if (token !== generation) return;
     await prepareGame(entry, opts, stage);
@@ -760,6 +764,7 @@ async function prepareGame(entry, opts, stage) {
   sc.frame(game.camera);
   warmShaders();
   if (!await stage('Tudo pronto!')) return;
+  if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
   audio.setMusic(true);
   if (!capture && !opts.skipIntro && hasTour(entry.id)) {
@@ -821,6 +826,16 @@ function pausePick() {
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
 function restartRace() {
   clearTimeout(S.resultsTimer);
+  if (S.game && !S.game.track.map) { // pistas de curva: mesma partida do comeco, com o cenario destruido e a barra de estilo de cada um
+    S.paused = false;
+    audio.setPaused(false);
+    ui.clear();
+    debris?.clear();
+    S.cine = null;
+    S.game.restart();
+    beginCountdown();
+    return;
+  }
   audio.setMusic(false);
   audio.motors?.stop();
   actors?.clear();
@@ -1001,6 +1016,7 @@ function handleEvents(events) {
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
+      case 'pumpBurn': world?.burnPump(e.idx); break; // pavio aceso na troca de rodada: queimou sem explodir
       case 'pumpBoom': {
         world?.burnPump(e.idx);
         fx.explosion(e.x, e.z, 1.5, e.y);
@@ -1543,6 +1559,7 @@ function debugActions(g) {
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
     else if (a.type === 'respawn' && g.track.def.lab) { // Campo de Provas: reconstroi tudo e todo mundo renasce
       g.big.rebuild(g);
+      g.traps.reset();
       if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }
       for (const c of g.cars) if (!c.alive) c.wreckT = 9;
     }
@@ -1619,6 +1636,7 @@ requestAnimationFrame(frame);
 syncMutes();
 ui.splash();
 window.__rw = S; // depuracao
+window.__goto = goto;
 window.__tracks = TRACKS;
 if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.

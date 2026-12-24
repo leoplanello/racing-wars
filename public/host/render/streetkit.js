@@ -175,14 +175,16 @@ function jersey(x, z, len = 3) {
   for (let k = 0; k < 4; k++) parts.push(P(box(len / 8, 0.32, 0.02), 0xffffff, -len / 2 + (k * 2 + 1.5) * (len / 8), 0.8, 0.18));
   return group(parts, x, 0, z);
 }
+/** Placa de seta avulsa em todas as pistas: o tamanho vem daqui (a camera da TV fica alta e longe), a posicao do mapa. */
+const SIGN_SCALE = 2.2;
 /** Placa amarela grande com 3 setas (chevrons) apontando para o lado da curva (dir +1 = direita de quem chega). */
-function arrowBoard(x, z, dir, { w = 4.4, h = 1.5, y = 1.4, posts = true } = {}) {
+export function arrowBoard(x, z, dir, { w = 7, h = 2.4, y = 1.6, posts = true } = {}) {
   const parts = [P(box(w + 0.25, h + 0.25, 0.1), 0x1d1d1f, 0, y + h / 2, -0.02), P(box(w, h, 0.12), 0xffc81a, 0, y + h / 2, 0)];
   if (posts) for (const s of [-1, 1]) parts.push(P(box(0.14, y + h, 0.14), 0x8a8f96, s * w * 0.35, (y + h) / 2, -0.12));
   for (let k = -1; k <= 1; k++) {
-    const cx = k * w * 0.28, arm = h * 0.5;
-    parts.push(P(box(arm, 0.2, 0.04), 0x1d1d1f, cx - dir * 0.14, y + h / 2 + h * 0.17, 0.08, 0, 0, -dir * Math.PI / 4));
-    parts.push(P(box(arm, 0.2, 0.04), 0x1d1d1f, cx - dir * 0.14, y + h / 2 - h * 0.17, 0.08, 0, 0, dir * Math.PI / 4));
+    const cx = k * w * 0.28, arm = h * 0.5, th = h * 0.15; // chevron grosso: legivel de longe
+    parts.push(P(box(arm, th, 0.04), 0x1d1d1f, cx - dir * 0.14, y + h / 2 + h * 0.17, 0.08, 0, 0, -dir * Math.PI / 4));
+    parts.push(P(box(arm, th, 0.04), 0x1d1d1f, cx - dir * 0.14, y + h / 2 - h * 0.17, 0.08, 0, 0, dir * Math.PI / 4));
   }
   return group(parts, x, 0, z);
 }
@@ -553,7 +555,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       for (const g of parts) { g.rotateY(th); g.translate(at[0], y, at[1]); geos.push(g); }
     };
     for (const b of def.blocks || []) place(blockParts(b, rng), b.at, b.dir);
-    for (const s of def.signs || []) place(turnSign(s.arrow === 'R' ? 1 : -1), s.at, s.dir);
+    for (const s of def.signs || []) place(turnSign(s.arrow === 'R' ? 1 : -1).map((g) => g.scale(SIGN_SCALE, SIGN_SCALE, SIGN_SCALE)), s.at, s.dir);
     if (geos.length) {
       const m = add(mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true }));
       m.castShadow = !low;

@@ -46,7 +46,7 @@ export const PROPS = {
   djtruck: { r: 1.5, top: 5, solid: true, immune: true, circles: [-2.4, 0, 2.4] }, // caminhonete do DJ no meio do baile (render/rio.js)
   minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
   dynamite: { r: 0.95, top: 1.8, explosive: true },
-  fuelbarrel: { r: 0.75, top: 1.8, explosive: true, respawn: true }, // barril vermelho (todas as pistas): volta na rodada nova
+  fuelbarrel: { r: 0.75, top: 1.8, explosive: true, respawn: true }, // barril vermelho (todas as pistas): volta na partida nova
   skull: { r: 0.85, top: 1.4, knock: true, soft: 0.06 },
   // vulcao (Vulcano): colunas hexagonais de basalto e estacao vulcanologica
   mossRock: { r: 1.65, top: 2.8, solid: true, immune: true },
@@ -428,7 +428,13 @@ export function buildScenery(track, seed = 99) {
       }
       return hit;
     },
-    /** Nova corrida: tudo volta ao lugar. */
+    /** Rodada nova: o que foi destruido fica ate o fim da partida; pavio aceso queima de vez (nao explode na contagem). */
+    settle() {
+      const burnt = [];
+      for (const c of colliders) if (c.ref.lit && !c.ref.burnt) { c.ref.burnt = true; c.ref.lit = false; c.ref.dead = c.dead = true; burnt.push(c.ref); }
+      return burnt;
+    },
+    /** Partida nova (e tecla R do Campo de Provas): tudo volta ao lugar. */
     restore() {
       for (const c of colliders) if (c.beh?.respawn) c.ref.burnt = c.ref.lit = false;
       for (const c of colliders) {

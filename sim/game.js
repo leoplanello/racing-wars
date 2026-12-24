@@ -3,6 +3,7 @@ import { styleTick, creditKill } from './style.js';
 import { DRAFT } from './draft.js';
 import { makeCar, placeCar, stepCar, updateProgress, collideCars, startFall, impulseCar, hullPos, HULL, DT, CAR } from './car.js';
 import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
+import { viewAhead } from './viewpoints.js';
 import { ChaseCamera } from './camera.js';
 import { Items, BLAST } from './items.js';
 import { buildScenery, PUMP } from './scenery.js';
@@ -18,8 +19,11 @@ const CLW = { pen: 0, nx: 0, nz: 0 };
 const HPW = { x: 0, z: 0 };
 
 /** Rampa do retardatario: a partir de `from` (ny na tela) comeca a acelerar, ate o maximo em `to`. */
-export const CATCHUP = { from: -0.35, to: -0.85 }; // 1.1.4: calibrado para a camera mais perto (medido com 3 sementes no branch.test e na Geleira)
+// u atras do lider em que a ajuda comeca e chega ao maximo (1.2.5: era a altura na tela, e o ultimo agora fica sempre na base; os valores
+// repetem a ajuda media que a 1.2.4 dava em cada distancia, medida em 4 pistas)
+export const CATCHUP = { from: 32, to: 78 };
 
+export const SHORTCUT_STOP = 5; // s parado no atalho ate perder a protecao
 export const RULES = {
   startPoints: 5,
   maxPoints: 20,
@@ -122,6 +126,21 @@ export class Game {
     this.sinceGo = 0; // segundos desde o ultimo GO
     // modo debug (so o host liga): corrida infinita, sem corte, carros imortais
     this.debug = { infinite: false, noCut: false };
+    this.track.scenery.restore?.(); // partida nova: o cenario volta inteiro (a pista pode vir de uma partida anterior)
+    this.startRound(-4);
+  }
+
+  /**
+   * Reiniciar corrida (menu de pausa): placar, rodadas e carcacas voltam ao comeco, mas o cenario destruido (estruturas, arvores,
+   * objetos, barris) e a barra de estilo continuam: so uma partida nova reconstroi.
+   */
+  restart() {
+    this.points = new Map(this.cars.map((c) => [c.id, this.mode === 'race' ? 0 : RULES.startPoints]));
+    this.round = 0;
+    this.hulks = []; this.wheels = []; this.solids = this.cars;
+    this.winner = null; this.endReason = null; this.pendingWinner = null; this.results = null; this.lastDelta = null;
+    this.finishCount = 0; this.firstFinishAt = -1; this.regrouping = false; this.sinceGo = 0;
+    for (const c of this.cars) { c.item = null; c.finished = false; c.deadT = 0; c.respawns = 0; c.safes = []; c.lostT = c.stuckT = c.safeT = 0; c.watchP = undefined; }
     this.startRound(-4);
   }
 
@@ -225,9 +244,10 @@ export class Game {
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
     this.items.reset();
     this.hazards?.update(0, null); // perigos voltam ao repouso
-    this.traps?.reset();
-    for (const c of this.cars) { c.bar = 0; c.cutT = 0; c.offT = 0; c.killBy = -1; }
-    if (this.track.scenery?.restore) { this.track.scenery.restore(); this.events.push({ type: 'sceneryReset' }); }
+    // a destruicao (arvores, objetos, barris, cercas, estruturas) e a barra de estilo ficam ate o fim da partida
+    this.traps?.settle();
+    for (const p of this.track.scenery?.settle?.() || []) this.events.push({ type: 'pumpBurn', idx: p.idx }); // a TV troca pelo modelo queimado
+    for (const c of this.cars) { c.cutT = 0; c.offT = 0; c.killBy = -1; }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);
     this.clearGrid(front, cars.length);
@@ -247,13 +267,42 @@ export class Game {
     this.frameCamera(true);
   }
 
-  frameCamera(snap = false) {
+  frameCamera(snap = false, dt = 0) {
+    if (this.track.branches?.length) for (const c of this.cars) this.shortcutTick(c, dt);
     // corrida e sobrevivencia usam a mesma camera de sempre: enquadra o pelotao (media dos carros vivos, zoom ate o maximo); quem
     // fica para tras e sai do quadro e cortado (o lider nunca)
-    const alive = this.aliveCars().filter((c) => c.state !== 'falling' && !(c.offT > 0)); // quem despenca ou saiu da pista nao puxa a camera
+    // quem despenca, saiu da pista ou pegou atalho nao puxa a camera da TV (o celular dele mostra o caminho)
+    const alive = this.aliveCars().filter((c) => c.state !== 'falling' && !(c.offT > 0) && !this.onShortcut(c));
     this.camera.fast = 1;
-    this.camera.computeTarget(alive.length ? alive : this.cars, this.track);
+    this.camera.poi = this.poiAhead(alive);
+    this.camera.poiSoft = !!this.camera.poi?.soft;
+    const det = this.camera.detours; det.length = 0;
+    if (this.big) for (const s of this.big.sites) if (s.br && s.state === 'down') det.push(s.br);
+    let set = alive; // todos no atalho ou fora da pista: segue os vivos; carcacas so em ultimo caso
+    if (!set.length) set = this.aliveCars().filter((c) => c.state !== 'falling');
+    this.camera.computeTarget(set.length ? set : this.cars, this.track);
     if (snap) this.camera.snap();
+  }
+
+  /** O que da para destruir a frente do lider (estrutura de acao grande, arvore/objeto de acao pequena, barril): a camera mostra. */
+  poiAhead(cars) {
+    let lead = null;
+    for (const c of cars) if (!lead || c.progress > lead.progress) lead = c;
+    if (!lead || !lead.near) return null;
+    const p = this._poi || (this._poi = { x: 0, y: 0, z: 0, soft: false });
+    p.soft = false;
+    const b = this.big?.siteAhead(lead);
+    if (b) { p.x = b.x; p.z = b.z; p.y = (b.y || 0) + 3; return p; }
+    const t = this.traps?.targetAhead(lead);
+    if (!t) { // nada para acionar: um ponto bonito do cenario, se couber sem perder ninguem
+      const v = viewAhead(this.track, lead.progress);
+      if (!v) return null;
+      p.x = v.x; p.y = v.y; p.z = v.z; p.soft = true;
+      return p;
+    }
+    const o = t.kind === 'tree' ? { x: t.t.bx, z: t.t.bz, y: t.t.y } : t.p;
+    p.x = o.x; p.z = o.z; p.y = (o.y || 0) + 2;
+    return p;
   }
 
   ranking() {
@@ -280,6 +329,7 @@ export class Game {
     car.killBy = -1;
     const credit = creditKill(this, car, cause, by); // quem eliminou ganha ponto de estilo
     car.alive = false;
+    car.bar = 0; // a barra de estilo so zera na morte
     car.item = null;
     if (car.freeze > 0) { this.events.push({ type: 'unfreeze', car: car.id, x: car.x, y: car.y, z: car.z, shatter: true }); car.freeze = 0; }
     this.deaths.push(car.id);
@@ -338,6 +388,7 @@ export class Game {
 
   explodeCar(car, cause, by = -1, ex = car.x, ez = car.z) {
     if (!car.alive || car.state === 'falling' || car.god || car.shield > 0) return;
+    if (cause !== 'stuck' && this.onShortcut(car)) return; // atalho: ninguem morre
     this.events.push({ type: 'explode', kind: cause, x: car.x, z: car.z, owner: by, car: car.id });
     this.kill(car, cause, by);
     // a onda de choque empurra o carro para longe do epicentro, aplicada fora do centro de massa (gera giro)
@@ -478,7 +529,7 @@ export class Game {
     for (let i = 0; i < this.cars.length; i++) {
       for (let j = i + 1; j < this.cars.length; j++) collideCars(this.cars[i], this.cars[j], this.events);
     }
-    this.frameCamera();
+    this.frameCamera(false, dt);
     if (this.timer <= 0) {
       this.state = 'RACING';
       if (!this.regrouping) this.time = 0;
@@ -558,7 +609,7 @@ export class Game {
           if (this.track.terrain.lavaAt(c.x, c.z)) this.explodeCar(c, 'lava');
           else startFall(c, this.events, 'fall');
         }
-        if (!this.debug.noCut && this.isOff(c)) this.offTick(c, dt);
+        if (!this.debug.noCut && this.isOff(c) && !this.onShortcut(c)) this.offTick(c, dt);
         else if (c.offT) this.offClear(c);
       }
       this.sinkWreck(c);
@@ -574,7 +625,7 @@ export class Game {
     this.botTraps(dt);
     this.updatePumps(dt);
 
-    this.frameCamera();
+    this.frameCamera(false, dt);
     // corte pelo enquadramento da camera
     if (this.time > RULES.cutGrace && !this.debug.noCut) {
       const lead = this.leaderId(); // o lider nunca e cortado
@@ -582,6 +633,7 @@ export class Game {
         if (!c.alive) continue;
         if (!this.camera.isCut(c.x, c.z, c.y) || this.onBranch(c) || c.offT > 0) { this.cutClear(c); continue; } // fora da pista: contagem propria
         if (c.state === 'falling') this.kill(c, 'chasm'); // despencou e saiu do quadro
+        else if (this.camera.frameSet?.has(c)) this.cutClear(c); // a camera ainda conta com ele: a culpa do quadro e dela, nao do piloto
         else if (c.id !== lead) this.cutTick(c, dt);
         else this.cutClear(c); // virou lider fora do quadro: o aviso some
       }
@@ -624,14 +676,14 @@ export class Game {
     this.big.update(dt, this);
     if (this.state === 'RACING') styleTick(this, dt);
     this.botTraps(dt);
-    this.frameCamera();
+    this.frameCamera(false, dt);
     this.sinceGo += dt;
     // sair da area da camera explode o carro (o lider nunca e cortado)
     if (this.sinceGo > RULES.cutGrace && !this.debug.noCut) {
       const lead = this.leaderId();
       for (const c of this.cars) {
         if (!c.alive || c.finished || c.id === lead || c.state === 'falling') { if (c.cutT) this.cutClear(c); continue; }
-        if (this.camera.isCut(c.x, c.z, c.y) && !this.onBranch(c) && !(c.offT > 0)) this.cutTick(c, dt); else this.cutClear(c);
+        if (this.camera.isCut(c.x, c.z, c.y) && !this.camera.frameSet?.has(c) && !this.onBranch(c) && !(c.offT > 0)) this.cutTick(c, dt); else this.cutClear(c);
       }
     }
     this.raceFinish();
@@ -665,7 +717,23 @@ export class Game {
     return a.concat(b, c);
   }
 
-  /** Dentro de um atalho (com folga): ninguem explode por sair do quadro ali. */
+  /**
+   * Num atalho, ja fora da pista principal (1.2.5): ninguem morre ali (nem por arma), o celular clareia e a camera da TV segue os
+   * outros. O desvio de uma estrutura derrubada nao conta: ele e a rota. Parado mais de SHORTCUT_STOP s, a protecao acaba (senao a
+   * rodada nunca terminaria).
+   */
+  onShortcut(c) {
+    const T = this.track;
+    if (!T.branches?.length || !c.near || c.air && (c.y || 0) > 12 || (c.shStop || 0) > SHORTCUT_STOP) return false;
+    if (Math.abs(c.near.d) <= T.hwAt(c.near.idx)) return false;
+    const hit = T.branchAt(c.x, c.z, 3, this._sh || (this._sh = {}));
+    return !!hit && !this.big?.sites.some((s) => s.br === hit.b && s.state !== 'ready');
+  }
+  shortcutTick(c, dt) {
+    const T = this.track;
+    c.shStop = T.branches?.length && c.alive && c.speed < 3 && T.branchAt(c.x, c.z, 3) ? (c.shStop || 0) + dt : 0;
+  }
+
   /** No atalho ou no caminho de volta (ravina rasa): ninguem explode por sair do quadro. */
   onBranch(c) { return (this.track.branches.length > 0 && !!this.track.branchAt(c.x, c.z, 6)) || (this.track.hasDitch && this.track.ditchContains(c.x, c.z)); }
 
@@ -920,18 +988,12 @@ export class Game {
     this.events.push({ type: 'matchEnd', winner: this.winner, reason: 'race', results: this.results, points: Object.fromEntries(this.points) });
   }
 
-  /** Retardatario perto de sair do quadro ganha velocidade ate voltar para perto do centro da tela. */
+  /** Retardatario longe do lider ganha velocidade ate voltar para perto do pelotao. */
   updateCatchup(dt) {
-    const lead = this.leaderId();
-    const o = this._o || (this._o = { nx: 0, ny: 0, d: 0 });
-    const cam = this.camera;
+    const lead = this.leaderId(), front = this.carById(lead)?.progress ?? 0;
     for (const c of this.cars) {
       let want = 0;
-      if (c.alive && c.state === 'run' && c.id !== lead) {
-        cam.project(c.x, c.y + 0.5, c.z, o);
-        const ny = o.d > 0.1 ? o.ny : -9;
-        want = Math.max(0, Math.min(1, (CATCHUP.from - ny) / (CATCHUP.from - CATCHUP.to)));
-      }
+      if (c.alive && c.state === 'run' && c.id !== lead) want = Math.max(0, Math.min(1, (front - c.progress - CATCHUP.from) / (CATCHUP.to - CATCHUP.from)));
       c.catchup += (want - c.catchup) * Math.min(1, 5 * dt);
     }
   }

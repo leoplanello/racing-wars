@@ -58,7 +58,7 @@ function leave(msg) {
   if (V.view || V.on) view3dOff();
   showMode('join');
   $('pad').hidden = true; $('join').hidden = false;
-  document.body.classList.remove('landscape');
+  document.body.classList.remove('landscape', 'offtrack', 'cine', 'shortcut');
   document.body.style.background = ''; document.documentElement.style.removeProperty('--bg');
   $('err').textContent = msg || '';
 }
@@ -583,14 +583,9 @@ addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so conce
 // Ligada por padrao: quando a corrida comeca o celular carrega o motor 3D (import dinamico, nunca quebra o controle),
 // recebe o estado pelo canal direto e desenha a camera atras do proprio carro. Um teste curto escolhe a resolucao;
 // se nem a mais leve passa de 30 FPS, ou qualquer coisa falhar, volta sozinho a ser so controle.
-// camera de kart no celular: carrega quieta na largada e so aparece quando o piloto some da TV
-// (fora da pista, para tras do quadro ou no atalho); ?no3d desliga
-const FORCE3D = /[?&]3d\b/.test(location.search); // teste: camera sempre visivel
-// opcao do perfil (1.1.1): 'auto' = so quando o carro some da TV (o host decide: sim/kartshow.js); 'always' = sempre na corrida
-let KART = store('rw-kart') === 'always' ? 'always' : 'auto';
-const kartLabel = () => { $('kartcam').textContent = 'Câmera de kart: ' + (KART === 'always' ? 'sempre ligada' : 'quando sumir da TV'); };
-kartLabel();
-$('kartcam').addEventListener('click', () => { KART = KART === 'always' ? 'auto' : 'always'; store('rw-kart', KART); kartLabel(); if (V.view && S.last) view3d(S.last); });
+// 1.2.3: ligada a corrida toda, escurecida para o olho ficar na TV; clareia e ganha borda vermelha so fora da pista
+// (o host decide: sim/kartshow.js). ?no3d desliga; ?3d liga tambem fora da corrida
+const FORCE3D = /[?&]3d\b/.test(location.search);
 const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0 };
 function view3dOff(reason) {
   if (V.view) {
@@ -606,6 +601,10 @@ function view3dOff(reason) {
   if (reason) { V.failed = true; console.warn('camera de kart desligada:', reason); }
 }
 function view3d(m) {
+  // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
+  document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
+  document.body.classList.toggle('cine', !!m.v3d?.cine);
+  document.body.classList.toggle('shortcut', m.mode === 'drive' && !!m.v3d?.lit); // atalho: camera clara, sem borda
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
   if (!S.dc) return; // so com canal direto: o estado nunca passa pelo servidor
@@ -624,7 +623,7 @@ function view3d(m) {
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
-  const { show, cine, big, ...race } = m.v3d;
+  const { off, lit, cine, big, ...race } = m.v3d;
   const key = JSON.stringify(race);
   if (key !== V.key) {
     try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
@@ -632,9 +631,9 @@ function view3d(m) {
     if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); } // o computador ja manda o estado: o espelho fica pronto
   }
   V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV
-  show3d(!!show || !!cine || FORCE3D || (KART === 'always' && m.mode === 'drive'));
+  show3d(m.mode === 'drive' || m.mode === 'dead' || !!cine || FORCE3D);
 }
-/** Mostra ou esconde a camera. O host ja tem histerese; aqui so um respiro curto antes de esconder. */
+/** Mostra ou esconde a camera, com um respiro curto antes de esconder. */
 function show3d(want) {
   if (want) { clearTimeout(V.hideT); V.hideT = 0; }
   if (want && !V.shown) {

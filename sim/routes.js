@@ -28,8 +28,10 @@ export class Routes {
   /** Desvio que existe agora sob o carro (na altura dele). */
   under(c, extra) {
     const T = this.track, h = T.branchAt(c.x, c.z, extra, this._u || (this._u = {}), T.live);
-    const dy = h ? c.y - h.b.y[Math.round(h.f * (h.b.y.length - 1))] : 0;
-    return h && dy > -0.9 && dy < 5 ? h : null; // embaixo do tabuleiro nao e o desvio
+    if (!h) return null;
+    if (T.branchSide(h.b, c.x, c.z, h.f, this._us || (this._us = {}))) h.f = this._us.f; // `branchAt` para no primeiro trecho ao alcance (atras do carro)
+    const dy = c.y - h.b.y[Math.round(h.f * (h.b.y.length - 1))];
+    return dy > -1.6 && dy < 5 ? h : null; // embaixo do tabuleiro nao e o desvio
   }
   isRoute(b) { return this.on ? !!b.route && this.exists(b) : !!this.sites?.some((s) => s.br === b && s.state !== 'ready'); }
   /** Da para entrar agora? */

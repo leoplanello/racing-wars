@@ -136,7 +136,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   const near2 = track.newNear();
   // setores grandes (menos chamadas de desenho), com as pecas em ordem de vizinhanca: o Culler as testa em blocos de 16
   const cell = (o) => { let a = Math.floor(o.x / 45) + 64, b = Math.floor(o.z / 45) + 64, k = 0; for (let i = 0; i < 7; i++) k |= (((a >> i) & 1) << (2 * i)) | (((b >> i) & 1) << (2 * i + 1)); return k; };
-  const inst = (geo, mat, items, o = {}) => put(geo, mat, items.map((it) => [cell(it), it]).sort((a, b) => a[0] - b[0]).map((e) => e[1]), { ...o, size: 640, reach: o.reach ?? (o.detail ? o.detail * 1.25 : 0) });
+  const inst = (geo, mat, items, o = {}) => put(geo, mat, items.map((it) => [cell(it), it]).sort((a, b) => a[0] - b[0]).map((e) => e[1]), { ...o, size: 640, reach: o.reach ?? (o.detail ? o.detail * 1.5 : 0) });
   const V = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), V2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), PL = new THREE.MeshStandardMaterial({ roughness: 0.85 });
   const free = (x, z, m) => { track.nearest(x, z, -1, near); return near.dist > track.edgeAt(near.idx) + m && !track.branchAt(x, z, m); };
   const unit = box(1, 1, 1).translate(0, 0.5, 0), loc = (b, a, q) => ({ x: b.x + a * Math.cos(b.yaw) - q * Math.sin(b.yaw), z: b.z + a * Math.sin(b.yaw) + q * Math.cos(b.yaw), yaw: b.yaw });

@@ -80,3 +80,15 @@ test('Europa: cidade igual pela semente e nada sólido na rua nem nos desvios', 
   for (const c of city.colliders) { t.nearest(c.x, c.z, -1, n); if (n.dist - c.r < t.hwAt(n.idx) || t.branchAt(c.x, c.z, c.r - 1)) bad.push(`${c.kind} ${c.x.toFixed(0)},${c.z.toFixed(0)}`); }
   assert.deepEqual(bad, []);
 });
+
+test('Europa: a proteção do atalho vale em toda a extensão dele, também nos inclinados', () => {
+  const g = new Game(bots(2), { track: buildTrack(europa), seed: 1 }), t = g.track, c = g.cars[0];
+  for (const b of t.branches.filter((e) => !e.route)) {
+    g.routes.apply(b.when?.([]) === false ? [0, 1, 2].map((i) => i === (b.name.startsWith('Passadiço') ? 0 : 2)) : [], new Map(b.door ? [[b.door, 1]] : []), 0);
+    for (let f = 0.1; f < 0.91; f += 0.05) {
+      const q = t.branchPoint(b, f, {});
+      c.x = q.x; c.z = q.z; c.y = b.deck ? b.y[Math.round(f * (b.y.length - 1))] : t.terrain.heightAt(q.x, q.z); c.air = false; c.shStop = 0; t.nearest(q.x, q.z, -1, c.near);
+      if (Math.abs(c.near.d) > t.edgeAt(c.near.idx)) assert.ok(g.onShortcut(c) || t.branchAt(q.x, q.z, 3, {}, t.live)?.b.route, `${b.name} ${f.toFixed(2)}`); // boca em comum com um desvio: vale a rota
+    }
+  }
+});

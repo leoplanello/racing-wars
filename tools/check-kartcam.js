@@ -73,8 +73,8 @@ try {
       const hd = Math.atan2(p.tz, p.tx);
       if (H.mode === 'pack') H.put(c, p.x, p.z, hd);
       else if (H.mode === 'behind') { const q = T.pointAt(((s - 260) % L + L) % L); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
-      else if (H.mode === 'off') { const w = T.edgeAt(p.idx) + 16; H.put(c, p.x + p.nx * w, p.z + p.nz * w, hd); }
-      else if (H.mode === 'branch') { const b = T.branches[0], q = T.branchPoint(b, 0.5); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
+      else if (H.mode === 'off') { let w = T.edgeAt(p.idx) + 16, o = p; if (T.def.id === 'europa') { o = { ...T.pointAt(H.offS ??= T.nearest(-110, -400, -1, T.newNear()).s) }; w = -T.edgeAt(o.idx) - 16; } H.put(c, o.x + o.nx * w, o.z + o.nz * w, Math.atan2(o.tz, o.tx)); } // Europa: no meio da praca (a borda da pista pode ser o rio)
+      else if (H.mode === 'branch') { const b = T.branches.find((e) => !e.door && (!e.when || e.when([]))) || T.branches[0], q = T.branchPoint(b, 0.5); if (T.terrain && !b.deck) c.y = T.terrain.heightAt(q.x, q.z); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
     }, 30);
     // relogio de verdade sobre o ultimo quadro que a TV desenhou (o que ela mostra agora): quando o carro sumiu e quando
     // voltou (bem dentro, sem fora da pista nem atalho). A cada 16 ms, e nao so por quadro: com a TV lenta continua medindo.
@@ -137,6 +137,7 @@ try {
   if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) {
     await hold('branch'); await sleep(1500);
     const v = await look();
+    if (v.red) console.log('  atalho:', await host.evaluate((me) => { const g = window.__rw.game, c = g.carById(me); return JSON.stringify({ x: c.x, z: c.z, y: c.y, d: c.near.d, off: c.offT, parado: c.shStop, protegido: g.onShortcut(c), st: c.state }); }, await host.evaluate(() => window.__kc.me)));
     ok(v.cam && v.dim < 0.05 && !v.red, `branch: no atalho a camera fica clara, sem borda ${JSON.stringify(v)}`);
     await shot('branch');
   }

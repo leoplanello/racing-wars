@@ -162,6 +162,15 @@ export function createScene(canvas, quality = 'high') {
     };
   }
 
+  // O Three apaga o shader quando o ultimo material que o usa e descartado: cada explosao recompilava os seus (70 a 165 ms de quadro
+  // parado). Um uso a mais por programa o mantem pronto, inclusive os que warmShaders compila na carga.
+  // shortcut: os programas nunca sao liberados (uns 90 por pista, a maioria repetida); rever se o menu trocar de pista dezenas de vezes
+  const drawScene = renderer.render;
+  renderer.render = function () {
+    drawScene.apply(this, arguments);
+    for (const p of renderer.info.programs) if (!p.kept) { p.kept = true; p.usedTimes++; }
+  };
+
   if (quality !== 'low') setCarEnv(studioEnv(renderer));
 
   const scene = new THREE.Scene();

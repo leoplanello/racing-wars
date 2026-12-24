@@ -109,7 +109,7 @@ const plots = (crops, x0, z0, x1, z1, w, d, m = 17) => {
 const fields = [
   ...plots(['pasture'], -378, -206, -196, -40, 86, 76), ...plots(['pasture', 'wheat'], -470, 142, -110, 330, 84, 60), ...plots(['wheat', 'sunflower', 'wheat'], -96, 168, 110, 330, 64, 50),
   ...plots(['wheat', 'plowed', 'corn', 'wheat'], -70, -550, 270, -330, 78, 48), ...plots(['plowed', 'wheat', 'pasture'], -180, -300, 60, -70, 72, 66), ...plots(['corn', 'wheat'], 290, -520, 600, -330, 62, 54),
-  ...plots(['sunflower'], 90, -322, 610, -20, 44, 30, 30), ...plots(['sunflower'], 120, 104, 580, 330, 46, 32, 30), ...plots(['sunflower'], 420, -30, 580, 100, 40, 28, 34),
+  ...plots(['sunflower'], 90, -322, 610, -20, 38, 24, 21), ...plots(['sunflower'], 120, 98, 580, 330, 40, 26, 21), ...plots(['sunflower'], 400, -40, 580, 100, 34, 24, 21),
   ...plots(['wheat', 'corn'], -806, -470, -652, -40, 68, 58), ...plots(['wheat', 'plowed'], -806, -960, -606, -540, 60, 56, 100), ...plots(['pasture', 'wheat'], -300, -742, -70, -640, 66, 46, 22), ...plots(['plowed', 'wheat'], -806, 40, -520, 330, 70, 56, 40),
 ];
 
@@ -154,7 +154,7 @@ export default {
       { x: 880, z: -700, h: 4.6, plateau: 245, r1: 330 }, // margens altas da represa (agua de cima em render/fazenda.js)
       { x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
   },
-  farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86 }, fields, only: true },
+  farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86, high: 0.7 }, fields, only: true, face: [0, 0, 95, 62, -20] },
   boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(600, -600), at(1050, -450), at(400, -20), at(200, 70)],
   boxes: [40, 80, 120, 160, 196].flatMap((d, i) => [[6, 0], [-6, 18]].map(([lat, s]) => ({ at: [LIP + u(d + s), lat], h: airY(d + s) - 1, outer: i % 2 }))),
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),

@@ -42,6 +42,7 @@ try {
       const L = g.cars[0], v = g.camera.projectView(L.x, L.y + 0.6, L.z);
       return { fps, calls, f: (near.s / g.track.length).toFixed(3), lider: [v.nx?.toFixed(2), v.ny?.toFixed(2)], fora: g.cars.filter((c) => { const q = g.camera.projectView(c.x, c.y + 0.6, c.z); return !(q.d > 0 && Math.max(Math.abs(q.nx), Math.abs(q.ny)) < 1); }).length };
     }, SPOTS[name], !!process.env.FPS);
+    if (process.env.RUN) await page.evaluate(async (d) => { const g = window.__rw.game, t = g.time; if (g.state !== 'RACING') await new Promise((ok) => setTimeout(ok, 4000)); for (const c of g.cars) c.locked = false; while (g.time < t + d) await new Promise(requestAnimationFrame); }, Number(process.env.RUN)); // RUN=4: fotografa depois de 4 s de corrida
     if (AIR[name]) await page.evaluate(([x, y, z, lx, ly, lz]) => { const { renderer, scene, camera, THREE } = window.__sc, c = new THREE.PerspectiveCamera(50, camera.aspect, 1, 4000); c.layers.mask = camera.layers.mask; c.position.set(x, y, z); c.lookAt(lx, ly, lz); c.updateMatrixWorld(true); window.__sc.culler?.update([c], null); renderer.render(scene, c); window.__shot = renderer.domElement.toDataURL('image/png'); }, AIR[name]);
     const file = join(dir, name + '.png');
     if (AIR[name]) writeFileSync(file, Buffer.from((await page.evaluate(() => window.__shot)).split(',')[1], 'base64'));

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
-import { DETAIL } from './tiles.js';
+import { DETAIL, LOD } from './tiles.js';
 import { setCarEnv } from './models.js';
 import { Batcher } from './batch.js';
 import { Culler } from './cull.js';
@@ -373,16 +373,27 @@ export function createScene(canvas, quality = 'high') {
       m.visible = dx * dx + dz * dz < reach * reach;
     }
   }
+  const LOD_FAR = 120; // u da camera ate a borda do setor: dai em diante o caule da flor tem menos de um pixel
+  const lodSwap = [];
+  function pickLod() {
+    if (capture || debug) return;
+    for (const m of LOD) if (m.visible && m.boundingSphere.center.distanceTo(camera.position) - m.boundingSphere.radius > LOD_FAR) {
+      m.visible = false; m.userData.far.visible = true; lodSwap.push(m);
+    }
+  }
   function render(crowded = false) {
     splitOn = false;
     sun.shadow.autoUpdate = !shadowOff; // sombra redesenhada em todo quadro: reaproveitar um quadro fazia a imagem alternar
     const kd = detailStep ? detailSteps[detailStep] : crowded ? 1 : 0;
     if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
+    pickLod();
     cull([camera]);
     scene.matrixWorldAutoUpdate = false;
     farCut([camera]);
     renderer.render(scene, camera);
     farBack();
+    for (const m of lodSwap) { m.visible = true; m.userData.far.visible = false; }
+    lodSwap.length = 0;
     scene.matrixWorldAutoUpdate = true;
     if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
@@ -476,7 +487,7 @@ export function createScene(canvas, quality = 'high') {
   }
 
   /** Esquece os setores de detalhe de um mundo que saiu da cena (troca de pista). */
-  function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => DETAIL.delete(o)); }
+  function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => { DETAIL.delete(o); LOD.delete(o); }); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
   function setWorld(root) {
     batcher = capture || debug ? null : new Batcher(root); // antes do Culler: as originais juntadas ficam fora das listas dele

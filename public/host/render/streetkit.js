@@ -316,6 +316,15 @@ function blockParts(b, rng) {
       ...[0, 1, 2].map((k) => P(new THREE.IcosahedronGeometry(2 + k * 0.5, 1), [0x3f6d2c, 0x4f7f33, 0x2f5f27][k], hw - 1 + k * 1.3, 1, (k - 1) * 1.5))], -1, 2.2, 1.5, 0, 0.35, 0.12)); // arvore arrastada
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 1.5 + k * hw * 0.45, 7));
     board();
+  } else if (b.kind === 'snowbank') { // estrada fechada pela neve: monte de neve de borda a borda e o removedor atolado nele
+    out.push(P(new THREE.IcosahedronGeometry(4.5, 1).scale(W / 3.8, 0.6, 1.4), 0xf2f6fa, 0, 0.9, 0));
+    out.push(P(new THREE.IcosahedronGeometry(3, 1).scale(W / 5, 0.55, 1.2), 0xe6eef6, -dir * hw * 0.4, 1.6, -3));
+    out.push(group([P(box(4.6, 2.2, 2.4), 0xe8731e, 0, 1.6, 0), P(box(1.8, 1.6, 2.3), 0xe8731e, 1.6, 3.4, 0), P(box(1.7, 1.0, 2.32), 0x9cc4d8, 1.6, 3.5, 0),
+      P(box(0.4, 1.6, 3.6), 0xf2c230, 3.3, 1.0, 0, 0, 0, -0.25), P(box(0.3, 0.4, 0.4), 0xf2c230, 1.0, 4.4, 0),
+      ...[[-1.4, 1.25], [-1.4, -1.25], [1.6, 1.25], [1.6, -1.25]].map(([x, z]) => P(cyl(0.75, 0.75, 0.5, 12), 0x18181a, x, 0.75, z, Math.PI / 2))],
+    dir * hw * 0.35, 0, 3.5, 0, dir * 0.6 + Math.PI / 2, 0.08)); // removedor de neve atolado, de lado
+    for (let k = 0; k < 5; k++) out.push(cone(-hw + 1.5 + k * hw * 0.45, 7.5));
+    board();
   } else if (b.kind === 'cars') {
     out.push(group([carGeo(0xc0392b)], -hw * 0.45, 0, 0, 0, 0.15, 0), group([carGeo(0xe8e2d0)], hw * 0.5, 0, -1.5, 0, -0.2, 0));
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 2 + k * hw * 0.45, 4));
@@ -472,13 +481,14 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     };
     const follow = (x, z, p) => Math.max(gy(x, z), ELEV[p.k] - 0.6);
     const pts = (run) => run.map((k) => ({ x: X[k], z: Z[k], k }));
-    for (const run of runOf((k) => !UNMARKED[k] && !BRIDGE[k] && ELEV[k] < 0.3)) {
+    const kind = track.theme?.kind, rural = !kind || kind === 'farm' || def.ruralRoad; // acostamento de terra e trilhas so em estrada rural
+    for (const run of runOf((k) => rural && !UNMARKED[k] && !BRIDGE[k] && ELEV[k] < 0.3)) {
       if (run.length < 3) continue;
       const P0 = pts(run);
       for (const sg of [-1, 1]) shoulders.push(ribbon(P0, (p) => sg * (HW[p.k] + track.verge - 1.6), (p) => sg * (HW[p.k] + track.verge + 3.4), 0.08, 0, 18, { follow }));
     }
     const ruts = [];
-    for (const run of runOf((k) => UNMARKED[k] && ELEV[k] < 0.3)) {
+    for (const run of runOf((k) => rural && UNMARKED[k] && ELEV[k] < 0.3)) {
       if (run.length < 3) continue;
       const P0 = pts(run);
       for (const off of [-3.6, 3.4]) ruts.push(ribbon(P0, off - 1.5, off + 1.5, 0.12, 0, 9, { follow, across: 1 }));
@@ -486,7 +496,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     if (ruts.length) add(mergeGeometries(ruts), mats.ruts);
     // capim alto nos trechos invadidos fora da fazenda (pasto, quintais, camping): o plantio de critters.js e so do tema
     // farm; aqui a invasao fica visivel como mato que o pelotao atravessa (so visual, instanciado)
-    if (track.theme?.kind !== 'farm') {
+    if (!kind || kind === 'mountain') { // neve, deserto e orla tem o chao proprio
       const spots = [];
       const step = Math.max(1, Math.round(2.2 / track.ds));
       for (let k = 0; k < N; k += step) {
@@ -557,8 +567,8 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       root.add(im);
     }
     // moitas e capim alto entre a cerca e a lavoura (so visual)
-    const spots = [], deco = def.decor || [];
-    for (const s of lines) for (let k = 0; k < s.pts.length; k += 2) {
+    const spots = [], deco = def.decor || [], green = !['snow', 'desert'].includes(track.theme?.kind); // moitas verdes so onde ha mato
+    for (const s of green ? lines : []) for (let k = 0; k < s.pts.length; k += 2) {
       const p = s.pts[k], q2 = s.pts[Math.min(s.pts.length - 1, k + 1)], l = Math.hypot(q2.x - p.x, q2.z - p.z) || 1, nx = -(q2.z - p.z) / l, nz = (q2.x - p.x) / l;
       if (rng() > 0.55) continue;
       const sg = rng() < 0.5 ? -1 : 1, lat = sg * (s.hw + 6.5 + rng() * 9), x = p.x + nx * lat, z = p.z + nz * lat;

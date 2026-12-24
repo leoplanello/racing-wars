@@ -86,6 +86,7 @@ try {
       const pts = seen(c), flag = g.isOff(c);
       if (H.mode === 'pack') { if (!H.backAt && !flag) H.backAt = Date.now(); }
       else if (!H.goneAt && flag) H.goneAt = Date.now();
+      if (H.mode === 'off' && !H.sentAt && window.__rw.devices.get(me)?.kart?.off) H.sentAt = Date.now(); // a TV decidiu avisar
       H.e = pts[0].e; H.flag = flag;
     };
     setInterval(tick, 16);
@@ -126,7 +127,8 @@ try {
     await hold('off'); await sleep(1200);
     const v = await look(), gone = await host.evaluate(() => window.__kc.goneAt), on = await pad.evaluate(() => window.__off.on);
     ok(v.cam && v.dim < 0.05 && v.red, `off: camera clara com borda vermelha ${JSON.stringify(v)}`);
-    ok(gone && on >= gone - 20 && on - gone <= 300, `off: avisou ${on - gone} ms depois de sair da pista (<= 300)`);
+    const sent = await host.evaluate(() => window.__kc.sentAt); // separa atraso da TV do atraso do celular
+    ok(gone && on >= gone - 20 && on - gone <= 300, `off: avisou ${on - gone} ms depois de sair da pista (<= 300); a TV decidiu em ${sent - gone} ms`);
     await shot('off');
     await hold('pack'); await sleep(1800);
     const w = await look(), back = await host.evaluate(() => window.__kc.backAt), out = await pad.evaluate(() => window.__off.out);

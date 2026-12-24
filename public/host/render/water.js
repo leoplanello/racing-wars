@@ -82,7 +82,9 @@ export function makeWaterMaterial({ depth = true, flat = 3, zenith = 0x3f86d6 } 
         // ao longe cada pixel junta muitas ondas viradas para quem olha: refletem o ceu mais alto e menos do horizonte
         '#ifdef USE_FOG', 'vec3 watSky = mix( fogColor, uZenith, smoothstep( -0.3, 0.42, abs( watR.y ) ) );', '#else', 'vec3 watSky = uZenith;', '#endif',
         'outgoingLight = mix( outgoingLight, watSky, min( watF, 0.46 ) );',
-        'diffuseColor.a = max( diffuseColor.a, min( watF, 0.46 ) * smoothstep( 0.0, 0.4, wd ) );',
+        'float watA = min( watF, 0.46 ) * smoothstep( 0.0, 0.4, wd );',
+        '#ifdef USE_COLOR_ALPHA', 'watA *= vColor.a;', '#endif', // sobre o tunel submarino a agua continua transparente, para ver os carros
+        'diffuseColor.a = max( diffuseColor.a, watA );',
         '#include <opaque_fragment>',
       ].join(NL));
   };

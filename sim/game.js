@@ -276,7 +276,11 @@ export class Game {
     this.camera.fast = 1;
     this.camera.poi = this.poiAhead(alive);
     this.camera.poiSoft = !!this.camera.poi?.soft;
-    this.camera.computeTarget(alive.length ? alive : this.cars, this.track);
+    const det = this.camera.detours; det.length = 0;
+    if (this.big) for (const s of this.big.sites) if (s.br && s.state === 'down') det.push(s.br);
+    let set = alive; // todos no atalho ou fora da pista: segue os vivos; carcacas so em ultimo caso
+    if (!set.length) set = this.aliveCars().filter((c) => c.state !== 'falling');
+    this.camera.computeTarget(set.length ? set : this.cars, this.track);
     if (snap) this.camera.snap();
   }
 

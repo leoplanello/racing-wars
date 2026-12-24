@@ -38,3 +38,21 @@ test('V1: as seis pistas antigas existem e montam', () => {
   assert.ok(Object.values(V1).every((d) => !d.streets), 'sem as ruas da V2');
   assert.equal(Math.round(track.length), 2660, 'tracado da Ponte do Rio da 1.2.1');
 });
+
+test('camera (1.2.5): com a estrutura derrubada a camera mira o desvio e mantem quem esta nele', async () => {
+  const { default: def } = await import('../sim/tracks/desert.js');
+  const { buildTrack } = await import('../sim/track.js');
+  const { Game } = await import('../sim/game.js');
+  const track = buildTrack({ ...def, laps: 3 });
+  const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track, cup: 'fast', seed: 3 });
+  const site = g.big.sites.find((s) => s.br);
+  assert.ok(site, 'a pista tem estrutura com desvio');
+  const b = site.br, mid = (b.sFrom + b.sTo) / 2, cam = g.camera;
+  g.frameCamera(true);
+  const main = track.pointAt(mid), before = cam.route(track, mid);
+  assert.ok(Math.hypot(before.x - main.x, before.z - main.z) < 0.01, 'inteira: a rota e a pista');
+  site.state = 'down';
+  g.frameCamera(true);
+  const p = cam.route(track, mid), q = track.branchPoint(b, 0.5, {});
+  assert.ok(Math.hypot(p.x - q.x, p.z - q.z) < 0.01, 'derrubada: a rota e o desvio');
+});

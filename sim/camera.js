@@ -296,6 +296,7 @@ export class ChaseCamera {
     this._raw = null; this._rear = null; // base (posicao crua) da ultima chamada
     this.occ = 0; this._occN = 0; // fracao dos carros tapados por arvore ou casa
     this.poiSoft = false;
+    this.detours = []; // desvios em uso (track.branches), postos pela partida
     this._drop = new Set(); // carros que sairam do enquadramento por nao caber no zoom maximo (histerese para nao voltar e sair)
     this.ready = false;
     this.place();
@@ -425,6 +426,15 @@ export class ChaseCamera {
     return c.air ? Math.max(g, (c.y || 0) - CAMERA.airDrop) : g;
   }
 
+  /** Ponto da ROTA no progresso `pr`: a pista, ou o desvio enquanto a estrutura daquele trecho estiver no chao (`detours`). */
+  route(track, pr) {
+    if (this.detours.length) {
+      const s = track.wrapS(pr);
+      for (const b of this.detours) if (s > b.sFrom && s < b.sTo) return track.branchPoint(b, (s - b.sFrom) / (b.sTo - b.sFrom));
+    }
+    return track.pointAt(pr);
+  }
+
   /**
    * Define o alvo a partir dos carros vivos. `track` fornece o rumo e o chao da pista. `must` (opcional): carros que a camera nunca
    * larga. `dt`: passo desde a ultima chamada (a simulacao chama a cada passo fixo).
@@ -446,8 +456,9 @@ export class ChaseCamera {
     const set = [];
     for (const c of cars) {
       const gap = lead.progress - c.progress;
-      const k = this._drop.has(c) ? C.rejoin : 1, side = Math.abs(c.near?.d || 0);
-      if (c !== lead && !(must && must.includes(c)) && (gap > C.spreadMax * k || side > C.sideMax * k)) this._drop.add(c);
+      const k = this._drop.has(c) ? C.rejoin : 1;
+      const side = Math.abs(c.near?.d || 0) > C.sideMax * k && !(this.detours.length && track.branchAt(c.x, c.z, 6)) ? Infinity : 0; // no desvio nao esta perdido
+      if (c !== lead && !(must && must.includes(c)) && (gap > C.spreadMax * k || side > 0)) this._drop.add(c);
       else { this._drop.delete(c); set.push(c); }
     }
     this.frameSet = new Set(set);
@@ -462,12 +473,12 @@ export class ChaseCamera {
     for (const c of set) {
       const w = Math.exp(-(c.progress - rear.progress) / C.rearSoft);
       if (w < 1e-3) continue;
-      const q = track.pointAt(c.progress);
+      const q = this.route(track, c.progress);
       x += c.x * w; z += c.z * w; y += this.camGround(c, track) * w; pr += c.progress * w; n += w;
       v += ((c.vx || 0) * q.tx + (c.vz || 0) * q.tz) * w; // so a velocidade ao longo da pista: ignora o balanco do carro
     }
     x /= n; z /= n; y /= n; pr /= n; v /= n;
-    { const q = track.pointAt(rear.progress), d = pr - rear.progress; x -= q.tx * d; z -= q.tz * d; pr = rear.progress; } // na altura do ultimo, no lado dos dois
+    { const q = this.route(track, rear.progress), d = pr - rear.progress; x -= q.tx * d; z -= q.tz * d; pr = rear.progress; } // na altura do ultimo, no lado dos dois
     // salto da base (outro carro virou o ultimo, morreu, renasceu, saiu do atalho): vira um desvio que some com mola
     const F = this.off, raw = this._raw, w = 2 * C.kSwap;
     if (raw) {
@@ -477,7 +488,7 @@ export class ChaseCamera {
     }
     this._raw = { x, z, p: pr };
     [F.x, F.vx] = spring(F.x, F.vx, 0, w, dt); [F.z, F.vz] = spring(F.z, F.vz, 0, w, dt); [F.p, F.vp] = spring(F.p, F.vp, 0, w, dt);
-    const at = track.pointAt(pr);
+    const at = this.route(track, pr);
     this.lvx = at.tx * v; this.lvz = at.tz * v;
     // progresso do lider sem salto (troca de lider, saida do atalho)
     this.lp = this.lp === undefined || !raw ? lead.progress : this.lp + Math.max(-90 * dt, Math.min(90 * dt, lead.progress - this.lp));
@@ -486,8 +497,8 @@ export class ChaseCamera {
       // rumo: da base para a pista a frente do lider (media de tres pontos), preso a yawTurn do rumo da pista sob a base
       const look = C.yawLook * Math.max(0.7, Math.min(1.25, sp / 42));
       let px = 0, pz = 0;
-      for (const [f, k] of [[0.55, 1], [0.85, 2], [1.15, 1]]) { const p = track.pointAt(Math.max(lp, bp) + look * f); px += p.x * k / 4; pz += p.z * k / 4; }
-      const b0 = track.pointAt(bp), b1 = track.pointAt(bp + 14), base = Math.atan2(b0.tz + b1.tz, b0.tx + b1.tx);
+      for (const [f, k] of [[0.55, 1], [0.85, 2], [1.15, 1]]) { const p = this.route(track, Math.max(lp, bp) + look * f); px += p.x * k / 4; pz += p.z * k / 4; }
+      const b0 = this.route(track, bp), b1 = this.route(track, bp + 14), base = Math.atan2(b0.tz + b1.tz, b0.tx + b1.tx);
       let yaw = base + Math.max(-C.yawTurn, Math.min(C.yawTurn, wrap(Math.atan2(pz - bz, px - bx) - base)));
       // carro muito para o lado (curva em U com o pelotao espalhado): vira mais, ate ele caber
       for (const c of set) {

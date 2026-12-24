@@ -24,7 +24,6 @@ export class Routes {
 
   /** O desvio existe agora (a porta, se houver, pode estar fechada)? */
   exists(b) { return !b.when || b.when(this.d); }
-  /** E a rota obrigatoria agora? (nao vale como atalho) */
   /** Desvio que existe agora sob o carro (na altura dele). */
   under(c, extra) {
     const T = this.track, h = T.branchAt(c.x, c.z, extra, this._u || (this._u = {}), T.live);
@@ -33,6 +32,7 @@ export class Routes {
     const dy = c.y - h.b.y[Math.round(h.f * (h.b.y.length - 1))];
     return dy > -1.6 && dy < 5 ? h : null; // embaixo do tabuleiro nao e o desvio
   }
+  /** E a rota obrigatoria agora? (nao vale como atalho) */
   isRoute(b) { return this.on ? !!b.route && this.exists(b) : !!this.sites?.some((s) => s.br === b && s.state !== 'ready'); }
   /** Da para entrar agora? */
   open(b) { return this.exists(b) && (!b.door || this.doorOpen(b.door)); }

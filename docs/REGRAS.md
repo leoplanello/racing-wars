@@ -238,3 +238,24 @@ As ladeiras pesam um terço do normal no motor (`climbEase`), senão ninguém su
 **32 ações pequenas** com nome próprio, espalhadas pelos cinco trechos (`traps` em `sim/tracks/rio.js`). Todas deixam passagem.
 
 `node tools/check-rio.mjs <pasta>` fotografa cada trecho com a câmera da TV; `DOWN=1` derruba as estruturas antes.
+
+## Europa
+
+Corrida normal de três voltas, com corte e eliminação; a volta leva uns 2 min 20 s com tudo de pé e até 2 min 40 s com tudo destruído. São dez setores: avenida dos hotéis, Ponte dos Reis, Mercado das Flores, Praça da Catedral, Rua dos Artesãos, Subida das Muralhas, pátio do castelo, vinhedos, Estação Central e Ponte de Ferro com o porto. A partida começa no pôr do sol e escurece até a noite.
+
+**Seis ações grandes** (3 pontos, permanentes até o fim da partida). Cada uma fecha um trecho e abre uma rota. As estruturas se combinam: a rota aberta depende de tudo o que já caiu (`when` em `sim/tracks/europa.js`).
+
+1. Ponte dos Reis: a travessia passa a ser por balsas.
+2. Torre do Relógio: a rota entra pela nave da catedral.
+3. Barragem: o rio sobe em 18 s e alaga as ruas baixas. A corrida continua pelo terraço dos restaurantes, a varanda do mercado, a arcada, o mezanino da estação e as coberturas do porto.
+4. Muralha da fortaleza: descida de terra por trás do castelo.
+5. Trem na estação: mezanino.
+6. Navio no porto: convés do navio, que segue até o hotel se a cidade estiver alagada.
+
+Água rasa só atrasa. Quem é pego num trecho baixo quando a barragem rompe tem tempo de sair antes de afundar.
+
+**12 atalhos.** Oito têm uma porta: gastar uma ação pequena nela abre a passagem para todos por 6 s, e a porta pode ser aberta de novo 15 s depois de fechar. Os outros quatro não têm porta (dois deles só existem depois de uma destruição).
+
+**45 ações pequenas** com nome próprio, quatro ou cinco por setor. Todas deixam passagem.
+
+`node tools/check-europa.mjs <pasta> [trechos]` fotografa cada trecho com a câmera da TV. `DOWN=all` ou `DOWN=0,2` derruba as estruturas antes e `K=0..1` fixa a hora do dia.

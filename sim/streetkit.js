@@ -8,7 +8,7 @@
 //    onde a rota nao passa; onde passa, a propria pista e a rua)
 //  - def.blocks: [{ kind, at: [x, z], dir: [dx, dz], hw, arrow: 'L'|'R'|null }] bloqueio atravessado na rua: `dir` e o
 //    sentido de quem chega nele; viram colisores solidos (conteineres invisiveis) de borda a borda e o desenho do tipo
-//  - def.signs: [{ at: [x, z], dir, arrow, scale?, board? }] placa de seta avulsa (aviso antes da curva; board = chevrons largos)
+//  - def.signs: [{ at: [x, z], dir, arrow }] placa de seta avulsa (aviso antes da curva)
 
 /** Poligono com cantos arredondados (raio por vertice) amostrado a cada `step` u nas retas e `arc` u nos arcos. */
 export function fillet(poly, { closed = false, step = 20, arc = 5 } = {}) {

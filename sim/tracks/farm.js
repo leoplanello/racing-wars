@@ -54,7 +54,7 @@ const blocks = [
   { kind: 'cones', at: [-425, -400], dir: W, hw: 9 },
   { kind: 'cones', at: [60, 470], dir: S, hw: 6 },
 ];
-// placas de seta uns 100 u antes de cada curva fechada (no acostamento, do lado de dentro da curva), grandes para a camera da TV
+// placas de seta uns 100 u antes de cada curva fechada (no acostamento, do lado de dentro da curva)
 const signs = [
   { at: [-20, -414], dir: E, arrow: 'L' },
   { at: [420, -414], dir: E, arrow: 'R' },
@@ -62,16 +62,7 @@ const signs = [
   { at: [290, 406], dir: W, arrow: 'R' },
   { at: [-466, 360], dir: N, arrow: 'L' },
   { at: [-466, -100], dir: N, arrow: 'R' },
-].map((s) => ({ ...s, scale: 2.2 }));
-// placa larga de chevrons em toda curva fechada (entradas e saidas das lavouras): logo depois da borda de fora, de frente
-// para quem chega, apontando para onde a rota vira (sinal do produto vetorial entrada x saida: + = direita)
-for (let i = 1; i < ROUTE.length; i++) {
-  const [x, z, r] = ROUTE[i];
-  if (!r) continue;
-  const p = ROUTE[i - 1], n = ROUTE[(i + 1) % ROUTE.length], li = Math.hypot(x - p[0], z - p[1]);
-  const dx = (x - p[0]) / li, dz = (z - p[1]) / li, turn = dx * (n[1] - z) - dz * (n[0] - x);
-  signs.push({ at: [x + dx * 19, z + dz * 19], dir: [dx, dz], arrow: turn > 0 ? 'R' : 'L', board: true, scale: 1.2 });
-}
+];
 
 // ------------------------------------------------------------------ desvios e acoes grandes
 const branches = [
@@ -258,11 +249,6 @@ export default {
       { points: [[336, 370], [326, 470]], width: 64, bank: 16, depth: 2.6 }, // poco largo sob a ponte
     ],
   },
-  // zonas de camera: no milharal (e no girassol alto) o carro some entre os pes; a camera da TV sobe e olha mais de cima
-  camZones: [
-    { from: at(-560, 280), to: at(-540, -60), h: 24, pitch: 9 }, // milharal
-    { from: at(470, -150), to: at(460, 60), h: 17, pitch: 5 }, // girassol
-  ],
   farm: {
     cornfield: { from: at(-620, 250), to: at(-620, -30), width: 58 },
     // lavouras fixas em volta das invasoes (a rota passa nas plantas que caem; estas ficam paradas a 30 u dela)

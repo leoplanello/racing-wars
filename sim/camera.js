@@ -9,6 +9,8 @@
 //  - so e cortado quem fica para TRAS (borda de baixo) ou foge muito pelos lados. Nunca pela frente;
 //  - a camera sobe e desce com o chao sob o lider (rampas, plateau), suavizada; nada de tremor por colisoes.
 
+import { tallCover } from './farm.js';
+
 const RAD = Math.PI / 180;
 
 export const CAMERA = {
@@ -57,9 +59,9 @@ export const CAMERA = {
   clearMin: 4, // render: folga minima sobre o chao, o relevo e os objetos sob a camera
   liftMax: 30, // render: subida maxima por cima de relevo/objetos
   glideK: 2.4, glideMax: 260, // render: largada/reagrupamento deslizam da pose antiga (1/s; acima de glideMax u e corte seco)
-  // zonas de camera por trecho (`def.camZones`: {from, to, h, pitch}; h = altura minima, pitch = graus a mais): milharal e
-  // plantacao alta, onde o carro some, olham mais de cima. Entram e saem pelo espaco (zoneBlend u) e pelo tempo (kZone 1/s)
-  zoneBlend: 40, kZone: 1.2,
+  // vegetacao alta (milharal, girassol, trigo: tallCover em sim/farm.js) esconde os carros: a camera sobe ate tallH e inclina
+  // ate tallPitch a mais, na proporcao dos carros escondidos; entra e sai aos poucos (kZone 1/s)
+  tallH: 24, tallPitch: 9 * RAD, kZone: 1.2,
   // destrutivel a frente do lider (estrutura de acao grande, arvore/objeto de acao pequena, barril): a camera gira e sobe um
   // pouco para ele entrar no quadro, sem tirar o lider nem o pelotao (poiYaw rad e poiH u no maximo; kPoi 1/s)
   poiYaw: 0.3, poiH: 10, poiNx: 0.8, kPoi: 1.5,
@@ -78,18 +80,12 @@ export function pitchFor(H) {
 }
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const smooth01 = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
-/** Zona de camera no progresso `pr` (def.camZones), misturada pela distancia as bordas: {h: altura minima extra, p: inclinacao extra}. */
-export function camZoneAt(track, pr, out = { h: 0, p: 0 }) {
-  out.h = 0; out.p = 0;
-  const zones = track?.def?.camZones;
-  if (!zones || !zones.length) return out;
-  const L = track.length, s = ((pr % L) + L) % L, B = CAMERA.zoneBlend;
-  for (const z of zones) {
-    const a = z.from * L, len = ((((z.to - z.from) % 1) + 1) % 1) * L, u = (((s - a) % L) + L) % L;
-    const w = u <= len ? 1 : u < len + B ? smooth01((len + B - u) / B) : u > L - B ? smooth01((u - (L - B)) / B) : 0; // entra antes, sai depois
-    if (w > 0) { out.h = Math.max(out.h, (z.h ?? 0) * w); out.p = Math.max(out.p, (z.pitch ?? 0) * RAD * w); }
-  }
+/** Vegetacao alta sob os carros do enquadramento (media de tallCover): {h: altura minima, p: inclinacao extra}. */
+export function tallViewFor(track, cars, out = { h: 0, p: 0 }) {
+  let k = 0;
+  for (const c of cars) k += tallCover(track, c.x, c.z);
+  k = cars.length ? k / cars.length : 0;
+  out.h = CAMERA.tallH * k; out.p = CAMERA.tallPitch * k;
   return out;
 }
 /** Mola criticamente amortecida (sem passar do alvo): devolve [posicao, velocidade] depois de dt. w = rapidez (1/s). */
@@ -282,7 +278,7 @@ export class ChaseCamera {
     this.lift = 0; // render: quanto a camera sobe para passar por cima do relevo/objetos
     this.glide = null; // render: diferenca da pose antiga depois de um snap (some aos poucos)
     this.leadCar = null; // lider da ultima chamada de computeTarget (guarda final do enquadramento)
-    this.zh = 0; this.zp = 0; this.tZh = 0; this.tZp = 0; // zona de camera do trecho (altura minima e inclinacao extra), suavizada
+    this.zh = 0; this.zp = 0; this.tZh = 0; this.tZp = 0; // vegetacao alta sob o pelotao (altura minima e inclinacao extra), suavizada
     this.poi = null; this.pw = 0; this.pYaw = 0; this.pH = 0; // destrutivel a frente: peso suave, giro e subida aplicados
     this._w = new Map(); // carro -> peso suave no enquadramento (entra e sai sem tranco) e ultima posicao conhecida
     this._drop = new Set(); // carros que sairam do enquadramento por nao caber no zoom maximo (histerese para nao voltar e sair)
@@ -528,8 +524,8 @@ export class ChaseCamera {
     }
     // menor altura que mantem os carros do enquadramento visiveis (busca binaria; monotonica) com a ancora suave. So contam os que
     // ja entraram de verdade (peso >= metade): quem acabou de voltar nao faz a camera disparar para o zoom maximo num quadro
-    // zona do trecho (milharal): altura minima maior e mais inclinacao; o alvo vem do lider, o valor aplicado e suavizado em update
-    camZoneAt(track, lead.progress, this._zo || (this._zo = { h: 0, p: 0 }));
+    // vegetacao alta sob o pelotao (milharal): altura minima maior e mais inclinacao; o valor aplicado e suavizado em update
+    tallViewFor(track, [...set], this._zo || (this._zo = { h: 0, p: 0 }));
     this.tZh = this._zo.h; this.tZp = this._zo.p;
     let hLo = 0;
     const solveH = (list) => {

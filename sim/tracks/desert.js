@@ -272,14 +272,14 @@ const def = {
 // ------------------------------------------------------------------ 2.0: estradas de terra da cidade do faroeste
 // O tracado (vila, dunas, canion, ponte bamba, tunel da mina, trem, manada e cavaleiros) fica como estava: os testes cobrem ele.
 // Por cima entram as estradas retas que a rota deixa: no canto da vila uma carroca tombada fecha a rua e a rota corta pelo
-// terreiro; a Rua da Igreja sai da vila fechada por carros batidos. A estrada da caixa d'agua e o desvio quando a
+// terreiro; a Rua da Igreja sai da vila fechada por uma carroca de feno. A estrada da caixa d'agua e o desvio quando a
 // caixa d'agua e o outdoor da beira da estrada caem nas dunas (bots so entram nele com a estrutura no chao).
 const streets = [
   { name: 'Rua da Igreja', pts: [[60, 600], [60, 430]], hw: 6, surf: 'dirt' },
   { name: 'Rua do Saloon', pts: [[-238, 500], [-20, 600]], hw: 7, surf: 'dirt' },
 ];
 const blocks = [
-  { kind: 'cars', at: [60, 570], dir: [0, -1], hw: 6 },
+  { kind: 'wagon', at: [60, 570], dir: [0, -1], hw: 6 },
   { kind: 'wagon', at: [-204, 515], dir: [0.91, 0.42], hw: 7, arrow: 'R' },
 ];
 const route = [];
@@ -291,8 +291,10 @@ for (let i = 0; i < def.points.length; i++) {
 const decor = roadsideDecor({ streets, route, blocks, seed: 53, every: [40, 80], clear: 26 });
 Object.assign(def, {
   streets, blocks, decor,
+  unmarked: [{ from: 0.9344, to: 0.9953 }], // 2.0: estrada de terra marcada; so o corte pelo terreiro (Rua do Saloon fechada) fica sem estrada
+  signs: [{ at: [-190, 413], dir: [-0.53, 0.85], arrow: 'L' }], // curva fechada da entrada da vila
   objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
-  branches: [...(def.branches || []), { from: 0.1803, to: 0.2646, bow: 1, hw: 8, botChance: 0, name: "estrada da caixa d'agua" }],
+  branches: [...(def.branches || []), { from: 0.1803, to: 0.275, bow: 15, hw: 8, botChance: 0, name: "estrada da caixa d'agua" }],
   bigActions: [...(def.bigActions || []),
     { kind: 'tower', name: "Caixa d'agua do rancho", from: 0.205, to: 0.209, side: 1, d: 11 },
     { kind: 'billboard', name: 'Outdoor da estrada', from: 0.236, to: 0.24, side: 1, d: 10 },

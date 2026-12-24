@@ -209,8 +209,15 @@ for (let i = 0; i < def.points.length; i++) {
 const decor = roadsideDecor({ streets, route, blocks, seed: 31, every: [40, 80], clear: 26, kinds: ['shed', 'shack', 'woodpile'] });
 Object.assign(def, {
   streets, blocks, decor,
+  signs: [ // curvas fechadas do canion e da descida
+    { at: [-310, 607], dir: [-0.91, -0.41], arrow: 'R' },
+    { at: [-291, 412], dir: [0.75, -0.66], arrow: 'L' },
+    { at: [-55, -1064], dir: [0.7, 0.71], arrow: 'R' },
+  ],
   objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
-  unmarked: [...def.unmarked.slice(0, 3), { from: 0.71, to: 0.985 }], // 2.0: a descida final cortada pela Estrada da Vila
+  // 2.0: estrada de neve batida marcada na volta toda; sem estrada so onde a rota sai da estrada fechada e corta pela neve
+  unmarked: [{ from: 0.0453, to: 0.1013 }, { from: 0.2157, to: 0.268 }, { from: 0.749, to: 0.805 }, { from: 0.9469, to: 0.9772 }],
+  wallStyle: 'none', // sem cerca de pista: balizas e montes de neve na beira
   branches: [
     { from: 0.552, to: 0.605, bow: 30, hw: 7, botChance: 0, name: 'desvio da vila pelo estacionamento' }, // bots so entram com a estrutura no chao,
   ],

@@ -7,6 +7,7 @@
 //  - cercas de arame e postes com fios ao longo das ruas.
 // Tudo estatico: uma malha com cor por vertice para os bloqueios e placas, instancias para cercas e postes.
 import * as THREE from 'three';
+import { desertGravelTexture } from './desert.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { streetLines } from '/sim/streetkit.js';
@@ -429,7 +430,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
   };
   const mats = {
     asphalt: new THREE.MeshStandardMaterial({ map: ruralAsphaltTexture(), roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    dirt: new THREE.MeshStandardMaterial({ map: dirtRoadTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    dirt: new THREE.MeshStandardMaterial({ map: track.theme?.kind === 'desert' ? desertGravelTexture() : dirtRoadTexture(), color: track.theme?.kind === 'desert' ? 0xd8a07a : 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // deserto: terra vermelha, sem a faixa de grama
     gravel: new THREE.MeshStandardMaterial({ map: dirtRoadTexture(), color: 0xc8c0b0, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     shoulder: new THREE.MeshStandardMaterial({ map: shoulderTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     ruts: new THREE.MeshStandardMaterial({ map: rutsTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),

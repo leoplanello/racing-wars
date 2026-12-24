@@ -174,7 +174,7 @@ Object.assign(def, {
   // as duas curvas fechadas cortadas pela estrada reta: a rota passa pelo mato (sem estrada marcada)
   unmarked: [{ from: 0.8619, to: 0.8813 }, { from: 0.9458, to: 0.9677 }],
   branches: [
-    { from: 0.27, to: 0.293, bow: 22, hw: 7, name: 'desvio da torre pelo morro' },
+    { from: 0.27, to: 0.3, bow: 10, hw: 7, name: 'desvio da torre pelo morro' },
     { from: 0.4283, to: 0.4664, bow: 1, hw: 8, name: 'Estrada da Pedreira' },
   ],
   bigActions: [

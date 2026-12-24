@@ -84,7 +84,7 @@ export class Culler {
     if (!s?.dirty) return;
     s.dirty = false;
     if (!s.q) {
-      const o = s.list[0], q = s.q = new THREE.InstancedMesh(s.geo, o.material, s.max);
+      const o = s.list[0], q = s.q = new THREE.InstancedMesh(s.geo, new THREE.MeshBasicMaterial(), s.max); // material simples: o das pessoas exige instanceColor, que este espelho nao tem
       q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       q.castShadow = true; q.frustumCulled = q.matrixAutoUpdate = false; q.userData.mirror = true;
       q.count = 0; // na tela nao desenha nada

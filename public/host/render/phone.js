@@ -21,12 +21,13 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import rio from '/sim/tracks/rio.js';
 import { BigView } from './bigactions.js';
 import { bigSites } from '/sim/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './cine.js';
 import lab from '/sim/tracks/lab.js';
 
-const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, lab };
+const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, lab };
 export const phoneTracks = Object.keys(DEFS);
 // 1.2: interpolacao com buffer. O celular desenha um pouco no passado (DELAY) entre dois pacotes de verdade: o movimento
 // fica liso mesmo com os pacotes chegando a 20 Hz e com tremor de rede (antes perseguia o ultimo pacote e dava trancos).
@@ -234,6 +235,7 @@ export function createPhoneView(canvas) {
     /** Acao grande vinda da TV: `c` = {i, simT} enquanto a cena roda; `down` = indices ja derrubados. */
     setBig(c, down = []) {
       if (!bigView) return;
+      if (track.def.baile) world.setBaileDown(down.includes(track.def.baile.action));
       for (const i of down) if (!(c && c.i === i)) bigView.snapDown(i);
       if (c && (!cine || cine.i !== c.i)) { bigView.start(c.i, c.simT || 0); cine = { i: c.i, real: 0, realD: 0 }; }
       if (!c && !down.length && bigView.list.some((st) => st.t >= 0)) { bigView.rebuild(); cine = null; } // Campo de Provas: reconstruido

@@ -219,7 +219,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
     stunStep(car, track, dt);
   } else {
     car.state = 'run';
-    if (car.air) airStep(car, dt);
+    if (car.air) airStep(car, dt, track);
     else if (car.freeze > 0) freezeStep(car, dt);
     else {
       const flow = track.def.current;
@@ -319,7 +319,14 @@ function freezeStep(car, dt) {
 }
 
 /** No ar: sem aderencia nem tracao; so inercia (o rumo pode girar). */
-function airStep(car, dt) {
+function airStep(car, dt, track) {
+  const zone = track.def.landing, n = car.near;
+  if (zone && n.s >= zone.from * track.length && n.s <= zone.to * track.length) {
+    const lateral = car.vx * n.nx + car.vz * n.nz;
+    const impulse = (car.steer * 8 - lateral) * (1 - Math.exp(-3 * dt));
+    car.vx += impulse * n.nx;
+    car.vz += impulse * n.nz;
+  }
   car.steerSm += Math.max(-CAR.steerRate * dt, Math.min(CAR.steerRate * dt, car.steer - car.steerSm));
   car.w *= Math.exp(-0.6 * dt);
   car.h += car.w * dt;
@@ -373,7 +380,9 @@ function verticalStep(car, track, dt, events, px, pz) {
       const boosted = car.boost > 0;
       const ramp = car.rampJump;
       car.rampJump = false;
-      const limit = CAR.crashSpeed * (boosted ? 1.4 : ramp ? CAR.rampLandTol : 1);
+      const landing = track.def?.landing;
+      const soft = landing && near.s >= landing.from * track.length && near.s <= landing.to * track.length;
+      const limit = soft ? landing.limit : CAR.crashSpeed * (boosted ? 1.4 : ramp ? CAR.rampLandTol : 1);
       if (impact < -limit) crashLand(car, impact, events); // 1.1.1: sem a capotagem de bico (pouso torto agora so quica)
       else if (impact < -6) {
         // quique da suspensao, relativo ao piso: em face de subida o piso ja sobe `groundVy`; sem somar isso o carro

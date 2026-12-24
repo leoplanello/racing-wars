@@ -21,9 +21,9 @@ const RAD = Math.PI / 180;
 /** Grupos de valores. `sl` = slider [min, max, passo]; `deg` = guarda em radianos, mostra em graus. */
 const GROUPS = [
   { id: 'camera', name: 'Câmera (ajuste fino)', open: true, objs: { CAMERA }, sl: {
-    pitch: [20, 80, 0.5], fov: [30, 90, 1], hMin: [8, 60, 0.5], hMax: [12, 90, 0.5], leaderNy: [0, 0.9, 0.01], topNy: [0, 1, 0.01], rearNy: [-1, 0, 0.01], cutNy: [-2, -0.5, 0.01], cutNx: [0.8, 4, 0.05],
+    pitch: [5, 80, 0.5], pitchMax: [5, 80, 0.5], yawOff: [-60, 60, 0.5], fov: [30, 90, 1], fovBoost: [0, 20, 0.5], hMin: [8, 60, 0.5], hMax: [12, 90, 0.5], leaderNy: [0, 0.9, 0.01], topNy: [0, 1, 0.01], rearNy: [-1, 0, 0.01], cutNy: [-2, -0.5, 0.01], cutNx: [0.8, 4, 0.05],
     yawLook: [0, 60, 1], carY: [0, 3, 0.1], shakeMax: [0, 4, 0.05], kAlong: [1, 20, 0.1], kLat: [0.3, 12, 0.1], kYaw: [0.3, 12, 0.1], kHUp: [0.3, 12, 0.1], kHDown: [0.1, 12, 0.1],
-    yawDead: [0, 0.2, 0.001], hDead: [0, 3, 0.05], lead: [0, 2, 0.05] }, deg: ['pitch'] },
+    yawDead: [0, 0.2, 0.001], hDead: [0, 3, 0.05], lead: [0, 2, 0.05] }, deg: ['pitch', 'pitchMax', 'yawOff'] },
   { id: 'car', name: 'Carro', objs: { CAR, BOX, BOX_WRECK, WHEEL } },
   { id: 'items', name: 'Itens', objs: { POWER, WHOMP, TRAIL, ICE, MISSILE } },
   { id: 'free', name: 'Freecam', objs: { FREECAM } },
@@ -142,10 +142,77 @@ export class DebugEditor {
     for (const g of GROUPS) {
       h += `<details ${g.open ? 'open' : ''}><summary>${esc(g.name)}</summary>`;
       for (const [name, obj] of Object.entries(g.objs)) h += `<h4>${name}</h4>` + this.rows(obj, name, g);
+      if (g.id === 'camera') h += this.camCaptureHtml();
       h += '</details>';
     }
     h += this.trackHtml();
     this.root.innerHTML = h;
+  }
+
+  // ------------------------------------------------------------------ camera pela freecam (1.2.1)
+  /** Bloco do painel: leitura ao vivo e botoes que transformam a pose da freecam nos valores da camera do jogo. */
+  camCaptureHtml() {
+    if (!this.camTimer) this.camTimer = setInterval(() => { const el = this.open && document.getElementById('camread'); if (el) el.textContent = this.camReadout(); }, 250);
+    return `<h4>Pegar o ângulo pela freecam</h4><div style="color:#789">1) Liga a freecam a partir da câmera do jogo (a corrida congela). 2) Mexe (WASD, Z/Q, arrastar o mouse) até ficar como você quer. ` +
+      `3) Captura: com os carros juntos ou com o pelotão espalhado. A corrida volta e a câmera do jogo já usa os valores novos. Para o espalhado, espere o pelotão se separar antes do passo 1.</div>` +
+      `<button data-a="camfree">Freecam a partir da câmera do jogo</button><br><button data-a="camjunto">Capturar: carros juntos</button>` +
+      `<button data-a="camesp">Capturar: pelotão espalhado</button><br><button data-a="camcopy">Copiar valores da câmera</button>` +
+      `<pre id="camread" style="white-space:pre-wrap;margin:4px 0;color:#bfe">${esc(this.camReadout())}</pre>`;
+  }
+  /** Pose da freecam em relacao a ancora da camera do jogo: altura, distancia atras, inclinacao, direcao e onde a ancora cai na tela. */
+  camPose() {
+    const gc = this.getGame()?.camera, c = this.sc.camera;
+    if (!gc || !this.dbg.free) return null;
+    const baseYaw = gc.yaw - (CAMERA.yawOff || 0);
+    let off = this.dbg.yaw - baseYaw;
+    off = Math.atan2(Math.sin(off), Math.cos(off));
+    const dx = c.position.x - gc.ax, dz = c.position.z - gc.az;
+    const back = -(dx * Math.cos(this.dbg.yaw) + dz * Math.sin(this.dbg.yaw));
+    c.updateMatrixWorld();
+    const v = new THREE.Vector3(gc.ax, gc.ay + CAMERA.carY, gc.az).project(c);
+    return { H: c.position.y - gc.ay, back, pitch: -this.dbg.pitch, off, ny: v.y, fov: c.fov };
+  }
+  camReadout() {
+    const g = this.getGame(), gc = g?.camera;
+    const d = (r) => (r / RAD).toFixed(1) + '°';
+    let t = `atual: junto altura ${CAMERA.hMin} incl. ${d(CAMERA.pitch)} | espalhado altura ${CAMERA.hMax} incl. ${d(CAMERA.pitchMax)} | direção ${d(CAMERA.yawOff || 0)} | âncora na tela ${CAMERA.leaderNy}`;
+    if (gc) {
+      const alive = g.cars.filter((c) => c.alive).sort((a, b) => b.progress - a.progress);
+      const spread = alive.length ? alive[0].progress - alive[alive.length - 1].progress : 0;
+      t += `\njogo agora: altura ${gc.H.toFixed(1)} incl. ${d(gc.pitch)} campo ${gc.fov.toFixed(1)} | pelotão espalhado ${spread.toFixed(0)} u`;
+    }
+    const p = this.camPose();
+    t += p ? `\nfreecam: altura ${p.H.toFixed(1)} atrás ${p.back.toFixed(1)} incl. ${d(p.pitch)} direção ${d(p.off)} âncora na tela ${p.ny.toFixed(2)}` : '\nfreecam desligada';
+    return t;
+  }
+  /** Grava um valor como se fosse digitado no painel (fica salvo no navegador e aparece em "Copiar mudanças"). */
+  setVal(path, raw) {
+    const { o, k } = this.resolve(path);
+    if (!o) return;
+    o[k] = raw; this.diff[path] = raw;
+  }
+  camCapture(together) {
+    const p = this.camPose();
+    if (!p) { alert('Liga a freecam primeiro (botão "Freecam a partir da câmera do jogo" ou tecla F).'); return; }
+    const pitch = Math.max(3 * RAD, Math.min(80 * RAD, p.pitch)), H = Math.max(4, +p.H.toFixed(1));
+    if (together) {
+      this.setVal('CAMERA.hMin', H); this.setVal('CAMERA.pitch', pitch);
+      this.setVal('CAMERA.leaderNy', +Math.max(-0.6, Math.min(0.9, p.ny)).toFixed(2));
+      this.setVal('CAMERA.yawOff', p.off); this.setVal('CAMERA.fov', Math.round(p.fov));
+      if (CAMERA.hMax < H) this.setVal('CAMERA.hMax', H);
+      if (CAMERA.pitchMax < pitch) this.setVal('CAMERA.pitchMax', pitch);
+    } else {
+      this.setVal('CAMERA.hMax', Math.max(H, CAMERA.hMin)); this.setVal('CAMERA.pitchMax', Math.max(pitch, CAMERA.pitch));
+    }
+    this.save();
+    this.dbg.setFree(false); this.dbg.frozen = false; // volta para a camera do jogo, ja com os valores novos
+    this.render();
+  }
+  camValuesText() {
+    const d = (r) => +(r / RAD).toFixed(1);
+    return `Câmera (F3): carros juntos altura ${CAMERA.hMin}, inclinação ${d(CAMERA.pitch)}°; pelotão espalhado altura ${CAMERA.hMax}, inclinação ${d(CAMERA.pitchMax)}°; ` +
+      `direção ${d(CAMERA.yawOff || 0)}°; âncora na tela ${CAMERA.leaderNy}; campo de visão ${CAMERA.fov}°\n` +
+      JSON.stringify({ hMin: CAMERA.hMin, hMax: CAMERA.hMax, pitch: d(CAMERA.pitch), pitchMax: d(CAMERA.pitchMax), yawOff: d(CAMERA.yawOff || 0), leaderNy: CAMERA.leaderNy, fov: CAMERA.fov });
   }
 
   onInput(e) {
@@ -255,6 +322,9 @@ export class DebugEditor {
     else if (a === 'rv') this.resetField(b.dataset.f);
     else if (a === 'item') this.dbg.pending.push({ type: 'item', item: b.dataset.item });
     else if (a === 'copy') this.copy(JSON.stringify(this.changes(), null, 2));
+    else if (a === 'camfree') { this.dbg.setFree(false); this.dbg.setFree(true); this.dbg.frozen = true; } // congela: os carros nao fogem enquanto ajusta
+    else if (a === 'camjunto' || a === 'camesp') this.camCapture(a === 'camjunto');
+    else if (a === 'camcopy') this.copy(this.camValuesText());
     else if (a === 'reset') {
       for (const path of Object.keys(this.diff)) { const { o, k } = this.resolve(path); const s = this.resolveIn(this.snapshot, path); if (o && s !== undefined) o[k] = s; }
       this.diff = {}; this.save(); this.render();

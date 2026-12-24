@@ -207,3 +207,8 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 - O computador continua mandando na corrida e envia o estado dos carros ~20×/s **só pelo canal direto** (WebRTC; `encodeViewState` em `shared/protocol.js`, 24 bytes por carro). Sem canal direto, o celular fica como controle.
 - Antes da largada um teste curto escolhe a qualidade (resolução cheia → 75% → 55%, depois menos detalhe e sombra) e ela não muda na corrida. Se nem a mais leve passa de **30 FPS**, ou o 3D falhar, o celular volta sozinho a ser só controle. O comando continua saindo a cada 33 ms, independente do desenho.
 - `?no3d` na URL do controle desliga mesmo com a opção marcada. `node tools/check-phone3d.js [pista]` testa com um celular emulado.
+
+### Testes › Rio de Janeiro
+
+Área pública de exploração livre, sem corte, com renascimento. Na TV, a lente abre ao se aproximar dos marcos definidos em `landmarks`. A mudança é visual e não altera as regras de corte. TV, celular e editor compartilham o cenário de `districts` e `landmarks` em `public/host/render/districts.js`.
+O baile ocupa o asfalto, com dançarinos e caminhonete. A batida entra quando há carro no trecho e cessa depois da queda do casario. A volta termina com controle lateral no ar, duas fileiras de caixas e pouso na areia. As quatro estruturas usam as demolições existentes durante os testes.

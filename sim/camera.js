@@ -12,17 +12,18 @@
 const RAD = Math.PI / 180;
 
 export const CAMERA = {
-  // 1.1.4 (pedido do Leonardo): mais perto dos carros (hMin 10) e, com o pelotao espalhado, sobe e olha bem mais para baixo (ate 42 graus)
-  // para cada um ver o proprio carro. 1.1.3: camera baixa, atras do pelotao, mostrando o horizonte e a pista a frente. A inclinacao e o campo de visao mudam
+  // 1.2.1 (pedido do Leonardo, com a foto de referencia): mais para tras e mais virada para a frente, para ver o horizonte e o que vem
+  // pela frente (pitch 20, hMin 14); espalhado, sobe ate hMax 40 e inclina so ate 30 graus (a 1.2.0 ficou perto e de cima demais). 1.1.3: camera baixa, atras do pelotao, mostrando o horizonte e a pista a frente. A inclinacao e o campo de visao mudam
   // com a corrida: pelotao junto = baixa e perto (pitch); pelotao espalhado = sobe e inclina ate pitchMax; velocidade alta
   // abre o campo de visao (fovBoost).
-  pitch: 27 * RAD, // inclinacao para baixo com o zoom minimo (o horizonte fica perto do topo da tela)
-  pitchMax: 42 * RAD, // inclinacao com o zoom maximo (mais que isso a camera perde quem vem atras)
+  pitch: 20 * RAD, // inclinacao para baixo com o zoom minimo (o horizonte fica perto do topo da tela)
+  pitchMax: 30 * RAD, // inclinacao com o zoom maximo (mais que isso a camera perde quem vem atras)
   fov: 52, // graus, vertical (base)
   fovBoost: 6, // graus a mais com o pelotao rapido
   fovSpeed0: 34, fovSpeed1: 50, // u/s: velocidade media do pelotao em que o fovBoost comeca e chega ao maximo
-  hMin: 10, // altura minima
-  hMax: 52, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
+  hMin: 14, // altura minima
+  hMax: 40, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
+  yawOff: 0, // 1.2.1: direcao da camera em relacao a pista (rad; + gira para a esquerda do rumo); ajustavel no F3 pela freecam
   leaderNy: 0.1, // posicao vertical da ancora (media do pelotao) na tela (-1 baixo .. +1 topo); baixo = mais pista a frente
   topNy: 0.62, // o carro da frente nunca passa disso (o zoom afasta): sobra pista a frente dele ate o horizonte
   rearNy: -0.8, // o zoom tenta manter o ultimo carro acima disso
@@ -329,6 +330,25 @@ export class ChaseCamera {
       this.vFrac = 1;
     }
     let yaw = this.yaw, fov = this.fov;
+    // Só a lente de render muda. Preserve o envelope vertical original, inclusive o último carro.
+    if (t?.def?.landmarks && this.leadCar) {
+      const s = this.leadCar.progress;
+      let open = 0;
+      for (const a of t.def.landmarks) {
+        const at = a.at * t.length, ahead = t.wrapS(at - s);
+        if (ahead > 220 || ahead < 12) continue;
+        const p = t.pointAt(at);
+        const dx = p.x + p.nx * a.d - x, dz = p.z + p.nz * a.d - z;
+        const dist = dx * Math.cos(yaw) + dz * Math.sin(yaw);
+        if (dist < 10) continue;
+        const angle = Math.atan2(t.elevAt(at) + a.height - y, dist);
+        const fade = Math.min(1, (220 - ahead) / 65, (ahead - 12) / 48);
+        open = Math.max(open, fade * Math.min(32 * RAD, pitch + angle - fov * RAD / 2 + .09));
+      }
+      this.scenic = (this.scenic || 0) + (open - (this.scenic || 0)) * k(5);
+      pitch -= this.scenic / 2;
+      fov += this.scenic / RAD;
+    }
     const gl = this.glide;
     if (gl) {
       const e = Math.exp(-CAMERA.glideK * (dt > 0 ? dt : 0));
@@ -428,7 +448,7 @@ export class ChaseCamera {
       }
       if (!(n > 0)) return false;
       this.tax = ax / n; this.taz = az / n; this.tay = ay / n; this.lvx = vx / n; this.lvz = vz / n;
-      this.tyaw = yawAt(pr / n);
+      this.tyaw = yawAt(pr / n) + CAMERA.yawOff;
       return true;
     };
     const target = (inSet) => (c) => (inSet.has(c) ? (c === lead ? LW : 1) : 0);
@@ -508,7 +528,7 @@ export class ChaseCamera {
     this.tay = this.camGround(car, track);
     this.lvx = this.lvz = 0;
     const p = track.pointAt((car.near ? car.near.s : track.wrapS(car.progress)) + CAMERA.yawLook);
-    this.tyaw = Math.atan2(p.tz, p.tx);
+    this.tyaw = Math.atan2(p.tz, p.tx) + CAMERA.yawOff;
     this.tH = this.tHs = H;
     this.leadCar = car;
   }

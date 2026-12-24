@@ -247,7 +247,7 @@ export class UI {
     this.screen.innerHTML = `<div class="scr tracks">
       <div class="thead">
         <button class="btn sm btn2" data-nav="back" title="Voltar (ESC)">${icon('left')} VOLTAR</button>
-        <h2>${folder ? 'Circuitos › Sonic' : 'Escolha o circuito'}</h2>
+        <h2>${folder === 'testes' ? 'Circuitos › Testes' : folder ? 'Circuitos › Sonic' : 'Escolha o circuito'}</h2>
         <div class="tnav">
           <button class="btn sm tnav-btn" data-nav="up" title="Subir na lista">${icon('up')}</button>
           <button class="btn sm tnav-btn" data-nav="down" title="Descer na lista">${icon('down')}</button>

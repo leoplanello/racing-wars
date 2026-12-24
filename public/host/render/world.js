@@ -1,6 +1,7 @@
 import { tileInstances } from './tiles.js';
 // Mundo 3D: ponte/estrada com texturas, rio, muros por trecho, largada e cenario (tudo procedural).
 import * as THREE from 'three';
+import { buildDistricts } from './districts.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { buildScenery } from '/sim/scenery.js';
@@ -190,6 +191,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   const fast = !!opts.fast;
   const low = quality === 'low';
   const group = new THREE.Group();
+  const districts = (track.def.districts || track.def.landmarks) && buildDistricts(track, group);
   const decor = new THREE.Group();
   decor.userData.decor = true;
   if (!fast) group.add(decor);
@@ -1027,6 +1029,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   return {
     group,
     gantry,
+    setBaileDown(down) {
+      districts?.(down);
+      living?.endDance(down);
+    },
     living, // 1.1.2: a garra pega pessoas e bichos (grab/hold/fling)
     /** Poder (explosao, whomp, missil, gelo) quebra todas as cercas no raio. Retorna os trechos quebrados. */
     breakFencesIn(x, z, r) {
@@ -1290,7 +1296,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   }
 
   // cercas brancas dos dois lados (so em terra)
-  if (!city && !mtn && !barren) {
+  if (!city && !mtn && !barren && !track.def.districts) {
     const posts = [], railsA = [], railsB = [];
     const step = Math.round(2.2 / track.ds) || 2;
     for (const sg of [-1, 1]) {

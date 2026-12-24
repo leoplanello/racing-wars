@@ -425,9 +425,10 @@ export class GameAudio {
   }
 
   /** Algum carro na balada: o riff abaixa e o DJ assume; ao sair, o som da balada some em fade atras da porta. */
-  setClub(on) {
-    if (!this.ctx || this.tracks.length || !!on === this.clubOn) return;
+  setClub(on, funk = false) {
+    if (!this.ctx || (on && !funk && this.tracks.length) || !!on === this.clubOn) return;
     this.clubOn = !!on;
+    if (on) this.funk = funk;
     const t = this.ctx.currentTime;
     this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.25 : 0.9);
     this.clubBus.gain.setTargetAtTime(on ? 1.6 : 0, t, on ? 0.3 : 0.6);
@@ -438,6 +439,21 @@ export class GameAudio {
   clubPlay(step, t, s16) {
     const ctx = this.ctx, i = step % 16, bar = Math.floor(step / 16);
     const out = this.clubBus;
+    if (this.funk) {
+      // Tamborzão em duas respostas, grave alternado com caixa seca.
+      if ([0,3,6,8,11,14].includes(i)) {
+        const drum = ctx.createOscillator(), env = ctx.createGain();
+        const low = i === 0 || i === 8 || i === 11;
+        drum.frequency.setValueAtTime(low ? 145 : 260, t);
+        drum.frequency.exponentialRampToValueAtTime(low ? 48 : 118, t + .085);
+        env.gain.setValueAtTime(low ? .94 : .48, t);
+        env.gain.exponentialRampToValueAtTime(.001, t + .2);
+        drum.connect(env); env.connect(out); drum.start(t); drum.stop(t + .22);
+      }
+      if ([2,5,10,13,15].includes(i)) this.noise(t,.08,1700,900,.37,'bandpass',out);
+      if (i % 2) this.noise(t,.034,8200,8000,.12,'highpass',out);
+      return;
+    }
     if (i % 4 === 0) { // bumbo
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
@@ -474,7 +490,7 @@ export class GameAudio {
     if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); return; }
     if (this.paused) { this.nextT = ctx.currentTime + 0.1; this.clubNext = this.cornNext = ctx.currentTime + 0.1; return; } // pausado: riff, balada e orgao esperam
     if (this.clubOn || this.clubUntil > ctx.currentTime) {
-      const s16 = 60 / 124 / 4;
+      const s16 = 60 / (this.funk ? 130 : 124) / 4;
       while (this.clubNext < ctx.currentTime + 0.15) { this.clubPlay(this.clubStep, this.clubNext, s16); this.clubStep++; this.clubNext += s16; }
     }
     if (!this.cornBuf && (this.cornOn || this.cornUntil > ctx.currentTime)) {

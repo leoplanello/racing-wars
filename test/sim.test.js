@@ -307,7 +307,7 @@ test('camera (1.1.3): pelotao junto = camera baixa; espalhado = sobe e inclina; 
   settle(cam, close);
   const p0 = cam.pitch, f0 = cam.fov;
   assert.ok(Math.abs(p0 - CAMERA.pitch - cam.tilt) < 1e-6, 'baixa'); // 1.1.4: mais a inclinacao do declive a frente
-  settle(cam, fakeCars([[0, 300], [1, 245]]));
+  settle(cam, fakeCars([[0, 300], [1, 240]]));
   assert.ok(cam.pitch > p0 + 0.02, 'inclina com o zoom: ' + cam.pitch);
   for (const c of close) c.speed = 60;
   settle(cam, close);

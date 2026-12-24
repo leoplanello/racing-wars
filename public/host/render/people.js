@@ -420,8 +420,10 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       else { f = z.from + rng() * span; side = z.side ?? (rng() < 0.5 ? -1 : 1); d = d0 + rng() * (d1 - d0); group = rng() < 0.45 ? 1 + Math.floor(rng() * 3) : 0; }
       const i = ((Math.floor(f * N) % N) + N) % N;
       const p = atFrac(f % 1, side * (HW[i] + track.verge + d));
-      if (wet(p) || track.inWater?.({ idx: i, d: HW[i] + track.verge + d }) || Math.abs(gy(p.x, p.z) - ELEV[i]) > 2.5) continue; // nada de gente em barranco, na agua ou no ar
+      if (wet(p) || track.inWater?.({ idx: i, d: HW[i] + track.verge + d }) || Math.abs((z.street ? track.groundAt(p.x,p.z,i,gnd).y : gy(p.x,p.z)) - ELEV[i]) > 2.5) continue; // nada de gente em barranco, na agua ou no ar
       const r = add(z, p, { walkR: z.walkR ?? (z.act === 'dance' ? 0 : rng() < 0.3 ? 1.5 + rng() * 2 : 0) });
+      r.street = z.street;
+      if (r.street) r.y = ELEV[i];
       r.road = i; // indice da pista: acha o piso certo onde ela passa por cima dela mesma
       r.ry = r.yawNow = Math.atan2(-(p.z - Z[i]), p.x - X[i]) + Math.PI; // de frente para a pista
     }
@@ -562,6 +564,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     eyes.length = 0;
     for (const s of seen) if (now - s.t < 200) eyes.push(s);
     for (const r of all) {
+      if (r.state === 'absent') continue;
       if (r.demo) demoStep(r, time, dt);
       else if (r.state === 'held') { // na garra: critters.hold() escreve a matriz
         if (r.far) lod(r, false);
@@ -606,7 +609,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     }
     if (r.walkR > 0) { // passeia em volta de casa
       const a = time * r.walkSp * 0.6 + r.ph0, ox = r.x, oz = r.z;
-      r.x = r.homeX + Math.cos(a) * r.walkR; r.z = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7; r.y = gy(r.x, r.z);
+      r.x = r.homeX + Math.cos(a) * r.walkR; r.z = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7; r.y = r.street ? floorAt(r, r.x, r.z) : gy(r.x, r.z);
       const m = Math.hypot(r.x - ox, r.z - oz), st = m > 3.4 * dt ? ACT.run : ACT.walk;
       if (m > 1e-4) { r.yaw = Math.atan2(r.z - oz, r.x - ox); r.ph = (r.ph + (Math.min(m, 6 * dt) * STRIDE[st]) / r.s) % TAU; r.cd = true; }
       anim(r, st);
@@ -655,5 +658,17 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   }
 
   globalThis.__people = { all, crossers, demo, ACT }; // tools/shot-people.mjs
-  return { crossers, update, count: all.length };
+  let ended = false;
+  function endDance(down) {
+    if (ended === down) return;
+    ended = down;
+    for (const r of all) if (r.street && r.act === 'dance' && r.state !== 'held') {
+      if (!down) { revive(r); put(r,r.ry); continue; }
+      lod(r,false);
+      r.state = 'absent';
+      r.sp.im.setMatrixAt(r.idx,HIDE);
+      r.sp.dirty = true;
+    }
+  }
+  return { crossers, update, count: all.length, endDance };
 }

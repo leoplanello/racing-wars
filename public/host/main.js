@@ -27,6 +27,7 @@ import ice from '/sim/tracks/ice.js';
 import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
+import rio from '/sim/tracks/rio.js';
 import lab from '/sim/tracks/lab.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
@@ -63,7 +64,8 @@ const TRACKS = [
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Campo de Provas', desc: 'Pasta de testes com o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
+  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Rio e Campo de Provas', desc: 'Explore o Rio de Janeiro e o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
+  { id: 'rio', group: 'testes', icon: 'edit', name: 'Rio de Janeiro', desc: 'Área livre • Copacabana, Arcos da Lapa, baile de rua e salto do Corcovado. Protótipo em construção.', def: rio },
   { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
@@ -368,7 +370,7 @@ function phoneView(id) {
   if (S.phase === 'cups') v.info = { name: CUPS[S.cupIdx].name, sub: CUPS[S.cupIdx].desc };
   else if (S.phase === 'tracks') {
     const t = TRACKS[S.trackIdx], vis = visibleTracks();
-    v.title = `${S.folder ? 'Pasta Sonic · ' : ''}Circuito ${vis.indexOf(t) + 1}/${vis.length} · ◂ ▸ trocar`;
+    v.title = `${S.folder === 'testes' ? 'Testes · ' : S.folder ? 'Pasta Sonic · ' : ''}Circuito ${vis.indexOf(t) + 1}/${vis.length} · ◂ ▸ trocar`;
     v.info = { name: t.name, sub: t.locked ? 'Em breve' : t.subtitle || '', thumb: t.padThumb || '', extra: t.race ? `${t.laps} voltas · campeonato: ${S.champLen} ${S.champLen > 1 ? 'pistas' : 'pista'} (▴▾)` : '' };
     v.ok = t.locked ? 'EM BREVE' : t.folder ? 'ABRIR ▸' : 'COMEÇAR';
   } else if (S.phase === 'results' && S.champ) {
@@ -1323,7 +1325,7 @@ function tick(dt, now, runAi = true) {
         }
       }
       const gd = dbg.flags;
-      const isLab = !!g.track.def.lab; // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
+      const isLab = !!(g.track.def.lab || g.track.def.freeDrive); // Campo de Provas: modo livre sempre (sem corte, corrida infinita)
       dbg.lab = isLab;
       g.debug.infinite = gd.infinite || isLab;
       g.debug.noCut = gd.noCut || isLab;
@@ -1363,7 +1365,16 @@ function tick(dt, now, runAi = true) {
       }
     }
     world?.hazards?.update(g, now / 1000, S.paused ? null : fx); // aviso e evento dos perigos (onda, lava, pedras) e coisas andando
-    if (!S.paused) audio.setClub(!!world?.club?.occupied); // Cidade Neon: o DJ toca enquanto algum carro estiver na balada
+    if (!S.paused) {
+      const zone = g.track.def.baile;
+      const ended = zone && g.big.sites[zone.action]?.state === 'down';
+      if (zone) world?.setBaileDown(ended);
+      const funk = zone && !ended && g.cars.some(c => {
+        const f = g.track.wrapS(c.progress) / g.track.length;
+        return c.alive && f >= zone.from && f <= zone.to;
+      });
+      audio.setClub(!!(funk || world?.club?.occupied), !!funk);
+    } // Cidade Neon: o DJ toca enquanto algum carro estiver na balada
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     if (!split || (split.spare && split.spare.h > g.cars.length * 31 + 16)) ui.updateHud(g);
     let fovV = g.camera?.fov ?? CAMERA.fov, hFrac = 1;
@@ -1530,7 +1541,7 @@ function debugActions(g) {
   for (const a of dbg.takeActions()) {
     const humans = g.cars.filter((c) => S.kinds.get(c.id) !== 'bot');
     if (a.type === 'item') { const tg = humans.some((c) => c.alive) ? humans : g.cars; for (const c of tg) if (c.alive) c.item = a.item; }
-    else if (a.type === 'respawn' && g.track.def.lab) { // Campo de Provas: reconstroi tudo e todo mundo renasce
+    else if (a.type === 'respawn' && (g.track.def.lab || g.track.def.freeDrive)) { // Campo de Provas: reconstroi tudo e todo mundo renasce
       g.big.rebuild(g);
       if (g.track.scenery?.restore) { g.track.scenery.restore(); g.events.push({ type: 'sceneryReset' }); }
       for (const c of g.cars) if (!c.alive) c.wreckT = 9;

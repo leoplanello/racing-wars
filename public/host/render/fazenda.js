@@ -4,11 +4,14 @@
 import * as THREE from 'three';
 import { makeRng } from '/sim/rng.js';
 import { fazendaPlan, hash, PASS } from '/sim/fazendaPlan.js';
+import { makeWaterMaterial } from './water.js';
+import { gravelTexture } from './farm.js';
 import { Routes } from '/sim/routes.js';
 import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, arrowModel, instancer } from './rio.js';
 import { tileInstances } from './tiles.js';
 import { buildFazendaLife } from './fazendaLife.js';
 
+export const UPPER = 2.7; // nivel da agua represada, acima da barragem; so desenho: na simulacao o rio continua no nivel do lago
 export const RED = 0xa8281e, WHITE = 0xf4f0e6, WOOD = 0x9a7048, WOODD = 0x6e4c30, STEEL = 0xb9c0c6, IRON = 0x3a3f45, HAY = 0xdcb24a, STONE = 0x9c948a, BLUE = 0x2f6fae;
 export const wheels = (xs, w, r, t = 0.4) => xs.flatMap((x) => [-w, w].flatMap((z) => [P(cyl(r, r, t, 14).rotateX(Math.PI / 2), 0x1b1c1f, x, r, z), P(cyl(r * 0.5, r * 0.5, t + 0.06, 10).rotateX(Math.PI / 2), 0xd8c23a, x, r, z)]));
 
@@ -225,12 +228,14 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
       for (const [s, dy] of [[-1, -thick], [-1, 0.04], [1, 0.04], [1, -thick]]) { pos.push(p.x + nx * s * e, b.y[k] + dy, p.z + nz * s * e); uv.push(v / 5, (s * e) / 5 + (dy < 0 ? s * 0.3 : 0)); } if (n) { const a = (n - 1) * 4; for (const t of [0, 1, 2]) idx.push(a + t, a + t + 4, a + t + 1, a + t + 1, a + t + 4, a + t + 5); } n++; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return mesh(f, m);
   };
+  const yardM = new THREE.MeshStandardMaterial({ map: gravelTexture(), color: 0xc8b490, roughness: 1 });
   const S = [], rails = [], bars = [], conc = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), redM = new THREE.MeshStandardMaterial({ color: 0xb02c20, roughness: 0.55, side: THREE.DoubleSide });
   for (const b of track.branches) {
     if (b.deck) {
       const dam = b.cover === 'barragem', twin = track.branches.find((o) => o.cover === b.cover) !== b; if (twin) continue; // os dois finais da barragem sao o mesmo tabuleiro
       const out = b.pts.findIndex((p, k) => roadD(p.x, p.z) > b.hw * 0.4 || b.y[k] - gy(p.x, p.z) > 0.5); // na boca, o piso e o da rua
-      ribbon(b, dam ? conc : plank, dam ? 1 : 0.6, Math.max(0, out));
+      ribbon(b, dam ? conc : plank, dam ? 1 : 0.6, Math.max(0, b.cover === 'patio' ? b.pts.findIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.5) : out));
+      if (b.cover === 'patio') ribbon(b, yardM, 0.1, Math.max(0, b.pts.findIndex((p) => roadD(p.x, p.z) > b.hw * 0.4)), b.pts.findIndex((p, k) => b.y[k] - gy(p.x, p.z) > 0.6)).castShadow = false;
       along(b, dam ? 5 : 6, (q) => {
         if (b.lip && q.j >= b.lip - 1) return; const h = q.y - q.g; if (h < 0.7) return;
         if (dam) return;
@@ -254,8 +259,9 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
   // ---------------------------------------------------------------- barragem: paredao, vertedouro com comportas e guarda-corpo
   {
     const b = track.branches.find((q) => q.cover === 'barragem'), body = [], cap = [], foam = [];
-    along(b, 4.9, (q) => { if (q.x < 716 || q.g > 1.5) return; const gate = q.k % 5 < 3 && q.x > 790 && q.x < 930; body.push({ ...side(q, 0), y: -7, sx: 5, sy: q.y + 6.1, sz: b.hw * 2 + 1.8, c: q.k % 2 ? 0xb4aea2 : 0xaca69a }); for (const s of [-1, 1]) cap.push({ ...side(q, s * (b.hw + 1.25), 0), sx: 5, sy: 1.15, sz: 0.55, c: 0xcac4b8 }); if (q.k % 5 === 0 || q.k % 5 === 3) body.push({ ...side(q, b.hw + 3.4), y: -7, sx: 1.4, sy: q.y + 8.4, sz: 5.6, c: 0xc0baae }); if (gate) { body.push({ ...side(q, b.hw + 2.2), y: -1.4, sx: 4.6, sy: 4.4, sz: 0.5, c: 0x3f6a88 }); foam.push({ ...side(q, b.hw + 5), y: -1.15, sx: 5.4, sy: 1, sz: 7 }); } });
-    inst(unit, PL, body); inst(unit, PL, cap, { cast: false }); const fm = new THREE.MeshStandardMaterial({ color: 0xf2fafc, transparent: true, opacity: 0.75, roughness: 0.6 }); inst(new THREE.PlaneGeometry(1, 1, 1, 1).rotateX(-1.15).translate(0, 0.6, 0), Object.assign(fm, { side: THREE.DoubleSide }), foam, { cast: false });
+    along(b, 4.9, (q) => { if (q.x < 716 || q.g > 1.5) return; const gate = q.k % 5 < 3 && q.x > 790 && q.x < 930; body.push({ ...side(q, 0), y: -7, sx: 5, sy: q.y + 6.1, sz: b.hw * 2 + 1.8, c: q.k % 2 ? 0xb4aea2 : 0xaca69a }); for (const s of [-1, 1]) cap.push({ ...side(q, s * (b.hw + 1.25), 0), sx: 5, sy: 1.15, sz: 0.55, c: 0xcac4b8 }); if (q.k % 5 === 0 || q.k % 5 === 3) body.push({ ...side(q, b.hw + 3.4), y: -7, sx: 1.4, sy: q.y + 8.4, sz: 5.6, c: 0xc0baae }); if (gate) { body.push({ ...side(q, b.hw + 1.4), y: UPPER, sx: 4.6, sy: 2.2, sz: 0.5, c: 0x3f6a88 }); foam.push({ ...side(q, b.hw + 1.5), y: -1.3, sx: 5, sy: UPPER + 1.2, sz: 1 }); } });
+    inst(unit, PL, body); inst(unit, PL, cap, { cast: false }); const fm = new THREE.MeshStandardMaterial({ color: 0xf2fafc, transparent: true, opacity: 0.75, roughness: 0.6 }); inst(new THREE.PlaneGeometry(1, 1.12, 1, 1).rotateX(-0.45).translate(0, 0.5, 0.9), Object.assign(fm, { side: THREE.DoubleSide }), foam, { cast: false });
+    kit.lake = makeWaterMaterial({ depth: false, flat: 5 }); const up = new THREE.Mesh(new THREE.PlaneGeometry(190, 520, 1, 1).rotateX(-Math.PI / 2), kit.lake); up.position.set(880, UPPER, -455 - 260); up.receiveShadow = true; up.userData.noBatch = true; root.add(up);
   }
 
   // ---------------------------------------------------------------- ponte de treliça de madeira (o vao do meio e da acao grande)
@@ -288,13 +294,19 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     const y = railY(Z1), t = []; for (const s of [-1, 1]) t.push(P(box(3, 9, 4), STONE, s * 4.6, 4, 0), P(box(6, 7, 1.4), STONE, s * 8.6, 2.4, 0.5)); t.push(P(box(13, 2.4, 4), 0xa8a094, 0, 9.4, 0), P(box(6.2, 8, 0.3), 0x0c0c0e, 0, 3.8, 1.6)); mesh(join(t), V, X, y, Z1 + 0.5);
   }
 
-  // ---------------------------------------------------------------- portal de toras com base de pedra
+  // ---------------------------------------------------------------- portal de toras na largada: base de pedra, mao-francesa, tesoura e lanternas
   {
-    const s = track.nearest(-58, 0, -1, track.newNear()).s, q = track.pointAt(s), e = track.edgeAt(q.idx) + 2.4, y = track.elevAt(s), p = [];
-    for (const k of [-1, 1]) { p.push(P(box(3.6, 3.4, 3.6), 0xa49a8c, 0, 1.6, k * e), P(box(4, 0.4, 4), 0xc4bcae, 0, 3.4, k * e)); for (let j = 0; j < 9; j++) p.push(P(box(1.3, 0.9, 0.3), [0x8c8478, 0xb0a698, 0x988e80][j % 3], ((j % 3) - 1) * 1.15, 0.6 + Math.floor(j / 3) * 1, k * (e + 1.75)), P(box(0.3, 0.9, 1.3), [0xb0a698, 0x8c8478, 0xa49a8c][j % 3], 1.75, 0.6 + Math.floor(j / 3) * 1, k * e + ((j % 3) - 1) * 1.15)); p.push(P(cyl(0.75, 0.85, 11, 10), 0x7a5232, 0, 8.8, k * e), P(box(0.7, 0.7, 5), 0x6a4528, 0, 12.4, k * (e - 1.9), k * 0.78)); }
-    p.push(P(cyl(0.75, 0.75, e * 2 + 5, 10).rotateX(Math.PI / 2), 0x7a5232, 0, 14.6, 0), P(cyl(0.5, 0.5, e * 2 + 2, 10).rotateX(Math.PI / 2), 0x86603c, 0, 10.6, 0)); mesh(join(p), V, q.x, y, q.z, Math.atan2(q.tz, q.tx));
-    const t = tex(1024, 256, (g) => { g.fillStyle = '#6a3f20'; g.fillRect(0, 0, 1024, 256); for (let k = 0; k < 7; k++) { g.fillStyle = k % 2 ? 'rgba(255,220,170,.10)' : 'rgba(0,0,0,.14)'; g.fillRect(0, k * 37, 1024, 35); } g.strokeStyle = '#f2dca4'; g.lineWidth = 10; g.strokeRect(14, 14, 996, 228); g.fillStyle = '#fbeec6'; g.textAlign = 'center'; g.font = '900 150px Georgia, serif'; g.fillText('FAZENDA', 512, 180); }, false), sg = new THREE.Group(); sg.position.set(q.x, y + 12.6, q.z); sg.rotation.y = -Math.atan2(q.tz, q.tx); root.add(sg);
-    mesh(box(0.5, 3.6, 15), new THREE.MeshStandardMaterial({ color: 0x5c361a }), 0, 0, 0, 0, sg); const sm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); for (const k of [-1, 1]) { const m = mesh(new THREE.PlaneGeometry(14.6, 3.4), sm, k * 0.28, 0, 0, 0, sg); m.rotation.y = (k * Math.PI) / 2; }
+    const q = track.pointAt(9), e = track.edgeAt(q.idx) + 2.2, y = track.elevAt(9), yaw = Math.atan2(q.tz, q.tx), p = [], LOG = 0xb87c4a, LOG2 = 0x96623a;
+    for (const k of [-1, 1]) {
+      p.push(P(box(3.2, 3.6, 3.2), 0xa49a8c, 0, 1.4, k * e), P(box(3.7, 0.45, 3.7), 0xc4bcae, 0, 3.4, k * e), P(box(1.7, 7.2, 1.7), LOG, 0, 7, k * e), P(box(2.1, 0.5, 2.1), LOG2, 0, 10.6, k * e));
+      for (let j = 0; j < 12; j++) p.push(P(box(3.34, 0.62, 0.9), [0x8c8478, 0xb0a698, 0x988e80][j % 3], 0, 0.2 + Math.floor(j / 4) * 0.84, k * e + ((j % 4) - 1.5) * 0.84 + (Math.floor(j / 4) % 2 ? 0.2 : -0.1)));
+      p.push(P(box(0.9, 5, 0.9), LOG2, 0, 8.2, k * (e - 2.2), k * -0.78), P(box(0.12, 1.4, 0.12), 0x25282c, -0.6, 8.6, k * (e - 3.6)), P(box(0.8, 1.1, 0.8), 0x25282c, -0.6, 7.6, k * (e - 3.6)), P(box(0.6, 0.8, 0.84), 0xffd890, -0.6, 7.6, k * (e - 3.6)), P(box(0.84, 0.8, 0.6), 0xffd890, -0.6, 7.6, k * (e - 3.6)));
+      const r = e + 2.4, sl = Math.hypot(r, 4.6), a = Math.atan2(4.6, r); p.push(P(box(1.1, 0.9, sl), LOG, 0, 13.2, k * r / 2, k * a), P(box(2.6, 0.3, sl + 0.6), 0x7a4a30, 0, 13.85, k * r / 2, k * a), P(box(0.6, 3, 0.6), LOG2, 0, 12.4, k * e * 0.42), P(box(0.6, 4.4, 0.6), LOG2, 0, 12.7, k * e * 0.21, k * -0.7));
+    }
+    p.push(P(box(1.3, 1.2, e * 2 + 4.4), LOG, 0, 11, 0), P(box(0.7, 4.6, 0.7), LOG2, 0, 13.4, 0)); mesh(join(p), V, q.x, y, q.z, yaw);
+    const t = tex(1024, 220, (g) => { g.fillStyle = '#6a3f20'; g.fillRect(0, 0, 1024, 220); for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? 'rgba(255,220,170,.10)' : 'rgba(0,0,0,.14)'; g.fillRect(0, k * 37, 1024, 35); } g.strokeStyle = '#f2dca4'; g.lineWidth = 10; g.strokeRect(12, 12, 1000, 196); g.fillStyle = '#fbeec6'; g.textAlign = 'center'; g.font = '900 140px Georgia, serif'; g.fillText('FAZENDA', 512, 158); });
+    const sg = new THREE.Group(); sg.position.set(q.x, y + 9.1, q.z); sg.rotation.y = -yaw; root.add(sg); mesh(join([P(box(0.4, 2.5, 11.4), 0x5c361a, 0, 0, 0), ...[-4, 4].map((z) => P(box(0.14, 1, 0.14), 0x25282c, 0, 1.6, z))]), V, 0, 0, 0, 0, sg);
+    const sm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 }); for (const k of [-1, 1]) { const m = mesh(new THREE.PlaneGeometry(11.2, 2.4), sm, k * 0.22, 0, 0, 0, sg); m.rotation.y = (k * Math.PI) / 2; }
     kit.portal = { x: q.x, z: q.z };
   }
 
@@ -337,6 +349,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     },
     update(t, cars) {
       for (const [m, v] of spin) m.rotation.z = -t * v;
+      kit.lake.userData.uTime.value = t;
       for (const { m } of arrows) if (m.visible) { const u = m.userData, k = 0.5 + 0.5 * Math.sin(t * 5 + u.x); m.position.set(u.x + u.dx * k * 1.8, u.y, u.z + u.dz * k * 1.8); m.scale.setScalar(u.s * (0.96 + 0.08 * k)); }
       for (const h of hides) h.g.visible = !cars.some((c) => c.alive !== false && h.in(c));
       life.update(t, cars);

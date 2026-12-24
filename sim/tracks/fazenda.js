@@ -31,7 +31,7 @@ const branches = [
   route('Crista da barragem', [708, -590], [1026, -356], DAM, { ...deck(6), ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
   route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', when: (d) => d[COLHEDORAS] }),
   route('Acostamento dos fardos', [551, -600], [662, -599], [[582, -632, 26], [632, -632, 26]], { cover: 'carreta', when: (d) => d[CARRETA] }),
-  route('Pátio da cooperativa', [340, -600], [536, -600], [[372, -638, 36], [503, -638, 36]], { ...deck(9), ramp: 46, hw: 6.5, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
+  route('Pátio da cooperativa', [300, -600], [546, -600], [[338, -641, 40], [508, -641, 36]], { ...deck(9), prof: [[0, 0], [82, 0], [128, 9], [146, 9], [192, 0]], hw: 6.5, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
   cut('Abertura da boiada', [-222, 58], [-465, 28], [[-290, 122, 50], [-420, 122, 50]], { hw: 8, cover: 'boiada', open: true, when: (d) => d[BOIADA] }),
   // os doze atalhos: dez abrem com um ponto ou explosao (`door`), dois sao livres
   cut('Porteira do bebedouro', [-262, 74], [-440, 40], [[-320, 26, 40], [-400, 20, 40]], { door: 'Porteira do bebedouro', cover: 'bebedouro' }),
@@ -113,6 +113,7 @@ const fields = [
   ...plots(['wheat', 'corn'], -806, -470, -652, -40, 68, 58), ...plots(['wheat', 'plowed'], -806, -960, -606, -540, 60, 56, 100), ...plots(['pasture', 'wheat'], -300, -742, -70, -640, 66, 46, 22), ...plots(['plowed', 'wheat'], -806, 40, -520, 330, 70, 56, 40),
 ];
 
+const ppl = (a, b, count, outfit, d0, d1, more) => ({ from: at(...a), to: at(...b), count, outfit, d0, d1, ...more });
 const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, brief: true, ...more });
 
 export default {
@@ -150,6 +151,7 @@ export default {
     ],
     peaks: [
       { x: 230, z: -690, h: 4, plateau: 350, r1: 520 }, { x: -330, z: -345, h: 2, plateau: 130, r1: 230 }, { x: -330, z: -560, h: 3, plateau: 60, r1: 160 }, { x: 40, z: 20, h: 1.5, plateau: 160, r1: 260 }, // cidade, terreiro, silos e sede em patamares
+      { x: 880, z: -700, h: 4.6, plateau: 245, r1: 330 }, // margens altas da represa (agua de cima em render/fazenda.js)
       { x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
   },
   farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86 }, fields, only: true },
@@ -158,14 +160,28 @@ export default {
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),
   streets, blocks, traps, branches,
   bigActions: [
-    big('plane', 'Avião pulverizador', -500, -94, 8, 0, { side: -1 }), big('grain', 'Silo de grãos', -352, -560, 8, 1, { side: 1 }),
+    big('plane', 'Avião pulverizador', -500, -94, 8, 0, { side: -1, view: { hit: [-524, 11, -142, -500, 7, -86] } }), big('grain', 'Silo de grãos', -352, -560, 8, 1, { side: 1 }),
     big('watertower', 'Torre de água', 122, -760, 8, 2, { side: -1 }), big('derail', 'Trem de carga', 442, -600, 8, 3, { side: 1 }),
     big('bridge', 'Ponte do açude', 880, -520, 44, 4),
-    big('stampede', 'Boiada', -300, 76, 8, 8, { side: -1, auto: true, free: true }), big('harvesters', 'Colheitadeiras', -500, -218, 8, 5, { side: -1, auto: true }),
+    big('stampede', 'Boiada', -300, 76, 8, 8, { side: -1, auto: true, free: true, view: { hit: [-356, 24, 58, -300, 4, 86] } }), big('harvesters', 'Colheitadeiras', -500, -218, 8, 5, { side: -1, auto: true }),
     big('haytruck', 'Carreta de feno', 608, -600, 8, 6, { side: 1, auto: true }), big('pipe', 'Irrigação', 266, 70, 20, undefined, { side: 1, auto: true, free: true }),
-    big('freight', 'Trem de passagem', 442, -600, 8, 7, { side: 1, auto: true, pass: 6, rows: 2 }),
+    big('freight', 'Trem de passagem', 442, -600, 8, 7, { side: 1, auto: true, pass: 6, rows: 2, view: { hit: [386, 11, -607, 444, 5, -600] } }),
   ],
-  living: {},
+  living: {
+    people: [
+      // portal: publico nas cercas dos dois lados; sede, estufa e curral
+      ppl([60, 0], [-60, 0], 90, 'townsfolk', 1.6, 6, { act: 'cheer' }), ppl([60, 0], [-60, 0], 60, 'farmer', 1.6, 6, { act: 'cheer' }), ppl([200, 70], [120, 50], 40, 'townsfolk', 2, 7, { act: 'cheer' }),
+      ppl([-470, 10], [-500, -60], 8, 'farmer', 3, 9), ppl([-500, -300], [-470, -338], 10, 'worker', 2, 8), ppl([-335, -340], [-150, -380], 34, 'cowboy', 2, 9), ppl([-150, -540], [-420, -560], 24, 'worker', 2, 10),
+      // cidade: calcadas da rua principal, oficina, coreto e esquina
+      ppl([4, -760], [262, -760], 110, 'resident', 0.8, 4.6), ppl([4, -760], [262, -760], 50, 'townsfolk', 0.8, 4.6), ppl([20, -760], [240, -760], 30, 'resident', 0.8, 4, { act: 'cheer' }), ppl([84, -760], [156, -760], 12, 'worker', 3, 9, { side: 1 }), ppl([275, -745], [275, -640], 40, 'resident', 0.8, 5),
+      // cooperativa, estacao, posto
+      ppl([300, -600], [420, -600], 22, 'worker', 3, 16, { side: -1 }), ppl([370, -600], [430, -600], 34, 'resident', 3, 12, { side: 1, act: 'cheer' }), ppl([530, -600], [600, -600], 14, 'worker', 3, 12), ppl([700, -600], [770, -530], 12, 'fisher', 2, 8),
+      // subida, pouso e girassois
+      ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([500, -85], [400, -30], 34, 'farmer', 2, 9, { act: 'cheer' }), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
+    ],
+    chickens: [{ from: at(-300, 78), to: at(-420, 56), count: 26 }, { from: at(-438, -340), to: at(-340, -340), count: 34 }, { from: at(-330, -340), to: at(-215, -340), count: 22 }, { from: at(230, 70), to: at(180, 70), count: 10 }],
+    extra: [{ sp: 'dog', from: at(20, -760), to: at(262, -760), count: 7, d0: 1, d1: 5, walkR: 3 }, { sp: 'horse', from: at(-290, 76), to: at(-430, 50), count: 9, d0: 8, d1: 30, walkR: 3 }],
+  },
   barrels: false, scenery: { trees: 0, rocks: 0, houses: 0 },
   objects: blockObjects(blocks),
   theme: { kind: 'farm', sky: ['#2f7fd6', '#7fc0ee', '#d8ecf2'], haze: 1.5, fog: [0xcfe4ee, 420, 2600], hemi: [0xdcecff, 0x8a7a52, 1.15], sun: [0xfff0d2, 3.3, -60, 110, 50], exposure: 1 },

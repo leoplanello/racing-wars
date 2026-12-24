@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { box, cyl, P, join } from './rio.js';
 import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './animals.js';
-import { boxcar, combine, diesel, hopperCar, roundBale, trussPanel, wheels } from './fazenda.js';
+import { boxcar, combine, diesel, hopperCar, roundBale, trussPanel, UPPER, wheels } from './fazenda.js';
 import { hash } from '/sim/fazendaPlan.js';
 import { EFX } from './bigactions.js';
 
@@ -96,7 +96,7 @@ const tint = (c) => { const m = V.clone(); m.color.set(c); return m; };
 const SCENE = {
   plane(S, s) {
     const G = planeParts(), td = s.dur, c = S.at(-46, s.side * 46), end = S.at(0, 0, 1.6);
-    const parts = [[G.body, 0, 0, 0, S.at(2, 1, 1.2), { rz: -0.22, rx: 0.35, yaw: S.yaw + 0.6 }], [G.wing(-1), 0.6, 0.35, -0.6, S.at(-4, -5, 0.8), { rx: 0.25, rz: 0.3, yaw: S.yaw - 0.4 }], [G.wing(1), 0.6, 0.35, 0.6, S.at(5, 6, 1), { rx: -0.3, rz: -0.35, yaw: S.yaw + 1.1 }], [G.tail, -5.8, 0.4, 0, S.at(-7, 7, 1), { rz: 0.5, rx: 0.8, yaw: S.yaw + 2 }]].map(([g, x, y, z, to, q]) => ({ off: [x, y, z], p: S.part(g, M, [[0, { ...to, ...q }]]) }));
+    const parts = [[G.body, 0, 0, 0, S.at(-4.5, 1, 2.7), { rz: -0.14, rx: 0.3, yaw: S.yaw + 1.15 }], [G.wing(-1), 0.6, 0.35, -0.6, S.at(-5, -8, 2.2), { rx: 0.25, rz: 0.3, yaw: S.yaw - 0.4 }], [G.wing(1), 0.6, 0.35, 0.6, S.at(-3, 9, 2.4), { rx: -0.3, rz: -0.35, yaw: S.yaw + 1.1 }], [G.tail, -5.8, 0.4, 0, S.at(3, 5, 3.2), { rz: 0.4, rx: 0.4, yaw: S.yaw + 2 }]].map(([g, x, y, z, to, q]) => ({ off: [x, y, z], p: S.part(g, M, [[0, { ...to, ...q }]]) }));
     let from = null;
     const pose = (x, y, z, yaw, pitch, roll) => { E.set(roll, -yaw, pitch, 'YXZ'); Q.setFromEuler(E); for (const { off, p } of parts) { P3.set(...off).applyQuaternion(Q); p.m.position.set(x + P3.x, y + P3.y, z + P3.z); p.m.quaternion.copy(Q); p.m.visible = true; } };
     const orbit = (k) => { const a = k * 0.42; return [c.x + Math.cos(a) * 95, S.road + 40 + Math.sin(k * 0.7) * 4, c.z + Math.sin(a) * 95, a + Math.PI / 2, 0, 0.42]; };
@@ -108,7 +108,7 @@ const SCENE = {
     };
     S.cover('scrap', [YEL, YEL, 0x2f6fae, STEEL], end, (r) => r.seed < 0.42); S.cover('earth', [EARTH, 0x5a3f28, 0x7a5836], end, (r) => r.seed >= 0.42);
     S.on(td, (fx) => { fx.explosion(end.x, end.z, 2.4, S.road); EFX.dustWall(fx, end.x, S.road, end.z, 14, DIRT); fx.scorch(end.x, end.z, 11, S.road + 0.06); });
-    S.burns.push({ ...S.at(1, 1, 2), fire: 1.5, smoke: 1.3 }, { ...S.at(4, 6, 1.4), fire: 0.9, smoke: 0.8 }, { ...S.at(-3, -6, 1.2), fire: 0.8 });
+    S.burns.push({ ...S.at(-4, 6, 3.4), fire: 1.5, smoke: 1.3 }, { ...S.at(4, 6, 1.4), fire: 0.9, smoke: 0.8 }, { ...S.at(-3, -6, 1.2), fire: 0.8 });
   },
   grain(S, s) {
     const R = 5.6, H = 21, td = s.dur, t0 = 0.45 + 0.64, foot = { x: s.x, z: s.z, y: S.ground(s.x, s.z) }, sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), piv = { x: s.x + s.nx * sg * R, z: s.z + s.nz * sg * R, y: foot.y + 2 };
@@ -148,8 +148,8 @@ const SCENE = {
       const q = T.pointAt(s.sFrom + i * len), y = T.elevAt(s.sFrom + i * len), p = [], hw = s.hw; trussPanel(null, q, y, hw + 0.4, 0, (sx, sy, sz, a, h, b, c, rz = 0) => p.push(P(box(sx, sy, sz), c, a - len / 2, h, b, 0, 0, rz)));
       for (let k = 0; k < 8; k++) p.push(P(box(0.94, 0.34, hw * 2 + 0.8), k % 3 ? wood : 0x96693f, -3.5 + k, -0.14, 0)); p.push(P(box(len, 0.4, 0.5), DARK, 0, -0.6, -hw * 0.6), P(box(len, 0.4, 0.5), DARK, 0, -0.6, hw * 0.6));
       const x = q.x + (q.tx * len) / 2, z = q.z + (q.tz * len) / 2, d = Math.abs(i - 5), t0 = td - 0.55 + d * 0.13, sg = i < 5 ? -1 : 1, yaw = Math.atan2(q.tz, q.tx), edge = i === 0 || i === n - 1, h = hash(i, 7);
-      S.part(join(p), V, [[t0 - 0.75, { x, y, z, yaw }], [t0, { x, y: y - (edge ? 0 : 1.6 - d * 0.25), z, yaw, rz: edge ? 0 : sg * 0.12 }, 'in'], edge ? [t0 + 0.7, { x: x + sg * -0.4, y: y - 3.4, z, yaw, rz: sg * 0.72, rx: (h - 0.5) * 0.12 }, 'in'] : [t0 + 0.95, { x: x + (h - 0.5) * 3, y: -4.4 - h * 1.6, z: z + (h - 0.5) * 8, yaw: yaw + (h - 0.5) * 0.7, rz: (h - 0.5) * 1.1, rx: (hash(i, 9) - 0.5) * 1.5 }, 'in']]);
-      if (!edge) S.on(t0 + 0.7, (fx) => { EFX.splash(fx, x, z, 1.5, -1.1); EFX.splash(fx, x, z + (i % 2 ? 7 : -7), 1, -1.1); });
+      S.part(join(p), V, [[t0 - 0.75, { x, y, z, yaw }], [t0, { x, y: y - (edge ? 0 : 1.6 - d * 0.25), z, yaw, rz: edge ? 0 : sg * 0.12 }, 'in'], edge ? [t0 + 0.7, { x: x + sg * -0.4, y: y - 3.4, z, yaw, rz: sg * 0.72, rx: (h - 0.5) * 0.12 }, 'in'] : [t0 + 0.95, { x: x + (h - 0.5) * 3, y: -0.6 - h * 1.8, z: z + (h - 0.5) * 8, yaw: yaw + (h - 0.5) * 0.7, rz: (h - 0.5) * 1.1, rx: (hash(i, 9) - 0.5) * 1.5 }, 'in']]);
+      if (!edge) S.on(t0 + 0.7, (fx) => { EFX.splash(fx, x, z, 1.5, UPPER); EFX.splash(fx, x, z + (i % 2 ? 7 : -7), 1, UPPER); });
     }
     S.burns.push({ ...S.at(-45, 5, 1), smoke: 0.7, dark: 0.5 }, { ...S.at(45, -5, 1), smoke: 0.7, dark: 0.5 });
   },
@@ -176,10 +176,10 @@ const SCENE = {
   haytruck(S, s) {
     const td = s.dur;
     const geo = join([P(box(2.6, 2.9, 2.7), 0xc42c22, 5.6, 2.3, 0), P(box(2.2, 1.7, 2.5), 0xc42c22, 7.8, 1.7, 0), P(box(1.2, 1.1, 2.74), 0x26343f, 6, 3, 0), P(box(0.12, 1.1, 2.3), 0x26343f, 6.95, 3, 0), P(box(0.2, 1, 2), STEEL, 8.95, 1.6, 0), P(box(13, 0.45, 2.7), DARK, -2, 1.2, 0), P(cyl(0.14, 0.14, 3, 8), STEEL, 4.3, 3.6, 1.2), P(cyl(0.14, 0.14, 3, 8), STEEL, 4.3, 3.6, -1.2), ...wheels([-7, -5.4, 3.6, 7.6], 1.2, 0.62, 0.4)]);
-    const end = S.at(-0.5, -1, 1.5), y1 = S.yaw + 1.05;
+    const end = S.at(-6.4, -1, 1.5), y1 = S.yaw + 1.05;
     const key = [[0, { ...S.at(92, -4, 0.05), yaw: S.yaw + Math.PI }], [td - 0.8, { ...S.at(17, -4, 0.05), yaw: S.yaw + Math.PI - 0.2 }], [td, { ...end, yaw: y1 + 0.5, rx: 1.3, arc: 0.8 }, 'in'], [td + 0.35, { ...end, yaw: y1 + 0.35, rx: 1.48 }, 'out']];
     S.part(geo, V, key, { from: 0 }); S.part(join(Array.from({ length: 10 }, (_, k) => roundBale().scale(1, 1, 1.25).translate(-7 + (k % 5) * 2.5, 1.4 + Math.floor(k / 5) * 2.15, 0))), tint(0xe6c060), key.slice(0, 3), { from: 0, to: td - 0.25 });
-    S.cover('bale', [0xe6c060, 0xdab04c, 0xeccb70], { ...S.at(4, -3), y: S.road + 4 }, undefined, 1.02);
+    S.cover('bale', [0xe6c060, 0xdab04c, 0xeccb70], { ...S.at(4, -3), y: S.road + 4 }, (r) => r.row > 0 || Math.abs((r.x - S.p0.x) * s.nx + (r.z - S.p0.z) * s.nz) > 9, 1.02);
     S.on(td, (fx) => { EFX.dustWall(fx, end.x, S.road, end.z, 13, DRY, 40); }); S.burns.push({ ...S.at(2, 6, 2), smoke: 0.7, dark: 0.45 });
   },
   pipe(S, s) {

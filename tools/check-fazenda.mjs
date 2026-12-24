@@ -24,6 +24,7 @@ try {
   await page.evaluate(async () => { for (let i = 0; i < 6; i++) window.__rw.bots.set(i, { color: i }); await window.__start(); });
   await page.waitForFunction(() => window.__rw.game?.time > 0.1, { timeout: 45000 });
   console.log('pista aberta em', ((Date.now() - t0) / 1000).toFixed(1), 's');
+  await page.evaluate(() => { window.__rw.game.luck = null; }); // sem sorteio: a foto e do trecho, nao de uma cena
   if (process.env.DOWN) await page.evaluate((list) => { const g = window.__rw.game; for (const s of g.big.sites) if (list === 'all' || list.split(',').includes(String(s.i))) g.big.arm(s, g); }, process.env.DOWN);
   if (process.env.DOWN) { await page.waitForFunction(() => window.__rw.game.big.sites.every((s) => s.state !== 'arming'), { timeout: 60000 }); await page.evaluate(() => { window.__rw.cine = null; }); }
   for (const name of names) {

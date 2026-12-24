@@ -427,7 +427,9 @@ export function buildScenery(track, seed = 99) {
     },
     /** Rodada nova: o que foi destruido fica ate o fim da partida; pavio aceso queima de vez (nao explode na contagem). */
     settle() {
-      for (const c of colliders) if (c.ref.lit && !c.ref.burnt) { c.ref.burnt = true; c.ref.lit = false; c.ref.dead = c.dead = true; }
+      const burnt = [];
+      for (const c of colliders) if (c.ref.lit && !c.ref.burnt) { c.ref.burnt = true; c.ref.lit = false; c.ref.dead = c.dead = true; burnt.push(c.ref); }
+      return burnt;
     },
     /** Partida nova (e tecla R do Campo de Provas): tudo volta ao lugar. */
     restore() {

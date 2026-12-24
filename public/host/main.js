@@ -828,6 +828,16 @@ function pausePick() {
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
 function restartRace() {
   clearTimeout(S.resultsTimer);
+  if (S.game && !S.game.track.map) { // pistas de curva: mesma partida do comeco, com o cenario destruido e a barra de estilo de cada um
+    S.paused = false;
+    audio.setPaused(false);
+    ui.clear();
+    debris?.clear();
+    S.cine = null;
+    S.game.restart();
+    beginCountdown();
+    return;
+  }
   audio.setMusic(false);
   audio.motors?.stop();
   actors?.clear();
@@ -1008,6 +1018,7 @@ function handleEvents(events) {
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
+      case 'pumpBurn': world?.burnPump(e.idx); break; // pavio aceso na troca de rodada: queimou sem explodir
       case 'pumpBoom': {
         world?.burnPump(e.idx);
         fx.explosion(e.x, e.z, 1.5, e.y);

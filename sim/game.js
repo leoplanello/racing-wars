@@ -126,6 +126,20 @@ export class Game {
     this.startRound(-4);
   }
 
+  /**
+   * Reiniciar corrida (menu de pausa): placar, rodadas e carcacas voltam ao comeco, mas o cenario destruido (estruturas, arvores,
+   * objetos, barris) e a barra de estilo continuam: so uma partida nova reconstroi.
+   */
+  restart() {
+    this.points = new Map(this.cars.map((c) => [c.id, this.mode === 'race' ? 0 : RULES.startPoints]));
+    this.round = 0;
+    this.hulks = []; this.wheels = []; this.solids = this.cars;
+    this.winner = null; this.endReason = null; this.pendingWinner = null; this.results = null; this.lastDelta = null;
+    this.finishCount = 0; this.firstFinishAt = -1; this.regrouping = false; this.sinceGo = 0;
+    for (const c of this.cars) { c.item = null; c.finished = false; c.deadT = 0; c.respawns = 0; c.safes = []; c.lostT = c.stuckT = c.safeT = 0; c.watchP = undefined; }
+    this.startRound(-4);
+  }
+
   /** Quao perto da explosao por sair da pista (1 = explode). So vale onde o terreno e aberto. */
   offroadRatio(car) {
     const t = this.track;
@@ -228,7 +242,7 @@ export class Game {
     this.hazards?.update(0, null); // perigos voltam ao repouso
     // a destruicao (arvores, objetos, barris, cercas, estruturas) e a barra de estilo ficam ate o fim da partida
     this.traps?.settle();
-    this.track.scenery?.settle?.();
+    for (const p of this.track.scenery?.settle?.() || []) this.events.push({ type: 'pumpBurn', idx: p.idx }); // a TV troca pelo modelo queimado
     for (const c of this.cars) { c.cutT = 0; c.offT = 0; c.killBy = -1; }
     // nenhum carro nasce de cara para um objeto solido (barco, conteiner, trator, pedra)
     const front = this.clearFront(frontProgress, cars.length);

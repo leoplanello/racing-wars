@@ -51,3 +51,22 @@ test('estilo: a barra continua depois de uma rodada nova e do reinicio geral e z
   assert.equal(b.bar, 0, 'morreu: a barra zera');
   assert.equal(a.bar, 2.5, 'quem nao morreu segue com a barra');
 });
+
+test('reiniciar corrida (menu de pausa): placar e rodadas do comeco, destruicao e estilo continuam', () => {
+  const g = new Game(players(3), { track, cup: 'fast', seed: 5 });
+  racing(g);
+  const trap = g.traps.sites[2], site = g.big.sites[1], prop = track.scenery.colliders.find((c) => c.prop && !c.beh?.explosive && !c.dead);
+  g.traps.start(trap, g, 0);
+  g.big.arm(site, g, -1);
+  for (let s = 0; s < 12; s += 1 / 120) { g.traps.update(1 / 120, g); g.big.update(1 / 120, g); }
+  prop.dead = prop.ref.dead = true;
+  g.cars[0].bar = 2; g.points.set(1, 17); g.round = 4;
+  g.kill(g.cars[2], 'mine');
+  g.restart();
+  assert.equal(g.round, 1);
+  assert.ok(g.cars.every((c) => c.alive && c.progress < 0), 'todos de volta na largada');
+  assert.equal(g.points.get(1), g.points.get(0), 'placar do comeco');
+  assert.equal(g.cars[0].bar, 2, 'a barra de estilo continua');
+  assert.equal(trap.state, 'down'); assert.equal(site.state, 'down'); assert.ok(prop.dead, 'o cenario continua destruido');
+  assert.equal(g.state, 'COUNTDOWN');
+});

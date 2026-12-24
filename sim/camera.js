@@ -13,7 +13,7 @@ const RAD = Math.PI / 180;
 
 export const CAMERA = {
   // 1.2.1 (pedido do Leonardo, com a foto de referencia): mais para tras e mais virada para a frente, para ver o horizonte e o que vem
-  // pela frente (pitch 20, hMin 14); espalhado, sobe ate hMax 40 e inclina so ate 30 graus (a 1.2.0 ficou perto e de cima demais). 1.1.3: camera baixa, atras do pelotao, mostrando o horizonte e a pista a frente. A inclinacao e o campo de visao mudam
+  // pela frente (pitch 20, hMin 14); espalhado, sobe ate hMax 52 (mais pelotao no quadro) e inclina so ate 30 graus (a 1.2.0 ficou perto e de cima demais). 1.1.3: camera baixa, atras do pelotao, mostrando o horizonte e a pista a frente. A inclinacao e o campo de visao mudam
   // com a corrida: pelotao junto = baixa e perto (pitch); pelotao espalhado = sobe e inclina ate pitchMax; velocidade alta
   // abre o campo de visao (fovBoost).
   pitch: 20 * RAD, // inclinacao para baixo com o zoom minimo (o horizonte fica perto do topo da tela)
@@ -22,7 +22,7 @@ export const CAMERA = {
   fovBoost: 6, // graus a mais com o pelotao rapido
   fovSpeed0: 34, fovSpeed1: 50, // u/s: velocidade media do pelotao em que o fovBoost comeca e chega ao maximo
   hMin: 14, // altura minima
-  hMax: 40, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
+  hMax: 52, // LIMITE do zoom-out (1.1.3: menor para o lider nao virar um ponto; quem fica muito atras e cortado)
   yawOff: 0, // 1.2.1: direcao da camera em relacao a pista (rad; + gira para a esquerda do rumo); ajustavel no F3 pela freecam
   leaderNy: 0.1, // posicao vertical da ancora (media do pelotao) na tela (-1 baixo .. +1 topo); baixo = mais pista a frente
   topNy: 0.62, // o carro da frente nunca passa disso (o zoom afasta): sobra pista a frente dele ate o horizonte

@@ -111,6 +111,7 @@ test('Plano 2.0: cada tipo de objeto que cai bloqueia parte da pista e deixa uma
   const { TRAP_KINDS } = await import('../sim/traps.js');
   const test0 = (await import('./fixtures/testcircuit.js')).default;
   for (const kind of Object.keys(TRAP_KINDS)) {
+    if (TRAP_KINDS[kind].soft) continue; // poca, nuvem, rampa e porta (Europa) nao seguram o carro: test/europa.test.js
     const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: [kind] }), seed: 3 });
     const tr = g.track;
     for (const t of g.traps.sites) {

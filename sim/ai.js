@@ -6,6 +6,7 @@ import { CAR } from './car.js';
 import { ICE, CLAW, LASER } from './items.js';
 import { SURF_MU } from './track.js';
 import { TRAP } from './traps.js';
+import { DOOR } from './routes.js';
 
 export const DIFFICULTY_LABEL = { easy: 'Fácil', medium: 'Médio', hard: 'Difícil' };
 export const DIFFICULTY_ORDER = ['easy', 'medium', 'hard'];
@@ -206,8 +207,20 @@ export function think(brain, car, game, dt) {
   // atalho: decide na chegada (por volta, sem sorteio no meio) e segue a reta de terra ate o fim
   let onBr = false;
   if (track.branches?.length && !jumpNear) {
-    const L = track.length, lapS = ((near.s % L) + L) % L, lap = Math.floor(car.progress / L);
-    if (!near.br) for (const b of track.branches) { // num desvio longo o progresso passa por outras entradas: nao troca de rota
+    const L = track.length, lapS = ((near.s % L) + L) % L, lap = Math.floor(car.progress / L), R = game.routes;
+    if (!near.br && R?.on) { // rotas que mudam: primeiro a obrigatoria; sem ela, talvez um atalho aberto (sorteio por volta)
+      for (const b of track.branches) {
+        const d = b.sFrom - lapS;
+        if (d < 0 || d > 60 || !R.exists(b)) continue;
+        if (b.route) { brain.br = b; break; }
+        const k = track.branches.indexOf(b), luck = (((car.id + 1) * 7919 + (lap + 3) * 104729 + k * 6151) % 97) / 97 < (b.botChance ?? 0.25 + 0.3 * skill);
+        if (b.door) { // abre a porta quando sobra um ponto, ou aproveita se outro abriu
+          const t = R.doors.get(b.door);
+          if (luck && t === undefined && d > 30 && (car.bar || 0) >= TRAP.cost) game.traps.trigger(car, game);
+          if (t !== undefined && t < DOOR.open - 1.4 && luck && !brain.br?.route) brain.br = b; else if (brain.br === b) brain.br = null;
+        } else if (luck && !brain.br?.route) brain.br = b;
+      }
+    } else if (!near.br) for (const b of track.branches) { // num desvio longo o progresso passa por outras entradas: nao troca de rota
       const toFrom = b.sFrom - lapS;
       if (toFrom > 0 && toFrom < 45 && brain.brLap !== lap * 100 + track.branches.indexOf(b)) {
         brain.brLap = lap * 100 + track.branches.indexOf(b);
@@ -217,17 +230,20 @@ export function think(brain, car, game, dt) {
     }
     const b = brain.br;
     if (b) {
-      const hit = track.branchAt(car.x, car.z, 10, brain.brHit || (brain.brHit = {}));
+      const hit = track.branchAt(car.x, car.z, 10, brain.brHit || (brain.brHit = {}), R?.on ? [b] : undefined);
       const lapS2 = lapS < b.sFrom - 60 ? lapS + L : lapS;
       if (hit && hit.b === b) {
         onBr = true;
+        if (R?.on && track.branchSide(b, car.x, car.z, hit.f, brain.brSide || (brain.brSide = {}))) hit.f = brain.brSide.f;
         if (hit.f > 0.985) brain.br = null; // saiu do outro lado
         else { const q = track.branchPoint(b, Math.min(1, hit.f + look / b.len)); tx = q.x; tz = q.z; }
-      } else if (lapS2 > b.sFrom - 45 && lapS2 < b.sFrom + 8) { const q = track.branchPoint(b, Math.min(1, 12 / b.len)); tx = q.x; tz = q.z; } // entrada
-      else if (lapS2 > b.sFrom + 8 && game.big?.sites.some((t) => t.br === b && t.state !== 'ready' && lapS2 < t.sFrom)) { // rodou na entrada com a rua fechada: volta para o desvio
+      } else if (lapS2 > b.sFrom - 45 && lapS2 < b.sFrom + (brain.back ? -8 : 8)) {
+        brain.back = false; const q = track.branchPoint(b, Math.min(1, 12 / b.len)); tx = q.x; tz = q.z; } // entrada
+      else if (lapS2 > b.sFrom + (brain.back ? -9 : 8) && (R?.on ? R.isRoute(b) && lapS2 > b.sFrom - 9 && lapS2 < b.sTo - 30 : game.big?.sites.some((t) => t.br === b && t.state !== 'ready' && lapS2 < t.sFrom))) { // rodou na entrada com a rua fechada: volta para o desvio
+        if (R?.on) { brain.back = true; const q = track.pointAt(b.sFrom - 18); tx = q.x; tz = q.z; } // com parede: volta pela pista ate antes da boca
         let near2 = 0, best = Infinity;
-        b.pts.forEach((p, k) => { const d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < best) { best = d; near2 = k; } });
-        const q = b.pts[Math.min(b.pts.length - 1, near2 + 2)]; tx = q.x; tz = q.z;
+        if (!R?.on) b.pts.forEach((p, k) => { const d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < best) { best = d; near2 = k; } });
+        if (!R?.on) { const q = b.pts[Math.min(b.pts.length - 1, near2 + 2)]; tx = q.x; tz = q.z; }
       } else if (lapS2 > b.sFrom + 8) brain.br = null; // passou da entrada sem pegar: segue a pista
     }
   }
@@ -404,6 +420,15 @@ export function think(brain, car, game, dt) {
     const vp = plan[(near.idx + Math.round(car.speed * AI.planLead / track.ds)) % N];
     const mu = SURF_MU[car.surf || 0] ?? 1; // terra/grama: menos aderencia lateral
     car.throttle = Math.min(car.throttle, clamp(vp * Math.sqrt(Math.min(1, mu)) / CAR.cruise, 0.2, 1));
+  }
+  if (near.br && track.def.routes) { // nos desvios com curvas fechadas: velocidade pela curva a frente
+    const b = near.br, a = track.branchPoint(b, near.brF, {}), v = car.speed;
+    for (const d of [8, 18, 30]) {
+      const f = near.brF + d / b.len; // passou da saida: a curva para entrar na pista tambem conta
+      const q = f > 1 ? track.pointAt(b.sTo + (f - 1) * b.len + 6) : track.branchPoint(b, f, {}), k = Math.abs(angDiff(Math.atan2(q.tz, q.tx), Math.atan2(a.tz, a.tx))) / (d + 4);
+      car.throttle = Math.min(car.throttle, clamp((Math.sqrt(AI.latAccel / Math.max(k, 1e-4)) + (d - 8) * 0.35) / CAR.cruise, 0.35, 1));
+    }
+    if (v > 30 && b.slow) car.throttle = Math.min(car.throttle, b.slow);
   }
   // 0.9.0: gargalo estreito (meia largura < 8) logo a frente numa pista de spline: o bot volta a ~42 de 48 (a 48 passava reto no gelo)
   if (!track.map && AI.narrowSlow < 1) {

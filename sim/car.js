@@ -204,6 +204,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
   }
   let surf = track.map ? mapSurface(car, track, events) : car.near ? track.surfaceAt(car.near.idx) : 0;
   if (track.sandPatches?.length && !car.air && track.sandAt(car.x, car.z)) surf = 11; // areia fofa: ~25% mais lento
+  if (track.water !== undefined && !car.air && track.water - car.y > 0.15) surf = 9; // enchente: agua rasa em cima da rua
   if (car.buried > 0) car.buried = Math.max(0, car.buried - dt); // avalanche: enterrado na neve, lento por alguns segundos
   car.surf = surf;
   car.contactPrev = car.contact;
@@ -355,8 +356,9 @@ function verticalStep(car, track, dt, events, px, pz) {
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
     // pistas de mapa: degraus pequenos para baixo (rampas feitas de pisos 3D empilhados) nao fazem o carro decolar
-    const tol = track.map ? step * 0.6 : 0.03; // folga: descidas suaves colam no chao em vez de quicar
-    if (GP.y < yFree - tol && (car.y - GP.y > tol || car.vy > 3)) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
+    const walled = !!near.br?.wall; // desvio com parede: o carro cola no piso, senao a quebra da rampa o joga por cima do guarda-corpo
+    const tol = walled ? 1.2 : track.map ? step * 0.6 : 0.03; // folga: descidas suaves colam no chao em vez de quicar
+    if (GP.y < yFree - tol && (car.y - GP.y > tol || (car.vy > 3 && !walled))) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
       car.air = true;
       car.rampJump = car.vy > 3; // saiu subindo (lábio de rampa): pouso tolerante; queda de plateau continua capotando
       // o pulo depende do embalo com que o carro chegou ao pe da rampa (1.1.1): devagar, pulo baixo
@@ -568,6 +570,7 @@ function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall
 function wallContact(car, track, i, hw, events) {
   const R = CAR.circleR;
   const { x: cx, z: cz } = hullPos(car, i, HP);
+  if (car.near.br?.wall) branchWall(car, track, cx, cz, events);
   const nc = car.nearC[i];
   track.nearest(cx, cz, nc.idx >= 0 ? nc.idx : car.near.idx, nc);
   if (!track.hardWall(nc.idx, nc.d)) return; // terra aberta / zona aberta: da para sair da estrada
@@ -582,6 +585,21 @@ function wallContact(car, track, i, hw, events) {
   car.x -= nx * pen;
   car.z -= nz * pen;
   staticImpulse(car, nx, nz, cx, cz, R, CAR.wallE, 0.35, events, 'wall');
+}
+
+const BW = {};
+/** Parede de um desvio: continua, segura dos dois lados. */
+function branchWall(car, track, cx, cz, events) {
+  const b = car.near.br, R = CAR.circleR;
+  if (!track.branchSide(b, cx, cz, car.near.brF, BW)) return;
+  const sg = BW.d > 0 ? 1 : -1, ad = Math.abs(BW.d), out = ad > b.hw + 0.6 ? -1 : 1; // out = -1: o carro esta do lado de fora
+  if (!(b.wall[BW.k] & (sg > 0 ? 2 : 1))) return;
+  const pen = out > 0 ? ad + R - b.hw : b.hw + 1.2 + R - ad;
+  if (pen <= 0 || pen > 2.5 || (b.y && Math.abs(car.y - b.y[BW.k]) > 3)) return;
+  const nx = BW.nx * sg * out, nz = BW.nz * sg * out;
+  car.contact = true;
+  car.x -= nx * pen; car.z -= nz * pen;
+  staticImpulse(car, nx, nz, cx, cz, R, CAR.wallE, 0.2, events, 'wall');
 }
 
 const DT_CAR = 1 / 120; // passo fixo (so para temporizadores internos do carro)

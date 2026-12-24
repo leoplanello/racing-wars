@@ -45,6 +45,12 @@ export const KINDS = {
   // Rio: `lead` = s ate a primeira carga (na laje, o voo do missil do submarino)
   worksite: { place: 'side', style: 'pancake', tall: 36, foot: [20, 14], charges: 6, fall: 1.55, d: 16, tilt: 0.42 },
   landslide: { place: 'side', style: 'slide', tall: 24, foot: [30, 12], charges: 3, fall: 1.4, d: 8, tilt: 0.25 },
+  // Europa: `far` = fora da pista (a barragem, em `pos`): vale de qualquer ponto da volta e nao deixa entulho na rua
+  dam: { place: 'far', style: 'slide', tall: 46, foot: [60, 10], charges: 5, fall: 1.6, tilt: 0.1 },
+  clocktower: { place: 'side', style: 'tip', tall: 44, foot: [10, 10], charges: 4, fall: 1.7, d: 11, tilt: 1.2 },
+  fortress: { place: 'side', style: 'slide', tall: 30, foot: [26, 14], charges: 5, fall: 1.5, d: 10, tilt: 0.35 },
+  train: { place: 'side', style: 'slide', tall: 9, foot: [40, 8], charges: 3, lead: 1.4, fall: 1.2, d: 14, tilt: 0.3 },
+  ship: { place: 'side', style: 'slide', tall: 24, foot: [60, 16], charges: 3, lead: 1.0, fall: 1.8, d: 22, tilt: 0.25 },
   laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 2.6, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
 };
 export const kindOf = (k) => KINDS[k] || KINDS.building;
@@ -79,17 +85,18 @@ export function bigSites(track) {
       const kind = KINDS[d.kind] ? d.kind : 'building', K = KINDS[kind];
       const sFrom = d.from * L, sTo = d.to * L, s = ((sFrom + sTo) / 2) % L;
       const pt = track.pointAt(s), hw = track.HW[pt.idx];
-      const bridge = K.place === 'span', over = K.place === 'over';
+      const bridge = K.place === 'span', over = K.place === 'over', far = K.place === 'far';
       const side = d.side ?? 1, off = K.place === 'side' ? side * (hw + (d.d ?? K.d ?? 14)) : 0;
       const n = d.charges ?? K.charges;
-      const cx = pt.x + pt.nx * off, cz = pt.z + pt.nz * off, y0 = track.elevAt(s);
+      const cx = far ? d.pos[0] : pt.x + pt.nx * off, cz = far ? d.pos[2] : pt.z + pt.nz * off, y0 = far ? d.pos[1] : track.elevAt(s);
       // cargas: na ponte, nos apoios ao longo do vao (alternando os lados); no viaduto e na passarela, nos pilares dos dois
       // lados da pista; nas demais, nos cantos e no meio dos lados da base (no outdoor, nas duas pernas)
       const charges = [];
       const [fw, fd] = K.foot || [8, 8];
       const ring = n <= 2 ? [[-0.3, 0], [0.3, 0]] : [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [0, 0.5], [0, -0.5], [-0.5, 0], [0.5, 0]];
       for (let k = 0; k < n; k++) {
-        if (bridge) {
+        if (far) charges.push({ x: cx, z: cz + ((k + 0.5) / n - 0.5) * (d.span ?? fw), y: y0 + K.tall * 0.4, s });
+        else if (bridge) {
           const sk = sFrom + ((k + 0.5) / n) * (sTo - sFrom), q = track.pointAt(sk), sd = (k % 2 ? 1 : -1) * (hw - 1);
           charges.push({ x: q.x + q.nx * sd, z: q.z + q.nz * sd, y: track.elevAt(sk) - 1.5, s: sk });
         } else if (over) {
@@ -103,7 +110,7 @@ export function bigSites(track) {
       }
       // escombros: pedacos espalhados pelo trecho, numa grade com sorteio fixo e vaos entre eles (so estruturas que caem na pista)
       const rubble = [];
-      if (!bridge) {
+      if (!bridge && !far) {
         const R = RUBBLE, rows = Math.max(1, Math.min(R.rows, Math.floor((sTo - sFrom) / R.along) + 1));
         let n = 0;
         for (let row = 0; row < rows; row++) {
@@ -130,10 +137,10 @@ export function bigSites(track) {
       }
       const site = {
         i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,
-        bridge, over, sFrom, sTo, s, x: cx, z: cz, y: y0, hw: hw + track.verge, nx: pt.nx, nz: pt.nz, tx: pt.tx, tz: pt.tz, side, off, charges, rubble, br,
+        bridge, over, far, sFrom, sTo, s, x: cx, z: cz, y: y0, hw: hw + track.verge, nx: pt.nx, nz: pt.nz, tx: pt.tx, tz: pt.tz, side, off, charges, rubble, br,
         detourAt: ent ? [ent.x, ent.z] : null, detour,
       };
-      site.gate = br?.gate ? gateOf(track, br) : [];
+      site.gate = br?.gate && !track.def.routes ? gateOf(track, br) : [];
       site.dur = bigDur(site);
       return site;
     });
@@ -169,7 +176,7 @@ export class BigActions {
   blockedAt(p, m = 30) {
     const L = this.track.length, s = ((p % L) + L) % L;
     for (const t of this.sites) {
-      if (t.state === 'ready') continue;
+      if (t.state === 'ready' || t.far) continue;
       const a = (t.br?.sync ? t.br.sFrom : t.sFrom) - m, b = t.sTo + 10;
       if ((s >= a && s <= b) || (s + L >= a && s + L <= b) || (s - L >= a && s - L <= b)) return true;
     }
@@ -182,12 +189,12 @@ export class BigActions {
     const L = this.track.length, s0 = ((car.progress % L) + L) % L;
     let best = null, bd = Infinity;
     for (const t of this.sites) {
-      if (t.state !== 'ready') continue;
+      if (t.state !== 'ready' || t.far) continue;
       let ds = t.sFrom - s0;
       if (ds < -40) ds += L;
       if (ds >= BIG.reachMin - 40 && ds <= BIG.reachMax && ds < bd) { bd = ds; best = t; }
     }
-    return best;
+    return best || this.sites.find((t) => t.far && t.state === 'ready') || null; // a barragem responde de qualquer setor
   }
 
   canTrigger(car) { return car.alive && (car.bar || 0) >= BIG.cost && !!this.siteAhead(car); }
@@ -284,6 +291,7 @@ export class BigActions {
   botWants(car, game) {
     const t = this.canTrigger(car) ? this.siteAhead(car) : null;
     if (!t) return false;
+    if (t.far) return game.rng() < 0.01; // a barragem nao mira ninguem: de vez em quando
     const dur = t.dur;
     for (const o of game.cars) {
       if (o === car || !o.alive || o.progress <= car.progress) continue;

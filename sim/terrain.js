@@ -309,6 +309,13 @@ export function buildTerrain(track) {
       const a = track.elevAt(b.sFrom + v), c = track.elevAt(b.sTo - w); // nas bocas acompanha a pista
       return y + (a - y) * (1 - smooth(m * 0.3, m, v)) + (c - y) * (1 - smooth(m * 0.3, m, w));
     });
+    if (track.def.routes) { // bocas rasantes: acompanha a pista enquanto as duas larguras se tocam e so entao faz a rampa
+      const nr = track.newNear(), road = b.pts.map((p) => { track.nearest(p.x, p.z, -1, nr); return nr.dist < track.edgeAt(nr.idx) + b.hw + 1 ? track.elevAt(nr.s) : null; });
+      let k1 = 0, k2 = M;
+      while (k1 < M && road[k1 + 1] !== null) k1++;
+      while (k2 > k1 && road[k2 - 1] !== null) k2--;
+      b.y = road.map((y, k) => (k <= k1 || k >= k2 ? y : road[k1] + ((road[k2] - road[k1]) * (k - k1)) / (k2 - k1)));
+    }
     b.pts.forEach((p, k) => {
       for (let jz = Math.max(0, Math.floor((p.z - rad - z0) / cell)); jz <= Math.min(nz - 1, (p.z + rad - z0) / cell); jz++)
         for (let jx = Math.max(0, Math.floor((p.x - rad - x0) / cell)); jx <= Math.min(nx - 1, (p.x + rad - x0) / cell); jx++) {
@@ -319,7 +326,14 @@ export function buildTerrain(track) {
     for (let c = 0; c < H.length; c++) if (far[c] < rad && !ROAD[c]) { H[c] += (ty[c] - H[c]) * (1 - smooth(b.hw + 5, rad, far[c])); if (far[c] < b.hw + 8) CORR[c] = 1; }
   }
 
+  // leitos com cais (`basins`: [{ poly, bed }]): borda vertical, sem margem em rampa (o render levanta o muro do cais)
+  for (const b of def.basins || []) for (let jz = 0; jz < nz; jz++) for (let jx = 0; jx < nx; jx++) {
+    const k = jz * nx + jx;
+    if (!ROAD[k] && inPoly(x0 + jx * cell, z0 + jz * cell, b.poly)) H[k] = b.bed;
+  }
+
   const terrain = {
+    level: def.level ?? WATER_LEVEL, // nivel normal da agua (a cheia sobe em sim/routes.js)
     tunnelDistance: track.def.bridges?.some(b => b.dip) ? BD : null,
     box: def.box, cell, nx, nz, H, ROAD, CORR, RD, SANDD, SD, baseAt,
     contains(x, z) { return x >= x0 && x <= x1 && z >= z0 && z <= z1; },
@@ -351,7 +365,7 @@ export function buildTerrain(track) {
       return LAVA[Math.max(0, Math.min(nz - 1, jz)) * nx + Math.max(0, Math.min(nx - 1, jx))] === 1;
     },
     /** (x,z) esta sobre agua (mar, rio, desfiladeiro)? */
-    waterAt(x, z) { return !this.noWater && this.contains(x, z) && this.heightAt(x, z) < WATER_LEVEL; },
+    waterAt(x, z) { return !this.noWater && this.contains(x, z) && this.heightAt(x, z) < this.level; },
     /** Ponto bom para cenario (arvore/pedra): terra firme, pouco inclinada, fora da faixa da pista. */
     sceneryOk(x, z) {
       if (!this.contains(x, z)) return true;

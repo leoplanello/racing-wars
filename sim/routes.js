@@ -1,0 +1,119 @@
+// Rotas que mudam com as acoes grandes (`def.routes`, mapa Europa): fonte unica de quais desvios estao abertos e do nivel da
+// agua. O Game cria uma por partida; o celular aplica os mesmos estados com `apply`. Nas outras pistas so repete a regra antiga
+// (o desvio de uma estrutura derrubada vira a rota, os demais sao atalhos).
+//
+// Em def.branches: `when(d)` = o desvio existe com as estruturas `d` (na ordem de def.bigActions) acionadas; `route: true` = e a
+// rota obrigatoria enquanto `when` valer (senao e atalho); `door` = nome da acao pequena que abre o portao do atalho.
+export const FLOOD = { rise: 18, sink: 1.7, shallow: 0.15 }; // s de subida; profundidade em que o carro afunda; a partir de onde e agua rasa
+export const DOOR = { opening: 0.8, open: 6.8, again: 21.8 }; // s desde o acionamento: abriu, fechou e pode abrir de novo
+
+const smooth = (t) => t * t * (3 - 2 * t);
+
+export class Routes {
+  constructor(track) {
+    this.track = track;
+    this.on = !!track.def.routes;
+    this.sites = null; // sim/bigactions.js (estado da partida)
+    this.d = (track.def.bigActions || []).map(() => false);
+    this.doors = new Map(); // nome da porta -> s desde que foi acionada
+    this.floodT = -1;
+    this.level = track.terrain?.level ?? -1;
+    this.obs = [];
+    if (this.on) { this.gates = track.branches.map((b) => gate(track, b)); this.refresh(); }
+  }
+
+  /** O desvio existe agora (a porta, se houver, pode estar fechada)? */
+  exists(b) { return !b.when || b.when(this.d); }
+  /** E a rota obrigatoria agora? (nao vale como atalho) */
+  /** Desvio que existe agora sob o carro (na altura dele). */
+  under(c, extra) {
+    const T = this.track, h = T.branchAt(c.x, c.z, extra, this._u || (this._u = {}), T.live);
+    const dy = h ? c.y - h.b.y[Math.round(h.f * (h.b.y.length - 1))] : 0;
+    return h && dy > -0.9 && dy < 5 ? h : null; // embaixo do tabuleiro nao e o desvio
+  }
+  isRoute(b) { return this.on ? !!b.route && this.exists(b) : !!this.sites?.some((s) => s.br === b && s.state !== 'ready'); }
+  /** Da para entrar agora? */
+  open(b) { return this.exists(b) && (!b.door || this.doorOpen(b.door)); }
+  doorOpen(name) { const t = this.doors.get(name); return t !== undefined && t >= DOOR.opening && t < DOOR.open; }
+
+  /** Balsas (`float`): o tabuleiro sobe com a agua. */
+  lift() {
+    for (const b of this.track.branches) if (b.float) {
+      b.y0 ??= b.y.slice();
+      for (let k = 0; k < b.y.length; k++) b.y[k] = Math.max(b.y0[k], this.level + 1.8);
+    }
+  }
+
+  refresh() {
+    this.lift();
+    const T = this.track;
+    T.live = T.branches.filter((b) => this.exists(b));
+    let m = 0;
+    T.branches.forEach((b, i) => { if (this.exists(b)) m |= 1 << i; });
+    for (const b of T.branches) b.wall0.forEach((w, k) => { b.wall[k] = (w & 1 && !(b.lap[k][0] & m) ? 1 : 0) | (w & 2 && !(b.lap[k][1] & m) ? 2 : 0); });
+    this.obs = this.gates.flatMap((g, i) => (T.branches.some((b, k) => (k === i || b.cover === T.branches[i].cover) && this.open(b)) ? [] : g)); // os dois finais do convés dividem a mesma boca
+    T.water = this.level;
+  }
+
+  /** Estado vindo do Game no celular: estruturas acionadas e portas abertas. */
+  apply(d, doors = [], floodT = this.floodT) {
+    this.d = d.slice(); this.doors = new Map(doors); this.setFlood(floodT); this.refresh();
+  }
+
+  setFlood(t) {
+    this.floodT = t;
+    const lo = this.track.terrain?.level ?? -1, hi = this.track.def.flood ?? lo;
+    this.level = t < 0 ? lo : lo + (hi - lo) * smooth(Math.min(1, t / FLOOD.rise));
+  }
+
+  update(dt) {
+    if (!this.on) return;
+    let ch = false;
+    this.sites.forEach((s, i) => {
+      if (s.state !== 'ready' && !this.d[i]) { this.d[i] = true; ch = true; }
+      if (s.kind === 'dam' && s.state === 'down') { this.setFlood(Math.max(0, this.floodT) + dt); this.track.water = this.level; this.lift(); }
+    });
+    for (const [k, t] of this.doors) {
+      const n = t + dt;
+      if (n >= DOOR.again) this.doors.delete(k); else this.doors.set(k, n);
+      if ((t < DOOR.opening) !== (n < DOOR.opening) || (t < DOOR.open) !== (n < DOOR.open)) ch = true;
+    }
+    if (ch) this.refresh();
+  }
+
+  /** Trecho da pista onde ninguem deve nascer: alagado ou pulado por um desvio obrigatorio (de la so se sai pela agua ou pelo entulho). */
+  closed(s) {
+    if (!this.on) return false;
+    const L = this.track.length, q = ((s % L) + L) % L;
+    return this.flooded(q) || this.track.branches.some((b) => b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo);
+  }
+  /** Progresso para renascer: num trecho fechado, volta para antes da boca do desvio. */
+  entry(p) {
+    if (!this.closed(p)) return p;
+    const L = this.track.length, q = ((p % L) + L) % L;
+    let best = p;
+    for (const b of this.track.branches) if (b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo) best = Math.min(best, p - (q - b.sFrom) - 24);
+    return best;
+  }
+  /** O trecho da pista principal em `s` esta (ou vai ficar) debaixo d'agua? */
+  flooded(s) { return this.on && (this.floodT >= 0 || this.damArmed()) && this.track.elevAt(s) < (this.track.def.flood ?? 0) + 0.4; }
+  damArmed() { return !!this.sites?.some((s) => s.kind === 'dam' && s.state !== 'ready'); }
+
+  /** Desvios em uso: a camera da TV segue por eles. */
+  detours(out) { for (const b of this.track.branches) if (b.route && this.exists(b)) out.push(b); return out; }
+}
+
+/** Portao: circulos solidos de borda a borda, onde a boca ja saiu da pista e nao divide o chao com outro desvio. */
+function gate(track, b) {
+  if (!b.when && !b.door) return [];
+  const nr = track.newNear(), hit = {}, M = b.pts.length - 1, others = track.branches.filter((o) => o.cover !== b.cover);
+  for (let k = 3; k < M * 0.6; k++) {
+    const p = b.pts[k];
+    track.nearest(p.x, p.z, -1, nr);
+    if (nr.dist < track.edgeAt(nr.idx) + b.hw * 0.7 || track.branchAt(p.x, p.z, b.hw + 1, hit, others)) continue;
+    const q = track.branchPoint(b, k / M, {}), out = [], y = b.y ? b.y[k] : track.terrain.heightAt(p.x, p.z);
+    for (let d = -b.hw; d <= b.hw + 0.01; d += b.hw / 3) out.push({ x: q.x - q.tz * d, z: q.z + q.tx * d, r: 1.4, y, active: true, gate: true });
+    return Object.assign(out, { at: { x: q.x, z: q.z, y, tx: q.tx, tz: q.tz }, br: b });
+  }
+  return Object.assign([], { br: b });
+}

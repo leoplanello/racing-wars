@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leafyCrownGeometry } from './world.js';
 import { FX } from './fx.js';
+import { europaTrap } from './europaTraps.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hash = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -285,13 +286,17 @@ export function buildTraps(game, parent, hooks = {}) {
 
   for (const t of sites) {
     const gT = track.terrain?.contains(t.bx, t.bz) ? track.terrain.heightAt(t.bx, t.bz) : t.y;
-    const gy = track.theme?.kind === 'rio' ? t.y : gT; // no morro o chao ao lado fica bem abaixo da rua: preso nele, o objeto cairia enterrado
-    if (gy - gT > 0.4) { // base de alvenaria do chao ate o nivel da rua
+    const europe = track.theme?.kind === 'europa', gy = europe || track.theme?.kind === 'rio' ? t.y : gT; // no morro o chao ao lado fica bem abaixo da rua: preso nele, o objeto cairia enterrado
+    if (gy - gT > 0.4 && !(europe && gy - gT > 9)) { // base de alvenaria do chao ate o nivel da rua
       const pl = new THREE.Mesh(box(3.4, gy - gT + 1, 3.4), M.plaster);
       pl.position.set(t.bx, (gy + gT - 1) / 2, t.bz); pl.rotation.y = -Math.atan2(t.nz, t.nx); pl.castShadow = pl.receiveShadow = true;
       parent.add(pl);
     }
     const kindT = t.kind || 'tree';
+    if (europe) {
+      const icon = new THREE.Sprite(iconBlast); icon.scale.setScalar(4.2); icon.renderOrder = 5; icon.visible = false; parent.add(icon);
+      items.push(europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf })); continue;
+    }
     if (!TOMB.has(kindT)) { items.push(specialTrap(t, gy)); continue; }
     const H = Math.max(10, t.len + 1.5);
     // 1.0.0: a carga explode no tronco a BREAK de altura: o toco fica, o resto cai girando na base quebrada
@@ -790,6 +795,7 @@ export function buildTraps(game, parent, hooks = {}) {
       for (const it of items) {
         it.icon.visible = ready.has(it.t);
         if (it.icon.visible) it.icon.position.y = it.pivot.position.y + it.icon.userData.h0 + Math.sin(time * 4) * 0.4;
+        if (it.update) { it.update(dt, time); it.prev = it.t.state; continue; }
         if (it.special) { updateSpecial(it, dt, time); it.prev = it.t.state; continue; }
         const st = it.t.state;
         if (st === 'warn') {

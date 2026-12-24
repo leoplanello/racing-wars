@@ -29,6 +29,8 @@ import { V1 } from '/sim/tracks/v1.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
+import europa from '/sim/tracks/europa.js';
+import { DOOR, FLOOD } from '/sim/routes.js';
 import lab from '/sim/tracks/lab.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
@@ -67,6 +69,7 @@ const TRACKS = [
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
   { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Rio e Campo de Provas', desc: 'Explore o Rio de Janeiro e o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
   { id: 'rio', group: 'testes', icon: 'edit', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
+  { id: 'europa', group: 'testes', icon: 'edit', name: 'Europa', desc: 'Hotéis, ponte de pedra, mercado, catedral, castelo, vinhedos, estação e porto, do entardecer à noite. As destruições mudam o caminho (~2,3 min por volta).', def: europa },
   { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
@@ -344,6 +347,16 @@ net.connect();
 
 const vib = (id, pattern) => { if (S.devices.has(id)) net.sendTo(id, { t: 'vib', p: pattern }); };
 
+/** Hora do dia do mapa com noite (Europa): 0 no por do sol, 1 na noite fechada; anda com o lider da corrida e nunca volta. */
+function nightOf(g) {
+  const p = Math.max(0, ...g.cars.map((c) => c.progress)) / (g.track.length * (g.track.def.laps ?? 3)), t = Math.min(1, Math.max(0, (p - 0.12) / 0.5));
+  return (g.nightK = Math.max(g.nightK || 0, t * t * (3 - 2 * t)));
+}
+/** Estado das rotas para o celular (sim/routes.js `apply`), em passos largos para nao reenviar a cada quadro. */
+function routeState(g) {
+  const R = g.routes, step = (t) => (t < DOOR.opening ? 0 : t < DOOR.open ? DOOR.opening : DOOR.open);
+  return { d: R.d.map(Number), doors: [...R.doors].map(([n, t]) => [n, step(t)]), f: R.floodT < 0 ? -1 : Math.min(FLOOD.rise, Math.floor(R.floodT / 3) * 3), k: Math.round(nightOf(g) * 20) / 20 };
+}
 function phoneView(id) {
   const d = S.devices.get(id);
   const isMaster = id === S.masterId;
@@ -360,6 +373,7 @@ function phoneView(id) {
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
     if (down?.length) base.v3d.big = down;
+    if (g.routes?.on) base.v3d.rt = routeState(g);
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
@@ -1384,6 +1398,7 @@ function tick(dt, now, runAi = true) {
     if (!S.paused) {
       const zone = g.track.def.baile;
       const ended = zone && g.big.sites[zone.action]?.state === 'down';
+      if (world?.eu) { world.eu.sync(g.routes); const k = nightOf(g); world.eu.mood = k; sc.setMood(k); }
       world?.setBigDown(g.big.sites.filter((s) => s.state === 'down').map((s) => s.i));
       const funk = zone && !ended && g.cars.some(c => {
         const f = g.track.wrapS(c.progress) / g.track.length;

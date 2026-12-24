@@ -580,7 +580,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       root.add(im);
     }
     // moitas e capim alto entre a cerca e a lavoura (so visual)
-    const spots = [], deco = def.decor || [], green = !['snow', 'desert', 'rio'].includes(track.theme?.kind); // moitas verdes so onde ha mato
+    const spots = [], deco = def.decor || [], green = !['snow', 'desert', 'rio', 'europa'].includes(track.theme?.kind); // moitas verdes so onde ha mato
     for (const s of green ? lines : []) for (let k = 0; k < s.pts.length; k += 2) {
       const p = s.pts[k], q2 = s.pts[Math.min(s.pts.length - 1, k + 1)], l = Math.hypot(q2.x - p.x, q2.z - p.z) || 1, nx = -(q2.z - p.z) / l, nz = (q2.x - p.x) / l;
       if (rng() > 0.55) continue;
@@ -609,7 +609,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     const nearBlock = (x, z) => (def.blocks || []).some((b) => Math.hypot(b.at[0] - x, b.at[1] - z) < (b.kind === 'gate' ? 34 : 14));
     const posts = [], wires = [], poles = [], lineW = [];
     const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
-    for (const s of track.theme?.kind === 'rio' ? [] : lines) { // cidade: calcada no lugar de cerca de arame
+    for (const s of ['rio', 'europa'].includes(track.theme?.kind) ? [] : lines) { // cidade: calcada no lugar de cerca de arame
       const P0 = s.pts, total = P0.length;
       let acc = 0;
       const along = [];

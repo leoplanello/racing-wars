@@ -306,6 +306,16 @@ export function createScene(canvas, quality = 'high') {
     // Geleira: a neve estourava em branco e a pista sumia. Exposicao mais baixa e a luz do ceu (o que ilumina a sombra)
     // bem azul: a neve ganha relevo, com sombra azulada e o lado do sol claro
     if (look && theme.kind === 'snow') { renderer.toneMappingExposure *= 0.85; hemi.color.set(0x7fa6ff); }
+    const n = theme.night;
+    mood = n && { a: [scene.fog?.color.clone(), hemi.color.clone(), hemi.groundColor.clone(), sun.color.clone()], b: [n.fog, n.hemi[0], n.hemi[1], n.sun[0]].map((c) => new THREE.Color(c)), num: [[hemi.intensity, n.hemi[2]], [sun.intensity, n.sun[1]], [renderer.toneMappingExposure, n.exposure]] };
+  }
+  /** Hora do dia (temas com `night`): 0 = como o tema descreve, 1 = noite. So cores e intensidades, sem recompilar nada. */
+  let mood = null;
+  function setMood(k) {
+    if (!mood) return;
+    [scene.fog?.color, hemi.color, hemi.groundColor, sun.color].forEach((c, i) => c && c.lerpColors(mood.a[i], mood.b[i], k));
+    const v = mood.num.map(([a, b]) => a + (b - a) * k);
+    hemi.intensity = v[0]; sun.intensity = v[1]; renderer.toneMappingExposure = v[2];
   }
 
   /**
@@ -503,5 +513,5 @@ export function createScene(canvas, quality = 'high') {
   function farBack() { for (const o of hidFar) o.visible = true; hidFar.length = 0; }
   /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
   function setMaxDpr(v) { maxDpr = v; resize(); }
-  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setMood, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

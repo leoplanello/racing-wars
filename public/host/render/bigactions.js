@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { BIG, bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
 import { missileAt } from './cine.js';
 import { arrowBoard } from './streetkit.js';
+import { archUnder, clockTex } from './europaMarks.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
 const WATER_Y = -1.1; // nivel da agua desenhada (render/world.js)
@@ -98,6 +99,7 @@ const PAL = {
   billboard: [0xff6a00, 0x55606b, 0xe3122b, 0x2b2f36],
   gasstation: [0xf2f2f0, 0xd2261f, 0x55606b, 0xa8a39a],
   worksite: [0xa8a39a, 0x8f8a82, 0xc9744e, 0xf2b51a],
+  dam: [0xb8b0a4, 0x9c948a, 0xd0c8ba], clocktower: [0xe6d6b6, 0xc8b898, 0x4a5c88, 0xd8b050], fortress: [0xdcc8a4, 0xc4b08c, 0x4a5c88], train: [0xb8202c, 0xf4efe6, 0x3a3c42], ship: [0xf4efe6, 0xb83040, 0x8a5a34, 0xd8d4cc],
   landslide: [0x8a7468, 0x75624f, 0x5f4a38, 0x4f7a3a],
   laje: [0xc9744e, 0xa55a3c, 0xa8a39a, 0x2a2a32],
   containers: [0xc0392b, 0x1f6fb2, 0x2e8b57, 0xe67e22, 0xd4ac0d],
@@ -169,7 +171,8 @@ class Structure {
     this.dir = { x: pt.tx, z: pt.tz }; // rumo da pista
     this.n = { x: pt.nx, z: pt.nz };
     this.v = { x: pt.nx * side, z: pt.nz * side }; // para longe da pista (estruturas ao lado)
-    this.yaw = -Math.atan2(pt.tz, pt.tx);
+    if (site.far) { this.dir = { x: 0, z: 1 }; this.n = this.v = { x: 1, z: 0 }; } // barragem: atravessada no rio, cai para a cidade
+    this.yaw = -Math.atan2(this.dir.z, this.dir.x);
     this.g0 = site.place === 'side' ? ground(site.x, site.z) : site.y;
     this.pal = PAL[site.kind] || PAL.building;
     (BUILD[site.kind] || BUILD.building)(this, site, track, pt);
@@ -648,8 +651,67 @@ class Structure {
 // Convencao: S.box(material, cor, comprimento (ao longo da pista), altura, largura, a, y (centro, absoluto), b)
 const C = { concrete: 0xa8a39a, concreteD: 0x8f8a82, asphalt: 0x3d4045, steel: 0x6b757e, steelD: 0x4b545c, wood: 0x8a6a48, woodD: 0x5b4632, brick: 0xa55a3c, brickD: 0x7e432d, white: 0xf2f2f0, red: 0xd2261f, yellow: 0xe8b51a, glass: 0x2c3e50, roof: 0x3b3f46 };
 
+const EU = { stone: 0xead9ba, stoneD: 0xd2bf9c, pale: 0xf6ead2, slate: 0x4a5c88, gold: 0xd8b050 };
+/** Ponte dos Reis: o trecho que cai, em aduelas de pedra com o mesmo arco do resto (render/europaMarks.js). */
+function stoneBridge(S, s, track) {
+  let i0 = Math.round(s.sFrom / track.ds); while (track.BRIDGE[i0 - 1]) i0--;
+  for (let sk = s.sFrom; sk < s.sTo; sk += 2.6) {
+    const c = sk + 1.3, q = track.pointAt(c), y = track.elevAt(c), hw = track.HW[q.idx] + track.verge + 1.3, u = Math.min(y - 1.5, archUnder(i0 * track.ds, c, y)), k = Math.round((sk - s.sFrom) / 2.6);
+    tmpQ.setFromEuler(tmpE.set(0, -Math.atan2(q.tz, q.tx), 0));
+    S.put('box', 'plain', 0x9c9084, 2.64, 0.4, hw * 2 - 2, q.x, y - 0.2, q.z, tmpQ); // calcamento
+    for (const e of [-1, 0, 1]) S.put('box', 'plain', (k + e) % 2 ? EU.stone : EU.stoneD, 2.64, y - 0.4 - u, (hw * 2) / 3, q.x + q.nx * e * hw * 0.667, (y - 0.4 + u) / 2, q.z + q.nz * e * hw * 0.667, tmpQ);
+    for (const e of [-1, 1]) { const x = q.x + q.nx * e * (hw - 0.6), z = q.z + q.nz * e * (hw - 0.6); S.put('box', 'plain', EU.pale, 2.64, 0.3, 0.6, x, y + 1.2, z, tmpQ); S.put('box', 'plain', EU.pale, 0.7, 1.1, 0.4, x, y + 0.55, z, tmpQ); }
+  }
+}
 const BUILD = {
+  // torre do relogio: quatro andares de pedra, cunhais, campanario aberto e agulha azul
+  clocktower(S, s) {
+    const g = S.g0, W = 10;
+    S.box('plain', EU.stoneD, W + 2, 2.4, W + 2, 0, g + 1.2, 0, { fixed: true });
+    for (let f = 0; f < 4; f++) { const y = g + 2.4 + f * 7; for (const a of [-1, 1]) for (const b of [-1, 1]) S.box('plain', (f + a + b) % 2 ? EU.stone : EU.stoneD, W / 2, 6.6, W / 2, (a * W) / 4, y + 3.3, (b * W) / 4); S.box('plain', EU.pale, W + 0.9, 0.5, W + 0.9, 0, y + 6.75, 0); for (const a of [-1, 1]) for (const b of [-1, 1]) S.box('plain', EU.pale, 1.2, 6.8, 1.2, a * W / 2, y + 3.4, b * W / 2); for (const e of [-1, 1]) { S.box('plain', 0x4a3f3a, 1.6, 3.6, 0.2, 0, y + 3.4, e * (W / 2 + 0.05)); S.box('plain', 0x4a3f3a, 0.2, 3.6, 1.6, e * (W / 2 + 0.05), y + 3.4, 0); } }
+    const top = g + 30.4, face = new THREE.MeshStandardMaterial({ map: S.clock ||= clockTex(), emissiveMap: S.clock, emissive: 0xffffff, emissiveIntensity: 0.55 });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) S.box('plain', EU.stone, W / 2, 7, W / 2, (a * W) / 4, top + 3.5, (b * W) / 4);
+    for (let k = 0; k < 4; k++) { const e = (k * Math.PI) / 2, [x, z] = S.at(0, 0), y = S.yaw + e; S.solo(new THREE.CylinderGeometry(3.4, 3.4, 0.4, 28).rotateX(Math.PI / 2), [face, face, face], x + Math.sin(y) * (W / 2 + 0.2), top + 3.6, z + Math.cos(y) * (W / 2 + 0.2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, y, 0))); }
+    S.box('plain', EU.pale, W + 1.6, 0.8, W + 1.6, 0, top + 7.3, 0);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { S.box('plain', EU.pale, 1.3, 5, 1.3, a * 3.9, top + 10.1, b * 3.9); S.cyl('plain', EU.stone, 0.8, 3.4, a * 4.9, top + 9.4, b * 4.9, { geo: 'cone' }); }
+    S.cyl('metal', EU.gold, 1.7, 3, 0, top + 10, 0); S.box('plain', EU.pale, W, 0.8, W, 0, top + 12.9, 0);
+    S.cyl('plain', EU.slate, 5.6, 13, 0, top + 19.6, 0, { geo: 'cone' }); S.cyl('metal', EU.gold, 0.18, 4, 0, top + 27.4, 0);
+  },
+  // muralha: pano ameiado entre duas torres de cone azul
+  fortress(S, s) {
+    const g = S.g0, c = (k) => (k % 2 ? EU.stone : EU.stoneD);
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 6; k++) S.box('plain', c(r + k), 4.4, 4, 6, -11 + k * 4.4, g + 2 + r * 4, 0);
+    for (let k = 0; k < 9; k++) S.box('plain', EU.pale, 1.7, 1.7, 1.2, -12 + k * 3, g + 20.8, -2.6);
+    for (const a of [-13, 13]) { for (let r = 0; r < 6; r++) S.cyl('plain', c(r), 4.6 - r * 0.05, 4.6, a, g + 2.3 + r * 4.6, 0); S.cyl('plain', EU.pale, 5.4, 1.2, a, g + 28.2, 0); S.cyl('plain', EU.slate, 6, 12, a, g + 34.8, 0, { geo: 'cone' }); S.box('plain', 0xc22230, 3, 1.6, 0.12, a + 1.6, g + 42.6, 0); S.cyl('metal', EU.gold, 0.12, 5, a, g + 42, 0); for (const y of [9, 17]) S.box('plain', 0xffc060, 0.7, 2.2, 0.4, a, g + y, -4.6); }
+  },
+  // expresso vermelho e branco parado na plataforma
+  train(S, s) {
+    const g = Math.max(S.g0, s.y);
+    S.box('plain', 0xd8c8ac, 58, 1, 4, 0, g + 0.5, -5, { fixed: true });
+    for (const b of [-0.8, 0.8]) S.box('metal', 0x8a8a90, 60, 0.24, 0.2, 0, g + 0.3, b, { fixed: true });
+    for (const [a, l] of [[-19.5, 18], [0, 18], [19.5, 18]]) {
+      for (const e of [-1, 1]) { S.box('metal', 0xf4efe6, l / 2, 2.9, 3.1, a + (e * l) / 4, g + 2.9, 0); S.box('metal', 0xb8202c, l / 2 + 0.02, 1, 3.16, a + (e * l) / 4, g + 1.9, 0); S.box('metal', 0x26343f, l / 2 - 0.6, 1, 3.2, a + (e * l) / 4, g + 3.4, 0); S.box('metal', 0xc8c4bc, l / 2, 0.4, 2.7, a + (e * l) / 4, g + 4.5, 0); S.box('metal', 0x24262a, 3.4, 0.9, 2.4, a + e * 6, g + 0.9, 0); }
+    }
+    S.box('metal', 0xb8202c, 3.4, 2, 2.8, 30, g + 2, 0); S.box('metal', 0xffe6a0, 0.3, 0.4, 2, 31.8, g + 1.6, 0);
+  },
+  // navio de passeio atracado no rio: casco, tres conveses iluminados e chamine
+  ship(S) {
+    const b = 27, y = -4.2;
+    for (let k = 0; k < 9; k++) { const u = (k - 4) / 4, w = 13 * Math.sqrt(1 - Math.abs(u) ** 3 * 0.86); S.box('plain', 0xb83040, 7, 1.6, w * 0.9, k * 6.8 - 27.2, y + 0.6, b); S.box('plain', 0xf8f4ec, 7, 4, w, k * 6.8 - 27.2, y + 3.4, b); S.box('plain', 0x24406a, 7.02, 0.5, w + 0.1, k * 6.8 - 27.2, y + 4.6, b); }
+    for (let d = 0; d < 3; d++) for (let k = 0; k < 5 - d; k++) { const a = (k - (4 - d) / 2) * 8 - 2; S.box('plain', 0xffffff, 8, 2.9, 10 - d * 1.6, a, y + 7 + d * 3.2, b); S.box('plain', 0xffcf80, 6.8, 1.1, 10.1 - d * 1.6, a, y + 7.2 + d * 3.2, b); S.box('plain', 0xe8e0d0, 8.4, 0.3, 11.4 - d * 1.6, a, y + 8.6 + d * 3.2, b); }
+    for (const a of [-7, 0]) { S.cyl('plain', 0xb83040, 1.5, 5, a, y + 18.4, b); S.cyl('plain', 0x24262a, 1.55, 1, a, y + 21, b); }
+    S.cyl('plain', 0xe8e0d0, 0.16, 11, 14, y + 18, b); for (const e of [-1, 1]) S.beam('plain', 0xd8c8a0, [14, y + 23, b], [e * 28, y + 6, b], 0.12);
+    for (let k = 0; k < 7; k++) S.cyl('plain', 0xe85a30, 0.8, 2.6, -18 + k * 6, y + 6.4, b - 6.6, { rz: Math.PI / 2 });
+  },
+  // barragem: parede em gomos com contrafortes, passadico e duas casas de comportas; o miolo rompe
+  dam(S, s) {
+    const n = 15, w = s.span / n, H = 46, g = s.y;
+    for (let k = 0; k < n; k++) for (let r = 0; r < 5; r++) { const mid = Math.abs(k - 7) <= 5 && r > 0, a = (k - (n - 1) / 2) * w; S.box('plain', (k + r) % 2 ? 0xc4bbae : 0xb6ada0, w, H / 5, 17 - r * 2.4, a, g + (r + 0.5) * (H / 5), 1 - r * 1.1 + 4, mid ? { sink: true } : { fixed: true }); if (r === 0) S.box('plain', 0xa79e92, 2.2, H * 0.92, 5, a + w / 2, g + H * 0.46, -4.5, { rx: 0, fixed: !(Math.abs(k - 6.5) < 5), sink: Math.abs(k - 6.5) < 5 }); }
+    for (let k = 0; k < n; k++) { const mid = Math.abs(k - 7) <= 5, o = mid ? { sink: true } : { fixed: true }, a = (k - (n - 1) / 2) * w; S.box('plain', 0xe0d8ca, w, 1.4, 9, a, g + H + 0.7, 1, o); S.box('plain', 0xf0e8da, w, 1.2, 0.6, a, g + H + 2, -3.2, o); S.box('plain', 0xffd080, 0.6, 0.8, 0.6, a, g + H + 5, -3.2, o); S.box('plain', 0x4a4a50, 0.2, 3.4, 0.2, a, g + H + 3.2, -3.2, o); }
+    for (const a of [-w * 6, w * 6]) { S.box('plain', 0xe6d8bc, 10, 12, 10, a, g + H + 7, 2, { fixed: true }); S.cyl('plain', EU.slate, 8, 6, a, g + H + 16, 2, { geo: 'cone', fixed: true }); }
+  },
   bridge(S, s, track) {
+    if (track.theme?.kind === 'europa') { stoneBridge(S, s, track); return; }
     const step = 5;
     for (let sk = s.sFrom; sk < s.sTo; sk += step) {
       const q = track.pointAt(sk + step / 2), y = track.elevAt(sk + step / 2), hw = track.HW[q.idx] + 1.2, yaw = -Math.atan2(q.tz, q.tx);

@@ -22,13 +22,15 @@ import farm from '/sim/tracks/farm.js';
 import water from '/sim/tracks/water.js';
 import desert from '/sim/tracks/desert.js';
 import rio from '/sim/tracks/rio.js';
+import europa from '/sim/tracks/europa.js';
+import { Routes } from '/sim/routes.js';
 import { BigView } from './bigactions.js';
 import { bigSites } from '/sim/bigactions.js';
 import { CINE, cinePose, cineWeight, cineSimDur } from './cine.js';
 import lab from '/sim/tracks/lab.js';
 import { V1 } from '/sim/tracks/v1.js';
 
-const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, lab, ...V1 };
+const DEFS = { test: testcircuit, mountain, ice, farm, water, desert, rio, europa, lab, ...V1 };
 export const phoneTracks = Object.keys(DEFS);
 // 1.2: interpolacao com buffer. O celular desenha um pouco no passado (DELAY) entre dois pacotes de verdade: o movimento
 // fica liso mesmo com os pacotes chegando a 20 Hz e com tremor de rede (antes perseguia o ultimo pacote e dava trancos).
@@ -52,7 +54,7 @@ export function createPhoneView(canvas) {
   const hzGame = { cars: [], events: [], state: 'RACING', time: 0, kill() {}, explodeCar() {} };
   const frames = []; // duracao dos quadros (ms) para o teste de FPS
   // acao grande: as mesmas estruturas e a mesma cena da TV (render/bigactions.js, render/cine.js)
-  let bigView = null, cine = null;
+  let bigView = null, cine = null, routes = null, routesKey = '', mood = -1, moodTo = 0;
   const cineV = {};
 
   function setRace(info) {
@@ -66,6 +68,7 @@ export function createPhoneView(canvas) {
       world = buildWorld(track, 'high');
       sc.scene.add(world.group);
       sc.setWorld(world.group);
+      routes = track.def.routes ? new Routes(track) : null; routesKey = ''; moodTo = 0; mood = -1;
       traps = new Traps(track);
       trapsView = null; hzSeed = null;
       bigView = track.def.bigActions?.length ? new BigView(track, world.group, (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0)) : null;
@@ -201,6 +204,11 @@ export function createPhoneView(canvas) {
       }
       actors.update(game, now / 1000, dt);
       holdCritters(now / 1000);
+      if (routes) {
+        if (routes.floodT >= 0) { routes.setFlood(routes.floodT + dt); track.water = routes.level; routes.lift(); }
+        if (Math.abs(moodTo - mood) > 0.002) { mood = mood < 0 ? moodTo : mood + (moodTo - mood) * Math.min(1, dt); world.eu.mood = mood; sc.setMood(mood); }
+        world.eu.sync(routes);
+      }
       world.update(now / 1000, game.cars);
       if (hz) {
         const t = hostT + Math.min(0.25, (now - hostAt) / 1000);
@@ -248,6 +256,12 @@ export function createPhoneView(canvas) {
       for (const i of down) if (!(c && c.i === i)) bigView.snapDown(i);
       if (c && (!cine || cine.i !== c.i)) { bigView.start(c.i, c.simT || 0); cine = { i: c.i, real: 0, realD: 0 }; }
       if (!c && !down.length && bigView.list.some((st) => st.t >= 0)) { bigView.rebuild(); cine = null; } // Campo de Provas: reconstruido
+    },
+    /** Rotas, portas, nivel da agua e hora do dia (Europa), vindos da TV (`routeState` em main.js). */
+    setRoutes(m) {
+      if (!routes) return;
+      const key = JSON.stringify(m); if (key === routesKey) return; routesKey = key;
+      routes.apply(m.d.map(Boolean), m.doors, Math.max(m.f, m.f < 0 ? -1 : routes.floodT)); moodTo = m.k;
     },
     push,
     world: worldMsg,

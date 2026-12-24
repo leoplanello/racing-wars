@@ -146,5 +146,5 @@ export default {
   ],
   barrels: false, scenery: { trees: 0, rocks: 0, houses: 0 },
   objects: blockObjects(blocks),
-  theme: { kind: 'europa', sky: ['#3b3f7d', '#c8698a', '#ffb070'], fog: [0xe0a090, 520, 3400], hemi: [0xdcc8ff, 0x9a7a64, 1.0], sun: [0xffb070, 2.6, -110, 45, -60], exposure: 1 },
+  theme: { kind: 'europa', sky: ['#3b3f7d', '#c8698a', '#c98088'], fog: [0xe0a090, 520, 3400], hemi: [0xdcc8ff, 0x9a7a64, 1.0], sun: [0xffb070, 2.6, -110, 45, -60], exposure: 1, night: { fog: 0x1a2246, hemi: [0x6f86d8, 0x3a2c30, 0.75], sun: [0x9fb4ff, 0.85], exposure: 1.1 } },
 };

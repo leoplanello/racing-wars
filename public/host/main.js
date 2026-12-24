@@ -16,7 +16,6 @@ import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
-import { thumbUri } from '/shared/thumb.js';
 import { Championship, playlistFrom } from '/sim/champ.js';
 import { CAR, HULL, placeCar } from '/sim/car.js';
 import { makeBrain, think, DIFFICULTY_LABEL, DIFFICULTY_ORDER } from '/sim/ai.js';
@@ -60,22 +59,23 @@ const CUPS = [
   { id: 'war', icon: 'blast', name: 'War Cup', desc: 'Caos total: caixas de item por toda parte. Sobreviva.' },
 ];
 const TRACKS = [
-  { id: 'test', icon: 'bridge', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma area alta sem grades.', def: testCircuit },
+  { id: 'test', icon: 'bridge', name: 'Ponte do Rio', desc: 'Circuito (~1,5 min por volta): ponte sobre o rio, rampas de salto, curvas fechadas e uma área alta sem grades.', def: testCircuit },
   { id: 'mountain', icon: 'mountain', name: 'Passo da Montanha', desc: 'Serra de terra e pedra (~2 min por volta): ponte no desfiladeiro, grampos de serra, precipícios sem grade, rampas de salto e um platô alto no cume.', def: mountain },
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'folder:testes', folder: 'testes', icon: 'edit', name: 'Testes', subtitle: 'Rio e Campo de Provas', desc: 'Explore o Rio de Janeiro e o Campo de Provas. OK abre a pasta, VOLTAR sai dela.' },
-  { id: 'rio', group: 'testes', icon: 'edit', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
-  { id: 'lab', group: 'testes', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
+  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
+  { id: 'lab', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
   { id: 'desert', icon: 'cactus', name: 'Death Mountain', desc: 'Desfiladeiro vermelho (~2 min por volta): planalto de cascalho com redemoinhos e cactos, ponte de corda sem guarda-corpo sobre ravina seca, cânion estreito, arco natural de pedra, desmoronamentos, mina com dinamite e cidade fantasma.', def: desert },
 ];
 // 1.2.5: cada pista tem a versao antiga guardada sem alteracao (V1, sim/tracks/v1.js) e a nova (V2), lado a lado no menu
 for (const [id, def] of Object.entries(V1)) {
   const i = TRACKS.findIndex((t) => t.id === def.id), v2 = TRACKS[i];
-  TRACKS.splice(i, 0, { ...v2, id, name: v2.name + ' V1', subtitle: 'Versão original', def });
+  TRACKS.splice(i + 1, 0, { ...v2, id, name: v2.name + ' V1', subtitle: 'Versão original', def });
   v2.name += ' V2'; v2.subtitle = 'Ruas reais';
 }
+// 1.2.6: a selecao mostra duas fileiras: com pontos de estilo e sem (as V1, como eram antes do estilo)
+for (const t of TRACKS) t.row = t.def?.noStyle ? 1 : 0;
 
 // 1.2.4: mapa com arte em host/maps/<id>.jpg (inteiro), <id>-ruina.jpg (destruido, mesmo enquadramento) e <id>-mini.jpg (480x288):
 // a selecao mostra a arte no lugar do tracado e o carregamento vai da inteira para a destruida
@@ -84,8 +84,10 @@ for (const t of TRACKS) if (t.def) {
   if (MAP_ART.has(t.id)) {
     const at = (f) => new URL('./maps/' + t.id + f + '.jpg', import.meta.url).href;
     t.art = { whole: at(''), ruin: at('-ruina') };
-    t.thumb = at('-mini'); t.padThumb = '../host/maps/' + t.id + '-mini.jpg'; // relativo a /pad/
-  } else { t.thumb = thumbUri(t.def.points); t.padThumb = t.thumb; }
+    t.photo = t.art.whole;
+  } else t.photo = new URL('./maps/' + t.id + '-foto.jpg', import.meta.url).href; // foto tirada no jogo (tools/shot-menu.mjs)
+  t.thumb = new URL('./maps/' + t.id + '-mini.jpg', import.meta.url).href;
+  t.padThumb = '../host/maps/' + t.id + '-mini.jpg'; // relativo a /pad/
 }
 const CHAMP_LENS = [1, 3, 5]; // pistas por campeonato (corrida)
 
@@ -118,7 +120,7 @@ async function loadRemoteTracks() {
 }
 
 /** Pistas visiveis no menu: a raiz (sem `group`) ou o conteudo da pasta aberta (`S.folder`). */
-const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => !!a.folder - !!b.folder); // 1.1.3: a pasta Testes (Campo de Provas) aparece sem o debug, no fim da lista
+const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => (a.row || 0) - (b.row || 0) || !!a.folder - !!b.folder || (a.id === 'lab') - (b.id === 'lab') || (a.id === 'rio') - (b.id === 'rio')); // 1.2.6: primeiro a fileira com estilo, depois a sem
 /** Seleciona uma pista pelo id, abrindo a pasta dela se for o caso. */
 function selectTrack(id) {
   const i = TRACKS.findIndex((t) => t.id === id);
@@ -126,36 +128,19 @@ function selectTrack(id) {
   S.trackIdx = i;
   S.folder = TRACKS[i].group || null;
 }
-/** Move a selecao `d` posicoes dentro da lista visivel (circular). */
+/** Move a selecao `d` posicoes dentro da fileira atual (circular). */
 function stepTrack(d) {
-  const vis = visibleTracks(), n = vis.length;
-  S.trackIdx = TRACKS.indexOf(vis[(Math.max(0, vis.indexOf(TRACKS[S.trackIdx])) + d + n) % n]);
+  const cur = TRACKS[S.trackIdx], vis = visibleTracks().filter((t) => S.folder || (t.row || 0) === (cur.row || 0)), n = vis.length;
+  S.trackIdx = TRACKS.indexOf(vis[(Math.max(0, vis.indexOf(cur)) + d + n) % n]);
 }
-/** Move a selecao para a linha de cima (-1) ou de baixo (+1) na grade de mapas. */
+/** Troca de fileira (com estilo / sem estilo): vai para o mesmo mapa na outra versao; sem par, para o da mesma posicao. */
 function stepTrackRow(dir) {
-  const vis = visibleTracks(), n = vis.length;
-  if (n <= 1) return;
-  const curI = Math.max(0, vis.indexOf(TRACKS[S.trackIdx]));
-  const cards = [...ui.screen.querySelectorAll('.tcard')];
-  if (cards.length !== n) { stepTrack(dir); return; }
-  const rects = cards.map((el) => el.getBoundingClientRect());
-  const curR = rects[curI];
-  const curCx = curR.left + curR.width / 2, curCy = curR.top + curR.height / 2;
-  // agrupa os cards por linha visual (centros Y proximos)
-  const rows = [];
-  rects.forEach((r, i) => {
-    const cy = r.top + r.height / 2;
-    let row = rows.find((rw) => Math.abs(rw.cy - cy) < Math.max(20, r.height * 0.45));
-    if (!row) { row = { cy, items: [] }; rows.push(row); }
-    row.items.push({ i, cx: r.left + r.width / 2 });
-  });
-  rows.sort((a, b) => a.cy - b.cy);
-  if (rows.length <= 1) { stepTrack(dir); return; }
-  const rIdx = rows.findIndex((rw) => rw.items.some((it) => it.i === curI));
-  const targetRow = rows[(rIdx + dir + rows.length) % rows.length];
-  let best = targetRow.items[0];
-  for (const it of targetRow.items) if (Math.abs(it.cx - curCx) < Math.abs(best.cx - curCx)) best = it;
-  S.trackIdx = TRACKS.indexOf(vis[best.i]);
+  const cur = TRACKS[S.trackIdx], vis = visibleTracks();
+  if (S.folder) { stepTrack(dir); return; }
+  const mine = vis.filter((t) => (t.row || 0) === (cur.row || 0)), other = vis.filter((t) => (t.row || 0) !== (cur.row || 0));
+  if (!other.length) return;
+  const next = other.find((t) => t.def && t.def.id === cur.def?.id) || other[Math.min(other.length - 1, mine.indexOf(cur))];
+  S.trackIdx = TRACKS.indexOf(next);
 }
 
 const ui = new UI();
@@ -178,7 +163,7 @@ const soundHint = Object.assign(document.createElement('div'), { id: 'soundhint'
 soundHint.insertAdjacentHTML('afterbegin', icon('soundOff') + ' ');
 soundHint.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:12px;background:rgba(10,14,30,.88);color:#ffd23a;font:700 18px system-ui,sans-serif;display:none;pointer-events:none';
 document.body.appendChild(soundHint);
-setInterval(() => { soundHint.style.display = S.phase !== 'splash' && (!audio.ctx || audio.ctx.state !== 'running') ? 'block' : 'none'; }, 500);
+setInterval(() => { soundHint.style.display = S.phase !== 'splash' && (!audio.ctx || audio.ctx.state !== 'running') ? 'block' : 'none'; soundHint.classList.toggle('corner', S.phase === 'tracks'); }, 500);
 const kbd = new Keyboard();
 
 const mutesEl = document.getElementById('mutes');
@@ -363,7 +348,7 @@ function phoneView(id) {
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -376,7 +361,7 @@ function phoneView(id) {
   if (S.phase === 'cups') v.info = { name: CUPS[S.cupIdx].name, sub: CUPS[S.cupIdx].desc };
   else if (S.phase === 'tracks') {
     const t = TRACKS[S.trackIdx], vis = visibleTracks();
-    v.title = `${S.folder === 'testes' ? 'Testes · ' : S.folder ? 'Pasta Sonic · ' : ''}Circuito ${vis.indexOf(t) + 1}/${vis.length} · ◂ ▸ trocar`;
+    v.title = `${S.folder ? 'Pasta Sonic' : t.row ? 'Sem pontos de estilo' : 'Com pontos de estilo'} · ◂ ▸ mapa${S.folder ? '' : ' · ▴ ▾ fileira'}`;
     v.info = { name: t.name, sub: t.locked ? 'Em breve' : t.subtitle || '', thumb: t.padThumb || '', extra: t.race ? `${t.laps} voltas · campeonato: ${S.champLen} ${S.champLen > 1 ? 'pistas' : 'pista'} (▴▾)` : '' };
     v.ok = t.locked ? 'EM BREVE' : t.folder ? 'ABRIR ▸' : 'COMEÇAR';
   } else if (S.phase === 'results' && S.champ) {

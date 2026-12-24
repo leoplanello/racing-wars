@@ -9,4 +9,5 @@ import water from './water-v1.js';
 import desert from './desert-v1.js';
 
 const old = { test, mountain, farm, ice, water, desert };
-export const V1 = Object.fromEntries(Object.entries(old).map(([id, def]) => [id + '-v1', { ...def, tour: id + '-v1' }]));
+// `noStyle` (1.2.6): corrida como era antes do estilo (1.0.0): sem pontos, sem botao de estilo e sem coisas de derrubar.
+export const V1 = Object.fromEntries(Object.entries(old).map(([id, def]) => [id + '-v1', { ...def, tour: id + '-v1', noStyle: true }]));

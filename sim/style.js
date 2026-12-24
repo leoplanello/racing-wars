@@ -18,6 +18,7 @@ export const STYLE = {
 const RAM_CAUSES = new Set(['fall', 'chasm', 'offroad', 'cut', 'wave', 'lava', 'stuck', 'trap', 'rock', 'mine', 'barrel', 'pump', 'dynamite']);
 
 function add(game, c, amount) {
+  if (game.track.def?.noStyle) return; // pista sem estilo: ninguem junta ponto
   const before = Math.floor(c.bar || 0);
   c.bar = Math.min(STYLE.max, (c.bar || 0) + amount);
   if (Math.floor(c.bar) > before) game.events.push({ type: 'barUp', car: c.id, bar: Math.floor(c.bar) });

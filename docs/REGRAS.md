@@ -26,6 +26,8 @@ Ser o último carro vivo em cada rodada e chegar a **20 pontos**, ou ter mais po
 - **Câmera da TV (1.2.5).** É sempre a compartilhada: a tela dividida e a tecla C saíram; a câmera de kart só existe no celular. O **último carro** que ainda está na corrida fica perto da base da tela (`leaderNy`). A câmera aponta dele para a pista ~62 u à frente do líder (`yawLook`), então vira para a curva antes de ela chegar. O pelotão inteiro cabe dos lados. Quando ele se espalha (nitro), ela sobe, afasta e olha mais de cima (`spreadH`, `pitchMax`); lavoura alta, árvore ou casa na frente de um carro também a fazem subir. O que dá para destruir à frente entra no quadro; sem isso, um ponto bonito do cenário (`sim/viewpoints.js`). Com uma estrutura derrubada, ela segue o desvio (`camera.detours`). Medir: `node tools/cam-check.js` (`DOWN=1` testa os desvios); fotos: `node tools/shot-cam-all.mjs`.
 - **Quem é cortado.** Só quem ficou a mais de 125 u do líder (`spreadMax`) ou se perdeu a mais de 60 u do lado (`sideMax`), e saiu da tela por 4 s. Enquanto a câmera ainda conta com o carro ele nunca é cortado. A ajuda de velocidade a quem está atrás depende da distância até o líder (`CATCHUP`, 32 a 78 u).
 - **Atalho (1.2.5).** Dentro de um atalho, já fora da pista principal, ninguém morre por arma, explosão ou perigo da pista (cair no vazio ainda conta). A câmera da TV segue os outros e o celular fica claro, sem borda. Parado mais de 5 s, a proteção acaba. O desvio de uma estrutura derrubada não conta como atalho.
+- **Seleção de mapas (1.2.6).** Duas fileiras, todas na tela sem rolar: em cima os mapas com pontos de estilo (V2, Rio, Campo de Provas), embaixo os sem (V1). Os mapas ficam pequenos e o escolhido cresce; a foto dele enche o fundo. Cima e baixo trocam de fileira no mesmo mapa. Fotos: `tools/shot-menu.mjs`; conferir: `tools/check-menu.mjs`.
+- **Pista sem estilo (1.2.6).** Com `noStyle: true` na definição, ninguém junta ponto, não há coisas para derrubar nem ação grande, e o botão do meio some do celular. Poderes, perigos e atalhos continuam.
 - **Pistas V1 e V2 (1.2.5).** As seis pistas antigas ficam guardadas sem alteração (`sim/tracks/<id>-v1.js`, cópias da 1.2.1). **Não editar.** Mapa reformulado entra como V2, V3...
 
 ## Rodadas
@@ -214,9 +216,9 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 - Antes da largada um teste curto escolhe a qualidade (resolução cheia → 75% → 55%, depois menos detalhe e sombra) e ela não muda na corrida. Se nem a mais leve passa de **30 FPS**, ela continua no degrau mais leve. Se o 3D falhar, o celular vira só controle, e a borda vermelha continua avisando. O comando continua saindo a cada 33 ms, independente do desenho.
 - `?no3d` na URL do controle desliga a câmera. `node tools/check-phone3d.js [pista]` testa com um celular emulado.
 
-### Testes › Rio de Janeiro
+### Rio de Janeiro
 
-Corrida normal de três voltas, com corte e eliminação; a volta leva uns 105 s. Fica na pasta Testes, que só aparece com o debug.
+Corrida normal de três voltas, com corte e eliminação; a volta leva uns 105 s.
 
 - **Orla:** largada em frente ao Palace. Um ônibus atravessado trava a Avenida Atlântica e uma seta amarela gigante manda para a areia. O asfalto segue reto na avenida; os carros sobem o meio-fio e cruzam o calçadão. Na praia não há pista: os carros passam entre banhistas e guarda-sóis, que caem sem quase atrasar, e manchas de areia fofa seguram quem passa por cima.
 - **Lapa:** sobrados, viaduto e os Arcos com o bonde. Outra fila de carros empurra para a ladeira.

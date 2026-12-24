@@ -36,7 +36,8 @@ try {
     const page = await browser.newPage();
     await page.setViewport({ width: dev.w, height: dev.h, deviceScaleFactor: dev.dpr, isMobile: !!dev.mobile, hasTouch: !!dev.mobile });
     const cdp = await page.createCDPSession();
-    if (dev.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: dev.cpu });
+    // a CPU lenta so entra com a pista carregada: a medida e a mesma e o carregamento nao leva 4x mais
+    await page.exposeFunction('__slow', () => cdp.send('Emulation.setCPUThrottlingRate', { rate: dev.cpu || 1 }));
     let prof = null;
     if (process.env.PROF) {
       await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
@@ -79,6 +80,7 @@ try {
         S.camMode = 'classic';
         if (!auto) { while (sc.adjustResolution(1)); sc.adjustResolution = () => false; } // degrau maximo, fixo
         g.startRound(g.track.length * frac);
+        await window.__slow();
         g.timer = 1;
         if (exp) await new Function('sc', 'S', 'g', 'return (async () => {' + exp + '})()')(sc, S, g); // experimento (env EXP)
         const frame = () => new Promise(requestAnimationFrame);

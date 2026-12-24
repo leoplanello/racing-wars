@@ -51,13 +51,13 @@ export class Actors {
     this.flameMat = new THREE.SpriteMaterial({ map: glowTexture('255,150,40'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.95 });
     this.blobMat = new THREE.MeshBasicMaterial({ map: softShadowTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     this.boxGeo = new RoundedBoxGeometry(2.4, 2.4, 2.4, 2, 0.12);
-    this.boxMat = std(0xffffff, { map: crateTexture(), roughness: 0.82, emissive: 0xffc98a, emissiveIntensity: 0.75 }); this.boxMat.emissiveMap = this.boxMat.map; // 1.5.0: acesa por dentro
+    this.boxMat = std(0xffffff, { map: crateTexture(), roughness: 0.82, emissive: 0xffd9a0, emissiveIntensity: 2 }); this.boxMat.emissiveMap = this.boxMat.map; // 1.5.0: acesa por dentro
     // // 0.9.0: caixote de madeira de verdade, sem brilho de brinquedo
     this.caseGeo = new RoundedBoxGeometry(2.9, 1.45, 2.0, 2, 0.22); // estojo de equipamento militar
     this.caseMat = std(0x3b4429, { roughness: 0.5, metalness: 0.25 });
     this.caseBandGeo = new THREE.BoxGeometry(2.96, 0.22, 2.06);
     this.caseBandMat = std(0xc98a12, { roughness: 0.6, emissive: 0x3a2400, emissiveIntensity: 0.5 });
-    this.boxGlowMat = new THREE.SpriteMaterial({ map: glowTexture('255,214,70'), transparent: true, depthWrite: false, opacity: 0.95 });
+    this.boxGlowMat = new THREE.SpriteMaterial({ map: glowTexture('255,214,70'), transparent: true, depthWrite: false, toneMapped: false, opacity: 0.95 });
     this.glowMat = new THREE.SpriteMaterial({ map: glowTexture('90,185,255'), transparent: true, depthWrite: false, opacity: 0.8 });
   }
 
@@ -237,7 +237,7 @@ export class Actors {
       m.castShadow = true;
       g.add(m);
       if (isCase) { const band = new THREE.Mesh(this.caseBandGeo, this.caseBandMat); band.position.y = 0.1; g.add(band); }
-      const glow = new THREE.Sprite(this.boxGlowMat); glow.scale.setScalar(8.5); g.add(glow); // 1.5.0: a caixa brilha (o caixote e o mesmo)
+      const glow = new THREE.Sprite(this.boxGlowMat); glow.scale.setScalar(11); g.add(glow); // 1.5.0: a caixa brilha (o caixote e o mesmo)
       this.root.add(g);
       this.boxes.push({ g, m, isCase, yaw: (this.boxes.length * 2.39) % (Math.PI * 2), y: b.y ?? game.track.elevAt(b.s) + (b.h || 0) });
     }

@@ -1,12 +1,13 @@
 // Europa: quarteirões de hotéis, centro antigo, casas de enxaimel, vinhedos, cais e tudo o que muda com as rotas. A planta
 // (o que é sólido) vem de sim/europaCity.js; os monumentos ficam em europaMarks.js; céu e água, em europaSky.js.
 import * as THREE from 'three';
+import { pulseArrow, routeArrow } from './arrows.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { europaCity, PLACES, styleAt } from '/sim/europaCity.js';
 import { onStreet } from '/sim/streetkit.js';
 import { Routes } from '/sim/routes.js';
-import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, shopMat, carModel, blob, taxiModel, hipRoof, crownModel, arrowModel, instancer } from './rio.js';
+import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, shopMat, carModel, blob, taxiModel, hipRoof, crownModel, instancer } from './rio.js';
 import { buildMarks } from './europaMarks.js';
 import { buildSky, buildWater } from './europaSky.js';
 
@@ -355,8 +356,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   });
 
   // seta gigante nos bloqueios da rua e na boca da rota obrigatória
-  const arrowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, side: THREE.DoubleSide }), aGeo = arrowModel();
-  const arrow = (x, y, z, dx, dz, s, b) => { const m = mesh(aGeo, arrowMat, x, y, z, Math.atan2(dz, dx)); m.castShadow = m.receiveShadow = false; m.userData = { noCull: true, x, y, z, dx, dz, s }; arrows.push({ m, b }); };
+  const arrow = (x, y, z, dx, dz, s, b) => { const m = routeArrow(x, y, z, dx, dz, s); root.add(m); arrows.push({ m, b }); };
   for (const b of def.blocks) if (b.arrow) { const l = Math.hypot(...b.dir), fx = b.dir[0] / l, fz = b.dir[1] / l, sg = b.arrow === 'R' ? 1 : -1, dx = -fz * sg, dz = fx * sg, x = b.at[0] - fx * 9 + dx * 5, z = b.at[1] - fz * 9 + dz * 5; arrow(x, gy(x, z) + 6.6, z, dx, dz, 0.85); }
   for (const b of track.branches) if (b.route) { const q = track.branchPoint(b, Math.min(0.5, 26 / b.len), {}), p = track.pointAt(b.sFrom + 34), e = Math.sign((q.x - p.x) * p.nx + (q.z - p.z) * p.nz) || 1; arrow(q.x - p.nx * e * 3, track.elevAt(b.sFrom) + 7, q.z - p.nz * e * 3, p.nx * e * 0.8 + p.tx * 0.6, p.nz * e * 0.8 + p.tz * 0.6, 0.9, b); }
 
@@ -383,7 +383,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     set mood(k) { sky.k = k; for (const [m, prop, a, b] of night) { const v = a + (b - a) * smooth(0.1, 0.75, k); if (prop === 'bright') m.color.setScalar(v); else m[prop] = v; } marks.mood?.(k); },
     update(t, cars) {
       sky.t = t % 5000; marks.update?.(t, cars);
-      for (const { m } of arrows) if (m.visible) { const u = m.userData, k = 0.5 + 0.5 * Math.sin(t * 5 + u.x); m.position.set(u.x + u.dx * k * 1.8, u.y, u.z + u.dz * k * 1.8); m.scale.setScalar(u.s * (0.96 + 0.08 * k)); }
+      for (const { m } of arrows) pulseArrow(m, t);
       for (const c of covers) c.g.visible = !cars.some((q) => q.alive !== false && track.branchAt(q.x, q.z, 1, {}, [c.b]));
     },
   };

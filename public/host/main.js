@@ -352,8 +352,8 @@ function phoneView(id) {
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
     // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
-    const off = !!d?.kart?.off, lit = !off && !!d?.kart?.sc?.off; // `lit` (atalho): clara, sem borda
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, lit, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    const off = !!d?.kart?.off;
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -393,7 +393,7 @@ function syncPhone(d) {
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
 // 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
-// (sim/kartshow.js, com histerese). Atalho e tunel sao caminho: nao contam como fora.
+// ou em atalho ela clareia com borda vermelha (sim/kartshow.js, com histerese).
 let kartLast = 0;
 const KART_PLAYING = new Set(['RACING', 'LAST_STAND']);
 function kartTick() {
@@ -403,14 +403,14 @@ function kartTick() {
   if (S.paused) return; // pausado: congela
   const live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state);
   for (const d of S.devices.values()) {
-    const st = d.kart || (d.kart = Object.assign(newKartOff(), { sc: newKartOff() })), sc = st.sc, was = st.off + 2 * sc.off;
+    const st = d.kart || (d.kart = newKartOff()), was = st.off;
     const c = live && g.carById(d.id);
-    if (!c || !c.alive || c.state === 'falling') { st.off = sc.off = false; st.t = sc.t = 0; }
-    else { const cut = g.onShortcut(c); kartOffStep(sc, cut, dt); kartOffStep(st, !cut && (c.offT > 0 || g.isOff(c)), dt); }
-    if (st.off + 2 * sc.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
+    if (!c || !c.alive || c.state === 'falling') { st.off = false; st.t = 0; }
+    else kartOffStep(st, c.place === 'off' || c.place === 'shortcut' || c.place === 'closed', dt); // fora do caminho oficial da TV
+    if (st.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
-// estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
+// estado da corrida para os celulares com a camera de kart ligada: ~20x/s
 let viewBuf = null;
 setInterval(() => {
   kartTick();
@@ -418,13 +418,14 @@ setInterval(() => {
   if (!g || g.track.map || (S.phase !== 'game' && S.phase !== 'intro')) return;
   let built = false;
   for (const d of S.devices.values()) {
-    if (!d.connected || !d.view3d || !net.hasDirect(d.id)) continue;
+    if (!d.connected || !d.view3d) continue;
     if (!built) { viewBuf = encodeViewState(g.cars, g.time || 0, viewBuf); built = true; }
-    net.sendDirect(d.id, viewBuf);
+    if (net.hasDirect(d.id)) net.sendDirect(d.id, viewBuf);
+    else net.sendTo(d.id, { t: 'vs', b: btoa(String.fromCharCode(...new Uint8Array(viewBuf))) }); // sem canal direto: pelo servidor (~6 KB/s)
   }
   if (built && ++worldTick % 2 === 0) { // ~10x/s: poderes, carcacas, arvores e explosoes (so o que mudou; tudo a cada 1 s)
     const msg = worldSnap(g, worldTick % 20 === 0);
-    for (const d of S.devices.values()) if (d.connected && d.view3d && net.hasDirect(d.id)) net.sendDirect(d.id, msg);
+    for (const d of S.devices.values()) if (d.connected && d.view3d) { if (net.hasDirect(d.id)) net.sendDirect(d.id, msg); else net.sendTo(d.id, JSON.parse(msg)); }
   }
 }, 50);
 // O canal direto nao reenvia o que se perde: por isso o envio completo a cada segundo.
@@ -976,7 +977,7 @@ function handleEvents(events) {
         else { fx.dust(e.x, e.z, undefined, e.y); audio.hit(e.what === 'box' || ['hay', 'trough', 'hitchrail', 'tent'].includes(e.prop) ? 'wood' : 'metal', 0.6); }
         break;
       case 'clawDrop': fx.clang(e.x, e.z, e.y); fx.dust(e.x, e.z, undefined, e.y); audio.play('clawDrop'); cam.shake = Math.max(cam.shake, 0.8); break;
-      case 'laser': fx.beam(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break;
+      case 'laser': fx.sparks(e.x1, e.z1, 14, 0, 0, e.y1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break; // 1.5.0: o feixe e um so (o que voa, render/cars.js); aqui so a faisca do impacto
       case 'laserSwap': fx.warp(e.ax, e.az, e.ay); fx.warp(e.bx, e.bz, e.by); audio.play('laserSwap'); vib(e.car, [60]); vib(e.target, [60, 30, 60]); break;
       case 'blast': {
         if (e.kind === 'mine' || e.kind === 'missile' || e.kind === 'pump' || e.kind === 'barrel') fx.shockRing(e.x, e.z, e.radius, gnd(e.x, e.z));
@@ -1322,11 +1323,11 @@ function tick(dt, now, runAi = true) {
             const r = think(S.brains.get(c.id), c, g, capture ? 1 / 60 : dt);
             g.setInput(c.id, r.steer, r.fire, r.rev);
           }
-        } else if (dbg.on && dbg.free) {
-          // freecam ligada (WASD move a camera): o carro humano dirige sozinho, como um bot
+        } else if (dbg.on && (dbg.free || dbg.auto)) {
+          // freecam ligada (WASD move a camera): o carro humano dirige sozinho, como um bot; [O] liga o piloto automatico sem mexer na camera
           if (c.alive && c.near) {
             let br = S.brains.get(c.id);
-            if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), null, S.difficulty)));
+            if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), 1, 'hard'))); // o melhor bot
             const r = think(br, c, g, capture ? 1 / 60 : dt);
             g.setInput(c.id, r.steer, r.fire, r.rev);
           }
@@ -1644,7 +1645,7 @@ window.__goto = goto;
 window.__tracks = TRACKS;
 if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
-window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
+window.__restart = restartRace; window.__net = net; window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
 window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
 const boot3d = capture || qs.has('debug') || qs.has('autostart')

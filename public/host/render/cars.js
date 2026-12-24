@@ -56,6 +56,7 @@ export class Actors {
     this.caseMat = std(0x3b4429, { roughness: 0.5, metalness: 0.25 });
     this.caseBandGeo = new THREE.BoxGeometry(2.96, 0.22, 2.06);
     this.caseBandMat = std(0xc98a12, { roughness: 0.6, emissive: 0x3a2400, emissiveIntensity: 0.5 });
+    this.boxGlowMat = new THREE.SpriteMaterial({ map: glowTexture('255,205,90'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 });
     this.glowMat = new THREE.SpriteMaterial({ map: glowTexture('90,185,255'), transparent: true, depthWrite: false, opacity: 0.8 });
   }
 
@@ -228,6 +229,7 @@ export class Actors {
       m.castShadow = true;
       g.add(m);
       if (isCase) { const band = new THREE.Mesh(this.caseBandGeo, this.caseBandMat); band.position.y = 0.1; g.add(band); }
+      const glow = new THREE.Sprite(this.boxGlowMat); glow.scale.setScalar(7.5); g.add(glow); // 1.5.0: a caixa brilha (o caixote e o mesmo)
       this.root.add(g);
       this.boxes.push({ g, m, isCase, yaw: (this.boxes.length * 2.39) % (Math.PI * 2), y: b.y ?? game.track.elevAt(b.s) + (b.h || 0) });
     }
@@ -235,6 +237,7 @@ export class Actors {
 
   update(game, time, dt) {
     const track = game.track;
+    this.boxGlowMat.opacity = 0.62 + 0.18 * Math.sin(time * 4);
     if (this.fleet) for (const mesh of this.fleet) mesh.count = 0;
     for (const c of game.cars) {
       const v = this.cars.get(c.id);
@@ -456,9 +459,7 @@ export class Actors {
       const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 10, 6).rotateZ(Math.PI / 2).translate(-5, 0, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.95, ...add }));
       const halo = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 11, 8).rotateZ(Math.PI / 2).translate(-5.2, 0, 0), new THREE.MeshBasicMaterial({ color: 0xff3df0, opacity: 0.55, ...add }));
-      const tip = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('255,100,245'), ...add, opacity: 0.95 }));
-      tip.scale.set(3.2, 3.2, 1);
-      g.add(core, halo, tip);
+      g.add(core, halo);
       this.root.add(g);
       return g;
     }, (g, l) => {

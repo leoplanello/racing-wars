@@ -186,14 +186,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #v3d[hidden] { display: none; }
 /* 1.2.3: a camera fica sempre ligada, escurecida por uma pelicula no tom da cor do carro (opacity: barato, sem filter no
    canvas). Fora da pista a pelicula some e aparece a borda vermelha, por baixo dos avisos. Na cena de acao grande so clareia. */
-#v3dim { position: fixed; inset: 0; z-index: 0; background: linear-gradient(#000c, #000c) var(--bg); opacity: 0; pointer-events: none; transition: opacity .15s linear; }
-body.v3d #v3dim { opacity: .85; }
-body.v3d.offtrack #v3dim, body.v3d.cine #v3dim, body.v3d.shortcut #v3dim { opacity: 0; }
+#v3dim { position: fixed; inset: 0; z-index: 0; background: linear-gradient(#000000ad, #000000ad) var(--bg); opacity: 0; pointer-events: none; transition: opacity .15s linear; }
+body.v3d #v3dim { opacity: .93; } /* 1.5.0: bem escuro e na cor do carro */
+body.v3d.offtrack #v3dim, body.v3d.cine #v3dim { opacity: 0; }
 body.offtrack::after { content: ''; position: fixed; inset: 0; z-index: 30; pointer-events: none; border: 12px solid #ff1a1a; box-shadow: inset 0 0 38px #ff1a1a; }
 body.v3d.offtrack::after { z-index: 0; }
 body.v3d .view { background: transparent; }
 body.v3d #pad { z-index: 1; }
-body.v3d #act { flex: 0 0 22%; background: #0000001f; border-color: #ffffff30; }
+body.v3d #act { flex: 0 0 29%; background: #0000001f; border-color: #ffffff30; }
 body.v3d #act #itl, body.v3d #act .hint { text-shadow: 0 1px 3px #000; }
 body.v3d #arrows { justify-content: space-between; }
 body.v3d .arrow { flex: 0 0 28%; background: #00000018; border-color: #ffffff38; font-size: 48px; color: #ffffffaa; }
@@ -208,3 +208,8 @@ body.v3d #trapn, body.v3d #traphint { text-shadow: 0 1px 3px #000; }
 @keyframes spop { 0% { opacity: 0; transform: translate(-50%, 20%) scale(1.3); } 12% { opacity: 1; transform: translate(-50%, -10%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -70%); } }
 /* 1.2.6: pista sem pontos de estilo: some o botao do meio e as setas ficam maiores */
 body.nosty #trapbtn { display: none; }
+body.nosty .arrow, body.v3d.nosty .arrow { flex: 1 1 50%; } /* 1.5.0: as setas ocupam tambem o meio */
+/* 1.5.0: fora da pista ou no atalho a camera e o que importa: pontos de estilo em branco transparente */
+body.v3d.offtrack #trapbtn, body.v3d.offtrack #trapbtn.ready { background: transparent; box-shadow: none; color: #ffffff8c; animation: none; }
+body.v3d.offtrack #trapbtn .rf { stroke: #ffffff8c; filter: none; }
+body.v3d.offtrack #trapn, body.v3d.offtrack #traphint { color: #ffffff8c; }

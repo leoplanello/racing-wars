@@ -1,6 +1,6 @@
 // node tools/check-kartcam.js [pista]  -- camera de kart no celular: ligada a corrida toda, escura; clara e com borda vermelha so fora da pista (1.2.3)
 // No Chrome headless, TV e celular em navegadores separados. O script segura o carro do piloto num lugar e confere o celular:
-//  - pelotao, muito atras, pelo lado (na pista) e atalho: camera ligada e escura, sem borda vermelha
+//  - pelotao, muito atras, pelo lado (na pista) na rota: camera ligada e escura, sem borda; atalho: clara, com borda
 //  - fora da pista: clareia e fica vermelha em <= 300 ms; de volta ao pelotao escurece em <= 1,2 s
 //  - a camera nunca some durante a corrida. Depois: fotos com a garra, um arremesso em voo e uma segunda corrida no mesmo celular.
 // Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3).
@@ -141,7 +141,7 @@ try {
     await hold('branch'); await sleep(1500);
     const v = await look();
     if (v.red || v.dim > 0.05) console.log('  atalho:', await host.evaluate((me) => { const g = window.__rw.game, c = g.carById(me); return JSON.stringify({ x: c.x, z: c.z, y: c.y, d: c.near.d, off: c.offT, parado: c.shStop, protegido: g.onShortcut(c), st: c.state }); }, await host.evaluate(() => window.__kc.me)));
-    ok(v.cam && v.dim < 0.05 && !v.red, `branch: no atalho a camera fica clara, sem borda ${JSON.stringify(v)}`);
+    ok(v.cam && v.dim < 0.05 && v.red, `branch: no atalho a camera fica clara, com borda vermelha ${JSON.stringify(v)}`);
     await shot('branch');
   }
   else console.log('  (pista sem atalho: caso do atalho pulado)');
@@ -178,6 +178,25 @@ try {
   await sleep(1500);
   const v2 = await pad.evaluate(() => ({ on: window.__v3d.on, failed: window.__v3d.failed }));
   ok(v2.on && !v2.failed, 'segunda corrida: camera de kart reabriu no celular ' + JSON.stringify(v2));
+  // ---- 1.5.0: a camera acompanha o carro (distancia entre o carro da TV e o desenhado no celular)
+  const follow = async (name) => {
+    let worst = 0;
+    for (let k = 0; k < 6; k++) {
+      const a = await pad.evaluate((me) => { const c = window.__v3d.view?.mirror.game?.cars.find((q) => q.id === me); return c ? [c.x, c.z] : null; }, id);
+      const b = await host.evaluate((me) => { const c = window.__rw.game.carById(me); return [c.x, c.z]; }, id);
+      worst = Math.max(worst, a ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 999);
+      await sleep(250);
+    }
+    ok(worst < 40, `${name}: o celular acompanha o carro (diferenca maxima ${worst.toFixed(0)} u)`);
+  };
+  await follow('corrida');
+  await pad.evaluate(() => window.__rwPad.ws.close()); await sleep(4000);
+  await follow('depois de cair a conexao');
+  await pad.evaluate(() => window.__rwPad.pc?.close()); await host.evaluate((me) => window.__net?.rtcClose?.(me), id); await sleep(2500);
+  await follow('sem canal direto');
+  await host.evaluate(() => { window.__oldGame = window.__rw.game; window.__restart(); });
+  await host.waitForFunction(() => window.__rw.game !== window.__oldGame && window.__rw.game?.state === 'RACING' && window.__rw.game.time > 2, { timeout: 60000 });
+  await follow('depois de reiniciar a corrida');
 } catch (e) {
   console.error(e); fail++;
 } finally {

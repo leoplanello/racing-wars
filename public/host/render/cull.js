@@ -144,13 +144,6 @@ export class Culler {
     return false;
   }
 
-  /** Uma lista por unidade de distancia (reaproveitadas). */
-  buckets() {
-    const b = this.near || (this.near = Array.from({ length: 256 }, () => []));
-    for (const l of b) l.length = 0;
-    return b;
-  }
-
   /** Esferas de cada instancia (e de cada bloco) no espaco da malha. */
   measure(e) {
     const { sph, chunks, o } = e, a = o.instanceMatrix.array, bs = o.geometry.boundingSphere, tilt = o.userData.tilt;
@@ -294,9 +287,12 @@ export class Culler {
         && sweeps(frusta, nv, s[q], s[q + 1], s[q + 2], s[q + 3], d, this.reach(w[1] * s[q] + w[5] * s[q + 1] + w[9] * s[q + 2] + w[13] + s[q + 3] * Math.sqrt(k0), dir)) ? 2 : 0);
       const blocks = e.still >= 20;
       if (blocks) {
-        let same = !dirty && e.still > 20 && !(e.sort && e.eye.distanceToSquared(cams[0].position) > RESORT * RESORT);
+        const keep = e.still > 20 && !(e.sort && e.eye.distanceToSquared(cams[0].position) > RESORT * RESORT);
+        let same = keep;
         for (let b = 0, total = Math.ceil(o.count / CHUNK); b < total; b++) { const v = seen(e.chunks, b * 4); if (v !== e.shown[b]) { e.shown[b] = v; same = false; } }
-        if (same) continue; // nada mudou: nem copia nem envia
+        if (same && !dirty) continue; // nada mudou: nem copia nem envia
+        // mesmos blocos visiveis, so matrizes/cores novas (planta que tomba, bicho parado): reescreve no lugar de cada bloco
+        if (same && grp && !grp.dirty && e.slotOk) { this.rewrite(e, p); continue; }
       } else {
         const vis = e.vis || (e.vis = new Uint8Array(o.instanceMatrix.count));
         for (let i = 0; i < o.count; i++) vis[i] = seen(e.sph, i * 4);
@@ -327,37 +323,58 @@ export class Culler {
     }
   }
 
+  /** Reescreve, na posicao que cada bloco visivel ja ocupa no espelho do grupo, as matrizes e cores atuais de `e`. */
+  rewrite(e, p) {
+    const o = e.o, A = o.instanceMatrix.array, B = p.instanceMatrix.array, C = o.instanceColor?.array, D = p.instanceColor?.array;
+    for (let b = 0; b < e.slot.length; b++) {
+      const at = e.slot[b];
+      if (at < 0) continue;
+      const from = b * CHUNK, to = Math.min(o.count, from + CHUNK);
+      B.set(A.subarray(from * 16, to * 16), at * 16);
+      p.instanceMatrix.addUpdateRange(at * 16, (to - from) * 16);
+      if (C && D) { D.set(C.subarray(from * 3, to * 3), at * 3); p.instanceColor.addUpdateRange(at * 3, (to - from) * 3); p.instanceColor.needsUpdate = true; }
+    }
+    p.instanceMatrix.needsUpdate = true;
+  }
+
   /** Copia para o espelho `p`, a partir da posicao `n`, as instancias de `e` com (marca & mask) === want (decididas em update). */
   place(e, p, n, eye, mask, want) {
     const o = e.o, blocks = e.blocks, w = o.matrixWorld.elements;
     const src = blocks ? e.chunks : e.sph, total = blocks ? Math.ceil(o.count / CHUNK) : o.count, show = blocks ? e.shown : e.vis;
     const A = o.instanceMatrix.array, B = p.instanceMatrix.array, C = o.instanceColor?.array, D = p.instanceColor?.array;
-    const copy = (from, to) => { // instancias from..to-1, de uma vez
-      B.set(A.subarray(from * 16, to * 16), n * 16);
-      if (C) D.set(C.subarray(from * 3, to * 3), n * 3);
-      else if (D) D.fill(1, n * 3, (n + to - from) * 3);
-      n += to - from;
-    };
-    const near = e.sort ? this.buckets() : null;
-    if (near) e.eye.copy(eye);
-    const slot = o.userData.tilt ? (e.slot ||= new Int32Array(e.shown.length)) : null; // onde cada bloco comeca no espelho
+    const sort = e.sort;
+    if (sort) e.eye.copy(eye);
+    const slot = blocks && (o.userData.tilt || e.grp) ? (e.slot ||= new Int32Array(e.shown.length)) : null; // onde cada bloco comeca no espelho
     if (slot && want === 2) slot.fill(-1);
-    const step = blocks ? CHUNK : 1;
+    e.slotOk = !!slot;
+    const step = blocks ? CHUNK : 1, last = o.count;
+    const ord = sort ? (this.ord ||= []) : null; // plantas recortadas: do mais perto para o mais longe (chave = distancia, bloco)
+    if (ord) ord.length = 0;
     let run = -1; // inicio da sequencia de vizinhas visiveis ainda nao copiada
-    for (let b = 0; b < total; b++) {
-      const on = (show[b] & mask) === want;
-      if (on && near) {
+    for (let b = 0; b <= total; b++) {
+      const on = b < total && (show[b] & mask) === want;
+      if (on && ord) {
         const q = b * 4;
-        near[bucket(w[0] * src[q] + w[4] * src[q + 1] + w[8] * src[q + 2] + w[12] - e.eye.x, w[2] * src[q] + w[6] * src[q + 1] + w[10] * src[q + 2] + w[14] - e.eye.z)].push(b);
+        ord.push(bucket(w[0] * src[q] + w[4] * src[q + 1] + w[8] * src[q + 2] + w[12] - e.eye.x, w[2] * src[q] + w[6] * src[q + 1] + w[10] * src[q + 2] + w[14] - e.eye.z) * 1048576 + b);
       } else if (on) {
         if (run < 0) run = b;
         if (slot) slot[b] = n + (b - run) * step;
-      } else if (run >= 0) { copy(run * step, b * step); run = -1; }
+      } else if (run >= 0) { // instancias da sequencia, de uma vez
+        const from = run * step, to = Math.min(last, b * step);
+        B.set(A.subarray(from * 16, to * 16), n * 16);
+        if (C) D.set(C.subarray(from * 3, to * 3), n * 3); else if (D) D.fill(1, n * 3, (n + to - from) * 3);
+        n += to - from; run = -1;
+      }
     }
-    if (run >= 0) copy(run * step, Math.min(o.count, total * step));
-    if (near) for (const list of near) for (const b of list) {
-      if (slot) slot[b] = n;
-      copy(b * step, Math.min(o.count, (b + 1) * step));
+    if (ord && ord.length) {
+      ord.sort((x, y) => x - y);
+      for (const k of ord) {
+        const bb = k % 1048576, from = bb * step, to = Math.min(last, from + step);
+        if (slot) slot[bb] = n;
+        B.set(A.subarray(from * 16, to * 16), n * 16);
+        if (C) D.set(C.subarray(from * 3, to * 3), n * 3); else if (D) D.fill(1, n * 3, (n + to - from) * 3);
+        n += to - from;
+      }
     }
     return n;
   }

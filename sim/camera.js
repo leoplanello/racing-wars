@@ -2,8 +2,9 @@
 // e acompanha as curvas pelo rumo da pista a frente do lider. Toda a matematica (enquadramento, zoom e corte de
 // carros) e pura, sem Three, para ser testada.
 //
-// Regras (1.2.5, pelas fotos do Leonardo):
-//  - o ULTIMO carro que ainda esta na corrida fica perto da base da tela; dali para cima, o pelotao e a pista a frente;
+// Regras (1.5.0: a camera e do LIDER):
+//  - ela anda pela rota oficial junto com o lider; a base da tela fica ate `spreadMax` atras dele, onde estiver o grupo da frente;
+//  - nunca anda para tras: quem ficou longe sai pela base e e eliminado;
 //  - a camera gira em volta dele para onde a pista VAI (ponto a frente do lider): vira para a curva antes de ela chegar;
 //  - o pelotao inteiro cabe dos lados (centro entre o carro mais a esquerda e o mais a direita);
 //  - pelotao espalhado (alguem disparou com nitro) = sobe, afasta e olha mais de cima; junto = desce e chega perto;
@@ -24,10 +25,10 @@ export const CAMERA = {
   hMin: 14, // altura minima
   hMax: 44, // LIMITE do zoom-out
   spread0: 14, spreadH: 0.24, // pelotao mais comprido que spread0 (u): sobe spreadH por unidade a mais
-  spreadMax: 125, // u entre o ultimo e o lider: alem disso o ultimo sai do enquadramento (e sera cortado)
+  spreadMax: 70, // u atras do lider que a camera ainda enquadra: alem disso o carro sai pela base (e sera eliminado)
   yawOff: 0, // 1.2.1: direcao da camera em relacao a pista (rad; + gira para a esquerda do rumo); ajustavel no F3 pela freecam
   sideMax: 60, // idem para quem se perdeu muito para o lado da pista
-  leaderNy: -0.54, // altura do ULTIMO carro na tela (-1 base .. +1 topo); era a media do pelotao ate a 1.2.4
+  leaderNy: -0.54, // altura na tela (-1 base .. +1 topo) do ultimo carro do grupo da frente
   topNy: 0.76, // o carro da frente nunca passa disso (o zoom afasta)
   cutNy: -1.05, // abaixo disso o carro e destruido (ficou para tras)
   cutNx: 2.0, // lateral: so se for muito longe (explorar o cenario e permitido)
@@ -41,15 +42,16 @@ export const CAMERA = {
   kAlong: 6, // ancora ao longo da pista
   kLat: 2.6, // ancora lateral
   kYaw: 2.4, // rumo da camera
-  kSwap: 1.9, // 1/s: troca de ultimo carro (ultrapassagem, morte, volta a pista) desliza ate o novo, sem tranco
-  rearSoft: 3.5, // u: a base passa de um carro para o outro aos poucos quando os dois ultimos se emparelham
+  gapOpen: 0.35, gapClose: 14, // a base abre atras do lider a esta fracao da velocidade dele (nunca recua) e fecha a gapClose u/s
+  leadTake: 4, leadHold: 0.35, // outro carro vira o lider da camera ao abrir leadTake u ou depois de leadHold s na frente
+  catchUp: 130, // u/s: rapidez maxima da base para alcancar um lider novo muito a frente
   kHUp: 2.5, // zoom out
   kHDown: 0.9, // zoom in (volta para perto mais depressa depois do pelotao espalhado)
   yawDead: 0.015, // rad: diferencas menores que isso nao mexem a camera
   hDead: 0.5, // unidades: o alvo de altura so muda se passar disso
   lead: 1, // compensacao do atraso da ancora (0 = desliga)
   // 1.1.4 (frente da camera da TV): tudo suave, o lider sempre no quadro
-  rejoin: 0.92, // quem saiu do enquadramento so volta com folga (fracao de spreadMax): nada de entra-e-sai
+  rejoin: 0.8, // quem saiu do enquadramento so volta com folga (fracao de spreadMax): nada de entra-e-sai
   guardNy: 0.9, guardNx: 0.88, guardSpeed: 30, // guarda final no quadro real: o lider alem disso puxa a ancora (ate guardSpeed u/s) e gira a camera
   yawRate: 1.5, // rad/s: giro maximo da camera (curva fechada sem chicote)
   tiltLook: 30, tiltGain: 0.6, tiltMax: 4 * RAD, // declive da pista a frente inclina a camera (subida = olha para cima)
@@ -292,8 +294,8 @@ export class ChaseCamera {
     this.zh = 0; this.zp = 0; this.tZh = 0; this.tZp = 0; // vegetacao alta sob o pelotao (altura minima e inclinacao extra), suavizada
     this.poi = null; this.pw = 0; this.pYaw = 0; this.pH = 0; // destrutivel a frente: peso suave, giro e subida aplicados
     this.any = CAMERA.leaderNy; this.tAny = CAMERA.leaderNy; // altura da ancora na tela (o zoom do sobrevivente usa o meio)
-    this.off = { x: 0, z: 0, p: 0, vx: 0, vz: 0, vp: 0 }; // troca de ultimo carro: diferenca da base antiga, some aos poucos
-    this._raw = null; this._rear = null; // base (posicao crua) da ultima chamada
+    this.bp = undefined; this.gap = 0; this.bv = 0; // progresso da base, distancia dela ao lider e velocidade
+    this._lead = null; this._chal = null; this._chalT = 0; this._lost = 0; // lider da camera e o desafiante a frente dele
     this.occ = 0; this._occN = 0; // fracao dos carros tapados por arvore ou casa
     this.poiSoft = false;
     this.detours = []; // desvios em uso (track.branches), postos pela partida
@@ -435,6 +437,20 @@ export class ChaseCamera {
     return track.pointAt(pr);
   }
 
+  /** Chao da rota no progresso `pr`: o do desvio em uso ou o da pista. */
+  routeY(track, pr) {
+    if (this.detours.length) {
+      const s = track.wrapS(pr);
+      for (const b of this.detours) if (s > b.sFrom && s < b.sTo) {
+        const f = (s - b.sFrom) / (b.sTo - b.sFrom);
+        if (b.y) return b.y[Math.round(f * (b.y.length - 1))];
+        const q = track.branchPoint(b, f, this._rq || (this._rq = {}));
+        return track.terrain ? track.terrain.heightAt(q.x, q.z) : track.elevAt(pr);
+      }
+    }
+    return track.elevAt(pr);
+  }
+
   /**
    * Define o alvo a partir dos carros vivos. `track` fornece o rumo e o chao da pista. `must` (opcional): carros que a camera nunca
    * larga. `dt`: passo desde a ultima chamada (a simulacao chama a cada passo fixo).
@@ -444,56 +460,56 @@ export class ChaseCamera {
     if (!(this.aspect > 0.3 && this.aspect < 10)) this.aspect = 16 / 9;
     const C = CAMERA, o = this._ot || (this._ot = { nx: 0, ny: 0, d: 0 }), tmp = this._tp || (this._tp = {});
     this.tAny = C.leaderNy;
-    let lead = cars[0];
-    for (const c of cars) if (c.progress > lead.progress) lead = c;
-    this.leadCar = lead;
-    if (must && must.length) {
-      const mp = must.reduce((a, c) => a + c.progress, 0) / must.length;
-      cars = cars.filter((c) => must.includes(c) || Math.abs(c.progress - mp) <= C.packWindow);
-    }
-    // quem entra no enquadramento: todos ate spreadMax do lider. Quem ficou mais atras sai (escapa pela base) e so volta com folga
+    const P = (c) => c.routeP ?? c.progress; // progresso na rota oficial (sim/game.js), tambem dentro de um desvio
+    // lider da camera: so troca quando outro abre vantagem ou se mantem na frente (disputa lado a lado nao balanca a imagem)
+    let top = cars[0];
+    for (const c of cars) if (P(c) > P(top)) top = c;
+    let lead = this._lead && cars.includes(this._lead) ? this._lead : top;
+    if (top !== lead) {
+      this._chalT = this._chal === top ? this._chalT + dt : 0; this._chal = top;
+      if (P(top) - P(lead) > C.leadTake || this._chalT > C.leadHold) lead = top;
+    } else this._chal = null;
+    this._lead = this.leadCar = lead;
+    const lpNow = P(lead);
+    // quem entra no enquadramento: o grupo ate spreadMax atras do lider. Quem ficou mais atras escapa pela base e so volta com folga
     for (const c of this._drop) if (!cars.includes(c)) this._drop.delete(c);
     const set = [];
     for (const c of cars) {
-      const gap = lead.progress - c.progress;
       const k = this._drop.has(c) ? C.rejoin : 1;
-      const side = Math.abs(c.near?.d || 0) > C.sideMax * k && !(this.detours.length && track.branchAt(c.x, c.z, 6)) ? Infinity : 0; // no desvio nao esta perdido
-      if (c !== lead && !(must && must.includes(c)) && (gap > C.spreadMax * k || side > 0)) this._drop.add(c);
+      const lost = Math.abs(c.near?.d || 0) > C.sideMax * k && !(track.branches?.length && track.branchAt(c.x, c.z, 6)); // no desvio nao esta perdido
+      if (c !== lead && !(must && must.includes(c)) && (lpNow - P(c) > C.spreadMax * k || lost)) this._drop.add(c);
       else { this._drop.delete(c); set.push(c); }
     }
     this.frameSet = new Set(set);
     let sp = 0, rear = lead;
-    for (const c of set) { sp += c.speed ?? Math.hypot(c.vx || 0, c.vz || 0); if (c.progress < rear.progress) rear = c; }
+    for (const c of set) { sp += c.speed ?? Math.hypot(c.vx || 0, c.vz || 0); if (P(c) < P(rear)) rear = c; }
     sp /= set.length;
     this.rearCar = rear;
     this.tFov = C.fov + (C.fovBoost || 0) * Math.max(0, Math.min(1, (sp - C.fovSpeed0) / Math.max(1, C.fovSpeed1 - C.fovSpeed0)));
 
-    // base = o ultimo carro (dois emparelhados dividem a vez: `rearSoft`)
-    let x = 0, z = 0, y = 0, v = 0, pr = 0, n = 0;
-    for (const c of set) {
-      const w = Math.exp(-(c.progress - rear.progress) / C.rearSoft);
-      if (w < 1e-3) continue;
-      const q = this.route(track, c.progress);
-      x += c.x * w; z += c.z * w; y += this.camGround(c, track) * w; pr += c.progress * w; n += w;
-      v += ((c.vx || 0) * q.tx + (c.vz || 0) * q.tz) * w; // so a velocidade ao longo da pista: ignora o balanco do carro
-    }
-    x /= n; z /= n; y /= n; pr /= n; v /= n;
-    { const q = this.route(track, rear.progress), d = pr - rear.progress; x -= q.tx * d; z -= q.tz * d; pr = rear.progress; } // na altura do ultimo, no lado dos dois
-    // salto da base (outro carro virou o ultimo, morreu, renasceu, saiu do atalho): vira um desvio que some com mola
-    const F = this.off, raw = this._raw, w = 2 * C.kSwap;
-    if (raw) {
-      const lim = Math.max(2, 90 * dt * 1.5), dx = raw.x - x, dz = raw.z - z, dp = raw.p - pr;
-      if (Math.hypot(dx, dz) > lim) { F.x += dx; F.z += dz; }
-      if (Math.abs(dp) > lim) F.p += dp;
-    }
-    this._raw = { x, z, p: pr };
-    [F.x, F.vx] = spring(F.x, F.vx, 0, w, dt); [F.z, F.vz] = spring(F.z, F.vz, 0, w, dt); [F.p, F.vp] = spring(F.p, F.vp, 0, w, dt);
-    const at = this.route(track, pr);
-    this.lvx = at.tx * v; this.lvz = at.tz * v;
+    // base = ponto da rota atras do lider, na altura do ultimo do grupo da frente. Abre devagar, fecha aos poucos e nunca recua
+    const want = Math.max(0, lpNow - P(rear)), ls = Math.max(0, lead.speed ?? Math.hypot(lead.vx || 0, lead.vz || 0));
+    if (this.bp === undefined) { this.bp = lpNow - want; this.gap = want; }
+    this.gap += Math.max(-C.gapClose * dt, Math.min(Math.max(1, ls * C.gapOpen) * dt, want - this.gap));
+    const p0 = this.bp, goal = lpNow - this.gap;
+    this.project(lead.x, (lead.y || 0) + C.carY, lead.z, o);
+    this._lost = this.ready && (o.d <= 0.1 || o.ny < -0.92) && goal < this.bp ? this._lost + dt : 0;
+    if (goal > this.bp) this.bp = Math.min(goal, this.bp + C.catchUp * dt);
+    else if (this._lost > 0.8) this.bp = Math.max(goal, this.bp - 45 * dt); // o unico que resta ficou atras (todos a frente cairam): vai ate ele
+    if (this.bp > lpNow) this.gap = 0;
+    this.bv += ((this.bp - p0) / Math.max(1e-6, dt) - this.bv) * Math.min(1, dt * 8);
+    const setBase = () => {
+      const q = this.route(track, this.bp);
+      this._bx = q.x; this._bz = q.z; this._by = this.routeY(track, this.bp);
+      const ly = this.camGround(lead, track);
+      if (this._by > ly + 8) this._by = ly + 8; else if (lead.air && this._by < ly - 8) this._by = ly - 8; // o lider despencou (salto do Cristo): a camera desce com ele
+      this.lvx = q.tx * this.bv; this.lvz = q.tz * this.bv;
+    };
+    setBase();
     // progresso do lider sem salto (troca de lider, saida do atalho)
-    this.lp = this.lp === undefined || !raw ? lead.progress : this.lp + Math.max(-90 * dt, Math.min(90 * dt, lead.progress - this.lp));
-    const solve = (ox, oz, op, lp) => {
-      const bx = x + ox, bz = z + oz, bp = pr + op;
+    this.lp = this.lp === undefined ? lpNow : this.lp + Math.max(-C.catchUp * dt, Math.min(C.catchUp * dt, lpNow - this.lp));
+    const solve = () => {
+      const bx = this._bx, bz = this._bz, y = this._by, bp = this.bp, lp = this.lp;
       // rumo: da base para a pista a frente do lider (media de tres pontos), preso a yawTurn do rumo da pista sob a base
       const look = C.yawLook * Math.max(0.7, Math.min(1.25, sp / 42));
       let px = 0, pz = 0;
@@ -553,11 +569,11 @@ export class ChaseCamera {
       centre(hi);
       return hi;
     };
-    this.tHs = this.tH = solve(F.x, F.z, F.p, this.lp);
-    this._snapSolve = () => { Object.assign(F, { x: 0, z: 0, p: 0, vx: 0, vz: 0, vp: 0 }); this.lp = lead.progress; this.tHs = this.tH = solve(0, 0, 0, lead.progress); };
+    this.tHs = this.tH = solve();
+    this._snapSolve = () => { this.lp = lpNow; this.gap = want; this.bp = lpNow - want; this.bv = 0; this._lost = 0; setBase(); this.tHs = this.tH = solve(); };
     // declive a frente: subida = olha mais para cima, descida = mais para baixo
     {
-      const d = C.tiltLook, slope = (track.elevAt(lead.progress + d) - track.elevAt(lead.progress)) / d;
+      const d = C.tiltLook, slope = (track.elevAt(lpNow + d) - track.elevAt(lpNow)) / d;
       this.tTilt = Math.max(-C.tiltMax, Math.min(C.tiltMax, -Math.atan(slope) * C.tiltGain));
     }
     // o que esconde os carros (lavoura alta em volta; arvore ou casa no caminho da camera): sobe e inclina, suavizado em update
@@ -626,7 +642,7 @@ export class ChaseCamera {
     this.tax = car.x; this.taz = car.z;
     this.tay = this.camGround(car, track);
     this.lvx = this.lvz = 0;
-    this.tAny = -0.05; this._raw = null; // sobrevivente no meio da tela
+    this.tAny = -0.05; this.bp = undefined; this._lead = null; // sobrevivente no meio da tela
     const p = track.pointAt((car.near ? car.near.s : track.wrapS(car.progress)) + 18);
     this.tyaw = Math.atan2(p.tz, p.tx) + CAMERA.yawOff;
     this.tH = this.tHs = H;
@@ -683,6 +699,10 @@ export class ChaseCamera {
       if (o.d <= 0.1) { back = 1; continue; }
       l = Math.max(l, -o.nx - CAMERA.guardNx); r = Math.max(r, o.nx - CAMERA.guardNx); back = Math.max(back, -o.ny - CAMERA.guardNy);
     }
+    if (this.leadCar) { // o lider manda: se ele encosta na borda, quem esta do outro lado cede
+      this.project(this.leadCar.x, (this.leadCar.y || 0) + CAMERA.carY, this.leadCar.z, o);
+      if (o.d > 0.1 && Math.abs(o.nx) > CAMERA.guardNx - 0.08) { const e = Math.abs(o.nx) - CAMERA.guardNx + 0.08; l = o.nx < 0 ? e : 0; r = o.nx > 0 ? e : 0; }
+    }
     if (l > 0 && r > 0) l = r = 0; // estoura dos dois lados: so o zoom resolve
     // velocidade da correcao (u/s) com teto, entrando e saindo aos poucos: sem tranco
     const cap = CAMERA.guardSpeed, k = 1 - Math.exp(-5 * dt);
@@ -712,6 +732,13 @@ export class ChaseCamera {
       this.glide = { x: old.x - this.vx, y: old.y - this.vy, z: old.z - this.vz, yaw: wrap(old.yaw - this.ryaw), pitch: old.pitch - this.rpitch, fov: old.fov - this.rfov };
       this.view(0);
     }
+  }
+
+  /** O carro aparece na TV (pose de render)? `m`: 1 = borda da tela. */
+  onScreen(c, m = 1) {
+    const o = this._os || (this._os = { nx: 0, ny: 0, d: 0 });
+    this.projectView(c.x, (c.y || 0) + CAMERA.carY, c.z, o);
+    return o.d > 0.1 && Math.abs(o.nx) <= m && Math.abs(o.ny) <= m;
   }
 
   /** Quao perto do corte esta o ponto (>1 = sera destruido). Pela frente nunca passa de 0. */

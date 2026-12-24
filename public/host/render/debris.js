@@ -149,10 +149,11 @@ export class Debris {
     const { m, q, e, v, s } = this;
     if (this.keep && cars) this.kick(cars);
     this.frame++;
+    let moved = false;
     for (let i = 0; i < MAX; i++) {
       const p = this.p[i];
       if (p.life <= 0) {
-        if (p.drawn) { m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, m); p.drawn = false; }
+        if (p.drawn) { m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, m); p.drawn = false; moved = true; }
         continue;
       }
       if (p.born < passed) p.life = Math.min(p.life, 0.5);
@@ -188,8 +189,8 @@ export class Debris {
       s.set(p.sx * fade, p.sy * fade, p.sz * fade);
       m.compose(v.set(p.x, p.y, p.z), q, s);
       this.mesh.setMatrixAt(i, m);
-      p.drawn = true;
+      p.drawn = moved = true;
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    if (moved) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

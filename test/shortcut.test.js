@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import { V1 } from '../sim/tracks/v1.js';
-import { Game, SHORTCUT_STOP } from '../sim/game.js';
+import { Game, RULES, SHORTCUT_STOP } from '../sim/game.js';
 
 const track = buildTrack(V1['test-v1']);
 const start = () => {
@@ -17,12 +17,39 @@ const start = () => {
 test('atalho: explosao nao mata, e fora dele mata', () => {
   const { g, c } = start();
   assert.ok(g.onShortcut(c), 'no meio do atalho');
-  for (const cause of ['mine', 'cut', 'offroad', 'barrel']) g.explodeCar(c, cause);
+  for (const cause of ['mine', 'offroad', 'barrel']) g.explodeCar(c, cause);
   assert.ok(c.alive, 'continua vivo');
   g.frameCamera(false, 0);
   assert.ok(!g.camera.frameSet.has(c), 'a camera da TV nao vai atras dele');
   g.explodeCar(g.cars[1], 'mine');
   assert.ok(!g.cars[1].alive, 'na pista morre');
+});
+
+test('atalho (1.5.0): protege perto do pelotao; longe demais do lider elimina na hora', () => {
+  const { g, c } = start();
+  g.frameCamera(false, 0);
+  const lead = g.camera.leadCar;
+  assert.equal(c.place, 'shortcut');
+  g.camera.onScreen = (q) => q !== c;
+  lead.routeP = c.routeP + 60; g.cutCheck(c, lead.id, 1 / 60);
+  assert.ok(c.alive && !c.cutT, 'perto: sem contagem');
+  lead.routeP = c.routeP + RULES.farOut + 1; g.cutCheck(c, lead.id, 1 / 60);
+  assert.ok(!c.alive, 'longe: explode');
+});
+
+test('eliminacao (1.5.0): piscada na borda nao abre contagem, e a contagem so some com o carro de volta dentro da tela', () => {
+  const { g } = start(), c = g.cars[1];
+  g.frameCamera(false, 0);
+  const lead = g.camera.leadCar.id === c.id ? g.cars[2] : g.camera.leadCar;
+  g.camera.leadCar = lead; c.place = 'route'; c.routeP = lead.routeP - 40;
+  let on = false, edge = false; g.camera.onScreen = (q, m = 1) => on && (m === 1 || !edge);
+  const run = (s) => { for (let t = 0; t < s && c.alive; t += 1 / 60) g.cutCheck(c, lead.id, 1 / 60); };
+  run(0.15); on = true; run(0.1); assert.ok(!c.cutT, 'piscada');
+  on = false; run(1.5); const t1 = c.cutT; assert.ok(t1 > 1, 'contando');
+  on = true; edge = true; run(1); assert.equal(c.cutT, t1, 'na borda espera, sem zerar');
+  on = false; run(0.5); assert.ok(c.cutT > t1);
+  on = true; edge = false; run(0.6); assert.equal(c.cutT, 0, 'voltou de verdade');
+  on = false; run(3.4); assert.ok(!c.alive, 'tres segundos fora: explode');
 });
 
 test('atalho: parado tempo demais perde a protecao', () => {

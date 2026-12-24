@@ -33,8 +33,8 @@ export const CAR = {
   wheelbase: 2.2,
   a: 1.28, // CG -> eixo dianteiro
   b: 0.92, // CG -> eixo traseiro
-  inertia: 1.45, // momento de inercia (massa = 1)
-  g: 99, // escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
+  inertia: 0.85, // momento de inercia (massa = 1)
+  g: 122, // 1.5.0 (era 99): curva mais fechada e imediata; escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
   cruise: 48, // 0.9.0: 15% mais rapido (era 42)
   reverseSpeed: 16,
   boostSpeed: 71,
@@ -43,11 +43,11 @@ export const CAR = {
   brakeCap: 26,
   kp: 6, // ganho do controle de cruzeiro
   steerMax: 0.68, // rad no volante, em baixa velocidade
-  steerRef: 28, // a esterco diminui com a velocidade
-  steerRate: 26, // velocidade do volante (1/s): resposta rapida
-  gripAssist: 1.4, // fracao da aderencia que o auxilio de direcao deixa o volante usar (evita rodar so de esterçar)
-  driftLoss: 0.2, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
-  driftSpeed: 22, // velocidade a partir da qual o drift comeca a valer
+  steerRef: 41, // a esterco diminui com a velocidade
+  steerRate: 60, // velocidade do volante (1/s): resposta rapida
+  gripAssist: 1.75, // fracao da aderencia que o auxilio de direcao deixa o volante usar (evita rodar so de esterçar)
+  driftLoss: 0.28, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
+  driftSpeed: 34, // velocidade a partir da qual o drift comeca a valer
   slipDamp: 25, // amortece o giro quando o carro anda de lado: segura o drift sem rodar
   betaLo: 0.14, // rad: angulo de deslize a partir do qual a traseira comeca a recuperar a aderencia do drift
   betaHi: 0.35, // rad: angulo em que a perda do drift some por completo (limita o drift em ~12-14 graus)
@@ -63,11 +63,14 @@ export const CAR = {
   gravity: 26,
   stunTime: 1.6,
   offroadMax: 36, // distancia alem da borda da estrada em que o carro explode
-  maxTilt: 0.7, // rad (~40 graus): o carro vivo nunca passa disso (sem capotagem)
+  maxTilt: 0.35, // rad (~20 graus): o carro vivo nunca passa disso (sem capotagem)
   climbLoss: 2.6, // fracao da forca do motor perdida por unidade de seno da subida (lábio de rampa ~0,35: motor a ~10%)
-  crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro capota
-  rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes de capotar
-  wreckMass: 2.5, // a carcaca e bem mais pesada que o carro
+  crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro balanca e perde velocidade (nunca vira)
+  rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes disso
+  wreckMass: 0.3, // 1.5.0: a carcaca e ultraleve, sai voando ao toque
+  revHoldT: 0.5, revMax: 6, // re do piloto: segurar por revHoldT s com o carro abaixo de revMax u/s
+  revGrace: 3, // s depois do GO em que ninguem anda de re
+  hopSpeed: 15, hopVy: 6.2, hopLoss: 0.86, // poste/arvore caidos: acima de hopSpeed pula por cima; abaixo bate e volta
   boostMass: 1.7, // com nitro o carro pesa mais nas batidas: da para empurrar quem esta na frente para fora do quadro
   boostGrip: 1.6, // com nitro: aderencia lateral e de tracao multiplicada (carro firme, sem escorregar)
   boostSteer: 1.5, // com nitro: o esterco cai bem menos com a velocidade
@@ -149,7 +152,7 @@ export function hitCar(car, power = 1, dir = 0) {
   car.y += 0.01;
   car.air = true;
   car.w = sg * (8 + 3 * power);
-  const pitchRate = (car.id % 3 - 1) * 5 * power, rollRate = sg * 7 * power;
+  const pitchRate = (car.id % 3 - 1) * 1.2 * power, rollRate = sg * 1.6 * power; // 1.5.0: balanca, nao vira
   const fx = Math.cos(car.h), fz = Math.sin(car.h);
   car.ox = fx * rollRate - fz * pitchRate;
   car.oz = fz * rollRate + fx * pitchRate;
@@ -207,8 +210,8 @@ export function stepCar(car, track, dt, events, obstacles = null) {
   if (track.water !== undefined && !car.air && track.water - car.y > 0.15) surf = 9; // enchente: agua rasa em cima da rua
   if (car.buried > 0) car.buried = Math.max(0, car.buried - dt); // avalanche: enterrado na neve, lento por alguns segundos
   car.surf = surf;
-  car.contactPrev = car.contact;
-  car.contact = false;
+  car.contactPrev = car.contact; car.frontPrev = car.front;
+  car.contact = car.front = false;
   const px = car.x, pz = car.z;
 
   if (car.locked) {
@@ -421,23 +424,17 @@ function groundPitch(car, track) {
   return Math.atan(track.slopeAt(near.s) * (near.tx * Math.cos(car.h) + near.tz * Math.sin(car.h)));
 }
 
-/** Pouso violento: o carro vira corpo livre e capota pelo que a fisica der. */
+/** Pouso violento: perde velocidade e balanca, sem virar. */
 function crashLand(car, impact, events) {
-  car.q = orient(car.h, car.pitch, car.roll);
-  car.state = 'stun';
-  car.stun = 0.4; // pouso duro: tranco curto, sem capotar (maxTilt)
-  car.vy = -impact * 0.12;
-  car.vx *= 0.7; car.vz *= 0.7;
-  const fx = Math.cos(car.h), fz = Math.sin(car.h);
-  const pr = -car.pitch * 3, rr = (car.id % 2 ? 1 : -1) * 2;
-  car.ox = fx * rr - fz * pr;
-  car.oz = fz * rr + fx * pr;
+  car.vy = Math.min(5, -impact * 0.12); // 1.5.0: continua de rodas no chao e no controle do piloto
+  car.vx *= 0.8; car.vz *= 0.8;
+  car.pitch *= 0.3; car.roll = (car.id % 2 ? 1 : -1) * 0.16;
   if (events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: 1, crash: true });
 }
 
 /** Carro rodando: inclina com o terreno (ou segue a trajetoria no ar) e atualiza o quaternion. */
 function syncOrientation(car, track, dt) {
-  const target = car.air ? Math.atan2(car.vy, Math.max(4, car.speed)) : groundPitch(car, track);
+  const target = car.air ? Math.max(-CAR.maxTilt, Math.min(CAR.maxTilt, Math.atan2(car.vy, Math.max(4, car.speed)))) : groundPitch(car, track);
   car.pitch += (target - car.pitch) * (1 - Math.exp(-(car.air ? 2.5 : 14) * dt));
   car.roll *= Math.exp(-10 * dt);
   orient(car.h, car.pitch, car.roll, car.q);
@@ -488,11 +485,15 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const sRef = CAR.steerRef * (bg > 1 ? CAR.boostSteer : 1);
   const dMax = Math.min(CAR.steerMax / (1 + (u / sRef) ** 2), Math.max(gripCap, 0.02));
   const sIn = Math.sign(car.steerSm) * Math.abs(car.steerSm) ** CAR.steerCurve;
-  const delta = sIn * dMax * (car.rev > 0 ? -1 : 1);
+  const noRev = car.noRev > 0; // largada: ninguem anda de re
+  if (noRev) { car.rev = 0; car.stuck = 0; }
+  car.revInT = car.revIn && !noRev ? (car.revInT || 0) + dt : 0;
+  if (!car.revIn || noRev) car.revGo = false; else if (car.isBot || (car.revInT >= CAR.revHoldT && Math.abs(u) < CAR.revMax)) car.revGo = true;
+  const delta = car.revGo && car.revPad ? 0 : sIn * dMax * (car.rev > 0 ? -1 : 1); // as duas setas no celular = re em linha reta
 
   // controle de cruzeiro -> forca de tracao na roda traseira
   // preso de frente para o muro: engata re por um instante e sai
-  if (car.contactPrev || Math.abs(u) > 3) car.stuck = Math.abs(u) > 3 ? 0 : car.stuck + dt;
+  if (car.frontPrev || Math.abs(u) > 3) car.stuck = Math.abs(u) > 3 ? 0 : car.stuck + dt;
   else car.stuck = Math.max(0, car.stuck - 2 * dt);
   if (car.stuck > 0.45 && car.rev <= 0) { car.rev = 0.9; car.stuck = 0; }
   const catchup = 1 + CAR.catchupBoost * car.catchup;
@@ -500,7 +501,7 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   let cap = CAR.engineCap * catchup;
   if (car.rev > 0) { car.rev -= dt; target = -9; }
   if (car.revHold) { if (!car.revIn) car.revHold = 0; } // re segurada desde antes de renascer/largar: so vale depois de soltar
-  else if (car.revIn) target = -CAR.reverseSpeed; // jogador segurou as duas setas
+  else if (car.revGo) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (car.onVerge) target *= 0.8;
   if (car.buried > 0) { target *= 0.45; cap *= 0.6; }
@@ -558,22 +559,24 @@ function driveStep(car, surf, dt, boost, ease = 1) {
 
 /** Impulso de um contato estatico (muro, arvore...) com normal (nx,nz) para FORA do carro. */
 function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall') {
+  if (nx * Math.cos(car.h) + nz * Math.sin(car.h) > 0.3) car.front = true; // parede na frente: so assim a re automatica engata
   const rx = cx - car.x + nx * R, rz = cz - car.z + nz * R;
   const rvx = car.vx - car.w * rz, rvz = car.vz + car.w * rx;
   const vn = rvx * nx + rvz * nz;
   if (vn <= 0) return 0;
   const rn = rx * nz - rz * nx;
-  const j = ((1 + e) * vn) / (1 + (rn * rn) / CAR.inertia);
+  const I = hitInertia(car);
+  const j = ((1 + e) * vn) / (1 + (rn * rn) / I);
   car.vx -= j * nx;
   car.vz -= j * nz;
-  car.w -= (j * rn) / CAR.inertia;
+  car.w -= (j * rn) / I;
   const tx = -nz, tz = nx;
   const vt = rvx * tx + rvz * tz;
   const rt = rx * tz - rz * tx;
-  const jt = Math.max(-mu * j, Math.min(mu * j, -vt / (1 + (rt * rt) / CAR.inertia)));
+  const jt = Math.max(-mu * j, Math.min(mu * j, -vt / (1 + (rt * rt) / I)));
   car.vx += jt * tx;
   car.vz += jt * tz;
-  car.w += (jt * rt) / CAR.inertia;
+  car.w += (jt * rt) / I;
   if (vn > 3 && events) events.push({ type: kind, what, car: car.id, x: cx + nx * R, z: cz + nz * R, nx, nz, strength: Math.min(1, vn / 18) });
   return vn;
 }
@@ -735,19 +738,39 @@ function solidCircleContact(car, ox, oz, or, top, cx, cz, R, e, mu, events, what
 /** 1.1.3: acima desta velocidade (u/s), bater no entulho de uma acao grande explode o carro. */
 export const RUBBLE_KILL = 24;
 
+/** 1.5.0: rapido, o carro pula por cima do poste, da placa ou da arvore caida, balanca e perde um pouco o controle, sem virar. */
+function hopOver(car, o, cx, cz, sp, events) {
+  const dx = o.x - cx, dz = o.z - cz, r = CAR.circleR + o.r;
+  if (car.hopT > 0 || dx * dx + dz * dz > r * r || car.y > (o.y || 0) + o.r * 1.4) return;
+  car.hopT = 0.7;
+  car.vx *= CAR.hopLoss; car.vz *= CAR.hopLoss;
+  const sg = Math.sin(car.h) * dx - Math.cos(car.h) * dz > 0 ? 1 : -1;
+  car.vy = Math.max(car.vy, CAR.hopVy); car.y += 0.05; car.air = true; car.rampJump = false;
+  car.roll = sg * 0.28; car.w += sg * 1.1; car.destab = Math.max(car.destab, 0.5);
+  if (events) events.push({ type: 'hop', car: car.id, x: cx, z: cz, y: car.y, strength: Math.min(1, sp / 48) });
+}
+
 /** Colisao com pedregulhos deixados na pista por desmoronamentos. */
 export function obstacleContact(car, obstacles, events) {
   if (!obstacles || !obstacles.length || car.state === 'falling') return;
   const R = CAR.circleR;
+  if (car.hopT > 0) car.hopT -= DT_CAR;
   for (let i = 0; i < HULL.length; i++) {
     const { x: cx, z: cz } = hullPos(car, i, HP);
     for (const o of obstacles) {
       if (!o.active) continue;
       const sp0 = car.speed;
+      if (o.trap && !o.log && o.r <= 0.7 && sp0 > 14) { // poste em pe: quebra na base e cai
+        if (Math.hypot(o.x - cx, o.z - cz) < R + o.r && car.y < (o.y || 0) + 4) { o.knock = car.id; o.active = false; car.vx *= 0.85; car.vz *= 0.85; if (events) events.push({ type: 'propHit', kind: 'post', idx: -1, x: o.x, z: o.z, vx: car.vx, vz: car.vz, car: car.id }); }
+        continue;
+      }
+      if (o.log && o.r <= 0.9 && !o.deadly && (car.hopT > 0 || (sp0 > CAR.hopSpeed && car.state === 'run'))) { hopOver(car, o, cx, cz, sp0, events); continue; }
       if (solidCircleContact(car, o.x, o.z, o.r, (o.y || 0) + o.r * 1.4, cx, cz, R, 0.3, 0.3, events, 'rock') && o.deadly) {
         // 1.1.3: entulho de acao grande: rapido explode (sim/bigactions.js trata a marca); devagar so raspa e perde velocidade
         if (sp0 > RUBBLE_KILL) car.rubbleHit = 1;
         else { car.vx *= 0.9; car.vz *= 0.9; }
+      } else if (o.log && car.contact && sp0 <= CAR.hopSpeed && sp0 > 4 && Math.hypot(o.x - cx, o.z - cz) < R + o.r + 0.05) { // devagar: bate e volta
+        const d = Math.hypot(o.x - cx, o.z - cz) || 1; car.vx -= ((o.x - cx) / d) * 5; car.vz -= ((o.z - cz) / d) * 5;
       }
     }
   }
@@ -764,7 +787,7 @@ export function sceneryContact(car, scenery, events) {
     for (const o of list) {
       if (o.dead || car.y > (o.top ?? 99)) continue; // por cima do obstaculo (rampa/plateau)
       const beh = o.beh;
-      if (beh && beh.knock) {
+      if (beh && (beh.knock || (beh.snap && car.speed > beh.snap))) { // `snap`: poste e palmeira quebram so com o carro rapido
         const dx = o.x - cx, dz = o.z - cz;
         const rr = R + o.r;
         const d2 = dx * dx + dz * dz;
@@ -816,6 +839,9 @@ function collideMass(c) {
  * uma batida de topo nao gira o carro.
  */
 const hullB = HULL.map(() => ({ x: 0, z: 0 }));
+/** Batida gira menos que o volante (1.5.0: a direcao ficou bem mais leve); na largada quase nada, para ninguem sair rodando de costas. */
+const hitInertia = (c) => (c.noRev > 0 && c.state === 'run' ? 30 : 2.2);
+
 export function collideCars(a, b, events) {
   if (a.state === 'falling' || b.state === 'falling' || a.state === 'dead' || b.state === 'dead') return;
   if (a.hooked || b.hooked) return; // preso na garra: passa por cima de todos (o cabo o puxa a mais de 100 u/s; bater viraria um tranco)
@@ -823,7 +849,7 @@ export function collideCars(a, b, events) {
   if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 20) return; // longe demais para qualquer circulo se tocar
   const R2 = CAR.circleR * 2;
   const ma = collideMass(a), mb = collideMass(b);
-  const Ia = CAR.inertia * ma, Ib = CAR.inertia * mb;
+  const Ia = hitInertia(a) * ma, Ib = hitInertia(b) * mb;
   for (let k = 0; k < HULL.length; k++) hullPos(b, k, hullB[k]);
   let n = 0, deep = 0, sx = 0, sz = 0;
   for (let i = 0; i < HULL.length; i++) {

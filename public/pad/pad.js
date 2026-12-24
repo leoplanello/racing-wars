@@ -102,6 +102,8 @@ function connect() {
         break;
       case 'pong': S.pongAt = performance.now(); if (S.live) saveRoom(); S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
       case 'rtc': onRtc(m); break;
+      case 'vs': V.view?.push(Uint8Array.from(atob(m.b), (c) => c.charCodeAt(0)).buffer); break; // sem canal direto: o estado vem pelo servidor
+      case 'w': V.view?.world(m); break;
       case 'hostgone': S.live = false; showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
     }
   };
@@ -211,9 +213,10 @@ function readTouches() {
   S.trap = T;
   $('trapbtn').classList.toggle('pressed', T);
   S.held = { L, R };
-  S.rev = L && R;
+  S.rev = L && R; // re so depois de segurar as duas com o carro quase parado (sim/car.js); ate la vale a ultima seta tocada
+  if (L && !S.wasL) S.last = -1; if (R && !S.wasR) S.last = 1; S.wasL = L; S.wasR = R;
   // direcao direta: a suavizacao fica so na simulacao (CAR.steerRate); rampa aqui so atrasava
-  S.steer = S.rev ? 0 : (R ? 1 : 0) - (L ? 1 : 0);
+  S.steer = S.rev ? S.last : (R ? 1 : 0) - (L ? 1 : 0);
   S.fire = A;
   $('btnL').classList.toggle('pressed', L);
   $('btnR').classList.toggle('pressed', R);
@@ -225,7 +228,7 @@ function readTouches() {
 function sendInput() {
   if (!S.ws || S.ws.readyState !== 1 || !S.joined) return;
   const buttons = (S.fire ? BTN_FIRE : 0) | (document.hidden ? BTN_AWAY : 0) | (S.rev ? BTN_REV : 0) | (S.trap ? BTN_TRAP : 0);
-  const pkt = encodeInput(S.rev ? 0 : S.steer, buttons, S.seq++, buf);
+  const pkt = encodeInput(S.steer, buttons, S.seq++, buf);
   if (S.dc?.readyState === 'open') S.dc.send(pkt);
   else S.ws.send(pkt);
 }
@@ -605,10 +608,8 @@ function view3d(m) {
   // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
   document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
   document.body.classList.toggle('cine', !!m.v3d?.cine);
-  document.body.classList.toggle('shortcut', m.mode === 'drive' && !!m.v3d?.lit); // atalho: camera clara, sem borda
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
-  if (!S.dc) return; // so com canal direto: o estado nunca passa pelo servidor
   if (!V.view) {
     if (V.loading) return;
     V.loading = true;
@@ -624,7 +625,7 @@ function view3d(m) {
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
-  const { off, lit, cine, big, rt, ...race } = m.v3d;
+  const { off, cine, big, rt, ...race } = m.v3d;
   const key = JSON.stringify(race);
   if (key !== V.key) {
     try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
@@ -667,5 +668,7 @@ function qualityTest() {
   V.test = 2; // 1.1.1: no degrau mais leve a camera continua (antes desligava para sempre e nunca mais aparecia)
   console.info('camera de kart: ' + fps.toFixed(0) + ' FPS no degrau mais leve');
 }
+// caiu a conexao e voltou: o computador esqueceu que este celular quer o estado, e a camera ficava parada longe do carro
+setInterval(() => { if (V.on && V.shown && S.joined && performance.now() - Math.max(V.view?.lastPacket || 0, V.askT || 0) > 1000) { V.askT = performance.now(); send({ t: 'view3d', on: true }); } }, 500);
 window.__v3d = V; // testes (tools/check-phone3d.js)
 window.__rwPad = S;

@@ -14,7 +14,7 @@ const D = {
   'CAMERA.yawTurn': 'Giro máximo da câmera em relação à pista sob o último carro (graus).',
   'CAMERA.spread0': 'Pelotão mais comprido que isto (u) começa a afastar a câmera.',
   'CAMERA.spreadH': 'Quanto a câmera sobe por unidade a mais de pelotão.',
-  'CAMERA.spreadMax': 'Distância máxima (u) do último ao líder: além disso ele sai do quadro e é cortado.',
+  'CAMERA.spreadMax': 'Distância (u) atrás do líder que a câmera ainda enquadra: além disso o carro sai pela base e é eliminado.',
   'CAMERA.carY': 'Altura (u) do ponto do carro usado para enquadrar.',
   'CAMERA.shakeMax': 'Tremor máximo da câmera (unidades de mundo) em explosões e batidas.',
   'CAMERA.kAlong': 'Rapidez com que a âncora segue ao longo da pista (1/s). Menor = mais suave e atrasada.',

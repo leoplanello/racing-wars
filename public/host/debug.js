@@ -14,6 +14,7 @@ export class DebugTools {
     this.on = false;
     this.infinite = true;
     this.noCut = false;
+    this.auto = false;
     this.god = false;
     this.free = false;
     this.hitboxes = false;
@@ -43,6 +44,7 @@ export class DebugTools {
       const k = e.key.toLowerCase();
       if (k === 'f') this.setFree(!this.free);
       else if (k === 'n') this.noCut = !this.noCut;
+      else if (k === 'o') this.auto = !this.auto; // piloto automatico: o meu carro dirige como o melhor bot
       else if (k === 'g') this.god = !this.god;
       else if (k === 'm') this.infinite = !this.infinite;
       else if (k === 'h') { this.hitboxes = !this.hitboxes; this.group.visible = this.hitboxes; }
@@ -151,7 +153,7 @@ export class DebugTools {
     if (!this.on) return;
     const f = (b) => (b ? 'ON ' : 'off');
     this.el.textContent = `DEBUG (F3)  ${fps} fps\n${extra}\n` +
-      `[M] corrida infinita ${f(this.infinite)}   [N] sem corte ${f(this.noCut)}\n` +
+      `[M] corrida infinita ${f(this.infinite)}   [N] sem corte ${f(this.noCut)}   [O] piloto automatico ${f(this.auto)}\n` +
       `[G] imortal ${f(this.god)}   [H] hitboxes ${f(this.hitboxes)}\n` +
       `[F] freecam ${f(this.free)} (WASD mover, Z/Q altura, Shift rapido, arrastar mouse; seu carro vira bot)\n` +
       `[T] velocidade x${SPEEDS[this.speedIdx]}   [V] freeze ${f(this.frozen)} ([.] 1 quadro)   [R] renasce eu   [X] explode bots\n` +

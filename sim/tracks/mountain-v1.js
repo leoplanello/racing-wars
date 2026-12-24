@@ -84,7 +84,7 @@ export default {
     ],
     zones: [{ from: 0.8438, to: 0.9494, mode: 'ridge', slope: 0.7 }], // descida da B: cumeeira
   },
-  scenery: { trees: 650, rocks: 260, houses: 0 },
+  scenery: { trees: 1500, rocks: 260, houses: 0 },
   living: {
     goats: [{ from: 0.32, to: 0.55, count: 14 }],
     people: [

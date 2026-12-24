@@ -1164,6 +1164,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     /** Bomba de combustivel explodiu: troca pelo modelo queimado. */
     burnPump(idx) { propsView?.burn(idx); },
     hideScenery(kind, idx) {
+      if (kind === 'orlapalm' || kind === 'orlalamp') { rio?.hideProp(idx); return; }
+      if (kind === 'post') return;
       if (PROPS[kind]) { propsView?.hide(idx); return; }
       const s = meshes.scn;
       if (!s) return;
@@ -1178,7 +1180,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     },
     /** Nova rodada: tudo volta ao lugar (arvores, pedras, cores). Cercas quebradas continuam quebradas. */
     restoreScenery() {
-      propsView?.restore();
+      propsView?.restore(); rio?.restoreProps();
       farmView?.restore(); // milharal de pe de novo
       const s = meshes.scn;
       if (!s) return;

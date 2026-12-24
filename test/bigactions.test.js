@@ -22,6 +22,7 @@ test('campo de provas: cada acao grande tem desvio e cargas', () => {
 
 test('ponte: cargas em sequencia, desaba, e quem esta nela despenca com credito para quem acionou', () => {
   const g = mk(2);
+  g.debug.noCut = true; // os carros sao postos a mao longe um do outro
   run(g, 5);
   const t = g.big.sites.find((s) => s.bridge);
   const [a, b] = g.cars;
@@ -79,6 +80,7 @@ const placeAt = (g, c, x, z, h, sp = 0) => {
 
 test('2.0: entulho em pilha fechada (sem vao para um carro); so quem esta embaixo de um pedaco explode na queda', () => {
   const g = mk(3);
+  g.debug.noCut = true;
   run(g, 5);
   for (const c of g.cars) c.god = false;
   const t = g.big.sites.find((s) => s.kind === 'building');

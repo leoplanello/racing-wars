@@ -1,6 +1,6 @@
 // node tools/check-kartcam.js [pista]  -- camera de kart no celular: ligada a corrida toda, escura; clara e com borda vermelha so fora da pista (1.2.3)
 // No Chrome headless, TV e celular em navegadores separados. O script segura o carro do piloto num lugar e confere o celular:
-//  - pelotao, muito atras, pelo lado (na pista) e atalho: camera ligada e escura, sem borda vermelha
+//  - pelotao, muito atras, pelo lado (na pista) na rota: camera ligada e escura, sem borda; atalho: clara, com borda
 //  - fora da pista: clareia e fica vermelha em <= 300 ms; de volta ao pelotao escurece em <= 1,2 s
 //  - a camera nunca some durante a corrida. Depois: fotos com a garra, um arremesso em voo e uma segunda corrida no mesmo celular.
 // Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3).
@@ -141,7 +141,7 @@ try {
     await hold('branch'); await sleep(1500);
     const v = await look();
     if (v.red || v.dim > 0.05) console.log('  atalho:', await host.evaluate((me) => { const g = window.__rw.game, c = g.carById(me); return JSON.stringify({ x: c.x, z: c.z, y: c.y, d: c.near.d, off: c.offT, parado: c.shStop, protegido: g.onShortcut(c), st: c.state }); }, await host.evaluate(() => window.__kc.me)));
-    ok(v.cam && v.dim < 0.05 && !v.red, `branch: no atalho a camera fica clara, sem borda ${JSON.stringify(v)}`);
+    ok(v.cam && v.dim < 0.05 && v.red, `branch: no atalho a camera fica clara, com borda vermelha ${JSON.stringify(v)}`);
     await shot('branch');
   }
   else console.log('  (pista sem atalho: caso do atalho pulado)');

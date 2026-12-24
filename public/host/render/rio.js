@@ -1,6 +1,7 @@
 // Rio de Janeiro: cidade, praia, Arcos, morro, laje do baile, mata, mirante e baía. A planta (o que é sólido) vem de
 // sim/cityBlocks.js; aqui só o desenho. Janelas e ondas do calçadão são textura; o que se repete é instanciado por setor.
 import * as THREE from 'three';
+import { arrowSpot, pulseArrow, routeArrow } from './arrows.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { cityBlocks } from '/sim/cityBlocks.js';
@@ -200,11 +201,6 @@ export function crownModel(seed, tufts = 10) { // copa tropical: tufos com a bas
   return join(parts);
 }
 const boatModel = () => join([P(box(6, 0.8, 1.9), 0xfaf6ec, 0, 0.3, 0), P(new THREE.ConeGeometry(0.95, 2.2, 4).rotateZ(-Math.PI / 2), 0xfaf6ec, 4, 0.35, 0), P(cyl(0.07, 0.09, 9, 5), 0xd8cdb8, 0.4, 5, 0), ...[1, -1].map((s) => P(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0.2, 0), new THREE.Vector2(-3.2, 0.2), new THREE.Vector2(0.2, 8)])), 0xffffff, 0.1, 1.1, s * 0.04)), P(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2.8, 0), new THREE.Vector2(0, 6.4)])), 0xffe9c8, 0.6, 1.1, 0)]);
-export const arrowModel = () => { // seta virtual: miolo amarelo e contorno branco, aponta para +x
-  const shape = (o) => new THREE.Shape([[-6.5 - o, -1.6 - o], [0.8 - o * 0.4, -1.6 - o], [0.8 - o * 0.4, -4.2 - o * 2], [7 + o * 1.5, 0], [0.8 - o * 0.4, 4.2 + o * 2], [0.8 - o * 0.4, 1.6 + o], [-6.5 - o, 1.6 + o]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = (o, d, c) => P(new THREE.ExtrudeGeometry(shape(o), { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), c);
-  return join([g(0.55, 0.7, 0xffffff), g(0, 1, 0xffc400)]);
-};
 /** Caminhonete do DJ: caçamba com paredão de caixas de som, mesa e o DJ. Frente em +x. */
 function djTruck() {
   const red = 0xa8281e, parts = [P(box(7.4, 0.5, 2.7), 0x1c1c20, 0, 0.85, 0), P(box(2, 0.95, 2.6), red, 2.9, 1.5, 0), P(box(1.7, 1.3, 2.4), red, 1.3, 2.35, 0), P(box(1.74, 0.75, 2.1), 0x26343f, 1.32, 2.5, 0), P(box(1.4, 0.75, 2.44), 0x26343f, 1.3, 2.5, 0), P(box(1.7, 1, 2.6), red, 1.3, 1.5, 0), P(box(0.1, 0.4, 1.9), 0xc9ccd0, 3.92, 1.45, 0), P(box(0.12, 0.3, 0.4), 0xfff2c8, 3.92, 1.5, 1), P(box(0.12, 0.3, 0.4), 0xfff2c8, 3.92, 1.5, -1), P(box(4.1, 0.16, 2.6), 0x4a3a2c, -1.7, 1.2, 0), ...[-1.25, 1.25].map((z) => P(box(4.1, 0.7, 0.12), red, -1.7, 1.5, z)), ...wheels([-2.3, 2.6], 1.25, 0.62)];
@@ -280,6 +276,7 @@ export function instancer(root, low) {
 
 const landmarkAt = (track, kind) => { const a = track.def.landmarks.find((l) => l.kind === kind), p = track.pointAt(a.at * track.length); return { a, p, x: p.x + p.nx * a.d, z: p.z + p.nz * a.d, y: track.elevAt(a.at * track.length) }; };
 
+const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const root = new THREE.Group(); root.name = 'rio'; parent.add(root);
   const T = track.terrain, def = track.def, L = track.length, city = cityBlocks(track), rng = makeRng(2016), near = track.newNear();
@@ -457,22 +454,16 @@ if (uChar > 0.0) {
     };
     strip(-27, -14, -300, 1160, waves(), 11); strip(14, 23, -300, 1160, waves(), 7);
   }
+  const slots = new Map(), keep = (list, at) => list.forEach((p, i) => { if (!at[i]) return; const { mesh, slot } = at[i], m = new THREE.Matrix4(); mesh.getMatrixAt(slot, m); if (!slots.has(p.idx)) slots.set(p.idx, []); slots.get(p.idx).push({ mesh, slot, m }); });
   const palms = [], lamps = [], umb = [], tents = [], kiosks = [], parked = [], taxis = [];
-  for (let x = -295; x < 1150; x += 15) { const z = -21 + (rng() - 0.5) * 3; if (free(x, z, 1.5) && !city.blocks(x, z, 7, gy(x, z) + 14)) palms.push({ x, z, y: gy(x, z), yaw: rng() * 6, s: 0.9 + rng() * 0.4 }); if (free(x + 7, 17.5, 1.5) && !city.blocks(x + 7, 17.5, 7, gy(x + 7, 17.5) + 14)) palms.push({ x: x + 7, z: 17.5, y: gy(x + 7, 17.5), yaw: rng() * 6, s: 0.8 + rng() * 0.3 }); }
-  for (let x = -178; x < 1150; x += 30) for (const z of [-15.6, 15]) if (free(x, z, 0.5)) lamps.push({ x, z, y: gy(x, z), yaw: Math.PI / 2 });
+  for (const p of track.scenery.props) if (p.type === 'orlapalm') palms.push(p); else if (p.type === 'orlalamp') lamps.push(p); // posicao e colisao em sim/scenery.js
   for (let x = -110; x < 1100; x += 74) if (free(x, -24, 4)) kiosks.push({ x, z: -24, y: gy(x, -24), c: pick([0x2a8a6a, 0xd8482e, 0x2f6fb8], frac(x * 0.013)) });
   for (let x = -340; x < 1050; x += 6.5) for (let z = shoreZ(x) + 14; z < -30; z += 7) {
     const px = x + (rng() - 0.5) * 5, pz = z + (rng() - 0.5) * 5; if (rng() < 0.42 || !free(px, pz, 0.5)) continue;
     if (rng() < 0.05) tents.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.6 }); else umb.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.8 - 0.4, rz: (rng() - 0.5) * 0.12, s: 0.95 + rng() * 0.2, c: pick([0xe23c2e, 0x2560c4, 0xf4b72a, 0xe23c2e, 0x1f9a5c, 0xff7a3a], rng()) });
   }
-  // postes da Lapa e da serra, acesos como na referência
-  for (let s = 0; s < L; s += 26) {
-    const f = s / L; if (f < def.districts[1].from || f > def.districts[3].to || track.bigSites?.some?.((b) => Math.abs(b.s - s) < 22)) continue;
-    const p = track.pointAt(s), sg = Math.round(s / 26) % 2 ? 1 : -1, d = sg * (track.edgeAt(p.idx) + 1.4), x = p.x + p.nx * d, z = p.z + p.nz * d, y = gy(x, z);
-    if (Math.abs(y - track.elevAt(s)) < 2 && free(x, z, 0.5)) lamps.push({ x, z, y, yaw: Math.atan2(p.nz, p.nx) });
-  }
   for (const c of city.cars) (c.seed > 0.72 ? taxis : parked).push({ ...c, c: c.seed > 0.72 ? 0xffc928 : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0xa8231d, 0x27508c, 0xe8e2d4, 0x5c646c], frac(c.seed * 9173.7)) });
-  inst(palmModel(), V2, palms); inst(lampModel(), V, lamps, { cast: false }); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; inst(lampGlow(), G, lamps.filter((o) => !hill(o)), { cast: false }); inst(lampGlow(), G, lamps.filter(hill), { cast: false, to: nets }); } // na favela a luz apaga com o míssil
+  keep(palms, inst(palmModel(), V2, palms)); keep(lamps, inst(lampModel(), V, lamps, { cast: false })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, ...o })); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
   inst(carModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), parked); inst(taxiModel(), V, taxis);
 
@@ -510,7 +501,7 @@ if (uChar > 0.0) {
   if (sub) { const s = mesh(submarineModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35 }), sub[0], -0.9, sub[1], 0.12); s.userData.sub = true; }
 
   // ---------------------------------------------------------------- desvios: portões, galeria, garagem, casas, túnel e escadaria
-  const covers = [], gates = [];
+  const gates = [];
   const along = (b, step, fn) => { const n = Math.floor(b.len / step); for (let k = 0; k <= n; k++) { const q = track.branchPoint(b, k / n, {}); track.nearest(q.x, q.z, -1, near); fn({ x: q.x, z: q.z, tx: q.tx, tz: q.tz, yaw: Math.atan2(q.tz, q.tx), y: gy(q.x, q.z), out: near.dist > track.edgeAt(near.idx) + b.hw + 1 }, k, n); } };
   for (const b of track.branches) {
     const g = new THREE.Group(), out = [], glass = [], lights = []; root.add(g);
@@ -521,14 +512,14 @@ if (uChar > 0.0) {
       inst(new THREE.PlaneGeometry(6, 4.4).translate(0, 2.2, 0), shopMat(), wall, { cast: false });
     } else if (b.cover === 'garagem') {
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) { out.push({ ...sideAt(q, s * (b.hw + 0.9), 0), sx: 5.2, sy: 5, sz: 0.7, c: 0xb9b3a8 }, { ...sideAt(q, s * (b.hw + 0.5), 1), sx: 5.2, sy: 0.5, sz: 0.14, c: k % 2 ? 0xf2b51a : 0x26262a }); if (k % 2) out.push({ ...sideAt(q, s * (b.hw + 0.2), 0), sx: 0.9, sy: 5, sz: 0.9, c: 0xd8d0c2 }); lights.push({ ...sideAt(q, s * (b.hw - 0.6), 4.4), sx: 2.4, sy: 0.12, sz: 0.3 }); } });
-      const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 5.3, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
-      const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), roof, { cast: false, to: rg }); covers.push({ b, g: rg });
+      const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 1.5, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
+      const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), roof, { cast: false, to: rg });
     } else if (b.cover === 'tunel') {
       const rg = new THREE.Group(), rock = []; root.add(rg);
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 2.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
       inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), rock);
-      const arch = []; along(b, 5, (q, k) => { if (q.out) for (let j = 0; j < 5; j++) { const a = (j / 4) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 1.6), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), arch, { to: rg }); covers.push({ b, g: rg });
+      const arch = []; along(b, 5, (q, k) => { if (q.out && k % 5 === 0) /* vaos: a TV ve os carros */ for (let j = 0; j < 5; j++) { const a = (j / 4) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 1.6), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), arch, { to: rg });
     } else if (b.cover === 'escada') { // degraus de azulejo colorido (Escadaria Selarón)
       along(b, 1.3, (q, k) => { if (!q.out) return; out.push({ ...sideAt(q, 0, -0.42), sx: 0.7, sy: 0.55, sz: b.hw * 2, c: pick([0xc9302a, 0xf2c12e, 0x2a8a5a, 0x2f66b4, 0xe8e0d0, 0xc9302a], frac(k * 0.381)) }); if (k % 3 === 0) for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 0.5), -0.3), sx: 4, sy: 1.5, sz: 0.6, c: 0xb8302a }); });
     }
@@ -635,11 +626,12 @@ if (uChar > 0.0) {
     s.gate.forEach((c, k) => { const n = s.gate[k + 1] || s.gate[k - 1]; if (n) mesh(join([P(box(2.7, 3, 0.2), k % 2 ? 0xd9812c : 0xe9e2d2, 0, 1.5, 0), P(box(2.7, 0.35, 0.26), 0x2a2a2e, 0, 2.2, 0), P(box(0.2, 3.4, 0.4), 0x6b5a48, 1.3, 1.7, 0)]), V, c.x, gy(c.x, c.z), c.z, Math.atan2(n.z - c.z, n.x - c.x), g); });
   }
   // seta virtual gigante em cada bloqueio da rota: aponta para onde o caminho segue
-  const arrows = [], arrowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, side: THREE.DoubleSide });
+  const arrows = [], bsites = bigSites(track);
   for (const b of def.blocks) if (b.arrow) {
     const l = Math.hypot(...b.dir), fx = b.dir[0] / l, fz = b.dir[1] / l, sg = b.arrow === 'R' ? 1 : -1, dx = -fz * sg, dz = fx * sg, first = !arrows.length;
-    const x = b.at[0] - fx * 9 + dx * 5, z = b.at[1] - fz * 9 + dz * 5, y = gy(x, z) + (first ? 7.6 : 7), m = mesh(arrowModel(), arrowMat, x, y, z, Math.atan2(dz, dx));
-    m.castShadow = m.receiveShadow = false; m.userData = { noCull: true, x, y, z, dx, dz, s: first ? 1.25 : 1 }; arrows.push(m);
+    const { x, z } = arrowSpot(track, city.buildings, b.at[0] - fx * 9 + dx * 5, b.at[1] - fz * 9 + dz * 5), s = track.nearest(x, z, -1, near).s, m = routeArrow(x, Math.max(gy(x, z), track.elevAt(s)) + 7.4, z, dx, dz, first ? 1.2 : 1);
+    m.userData.off = bsites.filter((t) => t.br && s > t.br.sFrom - 10 && s < t.br.sTo).map((t) => t.i); // trecho fechado quando a estrutura cai: a seta some
+    root.add(m); arrows.push(m);
   }
   // rede elétrica do morro e da serra: postes de concreto em fila, fio de poste em poste e ramal até as casas; entulho no beco
   {
@@ -684,10 +676,14 @@ if (uChar > 0.0) {
   const life = fast ? null : buildRioLife(track, root, { low, blocked: (x, z) => inside(x, z) || !!track.branchAt(x, z, 2) || T.waterAt(x, z) || (ruins.visible && inFavela(x, z)) || sites.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2]) });
   return {
     charred, life, lip, lipGeo: join([P(box(2.4, 0.16, 0.2), 0xf6f0e2, 0, 1.2, 0), P(box(2.4, 0.12, 0.16), 0xf6f0e2, 0, 0.62, 0), ...[-1.1, -0.37, 0.37, 1.1].map((a) => P(box(0.14, 1.2, 0.14), 0xf6f0e2, a, 0.6, 0))]), mat: V,
+    /** Palmeira ou poste quebrado por um carro (índice em scenery.props); sem índice, tudo volta. */
+    hideProp(idx) { for (const o of slots.get(idx) || []) { o.mesh.setMatrixAt(o.slot, ZERO_M); o.mesh.instanceMatrix.needsUpdate = true; } },
+    restoreProps() { for (const l of slots.values()) for (const o of l) { o.mesh.setMatrixAt(o.slot, o.m); o.mesh.instanceMatrix.needsUpdate = true; } },
     /** Estruturas já derrubadas (índices de def.bigActions): abre os portões e, na laje, troca a festa pelas ruínas. */
     setDown(down) {
       const key = down.join(); if (key === state) return; state = key; quiet = true;
       gates.forEach((g, i) => { g.visible = !down.includes(i); });
+      for (const m of arrows) m.visible = !m.userData.off.some((i) => down.includes(i));
       const over = down.includes(bz.action); if (over !== ruins.visible) { blastT = null; fired = 0; blastR.value = 0; favela.visible = true; }
       party.visible = nets.visible = !over; ruins.visible = over;
     },
@@ -697,8 +693,7 @@ if (uChar > 0.0) {
       if (party.visible && bz.lights) { beams.forEach((m, i) => m.rotation.set(Math.sin(t * 1.3 + i * 2) * 0.55, 0, Math.cos(t * 1.1 + i) * 0.5)); party.userData.pool.opacity = 0.3 + 0.35 * Math.max(0, Math.sin(t * 13.6)); }
       doom(t, cars);
       life?.update(t, cars, quiet); quiet = false;
-      arrows.forEach((m, i) => { const k = 0.5 + 0.5 * Math.sin(t * 5 + i); m.position.set(m.userData.x + m.userData.dx * k * 2.2, m.userData.y, m.userData.z + m.userData.dz * k * 2.2); m.scale.setScalar(m.userData.s * (0.96 + 0.08 * k)); });
-      for (const c of covers) c.g.visible = !cars.some((q) => q.alive !== false && track.branchAt(q.x, q.z, 1)?.b === c.b);
+      for (const m of arrows) pulseArrow(m, t);
     },
   };
 }

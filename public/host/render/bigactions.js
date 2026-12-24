@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BIG, bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
 import { missileAt } from './cine.js';
-import { arrowBoard } from './streetkit.js';
+import { pulseArrow, routeArrow } from './arrows.js';
 import { archUnder, clockTex } from './europaMarks.js';
 import { farmScene } from './fazendaBig.js';
 
@@ -1015,21 +1015,17 @@ export class BigView {
   constructor(track, parent, ground) {
     this.list = [];
     const sites = bigSites(track);
-    const boardMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
+    this.signs = []; // placas de curva em trecho que fecha (render/streetkit.js)
+    parent.traverse((o) => { if (o.userData.shut) this.signs.push(o); });
     for (const s of sites) {
       const st = track.def.id === 'fazenda' ? farmScene(s, track, ground, this.list) : new Structure(s, track, ground);
       parent.add(st.group);
       this.list.push(st);
-      // Farm 2.0: com a estrutura no chao, placa larga de chevrons na bifurcacao, no meio da estrada fechada e de frente para
-      // quem chega, apontando para o desvio (aparece so depois da queda; some no rebuild)
+      // Farm 2.0: com a estrutura no chao, seta gigante na bifurcacao, acima da estrada fechada, apontando para o desvio (aparece so depois da queda; some no rebuild)
       if (s.br) {
         const p = track.pointAt(s.br.sFrom + 10), q = track.branchPoint(s.br, 0.5, {});
         const rx = -p.tz, rz = p.tx, side = Math.sign((q.x - p.x) * rx + (q.z - p.z) * rz) || 1; // +1 = desvio a direita de quem chega
-        const geo = arrowBoard(0, 0, side, { w: 9, h: 3, y: 2.2 }).scale(1.2, 1.2, 1.2);
-        const m = new THREE.Mesh(geo, boardMat);
-        m.rotation.y = Math.atan2(-p.tx, rx); // local +x -> direita de quem chega; +z -> de volta para quem chega
-        m.position.set(p.x - rx * side * 3, track.elevAt(s.br.sFrom + 10), p.z - rz * side * 3);
-        m.castShadow = true;
+        const m = routeArrow(p.x, track.elevAt(s.br.sFrom + 10) + 7.4, p.z, rx * side + p.tx * 0.35, rz * side + p.tz * 0.35, 1.1); // 1.5.0: a mesma seta de todos os mapas
         m.visible = false;
         parent.add(m);
         st.arrow = m;
@@ -1042,8 +1038,9 @@ export class BigView {
   /** Avanca as demolicoes; devolve [{i, type, ...}] para o som. */
   update(dt, ctx) {
     let out = null;
+    for (const o of this.signs) o.visible = !o.userData.shut.some((i) => this.list[i]?.down);
     for (const st of this.list) {
-      if (st.arrow) st.arrow.visible = st.down;
+      if (st.arrow) { st.arrow.visible = st.down; pulseArrow(st.arrow, performance.now() / 1000); }
       const ev = st.advance(dt, ctx);
       if (ev?.length) for (const e of ev) (out ||= []).push({ i: st.site.i, ...e });
     }

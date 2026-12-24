@@ -318,11 +318,13 @@ export class GameAudio {
     g.setTargetAtTime(MUSIC_GAIN, t + 0.35, 0.35);
   }
 
-  setMusic(on) {
+  setMusic(on, file = '') {
     this.musicOn = on;
     this.stopTrack();
-    if (on) this.startTrack();
+    if (on) this.startTrack(file);
   }
+  /** A proxima partida toca de novo a faixa atual (reinicio da corrida). */
+  repeatTrack() { if (this.cur) this.again = this.cur; }
 
   stopTrack() {
     this.trackToken = (this.trackToken || 0) + 1; // cancela o carregamento em andamento
@@ -372,11 +374,15 @@ export class GameAudio {
    * setMusic(false); no milharal ela fica muda por baixo da cornfield.mp3). 1.2: loop em compassos inteiros com a
    * emenda gravada no buffer, e a entrada sincronizada para o tempo forte `go` cair no VAI (syncGo).
    */
-  async startTrack() {
+  async startTrack(file = '') {
     if (!this.ctx || !this.tracks?.length) return;
     // 1.2: a faixa ja vem pre-carregada (preloadNext); buscar e decodificar na hora levava ~2,5 s com o jogo carregando
-    const next = this.next || this.loadTrack(this.pickTrack());
-    this.next = null;
+    const own = file && this.tracks.find((x) => x.file === file); // pista com musica propria (def.music)
+    let next = this.again;
+    this.again = null;
+    if (!next || (own && next.track !== own)) next = own ? this.loadTrack(own) : null;
+    if (!next) { next = this.next || this.loadTrack(this.pickTrack()); this.next = null; }
+    this.cur = next;
     this.lastTrack = next.track.file;
     const token = ++this.trackToken;
     try {

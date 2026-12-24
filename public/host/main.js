@@ -354,8 +354,8 @@ function phoneView(id) {
   if (g && !g.track.map && (S.phase === 'game' || S.phase === 'intro' || S.phase === 'loading') && g.carById(id)) {
     const mc = g.carById(id);
     // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
-    const off = !!d?.kart?.off, lit = !off && !!d?.kart?.sc?.off; // `lit` (atalho): clara, sem borda
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, lit, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    const off = !!d?.kart?.off;
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -395,7 +395,7 @@ function syncPhone(d) {
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
 // 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
-// (sim/kartshow.js, com histerese). Atalho e tunel sao caminho: nao contam como fora.
+// ou em atalho ela clareia com borda vermelha (sim/kartshow.js, com histerese).
 let kartLast = 0;
 const KART_PLAYING = new Set(['RACING', 'LAST_STAND']);
 function kartTick() {
@@ -405,14 +405,14 @@ function kartTick() {
   if (S.paused) return; // pausado: congela
   const live = g && !g.track.map && S.phase === 'game' && KART_PLAYING.has(g.state);
   for (const d of S.devices.values()) {
-    const st = d.kart || (d.kart = Object.assign(newKartOff(), { sc: newKartOff() })), sc = st.sc, was = st.off + 2 * sc.off;
+    const st = d.kart || (d.kart = newKartOff()), was = st.off;
     const c = live && g.carById(d.id);
-    if (!c || !c.alive || c.state === 'falling') { st.off = sc.off = false; st.t = sc.t = 0; }
-    else { const cut = g.onShortcut(c); kartOffStep(sc, cut, dt); kartOffStep(st, !cut && (c.offT > 0 || g.isOff(c)), dt); }
-    if (st.off + 2 * sc.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
+    if (!c || !c.alive || c.state === 'falling') { st.off = false; st.t = 0; }
+    else kartOffStep(st, c.place === 'off' || c.place === 'shortcut' || c.place === 'closed', dt); // fora do caminho oficial da TV
+    if (st.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
-// estado da corrida para os celulares com a camera de kart ligada: ~20x/s, so pelo canal direto
+// estado da corrida para os celulares com a camera de kart ligada: ~20x/s
 let viewBuf = null;
 setInterval(() => {
   kartTick();
@@ -420,13 +420,14 @@ setInterval(() => {
   if (!g || g.track.map || (S.phase !== 'game' && S.phase !== 'intro')) return;
   let built = false;
   for (const d of S.devices.values()) {
-    if (!d.connected || !d.view3d || !net.hasDirect(d.id)) continue;
+    if (!d.connected || !d.view3d) continue;
     if (!built) { viewBuf = encodeViewState(g.cars, g.time || 0, viewBuf); built = true; }
-    net.sendDirect(d.id, viewBuf);
+    if (net.hasDirect(d.id)) net.sendDirect(d.id, viewBuf);
+    else net.sendTo(d.id, { t: 'vs', b: btoa(String.fromCharCode(...new Uint8Array(viewBuf))) }); // sem canal direto: pelo servidor (~6 KB/s)
   }
   if (built && ++worldTick % 2 === 0) { // ~10x/s: poderes, carcacas, arvores e explosoes (so o que mudou; tudo a cada 1 s)
     const msg = worldSnap(g, worldTick % 20 === 0);
-    for (const d of S.devices.values()) if (d.connected && d.view3d && net.hasDirect(d.id)) net.sendDirect(d.id, msg);
+    for (const d of S.devices.values()) if (d.connected && d.view3d) { if (net.hasDirect(d.id)) net.sendDirect(d.id, msg); else net.sendTo(d.id, JSON.parse(msg)); }
   }
 }, 50);
 // O canal direto nao reenvia o que se perde: por isso o envio completo a cada segundo.
@@ -687,7 +688,8 @@ async function prepareGame(entry, opts, stage) {
   if (participants().length < 2) while (participants().length < 4 && freeColor() >= 0) addBot();
   const list = participants();
   let track;
-  if (entry.remote) {
+  if (opts.track) track = opts.track; // reinicio: a pista ja montada (o Game novo restaura o cenario dela)
+  else if (entry.remote) {
     const data = await fetchTrackData(entry);
     if (!await stage('Montando o circuito…')) return;
     track = buildMapTrack(data);
@@ -768,7 +770,7 @@ async function prepareGame(entry, opts, stage) {
   if (!await stage('Tudo pronto!')) return;
   if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
-  audio.setMusic(true);
+  audio.setMusic(true, track.def.music);
   if (!capture && !opts.skipIntro && hasTour(entry.id)) {
     S.phase = 'intro';
     tourTime = 0;
@@ -828,16 +830,9 @@ function pausePick() {
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
 function restartRace() {
   clearTimeout(S.resultsTimer);
-  if (S.game && !S.game.track.map) { // pistas de curva: mesma partida do comeco, com o cenario destruido e a barra de estilo de cada um
-    S.paused = false;
-    audio.setPaused(false);
-    ui.clear();
-    debris?.clear();
-    S.cine = S.cineNext = null;
-    S.game.restart();
-    beginCountdown();
-    return;
-  }
+  // 1.5.0: tudo volta ao comeco (cenario, placar, estilo, introducao) com a MESMA musica desde o inicio
+  const track = S.game && !S.game.track.map ? S.game.track : null;
+  audio.repeatTrack();
   audio.setMusic(false);
   audio.motors?.stop();
   actors?.clear();
@@ -846,7 +841,7 @@ function restartRace() {
   S.paused = false;
   audio.setPaused(false);
   ui.clear();
-  startGame({ next: true });
+  startGame({ next: true, track });
 }
 
 function quitToLobby(destination = 'lobby') {
@@ -984,7 +979,7 @@ function handleEvents(events) {
         else { fx.dust(e.x, e.z, undefined, e.y); audio.hit(e.what === 'box' || ['hay', 'trough', 'hitchrail', 'tent'].includes(e.prop) ? 'wood' : 'metal', 0.6); }
         break;
       case 'clawDrop': fx.clang(e.x, e.z, e.y); fx.dust(e.x, e.z, undefined, e.y); audio.play('clawDrop'); cam.shake = Math.max(cam.shake, 0.8); break;
-      case 'laser': fx.beam(e.x0, e.y0, e.z0, e.x1, e.y1, e.z1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break;
+      case 'laser': fx.sparks(e.x1, e.z1, 14, 0, 0, e.y1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break; // 1.5.0: o feixe e um so (o que voa, render/cars.js); aqui so a faisca do impacto
       case 'laserSwap': fx.warp(e.ax, e.az, e.ay); fx.warp(e.bx, e.bz, e.by); audio.play('laserSwap'); vib(e.car, [60]); vib(e.target, [60, 30, 60]); break;
       case 'blast': {
         if (e.kind === 'mine' || e.kind === 'missile' || e.kind === 'pump' || e.kind === 'barrel') fx.shockRing(e.x, e.z, e.radius, gnd(e.x, e.z));
@@ -1000,6 +995,10 @@ function handleEvents(events) {
         fx.leaves(e.x, e.z, 1.2, e.kind === 'rock', gnd(e.x, e.z));
         break;
       }
+      case 'hop': // passou por cima de um poste ou arvore caida
+        vib(e.car, [40, 30, 40]);
+        if (onScreen(e.x, e.y, e.z, 6)) { fx.dust(e.x, e.z, [0.7, 0.65, 0.6], e.y); audio.hit('wood', 0.5 + 0.5 * e.strength); }
+        break;
       case 'propHit': {
         world?.hideScenery(e.kind, e.idx);
         if (!onScreen(e.x, gnd(e.x, e.z), e.z, 6)) break;
@@ -1009,12 +1008,16 @@ function handleEvents(events) {
         const sp = Math.hypot(e.vx, e.vz) || 1, g0 = gnd(e.x, e.z);
         const pal = { cone: [0xff6a1a, 0xffffff], sign: [0xd3221f, 0x8d9199], hydrant: [0xd8392b], busstop: [0x9bd8ff, 0x3b3f4a], hay: [0xd6b264, 0xc9a14f], barrel: [0x2f6fb0, 0x5a5f66], umbrella: [0xf25c54, 0xffd23a],
           woodfence: [0x96693f, 0x7a5332], mailbox: [0x2f5fa8, 0x6b4a2e], woodsign: [0xc79a5c, 0x6b4a2e], tires: [0x1d1f24, 0x2b2e36], smallcrate: [0xb58450, 0x7f5a33], trashcan: [0x2e8b57, 0x5a5f66],
-          snowman: [0xf4f8fc, 0xf4f8fc, 0xd8392b, 0x1d1f24], smallcactus: [0x3f7a3a, 0x2f5f2c], iceblock: [0xbfe6f7, 0xd9f2fb], beachchair: [0xf25c54, 0xd8d8d8], pot: [0xb5643a, 0x4c8a3c], lantern: [0x5c3a1e, 0xffcf6a] }[e.kind] ?? [0xcccccc];
+          snowman: [0xf4f8fc, 0xf4f8fc, 0xd8392b, 0x1d1f24], smallcactus: [0x3f7a3a, 0x2f5f2c], iceblock: [0xbfe6f7, 0xd9f2fb], beachchair: [0xf25c54, 0xd8d8d8], pot: [0xb5643a, 0x4c8a3c], lantern: [0x5c3a1e, 0xffcf6a], lamp: [0x3a3f47, 0xffe9b0], light: [0x3a3f47, 0xd3221f], orlalamp: [0x4a4640, 0xffd58a], post: [0x4a4640, 0x8d9199], orlapalm: [0x7a5a3a, 0x3f8a3a] }[e.kind] ?? [0xcccccc];
         for (let i = 0; i < (e.kind === 'busstop' || e.kind === 'woodfence' ? 9 : 6); i++) debris.piece({ x: e.x + (Math.random() - 0.5), y: g0 + 0.6 + Math.random(), z: e.z + (Math.random() - 0.5), vx: (e.vx / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, vy: 4 + Math.random() * 5, vz: (e.vz / sp) * (6 + Math.random() * 8) + (Math.random() - 0.5) * 5, sx: 0.3 + Math.random() * 0.4, sy: 0.3 + Math.random() * 0.4, sz: 0.3 + Math.random() * 0.4, color: pal[i % pal.length], gy: g0 });
         if (e.kind === 'woodfence' || e.kind === 'smallcrate' || e.kind === 'woodsign') fx.woodChips(e.x, e.z, e.vx / sp, e.vz / sp, sp, g0 + 0.8);
+        if (e.kind === 'lamp' || e.kind === 'light' || e.kind === 'orlalamp' || e.kind === 'orlapalm') { // poste ou palmeira: o tronco sai rodando inteiro, em tres pedacos
+          const wood = e.kind === 'orlapalm'; if (wood) fx.leaves(e.x, e.z, 1.3, false, g0);
+          for (let i = 0; i < 3; i++) debris.piece({ x: e.x, y: g0 + 1 + i * 2, z: e.z, vx: e.vx * (0.35 + i * 0.2), vy: 5 + i * 2, vz: e.vz * (0.35 + i * 0.2), sx: 0.3, sy: 2, sz: 0.3, color: wood ? 0x7a5a3a : 0x4a4640, gy: g0 });
+        }
         if (e.kind === 'iceblock') debris.iceShards(e.x, e.z, e.vx, e.vz, g0);
         if (e.kind === 'snowman') for (let i = 0; i < 5; i++) fx.dust(e.x, e.z, [0.95, 0.97, 1], g0 + 0.5);
-        audio.hit({ woodfence: 'wood', smallcrate: 'wood', woodsign: 'wood', hay: 'wood', mailbox: 'can', trashcan: 'can', barrel: 'can', hydrant: 'metal', sign: 'metal', tires: 'wood', busstop: 'glass', lantern: 'glass', iceblock: 'glass', pot: 'glass', cone: 'can' }[e.kind] || 'wood', 0.6);
+        audio.hit({ woodfence: 'wood', smallcrate: 'wood', woodsign: 'wood', hay: 'wood', mailbox: 'can', trashcan: 'can', barrel: 'can', hydrant: 'metal', sign: 'metal', tires: 'wood', busstop: 'glass', lantern: 'glass', iceblock: 'glass', pot: 'glass', cone: 'can', lamp: 'metal', light: 'metal', orlalamp: 'metal', post: 'metal' }[e.kind] || 'wood', 0.6);
         if (e.kind === 'hydrant') S.geysers.push({ x: e.x, z: e.z, t: 3.2 });
         break;
       }
@@ -1265,6 +1268,7 @@ function warmShaders() {
   const auto = sc.sun.shadow.autoUpdate;
   sc.sun.shadow.autoUpdate = true; sc.sun.shadow.needsUpdate = true;
   try {
+    sc.renderer.compile(sc.scene, sc.camera); // pede todos os shaders de uma vez, sem esperar: o navegador os compila em paralelo
     sc.renderer.render(sc.scene, sc.camera); // na propria tela (mesmo espaco de cor e tonemapping): o quadro seguinte sobrescreve
   } finally {
     sc.sun.shadow.autoUpdate = auto;
@@ -1323,11 +1327,11 @@ function tick(dt, now, runAi = true) {
             const r = think(S.brains.get(c.id), c, g, capture ? 1 / 60 : dt);
             g.setInput(c.id, r.steer, r.fire, r.rev);
           }
-        } else if (dbg.on && dbg.free) {
-          // freecam ligada (WASD move a camera): o carro humano dirige sozinho, como um bot
+        } else if (dbg.on && (dbg.free || dbg.auto)) {
+          // freecam ligada (WASD move a camera): o carro humano dirige sozinho, como um bot; [O] liga o piloto automatico sem mexer na camera
           if (c.alive && c.near) {
             let br = S.brains.get(c.id);
-            if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), null, S.difficulty)));
+            if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), 1, 'hard'))); // o melhor bot
             const r = think(br, c, g, capture ? 1 / 60 : dt);
             g.setInput(c.id, r.steer, r.fire, r.rev);
           }
@@ -1337,7 +1341,7 @@ function tick(dt, now, runAi = true) {
         } else {
           const d = S.devices.get(c.id);
           if (d) {
-            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued);
+            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued, true);
             d.trapQueued = false;
             d.fireQueued = false;
           }
@@ -1646,7 +1650,7 @@ window.__goto = goto;
 window.__tracks = TRACKS;
 if (dbg?.on || qs.has('debug')) window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
-window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
+window.__restart = restartRace; window.__net = net; window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
 window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
 const boot3d = capture || qs.has('debug') || qs.has('autostart')

@@ -132,6 +132,7 @@ function applyState(m) {
     $('itl').textContent = label || '';
     $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM PODER';
     $('act').style.opacity = m.item ? 1 : 0.6;
+    document.body.classList.toggle('nosty', !!m.nosty); // pista sem estilo: sem o botao do meio
     $('trapbtn').classList.toggle('ready', !!m.trap); // arvore ao alcance e barra cheia: botao aceso
     // anel do botao especial: 3 pontos de estilo, cada terco enche aos poucos
     const b = Math.max(0, Math.min(3, m.bar || 0));

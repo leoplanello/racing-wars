@@ -1,4 +1,4 @@
-import { tileInstances } from './tiles.js';
+import { tileInstances, dedupe } from './tiles.js';
 // Mundo 3D: ponte/estrada com texturas, rio, muros por trecho, largada e cenario (tudo procedural).
 import * as THREE from 'three';
 import { buildRio, alleyTexture, slabTexture } from './rio.js';
@@ -138,7 +138,17 @@ export function leafyCrownGeometry() {
   // tufos (centro, raio) em volta de um nucleo: silhueta irregular de copa de verdade, nao tres bolas
   const lumps = [[0, 8.6, 0, 4.4], [2.9, 10.2, 1.1, 3.3], [-2.7, 9.9, -1.3, 3.2], [0.6, 11.9, -0.4, 3.0], [-1.2, 8.0, 2.8, 2.9], [1.8, 7.9, -2.6, 2.8], [-3.4, 8.2, 1.4, 2.4], [3.6, 8.4, -0.9, 2.3], [0.2, 13.3, 0.6, 2.0]];
   const parts = lumps.map(([x, y, z, r], k) => jitterGeo(new THREE.IcosahedronGeometry(r, 1), r * 0.2, k + 1).translate(x, y, z));
-  return foliageShade(mergeGeometries(parts), 0, 9.6, 0, 5, 14.5, 0.9);
+  // faces enterradas em outro tufo nunca aparecem (0.75 r = esfera que cabe dentro do tufo, ja com o deslocamento dos vertices)
+  const v = new THREE.Vector3();
+  parts.forEach((g, k) => {
+    const p = g.attributes.position, keep = [];
+    for (let i = 0; i < p.count; i += 3) {
+      const buried = lumps.some(([x, y, z, r], j) => j !== k && [0, 1, 2].every((q) => v.fromBufferAttribute(p, i + q).sub({ x, y, z }).length() < r * 0.75));
+      if (!buried) for (let q = 0; q < 3; q++) keep.push(p.getX(i + q), p.getY(i + q), p.getZ(i + q));
+    }
+    parts[k] = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  });
+  return dedupe(foliageShade(mergeGeometries(parts), 0, 9.6, 0, 5, 14.5, 0.9));
 }
 export function pineCrownGeometry() {
   // camadas de galhos caidos, recortadas (pontas desencontradas) e afinando ate a ponta
@@ -156,7 +166,7 @@ export function pineCrownGeometry() {
     parts.push(g.translate(0, y, 0));
     parts.push(new THREE.CircleGeometry(r * 0.96, 14).rotateX(Math.PI / 2).translate(0, y - h / 2 + 0.05, 0).toNonIndexed()); // fundo da camada (sem buraco)
   });
-  return foliageShade(mergeGeometries(parts), 0, 9.5, 0, 3, 16.5, 0.55);
+  return dedupe(foliageShade(mergeGeometries(parts), 0, 9.5, 0, 3, 16.5, 0.55));
 }
 export function treeTrunkGeometry(pine) {
   const bark = 0x6b4426;
@@ -170,7 +180,7 @@ export function treeTrunkGeometry(pine) {
   for (let k = 0; k < 4; k++) parts.push(colored(new THREE.ConeGeometry(0.55, 1.6, 5).rotateZ(Math.PI / 2 - 0.35).translate(0.9, 0.35, 0).rotateY((k / 4) * Math.PI * 2 + 0.3), 0x5a381f));
   const g = mergeGeometries(parts);
   g.computeVertexNormals();
-  return g;
+  return dedupe(g);
 }
 
 function colored(geo, hex) {

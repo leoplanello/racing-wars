@@ -1,4 +1,4 @@
-import { tileInstances } from './tiles.js';
+import { tileInstances, weld } from './tiles.js';
 // Criaturas e props com fisica ragdoll 100% instanciados (1 draw call por especie) + grade espacial O(1)
 // para alto FPS constante, alem de plantacoes atravessaveis (girassois voltados para o sol, trigo dourado
 // sem cerca e plantacao de flores enfileiradas). Set-pieces ficam em setpieces.js.
@@ -99,19 +99,20 @@ function wheatClumpGeo() {
 
 /** Touceira de flores plantada em fileira: folhagem verde + tres flores abertas (cor por instancia via setColorAt; a folhagem
  * usa cor de vertice escura, que multiplicada pela cor da instancia continua verde-escura). Baixo custo: ~40 triangulos. */
-function rowLeafGeo() {
+function rowLeafGeo(far = false) {
   return mergeGeometries([
     colored(new THREE.OctahedronGeometry(0.42, 0).scale(1.2, 0.55, 1.2).translate(0, 0.32, 0), 0x2f6a22),
-    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 3).translate(0.18, 0.55, 0.05), 0x3d7a2a),
-    colored(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 3).translate(-0.16, 0.5, 0.16), 0x3d7a2a),
+    ...(far ? [] : [ // de longe o caule tem menos de um pixel
+      colored(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 3, 1, true).translate(0.18, 0.55, 0.05), 0x3d7a2a),
+      colored(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 3, 1, true).translate(-0.16, 0.5, 0.16), 0x3d7a2a)]),
   ]);
 }
-function rowFlowerGeo() {
+function rowFlowerGeo(far = false) {
   return mergeGeometries([
     colored(new THREE.OctahedronGeometry(0.2, 0).scale(1.3, 0.55, 1.3).translate(0.18, 0.78, 0.05), 0xffffff),
     colored(new THREE.OctahedronGeometry(0.19, 0).scale(1.3, 0.55, 1.3).translate(-0.16, 0.7, 0.16), 0xffffff),
     colored(new THREE.OctahedronGeometry(0.18, 0).scale(1.3, 0.55, 1.3).translate(-0.05, 0.86, -0.2), 0xffffff),
-    colored(new THREE.OctahedronGeometry(0.06, 0).translate(0.18, 0.84, 0.05), 0xfff1a8),
+    ...(far ? [] : [colored(new THREE.OctahedronGeometry(0.06, 0).translate(0.18, 0.84, 0.05), 0xfff1a8)]),
   ]);
 }
 
@@ -183,7 +184,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   const T = track.terrain;
   const gy = (x, z) => (T ? T.heightAt(x, z) : 0);
   const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
-  const groundAt = (x, z) => track.groundAt(x, z, -1, gtmp).y; // tabuleiro da pista ou terreno (para muros e degraus)
+  const groundAt = (x, z, nr) => (nr && !track.map ? track.groundFromNear(nr, gtmp, x, z) : track.groundAt(x, z, -1, gtmp)).y; // com `nr` (de bounce) nao varre a pista de novo; tabuleiro da pista ou terreno (para muros e degraus)
   const { N, X, Z, TX, TZ, NX, NZ, HW, ELEV } = track;
   const atFrac = (f, lat = 0) => {
     const i = ((Math.floor(f * N) % N) + N) % N;
@@ -249,14 +250,15 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   // ---- 2. PLANTACOES ATRAVESSAVEIS COM GRADE ESPACIAL O(1)
   const floraGrid = new Map();
   const pending = [];
-  const finishPlants = (base, head) => {
+  const finishPlants = (base, head, farBase, farHead) => {
+    for (const im of [base, head]) if (im?.material.flatShading) im.geometry = weld(im.geometry);
     tileInstances(group, base, 100, (id, mesh, slot) => {
       mesh.userData.tilt = true; // so inclina no lugar (ver render/cull.js)
       pending[id].im = mesh;
       pending[id].idx = slot;
-    }, 16, 140);
+    }, 16, 140, farBase && weld(farBase));
     // Cabecas e caules usam exatamente as mesmas matrizes.
-    if (head) tileInstances(group, head, 100, (id, mesh) => { mesh.userData.tilt = true; pending[id].im2 = mesh; }, 16, 140);
+    if (head) tileInstances(group, head, 100, (id, mesh) => { mesh.userData.tilt = true; pending[id].im2 = mesh; }, 16, 140, farHead && weld(farHead));
     pending.length = 0;
   };
   const activeFalling = []; // so anima o que esta caindo agora!
@@ -509,7 +511,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
           col.setHex(sp.color); im.setColorAt(idx, col);
           addFloraInstance(leaves, im, idx, sp.x, sp.y, sp.z, sp.yaw, sp.s);
         });
-        finishPlants(leaves, im);
+        finishPlants(leaves, im, rowLeafGeo(true), rowFlowerGeo(true));
       }
     }
 
@@ -670,7 +672,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     r.vz = c.vz * mult + (dz / len) * 14 - spread;
     r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
     r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
-    r.state = 'fly'; r.t = 0; r.landed = false;
+    r.state = 'fly'; r.t = 0; r.landed = false; r._ti = -1;
     hits.push({ car: c.id, x: r.x, y: r.y, z: r.z, person: !!r.person }); // pessoa ou bicho: o mural conta os dois
   };
 
@@ -857,7 +859,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     held.delete(id);
     r.vx = vx; r.vy = vy; r.vz = vz;
     r.wx = (rng() - 0.5) * 18; r.wy = (rng() - 0.5) * 18; r.wz = (rng() - 0.5) * 18;
-    r.state = 'fly'; r.t = 0; r.landed = false;
+    r.state = 'fly'; r.t = 0; r.landed = false; r._ti = -1;
   }
   function releaseAll() { for (const id of [...held.keys()]) fling(id); }
 

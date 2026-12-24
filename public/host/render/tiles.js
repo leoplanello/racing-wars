@@ -1,12 +1,32 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const deduped = new WeakMap();
+/** Mesma geometria com os vertices identicos (posicao, normal, cor, uv) compartilhados: nada muda na tela, a placa processa menos. */
+export function dedupe(geo) {
+  if (!deduped.has(geo)) deduped.set(geo, geo.index ? geo : mergeVertices(geo, 1e-5));
+  return deduped.get(geo);
+}
+
+/** Junta os vertices repetidos de uma geometria com flatShading (a face sai da derivada na tela, a imagem e a mesma): planta
+ * com milhares de instancias paga por vertice. As normais refeitas so servem ao deslocamento da sombra (normalBias). */
+export function weld(geo) {
+  const g = geo.clone();
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const out = mergeVertices(g, 1e-4);
+  out.computeVertexNormals();
+  return out;
+}
 
 // Divide objetos fixos por setor. Cada camera (inclusive a de sombras) descarta
 // setores inteiros. Quem anima ou esconde objetos guarda o novo indice local.
 // Setores de detalhe miudo (plantacoes, milho, flores): na tela dividida cada camera de kart so desenha os proximos
 // (`detail` = alcance em u); de longe a nevoa e o terreno ja escondem. Ver renderViews em scene.js.
 export const DETAIL = new Set();
+// Setores com versao de longe (tileInstances com `farGeo`): a camera da TV troca a malha inteira do setor (render em scene.js).
+export const LOD = new Set();
 
-export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0) {
+export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0, farGeo = null) {
   const cells = new Map(), a = source.instanceMatrix.array;
   for (let i = 0; i < source.count; i++) {
     const key = Math.floor(a[i * 16 + 12] / size) + ',' + Math.floor(a[i * 16 + 14] / size);
@@ -34,5 +54,13 @@ export function tileInstances(parent, source, size = 160, bind, padding = 0, det
     mesh.boundingSphere.radius += padding;
     if (detail) { mesh.userData.detail = detail; DETAIL.add(mesh); }
     parent.add(mesh);
+    if (farGeo) { // mesmas matrizes e cores da malha de perto: planta tombada continua tombada de longe
+      const far = mesh.userData.far = new THREE.InstancedMesh(farGeo, source.material, ids.length);
+      far.instanceMatrix = mesh.instanceMatrix; far.instanceColor = mesh.instanceColor;
+      far.receiveShadow = mesh.receiveShadow; far.boundingSphere = mesh.boundingSphere;
+      far.matrixAutoUpdate = far.visible = false; far.userData.tilt = true;
+      LOD.add(mesh);
+      parent.add(far);
+    }
   }
 }

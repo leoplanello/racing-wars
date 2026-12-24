@@ -1,5 +1,6 @@
 // Atores dinamicos: picapes, caixas de item, minas, misseis e ondas Whomp.
 import * as THREE from 'three';
+import { dedupe } from './tiles.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLORS } from '/shared/protocol.js';
 import { buildTruck, hulkGeometry, BODY_KINDS, buildMine, buildWheel, buildIceCube, buildClawHead } from './models.js';
@@ -85,7 +86,7 @@ export class Actors {
     this.paint.customProgramCacheKey = () => 'fleetPaint';
     const batch = (truck, part, max) => {
       const painted = part.material === truck.body;
-      const mesh = new THREE.InstancedMesh(part.geometry, painted ? this.paint : part.material, max);
+      const mesh = new THREE.InstancedMesh(dedupe(part.geometry), painted ? this.paint : part.material, max);
       mesh.castShadow = part.castShadow;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       // Crie o atributo antes do aquecimento para compilar a variante com cor.

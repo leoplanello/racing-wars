@@ -478,7 +478,9 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   }
   // longe: uma malha simples para todo mundo (comeca escondida; a troca acontece em update)
   if (all.length) {
-    far = new THREE.InstancedMesh(farGeo(), material, all.length);
+    const simple = farGeo();
+    if (!low && !globalThis.__fullShadow) for (const lot of lots) lot.im.userData.shadowGeo = simple; // de perto a sombra tambem usa a malha simples (cull.js)
+    far = new THREE.InstancedMesh(simple, material, all.length);
     far.frustumCulled = false;
     far.castShadow = !low;
     far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(all.length * 3), 3);
@@ -523,7 +525,8 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   }
   /** Atropelada ou jogada: voa girando, quica e termina deitada (de costas ou de brucos), girando suave ate o chao. */
   function fly(r, dt, time) {
-    if (!r.flying) { r.flying = true; r.landed = false; r.ph = time; lod(r, false); anim(r, ACT.fly, true); }
+    if (!r.flying) { r.flying = true; r.landed = false; r.ph = time; anim(r, ACT.fly, true); }
+    pickLod(r);
     r.t += dt;
     r.vy -= 36 * dt;
     const px = r.x, py = r.y, pz = r.z;
@@ -572,7 +575,9 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
         anim(r, ACT.held, true);
       } else if (r.state === 'fly') fly(r, dt, time);
       else if (r.state === 'down') {
-        if (r.settle < 1) pose3(r, dt);
+        const was = r.far;
+        pickLod(r);
+        if (r.settle < 1 || r.far !== was) pose3(r, dt); // trocou de malha: escreve de novo a pose deitada
         if ((r.t += dt) > 25) revive(r);
       } else live(r, time, dt, cars, anyCar, bx0, bx1, bz0, bz1);
       if (r.w < 1) { r.w = Math.min(1, r.w + dt * 5); r.cd = true; }
@@ -583,11 +588,15 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     if (farColor) { far.instanceColor.needsUpdate = true; farColor = false; }
   }
 
-  function live(r, time, dt, cars, anyCar, bx0, bx1, bz0, bz1) {
+  /** Malha de perto ou de longe, pela distancia ate a camera mais proxima. */
+  function pickLod(r) {
     let lodD = 0; // sem camera conhecida: tudo de perto
     for (let i = 0; i < eyes.length; i++) { const e = eyes[i], d = (e.x - r.x) ** 2 + (e.y - r.y) ** 2 + (e.z - r.z) ** 2; lodD = i ? Math.min(lodD, d) : d; }
     if (!r.far && lodD > FAR2) lod(r, true);
     else if (r.far && lodD < NEAR2) lod(r, false);
+  }
+  function live(r, time, dt, cars, anyCar, bx0, bx1, bz0, bz1) {
+    pickLod(r);
     if (r.homeX < bx0 - 90 || r.homeX > bx1 + 90 || r.homeZ < bz0 - 90 || r.homeZ > bz1 + 90) {
       anim(r, !r.pts && !r.walkR && (r.act === 'dance' || r.act === 'cheer') ? (r.act === 'dance' ? ACT.dance : ACT.cheer) : ACT.idle, true); // ninguem congela no meio do passo; baile e torcida seguem no shader
       return;

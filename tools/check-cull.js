@@ -18,7 +18,9 @@ try {
     const page = await browser.newPage();
     await page.setViewport({ width: +(process.env.W || 1920), height: +(process.env.H || 1080) });
     page.on('pageerror', (e) => { console.error(String(e)); process.exitCode = 1; });
+    if (process.env.DETALHE === 'tudo') await page.evaluateOnNewDocument(() => { window.__allDetail = true; });
     if (process.env.DUMP) await page.exposeFunction('__dump', (f, a, b) => { for (const [k, u] of [['com', a], ['sem', b]]) fs.writeFileSync(`${process.env.DUMP}-${id}-${f}-${k}.png`, Buffer.from(u.split(',')[1], 'base64')); });
+    await page.evaluateOnNewDocument(() => { globalThis.__fullShadow = true; }); // a sombra simples das pessoas (people.js) mudaria so o contorno
     await page.goto(`http://127.0.0.1:${app.port}/?track=${id}&q=ultra`);
     await page.waitForFunction(() => window.__rw && window.__start);
     const r = await page.evaluate(async (frac, only) => {
@@ -27,6 +29,9 @@ try {
       await window.__start({ skipIntro: true });
       const sc = window.__sc, R = sc.renderer, gl = R.getContext(), g = S.game, cu = sc.culler, update = cu.update.bind(cu);
       sc.adjustResolution = () => false;
+      // DETALHE=tudo: alcance do detalhe miudo sem limite nos dois lados. Na tela dividida o espelho de grupo mostra o detalhe
+      // perto de qualquer camera (e o lado sem corte, so o da celula): sem o limite, qualquer diferenca e objeto que sumiu.
+      if (window.__allDetail) sc.scene.traverse((o) => { if (o.userData.detail) o.userData.detail = 1e6; });
       const all = [...cu.inst, ...cu.parts];
       const use = (on) => {
         for (const { o, p } of all) { o.layers.set(on ? 31 : 0); p.layers.set(on ? 0 : 31); }

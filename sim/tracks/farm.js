@@ -38,12 +38,12 @@ const streets = [
 // ------------------------------------------------------------------ bloqueios (dir = sentido de quem chega)
 const E = [1, 0], W = [-1, 0], S = [0, 1], N = [0, -1];
 const blocks = [
-  { kind: 'spill', at: [140, -400], dir: E, hw: 9, arrow: 'L' }, // caminhao de feno tombado: entra no trigal
-  { kind: 'works', at: [585, -400], dir: E, hw: 9, arrow: 'R' }, // obra na municipal depois do cruzamento
-  { kind: 'tractor', at: [520, -112], dir: S, hw: 8, arrow: 'R' }, // trator tombado: entra no girassol
-  { kind: 'gate', at: [105, 420], dir: W, hw: 8, arrow: 'R' }, // porteira fechada: entra nas flores
-  { kind: 'tree', at: [-480, 215], dir: N, hw: 8, arrow: 'L' }, // arvore caida: entra no milharal
-  { kind: 'wagon', at: [-480, -228], dir: N, hw: 8, arrow: 'R' }, // carroca de feno tombada: entra no terreiro
+  { kind: 'spill', at: [86, -400], dir: E, hw: 9, arrow: 'L' }, // caminhao de feno tombado: entra no trigal
+  { kind: 'works', at: [546, -400], dir: E, hw: 9, arrow: 'R' }, // obra na municipal depois do cruzamento
+  { kind: 'tractor', at: [520, -124], dir: S, hw: 8, arrow: 'R' }, // trator tombado: entra no girassol
+  { kind: 'gate', at: [154, 420], dir: W, hw: 8, arrow: 'R' }, // porteira fechada: entra nas flores
+  { kind: 'tree', at: [-480, 254], dir: N, hw: 8, arrow: 'L' }, // arvore caida: entra no milharal
+  { kind: 'wagon', at: [-480, -186], dir: N, hw: 8, arrow: 'R' }, // carroca de feno tombada: entra no terreiro
   // ruas laterais e continuacoes dos cruzamentos
   { kind: 'cones', at: [520, -462], dir: N, hw: 8 },
   { kind: 'cones', at: [-60, -452], dir: N, hw: 6 },

@@ -276,6 +276,35 @@ function blockParts(b, rng) {
       P(box(3.2, 0.12, 0.12), 0x6b5236, 4.2, -0.2, 0)], -0.5, 1.4, -1.5, 0.9, 0.3, 0)); // carroca tombada
     for (let k = 0; k < 18; k++) out.push(sqBale(-hw + 1 + rng() * (hw * 2 - 2), 0.25 + (k % 3 === 0 ? 0.5 : 0), -2 + rng() * 10, rng() * 3));
     board();
+  } else if (b.kind === 'market') { // feira: barracas com toldo listrado atravessando a rua, bancas de fruta e caixotes
+    const stripes = [[0xc0392b, 0xf4efe4], [0x2f6fb0, 0xf4efe4], [0x2f8f4a, 0xf2d24a], [0xe08a1e, 0xf4efe4]];
+    const fruit = [0xd8402a, 0xf2a71e, 0x6fae3a, 0xe8d24a, 0x8e3a8a];
+    const n = Math.max(3, Math.round((2 * W) / 6.2)), step = (2 * W) / n;
+    for (let k = 0; k < n; k++) {
+      const x = -W + step * (k + 0.5), [c0, c1] = stripes[k % 4], parts = [];
+      for (const [px, pz] of [[-2.6, -1.6], [2.6, -1.6], [-2.6, 1.6], [2.6, 1.6]]) parts.push(P(cyl(0.08, 0.08, 2.6, 6), 0x7a7a7e, px, 1.3, pz));
+      for (let s = 0; s < 6; s++) parts.push(P(box(0.92, 0.12, 3.8), s % 2 ? c1 : c0, -2.3 + s * 0.92, 2.75, 0.1, 0.16, 0, 0)); // toldo listrado
+      parts.push(P(box(5.2, 0.12, 1.6), 0xb08a5a, 0, 0.95, 0.6), P(box(5.0, 0.85, 0.1), 0xf4efe4, 0, 0.5, 1.38)); // banca e saia
+      for (let f = 0; f < 6; f++) parts.push(P(box(0.75, 0.32, 0.6), fruit[(k + f) % 5], -2.0 + f * 0.8, 1.17, 0.55));
+      out.push(group(parts, x, 0, 0, 0, (rng() - 0.5) * 0.25, 0));
+    }
+    for (let k = 0; k < 10; k++) out.push(crate(-W + 1 + rng() * (2 * W - 2), 0.5, 2.5 + rng() * 5, rng() * 3));
+    for (let k = 0; k < 5; k++) out.push(crate(-W + 1 + rng() * (2 * W - 2), 1.5, 2.5 + rng() * 4, rng() * 3));
+    out.push(group([carGeo(0x6e8fa8)], dir * hw * 0.55, 0, -8, 0, 0.3, 0)); // picape do feirante
+    board();
+  } else if (b.kind === 'moving') { // caminhao de mudanca tombado, com moveis e caixas pela rua
+    out.push(group([P(box(6.8, 3.4, 2.8), 0xeeeeea, -1.4, 0, 0), P(box(6.9, 0.5, 2.85), 0x2f6fb0, -1.4, 1.0, 0), P(box(2.4, 2.4, 2.8), 0x2f6fb0, 3.4, -0.5, 0), P(box(0.1, 1.1, 2.3), 0x9cc4d8, 4.62, 0.1, 0),
+      ...[[-3.6], [-1.2], [3.4]].flatMap(([x]) => [P(cyl(0.6, 0.6, 0.45, 10), 0x18181a, x, -1.75, 1.2, Math.PI / 2), P(cyl(0.6, 0.6, 0.45, 10), 0x18181a, x, -1.75, -1.2, Math.PI / 2)])],
+    0, 1.4, -2, Math.PI / 2, 0.3, 0).scale(1.3, 1.3, 1.3));
+    const furniture = [
+      () => [P(box(2.4, 0.5, 1.0), 0x7a3b2e, 0, 0.45, 0), P(box(2.4, 0.8, 0.3), 0x7a3b2e, 0, 0.9, -0.4), P(box(0.3, 0.6, 1.0), 0x6a3226, 1.2, 0.6, 0), P(box(0.3, 0.6, 1.0), 0x6a3226, -1.2, 0.6, 0)], // sofa
+      () => [P(box(1.3, 2.2, 0.6), 0x9c7448, 0, 1.1, 0), P(box(0.05, 2.0, 0.02), 0x5a4128, 0, 1.1, 0.31)], // armario em pe
+      () => [P(box(2.0, 0.25, 1.5), 0xe8e4f0, 0, 0.13, 0)], // colchao
+      () => [P(box(1.4, 0.08, 0.9), 0x8a6a44, 0, 0.75, 0), ...[[-0.6, -0.35], [0.6, -0.35], [-0.6, 0.35], [0.6, 0.35]].map(([x, z]) => P(box(0.08, 0.72, 0.08), 0x6b5236, x, 0.36, z))], // mesa
+    ];
+    for (let k = 0; k < 7; k++) out.push(group(furniture[k % 4](), -hw + 1.5 + rng() * (2 * hw - 3), 0, 1 + rng() * 9, rng() < 0.3 ? Math.PI / 2 : 0, rng() * 6.28, 0));
+    for (let k = 0; k < 14; k++) out.push(P(box(0.8, 0.6, 0.7), 0xc49a5c, -hw + 1 + rng() * (2 * hw - 2), 0.3 + (k % 4 === 0 ? 0.6 : 0), -1 + rng() * 11, 0, rng() * 3, 0)); // caixas de papelao
+    board();
   } else if (b.kind === 'cars') {
     out.push(group([carGeo(0xc0392b)], -hw * 0.45, 0, 0, 0, 0.15, 0), group([carGeo(0xe8e2d0)], hw * 0.5, 0, -1.5, 0, -0.2, 0));
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 2 + k * hw * 0.45, 4));
@@ -444,6 +473,41 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       for (const off of [-3.6, 3.4]) ruts.push(ribbon(P0, off - 1.5, off + 1.5, 0.12, 0, 9, { follow, across: 1 }));
     }
     if (ruts.length) add(mergeGeometries(ruts), mats.ruts);
+    // capim alto nos trechos invadidos fora da fazenda (pasto, quintais, camping): o plantio de critters.js e so do tema
+    // farm; aqui a invasao fica visivel como mato que o pelotao atravessa (so visual, instanciado)
+    if (track.theme?.kind !== 'farm') {
+      const spots = [];
+      const step = Math.max(1, Math.round(2.2 / track.ds));
+      for (let k = 0; k < N; k += step) {
+        if (!UNMARKED[k] || BRIDGE[k]) continue;
+        const nx = track.NX[k], nz = track.NZ[k], w = HW[k] + 16;
+        for (let lat = -w; lat <= w; lat += 2.1) {
+          const l = lat + (rng() - 0.5) * 1.6, x = X[k] + nx * l + (rng() - 0.5) * 1.5, z = Z[k] + nz * l + (rng() - 0.5) * 1.5;
+          if (Math.abs(Math.abs(l) - 3.5) < 1.1 && rng() < 0.8) continue; // trilha de pneu mais rala
+          if (T && T.waterAt?.(x, z)) continue;
+          spots.push([x, z]);
+        }
+      }
+      if (spots.length) {
+        const blades = [];
+        for (let b = 0; b < 5; b++) {
+          const a = (b / 5) * 6.28, g = new THREE.ConeGeometry(0.16, 1.5 + (b % 3) * 0.35, 3);
+          g.translate(0, 0.75, 0).rotateZ(Math.cos(a) * 0.35).rotateX(Math.sin(a) * 0.35).translate(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25);
+          blades.push(g.toNonIndexed());
+        }
+        const im = new THREE.InstancedMesh(mergeGeometries(blades), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), spots.length);
+        const mt = new THREE.Matrix4(), qq = new THREE.Quaternion(), ee = new THREE.Euler(), col = new THREE.Color();
+        spots.forEach(([x, z], i) => {
+          const s = 0.7 + rng() * 0.7;
+          ee.set(0, rng() * 6.28, 0); qq.setFromEuler(ee);
+          im.setMatrixAt(i, mt.compose(new THREE.Vector3(x, gy(x, z) - 0.05, z), qq, new THREE.Vector3(s, s * (0.8 + rng() * 0.5), s)));
+          im.setColorAt(i, col.setHSL(0.17 + rng() * 0.08, 0.45 + rng() * 0.2, 0.3 + rng() * 0.14));
+        });
+        im.receiveShadow = true;
+        im.computeBoundingSphere();
+        root.add(im);
+      }
+    }
   }
   if (shoulders.length) add(mergeGeometries(shoulders), mats.shoulder);
 

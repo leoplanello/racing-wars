@@ -1,7 +1,7 @@
 // Ponte do Rio 2.0: uma vila cortada por um rio. A rota anda pelas ruas de verdade (Rua do Comercio de asfalto, Rua da
 // Igreja, Estrada do Rio e Estrada do Mirante, de terra) e, em cada trecho, um bloqueio visivel fecha a rua e obriga
 // uma curva fechada para fora dela: a feira fecha o Comercio (volta pela praca de paralelepipedo), a obra fecha a Rua
-// da Igreja (volta pelo camping), a arvore caida fecha a Estrada do Rio (volta pelo pasto das cabras) e a carroca de
+// da Igreja (volta pelo camping), a arvore caida fecha a Estrada do Rio (volta pelo pasto das cabras) e o caminhao de
 // mudanca fecha a Estrada do Mirante (volta pelos quintais). Largada na ponte velha; a Estrada do Rio cruza o rio
 // numa segunda ponte, estreita; o mirante alto, sem cerca, fica antes da ultima curva. Mesmo molde da Farm Jump
 // (sim/tracks/farm.js): coordenadas de mundo, fracoes por `at(x, z)`. O tracado antigo, que os testes de simulacao
@@ -18,7 +18,7 @@ const ROUTE = [
   [540, 330, 32], // esquina da Estrada do Rio: para o oeste
   [400, 330, 26], [400, 450, 26], [240, 450, 26], [240, 330, 26], // arvore caida: volta pelo pasto das cabras
   [-480, 330, 32], // segunda ponte e o posto; esquina do Mirante: para o norte
-  [-480, 230, 26], [-600, 230, 28], [-600, 40, 28], [-480, 40, 26], // carroca de mudanca: volta pelos quintais
+  [-480, 230, 26], [-600, 230, 28], [-600, 40, 28], [-480, 40, 26], // caminhao de mudanca: volta pelos quintais
   [-480, -300, 30], // mirante; esquina do Comercio: para o leste, de volta a ponte
 ];
 const R = makeRoute(ROUTE);
@@ -38,10 +38,10 @@ const streets = [
 // ------------------------------------------------------------------ bloqueios (dir = sentido de quem chega)
 const E = [1, 0], W = [-1, 0], S = [0, 1], N = [0, -1];
 const blocks = [
-  { kind: 'spill', at: [250, -300], dir: E, hw: 9, arrow: 'R' }, // feira: barracas e caixotes no meio do Comercio
-  { kind: 'works', at: [540, -35], dir: S, hw: 8, arrow: 'R' }, // obra na Rua da Igreja
-  { kind: 'tree', at: [320, 330], dir: W, hw: 8, arrow: 'L' }, // arvore caida na Estrada do Rio
-  { kind: 'wagon', at: [-480, 135], dir: N, hw: 8, arrow: 'L' }, // carroca de mudanca tombada
+  { kind: 'market', at: [205, -300], dir: E, hw: 9, arrow: 'R' }, // feira: barracas e caixotes no meio do Comercio
+  { kind: 'works', at: [540, -105], dir: S, hw: 8, arrow: 'R' }, // obra na Rua da Igreja
+  { kind: 'tree', at: [375, 330], dir: W, hw: 8, arrow: 'L' }, // arvore caida na Estrada do Rio
+  { kind: 'moving', at: [-480, 205], dir: N, hw: 8, arrow: 'L' }, // caminhao de mudanca tombado
   // continuacoes das esquinas e ruas laterais
   { kind: 'cones', at: [540, -362], dir: N, hw: 8 },
   { kind: 'cones', at: [605, -300], dir: E, hw: 9 },
@@ -245,6 +245,7 @@ export default {
   ],
   terrain: {
     box: [-1200, -1100, 1200, 1100],
+    lowland: true, // o ponto mais alto e o aterro do mirante: sem rocha nem neve por altura (render/terrain.js)
     cell: 6,
     reach: 60,
     noise: 1.5,

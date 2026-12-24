@@ -281,7 +281,14 @@ export class Culler {
       // direcao do sol e altura do chao no espaco da malha
       const w = o.matrixWorld.elements, k0 = w[0] * w[0] + w[1] * w[1] + w[2] * w[2] || 1;
       d.set((dir.x * w[0] + dir.y * w[1] + dir.z * w[2]) / k0, (dir.x * w[4] + dir.y * w[5] + dir.z * w[6]) / k0, (dir.x * w[8] + dir.y * w[9] + dir.z * w[10]) / k0);
-      const far = this.reachFor(o, cams, w, k0);
+      let far = this.reachFor(o, cams, w, k0);
+      // setor de grupo: a distancia vale para o setor inteiro, como o farCut de scene.js fazia com ele antes de entrar no
+      // Culler (bloco pequeno longe ficaria abaixo do horizonte e sumiria contra o ceu na camera de kart)
+      if (far && grp && o.boundingSphere) {
+        const bs = o.boundingSphere, t = this.secTmp || (this.secTmp = new Float32Array(4));
+        t[0] = bs.center.x; t[1] = bs.center.y; t[2] = bs.center.z; t[3] = bs.radius;
+        if (farOk(t, 0, far)) far = null;
+      }
       // 1 = a camera ve, 2 = a sombra cai na tela (as de sombra vao primeiro no espelho: o passe de sombra desenha so elas)
       const seen = (s, q) => (inside(s, q, frusta, nv) && (!far || farOk(s, q, far)) ? 1 : 0) | (cast && s[q + 3] >= 0 && hits(frusta[nv].planes, s[q], s[q + 1], s[q + 2], s[q + 3], d, 0)
         && sweeps(frusta, nv, s[q], s[q + 1], s[q + 2], s[q + 3], d, this.reach(w[1] * s[q] + w[5] * s[q + 1] + w[9] * s[q + 2] + w[13] + s[q + 3] * Math.sqrt(k0), dir)) ? 2 : 0);

@@ -3,6 +3,7 @@ import { CAMERA } from '/sim/camera.js';
 import { skyTexture } from './textures.js';
 import { DETAIL } from './tiles.js';
 import { setCarEnv } from './models.js';
+import { Batcher } from './batch.js';
 import { Culler } from './cull.js';
 
 const KART_FAR = 560; // alcance da camera de kart na tela dividida (u)
@@ -339,11 +340,12 @@ export function createScene(canvas, quality = 'high') {
   // ---- tela dividida: uma camera Three por celula, desenhada com viewport + scissor
   // Em GPUs sobrecarregadas, reutiliza a sombra por um quadro. A matriz da
   // luz e o mapa ficam juntos. Cada camera dividida precisa do seu proprio passe.
-  let culler = null;
+  let culler = null, batcher = null;
   const sunCam = new THREE.OrthographicCamera();
   /** Atualiza as matrizes e entrega ao Culler as cameras do quadro; quem chama desenha com `matrixWorldAutoUpdate` desligado. */
   function cull(cams) {
     scene.updateMatrixWorld();
+    batcher?.check();
     if (!culler) return;
     const redraw = shadows && sun.castShadow && (sun.shadow.autoUpdate || sun.shadow.needsUpdate);
     if (redraw) {
@@ -438,6 +440,11 @@ export function createScene(canvas, quality = 'high') {
       c.updateMatrixWorld();
       v.cam = c;
     });
+    // setores de detalhe que dividem um espelho (cull.js share) nao somem por celula: ficam os perto de alguma camera
+    if (!capture) for (const m of DETAIL) {
+      const bs = m.boundingSphere, reach = bs.radius + Math.max(DETAIL_MIN, m.userData.detail * kd);
+      m.visible = views.some((v) => (bs.center.x - v.x) ** 2 + (bs.center.z - v.z) ** 2 < reach * reach);
+    }
     cull(views.map((v) => v.cam));
     scene.matrixWorldAutoUpdate = false; // as matrizes do mundo ja foram atualizadas para todas as celulas
     views.forEach((v) => {
@@ -472,6 +479,7 @@ export function createScene(canvas, quality = 'high') {
   function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => DETAIL.delete(o)); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
   function setWorld(root) {
+    batcher = capture || debug ? null : new Batcher(root); // antes do Culler: as originais juntadas ficam fora das listas dele
     culler = new Culler(root);
     // setores parados (relevo, cenario em lotes) que o Culler nao espelha: saem do quadro quando estao inteiros alem do
     // fim da nevoa, onde ja teriam a cor do ceu. Malha sem nevoa (montanhas de fundo, nuvens) fica sempre.
@@ -503,5 +511,5 @@ export function createScene(canvas, quality = 'high') {
   function farBack() { for (const o of hidFar) o.visible = true; hidFar.length = 0; }
   /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
   function setMaxDpr(v) { maxDpr = v; resize(); }
-  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get batcher() { return batcher; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, applyTheme, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

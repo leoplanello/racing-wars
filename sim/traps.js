@@ -52,7 +52,7 @@ export const TRAP_KINDS = {
   gate: { cover: 0.55, r: 0.7 },
   cart: { cover: 0.42, r: 1.2, slide: true, trunk: 1.4 },
   hoarding: { cover: 0.58, r: 0.7 },
-  speakers: { cover: 0.5, r: 1.3, scatter: 6, trunk: 2.2 },
+  speakers: { cover: 0.62, r: 1.3, scatter: 9, trunk: 2.2 },
   spotlight: { cover: 0.6, r: 0.7 },
   truss: { cover: 0.55, r: 1.0 },
   generator: { cover: 0.4, r: 1.2, slide: true, boom: true, trunk: 1.8 },

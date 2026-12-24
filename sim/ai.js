@@ -224,7 +224,11 @@ export function think(brain, car, game, dt) {
         if (hit.f > 0.985) brain.br = null; // saiu do outro lado
         else { const q = track.branchPoint(b, Math.min(1, hit.f + look / b.len)); tx = q.x; tz = q.z; }
       } else if (lapS2 > b.sFrom - 45 && lapS2 < b.sFrom + 8) { const q = track.branchPoint(b, Math.min(1, 12 / b.len)); tx = q.x; tz = q.z; } // entrada
-      else if (lapS2 > b.sFrom + 8) brain.br = null; // passou da entrada sem pegar: segue a pista
+      else if (lapS2 > b.sFrom + 8 && game.big?.sites.some((t) => t.br === b && t.state !== 'ready' && lapS2 < t.sFrom)) { // rodou na entrada com a rua fechada: volta para o desvio
+        let near2 = 0, best = Infinity;
+        b.pts.forEach((p, k) => { const d = (p.x - car.x) ** 2 + (p.z - car.z) ** 2; if (d < best) { best = d; near2 = k; } });
+        const q = b.pts[Math.min(b.pts.length - 1, near2 + 2)]; tx = q.x; tz = q.z;
+      } else if (lapS2 > b.sFrom + 8) brain.br = null; // passou da entrada sem pegar: segue a pista
     }
   }
   brain.onBranch = onBr;
@@ -421,11 +425,11 @@ export function think(brain, car, game, dt) {
   steer = clamp(steer, -1, 1);
   // pistas de mapa: parado (encostado em parede/encaixado) engata re e sai virando o nariz para a linha
   let rev = false;
-  if (track.map) {
+  if (track.map || track.def.botReverse) {
     if (car.speed < 2 && car.state === 'run') brain.blockT = (brain.blockT || 0) + dt; else if (car.speed > 4) brain.blockT = 0;
     // sem progresso (vai-e-vem na parede, rodando fora da pista, preso em outro carro): a cada janela confere o quanto avancou e escala a manobra
     if (brain.pa === undefined || car.air || car.finished) { brain.pa = car.progress; brain.pw = 0; } else if ((brain.pw += dt) >= AI.progWin) {
-      brain.noProg = car.progress - brain.pa < AI.progMin ? (brain.noProg || 0) + 1 : 0;
+      brain.noProg = car.progress - brain.pa < AI.progMin && (track.map || car.speed < 5) ? (brain.noProg || 0) + 1 : 0;
       brain.pa = car.progress; brain.pw = 0;
       if (brain.noProg > 0 && !((brain.revT || 0) > 0)) {
         brain.revT = AI.reverseTime * (1 + 0.5 * Math.min(2, brain.noProg - 1));

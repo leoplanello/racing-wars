@@ -879,9 +879,9 @@ const BUILD = {
     for (const b of [-5, 5]) S.box('metal', 0x9aa3ab, 22.5, 0.5, 0.5, 0, g + 13, b);
     for (const a of [-11, 11]) S.box('metal', 0x9aa3ab, 0.5, 0.5, 10, a, g + 13, 0);
     for (let k = 0; k < 6; k++) S.box('plain', 0xe8a03a, 3.8, 0.16, 11, -9.6 + k * 3.85, g + 13.4 + (k < 3 ? k : 5 - k) * 0.35, 0); // lona
-    for (let k = 0; k < 8; k++) S.box('neon', [0xb03aff, 0xff3fae, 0x7a3aff][k % 3], 2.3, 5.6, 0.2, -8 + k * 2.32, g + 8.4, 4.4); // telao
-    for (const a of [-9.6, 9.6]) for (let k = 0; k < 3; k++) { S.box('plain', 0x1a1a20, 2.6, 2.2, 1.8, a, g + 5.7 + k * 2.25, -4.4); S.box('neon', 0xb03aff, 1.3, 1.3, 0.1, a, g + 5.7 + k * 2.25, -5.36); }
-    S.box('plain', 0x24242c, 6, 1.5, 1.6, 0, g + 5.3, -1.5); S.box('neon', 0x35d8ff, 5.8, 0.6, 0.1, 0, g + 5.4, -2.36); // mesa do DJ
+    for (let k = 0; k < 8; k++) S.box('plain', [0xe8e2d4, 0xd8402c, 0xf2c12e][k % 3], 2.3, 5.6, 0.2, -8 + k * 2.32, g + 8.4, 4.4); // telao
+    for (const a of [-9.6, 9.6]) for (let k = 0; k < 3; k++) { S.box('plain', 0x1a1a20, 2.6, 2.2, 1.8, a, g + 5.7 + k * 2.25, -4.4); S.box('plain', 0x4a4a52, 1.3, 1.3, 0.1, a, g + 5.7 + k * 2.25, -5.36); }
+    S.box('plain', 0x24242c, 6, 1.5, 1.6, 0, g + 5.3, -1.5); S.box('plain', 0xf4ecd8, 5.8, 0.6, 0.1, 0, g + 5.4, -2.36); // mesa do DJ
     if (s.launch) { S.missile = missileMesh(); S.group.add(S.missile); }
   },
 

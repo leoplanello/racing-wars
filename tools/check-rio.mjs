@@ -5,8 +5,8 @@ import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 
-const SPOTS = { largada: [-8, 0], palace: [40, 0], onibus: [118, -12], areia: [250, -46], obras: [575, 0], orla: [700, 0], lapa: [865, 160], viaduto: [805, 225], arcos: [880, 415], ladeira: [700, 541], escadaria: [560, 674], baile: [470, 779], mata: [40, 609], serra: [-95, 480], subida: [-240, 324], cristo: [-452, 95], salto: [-385, -46], pouso: [-205, -46] };
-const AIR = { aereo: [330, 210, -360, 330, 0, 260], aereoCidade: [560, 120, -230, 760, 0, 330], aereoMorro: [820, 170, 420, 480, 40, 740], aereoCristo: [-700, 190, -260, -380, 70, 120] };
+const SPOTS = { largada: [-8, 0], palace: [40, 0], onibus: [118, -12], areia: [215, -46], obras: [575, 0], orla: [700, 0], lapa: [865, 160], viaduto: [805, 225], arcos: [880, 415], ladeira: [700, 541], escadaria: [560, 674], baile: [470, 779], mata: [40, 609], serra: [-95, 480], subida: [-240, 324], cristo: [-500, 100], salto: [-430, -46], pouso: [-205, -46], emendaAreia: [122, -20], emendaVolta: [368, -20], emendaMorro: [853, 522], emendaBaile: [596, 778], emendaCimento: [262, 780] };
+const AIR = { aereo: [330, 210, -360, 330, 0, 260], aereoCidade: [560, 120, -230, 760, 0, 330], aereoMorro: [820, 170, 420, 480, 40, 740], aereoCristo: [-620, 262, 190, -462, 248, 40] };
 const [dir = 'shots-rio', list] = process.argv.slice(2), names = list ? list.split(',') : [...Object.keys(SPOTS), ...Object.keys(AIR)];
 mkdirSync(dir, { recursive: true });
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';

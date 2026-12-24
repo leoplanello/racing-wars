@@ -210,7 +210,23 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 
 ### Testes › Rio de Janeiro
 
-Área pública de exploração livre, sem corte, com renascimento. Na TV, a lente abre ao se aproximar dos marcos definidos em `landmarks`. A mudança é visual e não altera as regras de corte. TV, celular e editor compartilham o cenário de `districts` e `landmarks` em `public/host/render/districts.js`.
-O baile ocupa o asfalto, com dançarinos e caminhonete. A batida entra quando há carro no trecho e cessa depois da queda do casario. A volta termina com controle lateral no ar, duas fileiras de caixas e pouso na areia. As quatro estruturas usam as demolições existentes durante os testes.
+Corrida normal de três voltas, com corte e eliminação; a volta leva uns 105 s. Fica na pasta Testes, que só aparece com o debug.
 
-O protótipo do Rio segue uma avenida curva até seis cruzamentos. Dois ônibus atravessados, duas filas de trânsito e duas obras fecham as continuações das ruas. As placas apontam para a curva. A planta de sim/cityBlocks.js alimenta tanto o desenho quanto as colisões. Na área livre, só os bots usam a recuperação automática quando ficam presos. Para conferir os enquadramentos e gerar a vista aérea, rode node tools/check-rio.mjs com a pasta de saída como argumento.
+- **Orla:** largada em frente ao Palace. Um ônibus atravessado trava a Avenida Atlântica e uma seta amarela gigante manda para a areia. Ali não há pista: os carros passam entre banhistas e guarda-sóis, que caem sem quase atrasar, e manchas de areia fofa seguram quem passa por cima.
+- **Lapa:** sobrados, viaduto e os Arcos com o bonde. Outra fila de carros empurra para a ladeira.
+- **Morro:** beco de terra estreito, íngreme e esburacado, entre barracos de madeira. A escadaria de azulejo corta a última curva.
+- **Baile:** a multidão ocupa a laje e a caminhonete do DJ fica parada no meio da rua (sólida). Dá para passar dos dois lados dela.
+- **Corcovado:** estrada de cimento que sobe até 230 u, com o Cristo no alto. O carro rompe a grade do mirante e voa até a praia. No ar o volante move o carro para os lados. A fileira interna de caixas leva à areia firme; a externa leva à areia fofa se o piloto não corrigir. O pouso não tem armadilhas.
+
+As ladeiras pesam um terço do normal no motor (`climbEase`), senão ninguém subiria nessa inclinação.
+
+**Quatro ações grandes** (3 pontos, permanentes até o fim da partida). Cada desvio fica fechado por um tapume até a estrutura cair:
+
+1. Prédio em obras cai na avenida: rota pela galeria ao lado do Palace.
+2. Viaduto da Lapa cede: rota pela garagem subterrânea.
+3. Deslizamento no Corcovado: rota pelo túnel de manutenção.
+4. Um submarino dispara um míssil na laje: a festa acaba e a rota passa pelas casas em chamas.
+
+**32 ações pequenas** com nome próprio, espalhadas pelos cinco trechos (`traps` em `sim/tracks/rio.js`). Todas deixam passagem.
+
+`node tools/check-rio.mjs <pasta>` fotografa cada trecho com a câmera da TV; `DOWN=1` derruba as estruturas antes.

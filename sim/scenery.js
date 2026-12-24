@@ -43,6 +43,7 @@ export const PROPS = {
   saloon: { r: 4.6, top: 10, solid: true, immune: true, circles: [-3.4, 3.4] },
   watertower: { r: 2.0, top: 13, solid: true, immune: true },
   windpump: { r: 1.5, top: 12, solid: true, immune: true },
+  djtruck: { r: 1.5, top: 5, solid: true, immune: true, circles: [-2.4, 0, 2.4] }, // caminhonete do DJ no meio do baile (render/rio.js)
   minecart: { r: 1.3, top: 2.0, solid: true, blast: true, circles: [-0.9, 0.9] },
   dynamite: { r: 0.95, top: 1.8, explosive: true },
   fuelbarrel: { r: 0.75, top: 1.8, explosive: true, respawn: true }, // barril vermelho (todas as pistas): volta na rodada nova

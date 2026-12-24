@@ -29,7 +29,7 @@ export function cityBlocks(track) {
 
   // por onde a câmera da TV passa, atrás do pelotão: nada mais alto que a linha de visão ali
   const eye = [];
-  for (let s = 0; s < L; s += 5) { const p = track.pointAt(s); for (const b of [10, 17, 24, 31]) eye.push([p.x - p.tx * b, p.z - p.tz * b, track.elevAt(s) + 1 + b * 0.45]); }
+  for (let s = 0; s < L; s += 5) { const p = track.pointAt(s); for (const b of [10, 17, 24, 31, 38, 45]) for (const o of [-5, 5]) eye.push([p.x - p.tx * b + p.nx * o, p.z - p.tz * b + p.nz * o, track.elevAt(s) + Math.min(13, Math.max(1, b - 25))]); }
   const blocks = (x, z, r, top) => eye.some((e) => Math.abs(e[0] - x) < r + 2 && Math.abs(e[1] - z) < r + 2 && top > e[2] && Math.hypot(e[0] - x, e[1] - z) < r + 2);
 
   /** Lote: yaw = direção da rua; w ao longo dela, depth para dentro. */
@@ -39,8 +39,8 @@ export function cityBlocks(track) {
     const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b) => [x + a * c - b * s, z + a * s + b * c];
     let lo = Infinity, hi = -Infinity;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const y = ground(...at((a * w) / 2, (b * depth) / 2)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    if (lo < -0.5 || hi - lo > (kind === 'casa' ? 7 : 5)) return null;
-    if (kind !== 'predio' && blocks(x, z, radius, hi + h)) return null;
+    if (lo < -0.5 || hi - lo > (kind === 'casa' ? 12 : 5)) return null;
+    if (kind !== 'predio' && blocks(x, z, radius, hi + h + (kind === 'sobrado' ? 3 : 0))) return null;
     const b = { x, z, y: lo, base: hi - lo, yaw, w, depth, h: h + hi - lo, radius, kind, seed: hash(x, z) };
     buildings.push(b);
     (grid.get(key(x, z)) || grid.set(key(x, z), []).get(key(x, z))).push(b);
@@ -67,7 +67,7 @@ export function cityBlocks(track) {
       const v = hash(p.x, p.z + side);
       if (kind === 'orla') put(9, 20 + v * 8, 18, 30 + v * 20, 'hotel');
       else if (kind === 'centro') put(5, 12 + v * 5, 13, 10 + v * 6, 'sobrado');
-      else if (kind === 'morro') for (let r = 0; r < 3; r++) put(3.5 + r * 9.5, 7 + v * 2.5, 8, 5 + hash(p.x + r, p.z) * 6, 'casa');
+      else if (kind === 'morro') for (let r = 0; r < 3; r++) put(1 + r * 9, 7 + v * 2.5, 8, 5 + hash(p.x + r, p.z) * 6, 'casa');
     }
   }
   // desvios: a galeria corta o quarteirão e a rota do incêndio passa rente às casas
@@ -76,17 +76,18 @@ export function cityBlocks(track) {
     if (b.cover !== 'casas') continue;
     for (const s of [-1, 1]) for (let r = 0; r < 3; r++) lot(p.x - tz * s * (b.hw + 7 + r * 9.5), p.z + tx * s * (b.hw + 7 + r * 9.5), s > 0 ? yaw : yaw + Math.PI, 7 + hash(p.x, p.z) * 2.5, 8, 5 + hash(p.x, r) * 6, 'casa');
   }
+  for (let x = -300; x < -170; x += 25) lot(x, 36, 0, 21, 18, 26 + hash(x, 3) * 22, 'hotel'); // orla ao lado do pouso
   // miolo do bairro (atrás da orla e da Lapa) e casario que sobe a encosta em volta do morro
   for (let z = 112; z < 480; z += 25) for (let x = -120; x < 1160; x += 27) if (x > 300 || z < 190) lot(x, z, 0, 19 + hash(x, z) * 5, 17, 16 + hash(z, x) * 30, 'predio');
   for (let z = 420; z < 940; z += 10) for (let x = 150; x < 850; x += 10.5) {
     const y = ground(x, z), gx = ground(x + 5, z) - ground(x - 5, z), gz = ground(x, z + 5) - ground(x, z - 5);
-    if (y > 2 && Math.hypot(gx, gz) < 9) lot(x + (hash(x, z) - 0.5) * 3, z + (hash(z, x) - 0.5) * 3, Math.hypot(gx, gz) > 0.4 ? Math.atan2(gz, gx) - Math.PI / 2 : 0, 7.5, 7.5, 5 + hash(x + 1, z) * 6, 'casa');
+    if (y > 2 && Math.hypot(gx, gz) < 14) lot(x + (hash(x, z) - 0.5) * 3, z + (hash(z, x) - 0.5) * 3, Math.hypot(gx, gz) > 0.4 ? Math.atan2(gz, gx) - Math.PI / 2 : 0, 7.5, 7.5, 5 + hash(x + 1, z) * 6, 'casa');
   }
   // mata fechada do Corcovado e verde no pé do morro
   for (let z = -90; z < 1160; z += 10.5) for (let x = -950; x < 330; x += 10.5) {
     const px = x + (hash(x, z) - 0.5) * 8, pz = z + (hash(z, x) - 0.5) * 8, y = ground(px, pz);
-    if (y < 9 || crowded(px, pz, 3) || !clear(px, pz, 3.2, 1)) continue;
-    trees.push({ x: px, z: pz, y, s: 0.8 + hash(px, z) * 0.75, seed: hash(px, pz) });
+    if (y < 9 || crowded(px, pz, 3) || !clear(px, pz, 3.2, 1) || blocks(px, pz, 4, y + 9)) continue;
+    trees.push({ x: px, z: pz, y, s: 0.8 + hash(px, z) * 0.75, seed: hash(px, pz), d: near.dist });
   }
   // carros parados junto ao meio-fio (sólidos) e nas ruas que seguem depois dos bloqueios
   const car = (x, z, yaw, solid = true) => {
@@ -96,12 +97,13 @@ export function cityBlocks(track) {
   };
   for (const s of track.def.streets) for (let k = 1; k < s.pts.length; k++) {
     const [ax, az] = s.pts[k - 1], [bx, bz] = s.pts[k], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l, lanes = s.hw > 9 ? [-7.5, -2.5, 2.5, 7.5] : [-3.5, 3.5];
-    for (let d = 6; d < l; d += 8.5) for (const o of lanes) {
+    for (let d = 6; d < l; d += s.hw > 9 ? 6.4 : 8.5) for (const o of lanes) {
       const x = ax + tx * d - tz * o, z = az + tz * d + tx * o;
-      if (hash(x, z) < 0.35 || !clear(x, z, 3, 3) || (track.def.blocks || []).some((b) => Math.hypot(b.at[0] - x, b.at[1] - z) < 14) || crowded(x, z, 1)) continue;
+      const jam = az === 0 && bz === 0 && x > 120 && x < 420; // a avenida travada atrás do ônibus
+      if ((!jam && hash(x, z) < 0.35) || !clear(x, z, 3, 3) || (track.def.blocks || []).some((b) => Math.hypot(b.at[0] - x, b.at[1] - z) < 14) || crowded(x, z, 1)) continue;
       car(x, z, Math.atan2(tz, tx) + (o < 0 ? Math.PI : 0));
     }
   }
   delete track._bigFoot;
-  return (track._city = { buildings, trees, cars, rails, colliders });
+  return (track._city = { buildings, trees, cars, rails, colliders, blocks });
 }

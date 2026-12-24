@@ -94,12 +94,12 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       if (rio && h > -0.6) { // Rio: areia ate o calcadao, calcada na cidade, barro e concreto no morro, mata e granito na serra
         const steep = sm(0.12, 0.3, slope);
         c.copy(PAL.forest).lerp(PAL.moss, patch * 0.6).lerp(RIO.leaf, sm(0.4, 0.8, patch2) * 0.5);
-        const town = sm(-190, -160, x) * (z < 560 ? 1 : 0) * (1 - sm(9, 14, h)), hill = sm(130, 190, x) * (1 - sm(840, 900, x)) * sm(500, 540, z) * (1 - sm(900, 960, z)) * (1 - sm(66, 84, h));
+        const town = sm(-335, -300, x) * (z < 560 ? 1 : 0) * (1 - sm(9, 14, h)), hill = sm(130, 190, x) * (1 - sm(840, 900, x)) * sm(440, 475, z) * (1 - sm(900, 960, z)) * (1 - sm(128, 150, h));
         c.lerp(RIO.pave, town).lerp(RIO.clay, hill * 0.85);
         rock = Math.max(steep, town * 0.7, hill * 0.6);
         c.lerp(RIO.granite, steep * (1 - hill));
         if (steep > 0.2 && h > 8) c.multiplyScalar(0.82 + 0.18 * Math.sin(x * 0.19 + z * 0.13 + patch * 8)); // escorridos na pedra
-        const beach = (1 - sm(-29, -25, z)) * (1 - sm(5, 10, h));
+        const beach = (1 - (x < -190 ? sm(-20, -16, z) : sm(-29, -25, z))) * (1 - sm(5, 10, h));
         c.lerp(PAL.sand, beach).lerp(PAL.wetSand, beach * sm(9, 1, -SD[k]) * 0.8);
         rock *= 1 - beach;
       }

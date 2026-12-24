@@ -7,7 +7,7 @@ import { cityBlocks } from '/sim/cityBlocks.js';
 import { bigSites } from '/sim/bigactions.js';
 import { buildSites } from '/sim/traps.js';
 import { colored } from './colored.js';
-import { tileInstances } from './tiles.js';
+import { tileInstances, weldColors } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
 import { FX } from './fx.js';
 import { buildRioLife } from './riolife.js';
@@ -180,7 +180,7 @@ const hipRoof = () => { // telhado de quatro águas, 1 x 1 x 1
   return g;
 };
 function crownModel(seed, tufts = 10) { // copa tropical: tufos com a base escura e o topo claro
-  const rng = makeRng(seed), parts = [P(cyl(0.3, 0.5, 5, 5), 0x5c412c, 0, 2.5, 0)];
+  const rng = makeRng(seed), parts = [P(new THREE.CylinderGeometry(0.3, 0.5, 5, 5, 1, true), 0x5c412c, 0, 2.5, 0)]; // sem tampas: ficam no chão e dentro da copa
   for (let q = 0; q < tufts; q++) {
     const a = q * 2.399, e = q / (tufts - 1), rad = 3.1 * Math.sqrt(1 - (e * 0.95) ** 2) * (q ? 1 : 0), x = Math.cos(a) * rad, z = Math.sin(a) * rad, y = 5.1 + e * 4.4 + rng() * 0.5, r = (1.8 + rng() * 0.85) * (tufts < 10 ? 1.45 : 1);
     const g = new THREE.IcosahedronGeometry(r, 0).rotateY(rng() * 6).rotateX(rng() * 6).scale(1.15, 0.8, 1.15).translate(x, y, z), pos = g.getAttribute('position'), n = pos.count, c = new Float32Array(n * 3), nor = new Float32Array(n * 3);
@@ -257,7 +257,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   const free = (x, z, m) => { track.nearest(x, z, -1, near); return near.dist > track.edgeAt(near.idx) + m && !track.branchAt(x, z, m); };
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, to = root } = {}) => {
+  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, to = root, far = null } = {}) => {
     if (!items.length) return [];
     const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
     items.forEach((o, i) => {
@@ -265,7 +265,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
       if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
     });
     im.castShadow = cast && !low; im.receiveShadow = true;
-    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; }, 0, detail);
+    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; }, 0, detail, far);
     return out;
   };
   const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };
@@ -461,8 +461,9 @@ if (uChar > 0.0) {
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra
     for (const t of city.trees) { const o = { x: t.x, z: t.z, y: t.y - 0.4, yaw: t.seed * 6.28, s: t.s, c: C.setHSL(0.25 + frac(t.seed * 37) * 0.1, 0.45 + frac(t.seed * 11) * 0.2, 0.25 + frac(t.seed * 71) * 0.15).getHex() }; if (t.d > 44) back.push(o); else if (frac(t.seed * 7) < 0.13) wild.push({ ...o, s: t.s * 1.05, c: undefined }); else lots[Math.floor(t.seed * 3)].push(o); }
     const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    inst(crownModel(40, 4), leaf, back, { size: 130, detail: 420, cast: false });
-    lots.forEach((l, k) => inst(crownModel(31 + k), leaf, l, { size: 130, detail: 420 })); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
+    const crowns = (g, list, o) => inst(g, leaf, list, { size: 130, detail: 420, far: weldColors(g), ...o }); // de longe: a mesma copa, com os vértices unidos
+    crowns(crownModel(40, 4), back, { cast: false });
+    lots.forEach((l, k) => crowns(crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
   }
 
   // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, ilhas, veleiros e submarino

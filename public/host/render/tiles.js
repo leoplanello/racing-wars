@@ -18,6 +18,25 @@ export function weld(geo) {
   return out;
 }
 
+/** Versao de longe com o mesmo formato: os triangulos nao saem do lugar; os cantos no mesmo ponto e com a mesma normal viram um so,
+ * com a media das cores. Para copa com cor sorteada por canto (o `dedupe` nao junta nada nela). */
+export function weldColors(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, at = new Map(), pos = [], nor = [], col = [], num = [], idx = [];
+  for (let i = 0; i < P.count; i++) {
+    const p = [P.getX(i), P.getY(i), P.getZ(i)], n = [N.getX(i), N.getY(i), N.getZ(i)], key = [...p, ...n].map((v) => Math.round(v * 1000)).join();
+    let k = at.get(key);
+    if (k === undefined) { at.set(key, k = num.length); num.push(0); pos.push(...p); nor.push(...n); col.push(0, 0, 0); }
+    num[k]++; idx.push(k);
+    col[k * 3] += C.getX(i); col[k * 3 + 1] += C.getY(i); col[k * 3 + 2] += C.getZ(i);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col.map((v, i) => v / num[i / 3 | 0]), 3));
+  out.setIndex(idx);
+  return out;
+}
+
 // Divide objetos fixos por setor. Cada camera (inclusive a de sombras) descarta
 // setores inteiros. Quem anima ou esconde objetos guarda o novo indice local.
 // Setores de detalhe miudo (plantacoes, milho, flores): na tela dividida cada camera de kart so desenha os proximos
@@ -57,7 +76,7 @@ export function tileInstances(parent, source, size = 160, bind, padding = 0, det
     if (farGeo) { // mesmas matrizes e cores da malha de perto: planta tombada continua tombada de longe
       const far = mesh.userData.far = new THREE.InstancedMesh(farGeo, source.material, ids.length);
       far.instanceMatrix = mesh.instanceMatrix; far.instanceColor = mesh.instanceColor;
-      far.receiveShadow = mesh.receiveShadow; far.boundingSphere = mesh.boundingSphere;
+      far.castShadow = mesh.castShadow; far.receiveShadow = mesh.receiveShadow; far.boundingSphere = mesh.boundingSphere;
       far.matrixAutoUpdate = far.visible = false; far.userData.tilt = true;
       LOD.add(mesh);
       parent.add(far);

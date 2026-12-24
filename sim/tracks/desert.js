@@ -119,7 +119,9 @@ for (const [f, side, type] of [[0.075, 'L', 'fuelbarrel'], [0.078, 'L', 'fuelbar
   objs.push({ type, at: [f, side], inset: 1.2 });
 }
 
-export default {
+import { blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+
+const def = {
   // 1.1.2: postes, caixa d'agua, outdoor, pneus, fachada, andaime e guindaste (sim/traps.js, KINDS_BY_TRACK)
   id: 'desert',
   name: 'Death Mountain',
@@ -266,3 +268,36 @@ export default {
     exposure: 1.08,
   },
 };
+
+// ------------------------------------------------------------------ 2.0: estradas de terra da cidade do faroeste
+// O tracado (vila, dunas, canion, ponte bamba, tunel da mina, trem, manada e cavaleiros) fica como estava: os testes cobrem ele.
+// Por cima entram as estradas retas que a rota deixa: no canto da vila uma carroca tombada fecha a rua e a rota corta pelo
+// terreiro; a Rua da Igreja sai da vila fechada por carros batidos. A estrada da caixa d'agua e o desvio quando a
+// caixa d'agua e o outdoor da beira da estrada caem nas dunas (bots so entram nele com a estrutura no chao).
+const streets = [
+  { name: 'Rua da Igreja', pts: [[60, 600], [60, 430]], hw: 6, surf: 'dirt' },
+  { name: 'Rua do Saloon', pts: [[-238, 500], [-20, 600]], hw: 7, surf: 'dirt' },
+];
+const blocks = [
+  { kind: 'cars', at: [60, 570], dir: [0, -1], hw: 6 },
+  { kind: 'wagon', at: [-204, 515], dir: [0.91, 0.42], hw: 7, arrow: 'R' },
+];
+const route = [];
+for (let i = 0; i < def.points.length; i++) {
+  const [ax, az] = def.points[i], [bx, bz] = def.points[(i + 1) % def.points.length], S = def.scale || 1;
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az) * S / 5);
+  for (let k = 0; k < n; k++) route.push([(ax + ((bx - ax) * k) / n) * S, (az + ((bz - az) * k) / n) * S]);
+}
+const decor = roadsideDecor({ streets, route, blocks, seed: 53, every: [40, 80], clear: 26 });
+Object.assign(def, {
+  streets, blocks, decor,
+  objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
+  branches: [...(def.branches || []), { from: 0.1803, to: 0.2646, bow: 1, hw: 8, botChance: 0, name: "estrada da caixa d'agua" }],
+  bigActions: [...(def.bigActions || []),
+    { kind: 'tower', name: "Caixa d'agua do rancho", from: 0.205, to: 0.209, side: 1, d: 11 },
+    { kind: 'billboard', name: 'Outdoor da estrada', from: 0.236, to: 0.24, side: 1, d: 10 },
+  ],
+});
+def.bigActions.slice(-2).forEach((a) => { a.branch = def.branches.length - 1; });
+
+export default def;

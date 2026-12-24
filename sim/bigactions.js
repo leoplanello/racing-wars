@@ -8,6 +8,7 @@
 //
 // def.bigActions: [{ kind, name, from, to, branch, side?, d?, charges? }]
 //   from/to: trecho da pista principal que fica bloqueado (fracoes); branch: indice do desvio em def.branches
+//   view: troca campos da cena do desvio (cx, cy, cz: camera; lx, ly, lz: alvo) quando o relevo esconde a entrada
 //   side/d: de que lado fica a estrutura que cai na pista e a que distancia da borda; charges: numero de cargas
 import { startFall, RUBBLE_KILL } from './car.js';
 
@@ -133,7 +134,7 @@ export function bigSites(track) {
       if (br) {
         const far = track.branchPoint(br, 0.34, {}), back = track.pointAt(((br.sFrom - 34) % L + L) % L);
         const dsd = Math.sign((ent.x - back.x) * back.nx + (ent.z - back.z) * back.nz) || 1;
-        detour = { x: ent.x, z: ent.z, lx: far.x, lz: far.z, cx: back.x + back.nx * dsd * 6, cz: back.z + back.nz * dsd * 6, cy: track.elevAt(((br.sFrom - 34) % L + L) % L) };
+        detour = { x: ent.x, z: ent.z, lx: far.x, lz: far.z, cx: back.x + back.nx * dsd * 6, cz: back.z + back.nz * dsd * 6, cy: track.elevAt(((br.sFrom - 34) % L + L) % L), ...d.view };
       }
       const site = {
         i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,

@@ -58,7 +58,11 @@ export function buildSky(parent) {
 export function buildWater(track, parent, max) {
   const T = track.terrain, { nx, nz, cell, H } = T, [x0, z0, x1] = T.box, pos = new Float32Array(nx * nz * 3), dep = new Float32Array(nx * nz), idx = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; pos.set([x0 + i * cell, 0, z0 + j * cell], k * 3); dep[k] = -H[k]; }
-  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; if (Math.min(H[a], H[b], H[c], H[d]) < max + 0.6) idx.push(a, c, b, b, c, d); }
+  const B = 8, flat = (i, j) => { let a = Infinity, b = -Infinity; for (let q = 0; q <= B; q++) for (let p = 0; p <= B; p++) { const h = H[(j + q) * nx + i + p]; a = Math.min(a, h); b = Math.max(b, h); } return b < -8 || b - a < 0.15 ? a : null; }; // chao plano: um bloco de 8 x 8 vira dois triangulos
+  for (let j = 0; j < nz - 1; j += B) for (let i = 0; i < nx - 1; i += B) {
+    if (i + B < nx && j + B < nz && flat(i, j) !== null) { if (flat(i, j) > max + 0.6) continue; const a = j * nx + i, b = a + B, c = a + B * nx, d = c + B; idx.push(a, c, b, b, c, d); continue; }
+    for (let y = j; y < Math.min(j + B, nz - 1); y++) for (let x = i; x < Math.min(i + B, nx - 1); x++) { const a = y * nx + x, b = a + 1, c = a + nx, d = c + 1; if (Math.min(H[a], H[b], H[c], H[d]) < max + 0.6) idx.push(a, c, b, b, c, d); }
+  }
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { level: { value: -4 }, flow: { value: 0 } }]);
   Object.assign(uniforms, shared);
   const mat = new THREE.ShaderMaterial({
@@ -78,8 +82,8 @@ export function buildWater(track, parent, max) {
         float w = wave(p), dx = wave(p + vec2(0.5, 0.0)) - w, dz = wave(p + vec2(0.0, 0.5)) - w;
         vec3 V = normalize(cameraPosition - vW), N = normalize(vec3(-dx * 0.55, 1.0, -dz * 0.55));
         vec3 R = reflect(-V, N); R.y = abs(R.y);
-        float fr = 0.16 + 0.84 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
-        vec3 body = mix(mix(vec3(0.045, 0.2, 0.2), vec3(0.014, 0.085, 0.115), smoothstep(0.5, 6.0, vDep)), mix(vec3(0.018, 0.07, 0.12), vec3(0.008, 0.028, 0.06), smoothstep(0.5, 6.0, vDep)), k);
+        float fr = 0.1 + 0.9 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        vec3 body = mix(mix(vec3(0.04, 0.27, 0.23), vec3(0.012, 0.15, 0.14), smoothstep(0.5, 6.0, vDep)), mix(vec3(0.018, 0.07, 0.12), vec3(0.008, 0.028, 0.06), smoothstep(0.5, 6.0, vDep)), k);
         body = mix(body, mix(vec3(0.22, 0.2, 0.14), vec3(0.05, 0.055, 0.06), k), 0.45 * step(-3.5, level) * (1.0 - smoothstep(4.0, 9.0, vDep)));  // barro na cheia
         body *= 0.82 + 0.4 * w;
         vec3 c = mix(body, skyCol(R) * mix(0.42, 1.0, k), clamp(fr, 0.0, 0.8));

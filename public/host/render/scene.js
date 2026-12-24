@@ -58,7 +58,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 	#ifdef FOG_EXP2
 		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
 	#else
-		float fogK = vFogDepth * ( 1.6 / fogFar ) * ( 0.75 + 0.45 * smoothstep( -30.0, 60.0, - vFogH ) );
+		float fogK = ( vFogDepth / fogNear ) * ( 0.75 + 0.45 * smoothstep( -30.0, 60.0, - vFogH ) );
 		float fogFactor = max( 1.0 - exp( - fogK * fogK ), smoothstep( fogFar * 0.8, fogFar, vFogDepth ) );
 	#endif
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
@@ -287,7 +287,7 @@ export function createScene(canvas, quality = 'high') {
       // afasta derrete no ceu sem faixa; e acaba antes do plano de corte da camera, para nada sumir de repente
       scene.fog.color.set(capture ? f[0] : sk[2]);
       scene.fog.far = capture ? 8500 : Math.min(f[2], FOG_END);
-      scene.fog.near = capture ? 2800 : Math.min(f[1], scene.fog.far * 0.6);
+      scene.fog.near = (scene.fog.far / 1.6) * (theme.haze || 1); // `near` = escala da nevoa no shader (haze > 1: ar mais limpo)
     }
     const h = theme.hemi || [0xcfe8ff, 0x6b8a4a, 1.15];
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];
@@ -438,7 +438,7 @@ export function createScene(canvas, quality = 'high') {
       if (i === 0) {
         fogSave = fog && [fog.near, fog.far];
         kFar = capture ? 5500 : Math.min(globalThis.__kartFar ?? (views.length >= 10 ? 175 : views.length >= 3 ? 340 : KART_FAR), fog?.far ?? 1e9);
-        if (fog && !capture) { fog.far = Math.min(fog.far, kFar - 20); fog.near = Math.min(fog.near, fog.far * 0.45); }
+        if (fog && !capture) { fog.far = Math.min(fog.far, kFar - 20); fog.near = Math.min(fog.near, fog.far / 1.6); }
       }
       const c = viewCams[i] || (viewCams[i] = new THREE.PerspectiveCamera(60, 1, 0.5, 1400));
       const r = v.rect;

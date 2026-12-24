@@ -65,7 +65,7 @@ const streets = [
   { pts: [[-880, -610], [-240, -640]], hw: 7, surf: 'asphalt', name: 'Rua dos Tecelões' },
 ];
 const blocks = [
-  { kind: 'bus', at: [-152, 0], dir: [-1, 0], hw: 11, wing: 1, arrow: 'R' },
+  { kind: 'bus', at: [-153.5, 0], dir: [-1, 0], hw: 11, wing: 1, arrow: 'R' },
   { kind: 'jam', at: [-520, 42], dir: [-1, 0], hw: 10, wing: 1, arrow: 'R' },
   { kind: 'jam', at: [-332, -372], dir: [1, 0], hw: 9, wing: 1, arrow: 'L' },
   { kind: 'works', at: [-645, -372], dir: [-1, 0], hw: 8, wing: 1, arrow: 'R' },
@@ -143,7 +143,7 @@ export default {
   bigActions: [
     big('bridge', 'Ponte dos Reis', -414, -195, 52, 1), big('clocktower', 'Torre do relógio', 84, -452, 8, 4, { side: 1 }),
     { kind: 'dam', name: 'Barragem', from: 0, to: 0, branch: 0, pos: [1420, -9, -185], span: 254 },
-    big('fortress', 'Muralha da fortaleza', 600, -760, 9, 5, { side: -1 }), big('train', 'Expresso', 862, -400, 9, 6, { side: -1 }), big('ship', 'Navio de passeio', 690, -8, 9, 7, { side: 1 }),
+    big('fortress', 'Muralha da fortaleza', 600, -760, 9, 5, { side: -1, view: { cx: 440, cz: -600, cy: 97, lx: 510, lz: -675, ly: 74 } }), big('train', 'Expresso', 862, -400, 9, 6, { side: -1 }), big('ship', 'Navio de passeio', 690, -8, 9, 7, { side: 1 }),
   ],
   living: { people: [
     // avenida dos hoteis e calcadao
@@ -151,16 +151,16 @@ export default {
     ppl([-130, -8], [-170, -30], 10, 'police', 0.8, 4), ppl([-350, 42], [-460, 20], 60, 'resident', 0.8, 5),
     // cais, mercado e praca
     ppl([-372, -345], [-590, -372], 110, 'resident', 0.8, 5), ppl([-600, -390], [-300, -505], 200, 'resident', 0.6, 6), ppl([-600, -390], [-300, -505], 110, 'tourist', 0.6, 6), ppl([-590, -500], [-330, -505], 50, 'vendor', 1.5, 7),
-    ppl([-290, -500], [90, -455], 230, 'tourist', 0.8, 13), ppl([-290, -500], [90, -455], 200, 'resident', 0.8, 13), ppl([-200, -400], [20, -400], 90, 'tourist', 0.8, 9, { act: 'cheer' }), ppl([20, -400], [90, -455], 12, 'police', 0.8, 4),
+    ppl([-290, -500], [90, -455], 180, 'tourist', 0.8, 13), ppl([-290, -500], [90, -455], 150, 'resident', 0.8, 13), ppl([-200, -400], [20, -400], 90, 'tourist', 0.8, 9, { act: 'cheer' }), ppl([-290, -500], [60, -440], 190, 'tourist', 12, 62, { side: -1 }), ppl([20, -400], [90, -455], 12, 'police', 0.8, 4),
     // artesaos, muralhas e castelo
     ppl([130, -470], [420, -400], 130, 'resident', 0.6, 3.6), ppl([130, -470], [420, -400], 60, 'tourist', 0.6, 3.6), ppl([440, -400], [470, -700], 40, 'tourist', 0.6, 3), ppl([500, -760], [700, -760], 120, 'tourist', 0.8, 9, { act: 'cheer' }), ppl([500, -760], [700, -760], 16, 'police', 0.8, 5),
     // vinhedos
     ppl([800, -690], [980, -560], 70, 'farmer', 0.8, 9), ppl([800, -690], [980, -560], 30, 'tourist', 0.6, 4),
     // estacao, ponte de ferro e porto
     ppl([715, -470], [990, -390], 190, 'tourist', 0.8, 9), ppl([715, -470], [990, -390], 170, 'resident', 0.8, 9), ppl([740, -400], [990, -390], 26, 'worker', 0.8, 6),
-    ppl([950, 25], [690, -8], 80, 'worker', 0.8, 6), ppl([950, 25], [420, -10], 150, 'resident', 0.8, 7), ppl([690, -8], [420, -10], 120, 'tourist', 0.8, 9, { act: 'cheer' }), ppl([420, -10], [10, 0], 160, 'tourist', 0.8, 7), ppl([420, -10], [10, 0], 140, 'resident', 0.8, 7), ppl([560, -10], [480, -10], 70, 'dancer', 3, 9, { act: 'dance' }),
+    ppl([950, 25], [690, -8], 80, 'worker', 0.8, 6), ppl([950, 25], [420, -10], 100, 'resident', 0.8, 7), ppl([690, -8], [420, -10], 80, 'tourist', 0.8, 9, { act: 'cheer' }), ppl([420, -10], [10, 0], 110, 'tourist', 0.8, 7), ppl([420, -10], [10, 0], 100, 'resident', 0.8, 7), ppl([560, -10], [480, -10], 70, 'dancer', 3, 9, { act: 'dance' }),
   ] },
   barrels: false, scenery: { trees: 0, rocks: 0, houses: 0 },
   objects: blockObjects(blocks),
-  theme: { kind: 'europa', sky: ['#3b3f7d', '#c8698a', '#dc9080'], fog: [0xe0a090, 520, 3400], hemi: [0xe4d2ff, 0xb08a6c, 1.35], sun: [0xffb070, 2.6, -110, 45, -60], exposure: 1, night: { fog: 0x1a2246, hemi: [0x6f86d8, 0x3a2c30, 0.75], sun: [0x9fb4ff, 0.85], exposure: 1.1 } },
+  theme: { kind: 'europa', sky: ['#3b3f7d', '#c8698a', '#f2a488'], haze: 1.75, fog: [0xe0a090, 520, 3400], hemi: [0xe4d2ff, 0xb08a6c, 1.35], sun: [0xffb070, 2.6, -110, 45, -60], exposure: 1, night: { fog: 0x1a2246, hemi: [0x6f86d8, 0x3a2c30, 0.75], sun: [0x9fb4ff, 0.85], exposure: 1.1 } },
 };

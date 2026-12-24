@@ -247,7 +247,7 @@ export function slabTexture() {
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, to = root } = {}) => {
+  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root } = {}) => {
     if (!items.length) return [];
     const im = new THREE.InstancedMesh(geo, mat, items.length), out = [];
     items.forEach((o, i) => {
@@ -255,7 +255,7 @@ export function instancer(root, low) {
       if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
     });
     im.castShadow = cast && !low; im.receiveShadow = true;
-    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; }, 0, detail);
+    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; if (reach) mesh.userData.reach = reach; }, 0, detail);
     return out;
   };
   const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };

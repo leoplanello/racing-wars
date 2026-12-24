@@ -88,7 +88,7 @@ export function cinePose(site, simT, realD, out = {}) {
     const d = site.detour, m = site.far ? 1 : smooth(0, CINE.detour * 0.75, realD); // de longe: corte seco, sem atravessar a cidade
     const cy = (d.cy ?? y0) + 8;
     x = lerp(x, d.cx, m); z = lerp(z, d.cz, m); y = lerp(y, cy, m) + Math.sin(Math.PI * m) * 10;
-    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, (d.cy ?? y0) + 1, m);
+    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, d.ly ?? (d.cy ?? y0) + 1, m);
   } else if (realD > 0 && site.detourAt) {
     const [dx, dz] = site.detourAt, m = smooth(0, CINE.detour, realD);
     x = lerp(x, dx - (dx - site.x) * 0.4, m); z = lerp(z, dz - (dz - site.z) * 0.4, m); y = lerp(y, y0 + 30, m);

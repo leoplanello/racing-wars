@@ -41,7 +41,12 @@ export function cinePose(site, simT, realD, out = {}) {
   const tx = site.tx ?? -(site.nz ?? 0), tz = site.tz ?? (site.nx ?? 1), nx = site.nx ?? 1, nz = site.nz ?? 0, side = site.side || 1;
   const hw = site.hw ?? 18, y0 = site.y;
   let x, y, z, lx, ly, lz;
-  if (site.bridge) {
+  if (site.bridge && site.street) {
+    // viaduto entre predios: a camera fica na propria rua, acima dos carros
+    const back = 62 - 12 * u;
+    x = site.x - tx * back; z = site.z - tz * back; y = y0 + 17 - 3 * u;
+    lx = site.x; lz = site.z; ly = lerp(y0 + 1, y0 - 4, k);
+  } else if (site.bridge) {
     // de lado, fora do rio, baixo: o tabuleiro cede, se parte e cai na agua
     const back = 16 - 10 * u, R = 50 - 8 * u;
     x = site.x + nx * R - tx * back; z = site.z + nz * R - tz * back; y = y0 + 9 - 3 * u;

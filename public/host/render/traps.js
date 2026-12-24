@@ -187,12 +187,12 @@ function fallingModel(kind, H, dir, tan, M, seed, out) {
   } else if (kind === 'spotlight') { // torre de refletores do baile
     for (const [a, b] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { const [x, z] = at(a, b); P.add(cyl(0.07, 0.07, top, 5), M.steel, x, top / 2, z); }
     for (let y = 0.8; y < top; y += 1.3) P.add(box(1.3, 0.08, 1.3), M.steelDark, 0, y, 0, yT);
-    for (const y of [top - 0.5, top - 2]) for (const a of [-1.6, 0, 1.6]) { const [x, z] = at(a, 0.8); P.add(box(1.2, 1.1, 0.7), M.steelDark, x, y, z, yT); P.add(box(1, 0.9, 0.1), a ? M.neon : M.glowOn, x + dir.x * 0.38, y, z + dir.z * 0.38, yT); }
+    for (const y of [top - 0.5, top - 2]) for (const a of [-1.6, 0, 1.6]) { const [x, z] = at(a, 0.8); P.add(box(1.2, 1.1, 0.7), M.steelDark, x, y, z, yT); P.add(box(1, 0.9, 0.1), a ? M.glowOn : M.glowOn, x + dir.x * 0.38, y, z + dir.z * 0.38, yT); }
   } else if (kind === 'truss') { // portico de aluminio do palco, com faixa de LED
     for (const a of [-4, 4]) for (const o of [-0.4, 0.4]) { const [x, z] = at(a + o, 0); P.add(cyl(0.1, 0.1, top, 5), M.galv, x, top / 2, z); }
     for (let y = 1; y < top; y += 1.2) for (const a of [-4, 4]) { const [x, z] = at(a, 0); P.add(box(0.9, 0.08, 0.4), M.galv, x, y, z, yT); }
     for (const y of [top - 0.1, top - 1]) P.add(box(9, 0.18, 0.5), M.galv, 0, y, 0, yT);
-    P.add(box(7, 2.2, 0.2), M.neon, 0, top - 2.4, 0, yT);
+    P.add(box(7, 2.2, 0.2), M.glowOn, 0, top - 2.4, 0, yT);
   } else if (kind === 'railing') { // tela de contencao da encosta, com guarda-corpo embaixo
     for (const a of [-4.4, -1.5, 1.5, 4.4]) { const [x, z] = at(a, 0); P.add(box(0.3, top, 0.3), M.galv, x, top / 2, z, yT); }
     for (let y = 0.4; y < top; y += 0.8) P.add(box(9, 0.06, 0.06), M.steel, 0, y, 0, yT);
@@ -507,7 +507,7 @@ export function buildTraps(game, parent, hooks = {}) {
       for (const a of [-3, 0, 3]) { P.add(box(1.7, 3, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 1.7, t.bz + tan.z * a - dir.z * 0.25, yT); P.add(box(1.3, 1.8, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 8.4, t.bz + tan.z * a - dir.z * 0.25, yT); }
       g.add(P.build());
       const tank = new THREE.Group(), S = parts();
-      S.add(box(8.4, 0.9, 3.2), M.pvc, 0, 0, 0, yT); S.add(box(8.5, 0.16, 3.3), M.neon, 0, 0.5, 0, yT); S.add(new THREE.PlaneGeometry(8, 1.4), M.canvas, dir.x * 1.64, 1.1, dir.z * 1.64, yT);
+      S.add(box(8.4, 0.9, 3.2), M.pvc, 0, 0, 0, yT); S.add(box(8.5, 0.16, 3.3), M.steelDark, 0, 0.5, 0, yT); S.add(new THREE.PlaneGeometry(8, 1.4), M.canvas, dir.x * 1.64, 1.1, dir.z * 1.64, yT);
       tank.add(S.build()); tank.position.set(t.bx + dir.x * 1.7, gy + hb, t.bz + dir.z * 1.7); g.add(tank);
       const mx = (c0.x + c1.x) / 2, mz = (c0.z + c1.z) / 2;
       icon.position.set(t.bx, gy + 12, t.bz); icon.userData.h0 = 0;

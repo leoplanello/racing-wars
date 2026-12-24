@@ -113,7 +113,7 @@ export default {
   signs: [{ at: [94, 18], dir: [1, 0], arrow: 'L' }, { at: [842, -18], dir: [1, 0], arrow: 'R' }, { at: [897, 470], dir: [0, 1], arrow: 'R' }],
   bigActions: [
     big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1 }),
-    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1),
+    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true }),
     big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1 }),
     big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190] }), // de onde sai o missil do submarino
   ],
@@ -151,8 +151,8 @@ export default {
     { from: at(880, 50), to: at(880, 440), count: 120, outfit: 'resident', d0: 0.8, d1: 4.5 }, { from: at(880, 50), to: at(880, 510), count: 60, outfit: 'tourist', d0: 0.8, d1: 4.5 }, { from: at(880, 100), to: at(880, 510), count: 12, outfit: 'police', d0: 0.8, d1: 3 },
     // morro e baile
     { from: at(850, 522), to: at(620, 778), count: 150, outfit: 'resident', d0: 0.6, d1: 3 }, { from: at(850, 522), to: at(620, 778), count: 16, outfit: 'vendor', d0: 0.6, d1: 3 },
-    { from: at(588, 778), to: at(262, 780), count: 240, outfit: 'dancer', d0: -8.6, d1: -0.5, act: 'dance', street: true }, { from: at(588, 778), to: at(262, 780), count: 130, outfit: 'clubber', d0: -8.6, d1: -0.5, act: 'dance', street: true },
-    { from: at(552, 778), to: at(452, 779), count: 560, outfit: 'dancer', d0: -9.6, d1: -0.4, act: 'dance', street: true }, { from: at(552, 778), to: at(452, 779), count: 200, outfit: 'clubber', d0: -9.6, d1: -0.4, act: 'dance', street: true }, // ombro a ombro em volta da caminhonete, com uma fresta de cada lado
+    { from: at(588, 778), to: at(262, 780), count: 260, outfit: 'dancer', d0: -11.6, d1: -0.5, act: 'dance', street: true }, { from: at(588, 778), to: at(262, 780), count: 140, outfit: 'clubber', d0: -11.6, d1: -0.5, act: 'dance', street: true },
+    { from: at(552, 778), to: at(452, 779), count: 660, outfit: 'dancer', d0: -11.6, d1: -0.4, act: 'dance', street: true }, { from: at(552, 778), to: at(452, 779), count: 240, outfit: 'clubber', d0: -11.6, d1: -0.4, act: 'dance', street: true }, // ombro a ombro em volta da caminhonete
     // mirante e chegada
     { from: at(-499, 60), to: at(-497, 0), count: 45, outfit: 'tourist', d0: 1.5, d1: 11, side: 1, act: 'cheer' }, { from: at(60, 610), to: at(-480, 160), count: 26, outfit: 'tourist', d0: 0.6, d1: 3 },
   ] },

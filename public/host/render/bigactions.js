@@ -653,7 +653,7 @@ const BUILD = {
     for (let sk = s.sFrom; sk < s.sTo; sk += step) {
       const q = track.pointAt(sk + step / 2), y = track.elevAt(sk + step / 2), hw = track.HW[q.idx] + 1.2, yaw = -Math.atan2(q.tz, q.tx);
       tmpQ.setFromEuler(tmpE.set(0, yaw, 0));
-      S.put('box', 'plain', track.theme?.kind === 'rio' ? ((sk / step) % 2 < 1 ? 0x5c5d61 : 0x66676a) : (sk / step) % 2 < 1 ? C.wood : 0x7d5f40, step + 0.05, 0.55, hw * 2, q.x, y - 0.28, q.z, tmpQ);
+      S.put('box', 'plain', track.theme?.kind === 'rio' ? ((sk / step) % 2 < 1 ? 0x47474d : 0x4a4a50) : (sk / step) % 2 < 1 ? C.wood : 0x7d5f40, step + 0.05, 0.55, hw * 2, q.x, y - 0.28, q.z, tmpQ);
       for (const sg of [-1, 1]) {
         S.put('box', 'plain', C.woodD, step, 0.9, 0.5, q.x + q.nx * sg * hw, y - 0.9, q.z + q.nz * sg * hw, tmpQ); // longarina
         S.put('box', 'plain', C.woodD, 0.35, 1.3, 0.35, q.x + q.nx * sg * (hw - 0.2), y + 0.65, q.z + q.nz * sg * (hw - 0.2), tmpQ); // poste

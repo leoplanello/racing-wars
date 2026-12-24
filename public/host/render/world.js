@@ -255,7 +255,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (rio) M.laje = new THREE.MeshStandardMaterial({ map: TX.concreteTexture(), color: 0xd8cabb, roughness: 0.95, side: THREE.DoubleSide });
   const cem = track.def.cement, onCement = (i) => !!cem && i / N >= cem.from && i / N <= cem.to;
   if (rio) { M.dirt = new THREE.MeshStandardMaterial({ map: alleyTexture(), roughness: 0.96, side: THREE.DoubleSide }); M.cement = new THREE.MeshStandardMaterial({ map: slabTexture(), roughness: 0.9, side: THREE.DoubleSide }); }
-  const classOf = (i) => (onLaje(i) ? 'laje' : onCement(i) ? 'cement' : BRIDGE[i] === 2 ? 'cobble' : BRIDGE[i] ? (volcano ? 'cobble' : rio ? 'asphalt' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
+  const classOf = (i) => (rio && BIGB[i] ? 'vao' : onLaje(i) ? 'laje' : onCement(i) ? 'cement' : BRIDGE[i] === 2 ? 'cobble' : BRIDGE[i] ? (volcano ? 'cobble' : rio ? 'asphalt' : 'wood') : HSK[i] === 1 ? 'steel' : UNM?.[i] && SURFACE[i] !== 7 ? 'unmarked' : SURFACE[i] === 10 && M.gravel ? 'gravel' : SURFACE[i] === 8 ? 'sand' : SURFACE[i] === 7 && M.ice ? 'ice' : SURFACE[i] === 3 ? 'cobble' : SURFACE[i] === 2 ? 'dirt' : SURFACE[i] === 1 ? 'wood' : 'asphalt');
   const runs = [];
   {
     let s = 0;
@@ -329,7 +329,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   };
   if (rio) for (let q = 1; q < runs.length; q++) {
     const A = runs[q - 1], B = runs[q], back = A.cls === 'unmarked', src = back ? B : A, dst = back ? A : B; // na praia, a rua se desfaz sobre a areia
-    if (src.cls === 'unmarked' || BIGB[B.a]) continue;
+    if (src.cls === 'unmarked' || A.cls === 'vao' || B.cls === 'vao') continue;
     const len = Math.min(72, (dst.b - dst.a) * ds * 0.8), i0 = B.a, dir = back ? -1 : 1, vSc = src.cls === 'cobble' ? 12.8 : 6.4, uSc = /dirt|cobble/.test(src.cls) ? 12.8 : 6.4;
     const berm = src.cls === 'dirt' ? M.dirt : M.verge;
     for (const [m, o0, o1, us] of [[M[src.cls], (k) => -HWf(k), HWf, uSc], [berm, HWf, EDGEf, 12.8], [berm, (k) => -EDGEf(k), (k) => -HWf(k), 12.8]]) add(fadeGeo(Math.ceil(len / 2), us === 12.8 && m === berm ? 2 : 10, (t, c) => {

@@ -6,6 +6,7 @@
 //  - malha unica grande (relevo): vira pedacos que dividem os mesmos vertices, e o Three descarta os de fora do quadro.
 // A original fica na camada HIDDEN: ninguem a desenha, mas `visible` e a matriz dela continuam valendo para o espelho.
 import * as THREE from 'three';
+import { dedupe } from './tiles.js';
 
 const HIDDEN = 31;
 const CHUNK = 16; // instancias paradas sao testadas em blocos de vizinhas
@@ -62,14 +63,38 @@ export class Culler {
       if (!multi && o.boundingSphere.radius < 130 && tris * max < (o.material.alphaTest > 0 ? 3000 : 20000)) return; // ja e um setor leve: o Three o descarta inteiro
     }
     if (!g.boundingSphere) g.computeBoundingSphere();
-    const p = new THREE.InstancedMesh(g, o.material, max);
+    const p = new THREE.InstancedMesh(dedupe(g), o.material, max);
     p.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     p.instanceMatrix.array.set(o.instanceMatrix.array);
     p.count = o.count;
     if (o.instanceColor) this.addColor(o, p);
     this.attach(o, p);
     p.frustumCulled = false;
+    if (o.userData.shadowGeo && o.castShadow) { p.castShadow = false; this.addSimple(o, max); }
     this.inst.push({ sort: o.material.alphaTest > 0 && !o.material.transparent, eye: new THREE.Vector3(Infinity, 0, 0), o, p, sph: new Float32Array(max * 4), ver: -1, cver: -1, count: -1, still: 0, chunks: new Float32Array(Math.ceil(max / CHUNK) * 4), shown: new Uint8Array(Math.ceil(max / CHUNK)) });
+  }
+
+  /** Sombra pela malha simples (`userData.shadowGeo`): um espelho so, que aparece no passe de sombra e junta todas as malhas que a usam. */
+  addSimple(o, max) {
+    const s = (this.simple ||= { q: null, max: 0, list: [], geo: o.userData.shadowGeo, dirty: true });
+    s.list.push(o); s.max += max;
+  }
+  fillSimple() {
+    const s = this.simple;
+    if (!s?.dirty) return;
+    s.dirty = false;
+    if (!s.q) {
+      const o = s.list[0], q = s.q = new THREE.InstancedMesh(s.geo, o.material, s.max);
+      q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      q.castShadow = true; q.frustumCulled = q.matrixAutoUpdate = false; q.userData.mirror = true;
+      q.count = 0; // na tela nao desenha nada
+      o.parent.add(q);
+    }
+    let n = 0;
+    for (const e of this.inst) if (e.k && e.o.userData.shadowGeo === s.geo) { s.q.instanceMatrix.array.set(e.p.instanceMatrix.array.subarray(0, e.k * 16), n * 16); n += e.k; }
+    shadowCount(s.q, n);
+    s.q.visible = n > 0;
+    send(s.q.instanceMatrix, n * 16);
   }
 
   addColor(o, p) {
@@ -207,7 +232,7 @@ export class Culler {
     for (const list of groups.values()) {
       if (list.length < 2) continue;
       const o = list[0].o, max = list.reduce((a, e) => a + e.o.instanceMatrix.count, 0);
-      const p = new THREE.InstancedMesh(o.geometry, o.material, max);
+      const p = new THREE.InstancedMesh(dedupe(o.geometry), o.material, max);
       p.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (o.instanceColor) { p.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); p.instanceColor.setUsage(THREE.DynamicDrawUsage); }
       p.count = 0; p.visible = false;
@@ -246,7 +271,7 @@ export class Culler {
     for (const e of this.inst) {
       const { o, p, grp } = e;
       if (p.material !== o.material) p.material = o.material;
-      if (!o.visible) { e.stale = true; if (grp && !e.hid) grp.dirty = true; e.hid = true; continue; }
+      if (!o.visible) { if (e.k) { e.k = 0; if (this.simple) this.simple.dirty = true; } e.stale = true; if (grp && !e.hid) grp.dirty = true; e.hid = true; continue; }
       if (e.hid) { e.hid = false; if (grp) grp.dirty = true; }
       if (o.instanceColor && !p.instanceColor) {
         if (!grp) this.addColor(o, p);
@@ -314,11 +339,14 @@ export class Culler {
       if (grp) { grp.dirty = true; continue; } // o espelho do grupo e refeito inteiro depois
       const k = this.place(e, p, 0, cams[0].position, 2, 2), n = this.place(e, p, k, cams[0].position, 3, 1);
       shadowCount(p, k);
+      e.k = k;
+      if (o.userData.shadowGeo) this.simple.dirty = true;
       p.count = n;
       p.visible = n > 0;
       send(p.instanceMatrix, n * 16);
       if (o.instanceColor) send(p.instanceColor, n * 3);
     }
+    this.fillSimple();
     // espelhos divididos: setores na ordem do mais perto (plantas recortadas) e as instancias visiveis de cada um
     for (const g of this.shared || []) {
       if (g.sort === undefined) g.sort = g.list[0].sort;

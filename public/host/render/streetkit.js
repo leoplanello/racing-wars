@@ -543,7 +543,13 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       for (const g of parts) { g.rotateY(th); g.translate(at[0], y, at[1]); geos.push(g); }
     };
     for (const b of def.blocks || []) place(blockParts(b, rng), b.at, b.dir);
-    for (const s of def.signs || []) place(turnSign(s.arrow === 'R' ? 1 : -1), s.at, s.dir);
+    for (const s of def.signs || []) {
+      const d = s.arrow === 'R' ? 1 : -1;
+      // `board`: placa larga de chevrons (curva fechada, de frente para quem chega); `scale`: aumenta a placa para a camera da TV
+      const parts = s.board ? [arrowBoard(0, 0, d, { w: 9, h: 3, y: 2.2 })] : turnSign(d);
+      if (s.scale) for (const g of parts) g.scale(s.scale, s.scale, s.scale);
+      place(parts, s.at, s.dir);
+    }
     if (geos.length) {
       const m = add(mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true }));
       m.castShadow = !low;

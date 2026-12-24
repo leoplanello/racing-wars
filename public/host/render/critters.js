@@ -1,4 +1,4 @@
-import { tileInstances } from './tiles.js';
+import { tileInstances, weld } from './tiles.js';
 // Criaturas e props com fisica ragdoll 100% instanciados (1 draw call por especie) + grade espacial O(1)
 // para alto FPS constante, alem de plantacoes atravessaveis (girassois voltados para o sol, trigo dourado
 // sem cerca e plantacao de flores enfileiradas). Set-pieces ficam em setpieces.js.
@@ -250,6 +250,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   const floraGrid = new Map();
   const pending = [];
   const finishPlants = (base, head) => {
+    for (const im of [base, head]) if (im?.material.flatShading) im.geometry = weld(im.geometry);
     tileInstances(group, base, 100, (id, mesh, slot) => {
       mesh.userData.tilt = true; // so inclina no lugar (ver render/cull.js)
       pending[id].im = mesh;

@@ -1,4 +1,22 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const deduped = new WeakMap();
+/** Mesma geometria com os vertices identicos (posicao, normal, cor, uv) compartilhados: nada muda na tela, a placa processa menos. */
+export function dedupe(geo) {
+  if (!deduped.has(geo)) deduped.set(geo, geo.index ? geo : mergeVertices(geo, 1e-5));
+  return deduped.get(geo);
+}
+
+/** Junta os vertices repetidos de uma geometria com flatShading (a face sai da derivada na tela, a imagem e a mesma): planta
+ * com milhares de instancias paga por vertice. As normais refeitas so servem ao deslocamento da sombra (normalBias). */
+export function weld(geo) {
+  const g = geo.clone();
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const out = mergeVertices(g, 1e-4);
+  out.computeVertexNormals();
+  return out;
+}
 
 // Divide objetos fixos por setor. Cada camera (inclusive a de sombras) descarta
 // setores inteiros. Quem anima ou esconde objetos guarda o novo indice local.

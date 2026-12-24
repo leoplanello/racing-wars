@@ -7,6 +7,7 @@
 //  - cercas de arame e postes com fios ao longo das ruas.
 // Tudo estatico: uma malha com cor por vertice para os bloqueios e placas, instancias para cercas e postes.
 import * as THREE from 'three';
+import { weld } from './tiles.js';
 import { desertGravelTexture } from './desert.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
@@ -515,11 +516,11 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       if (spots.length) {
         const blades = [];
         for (let b = 0; b < 5; b++) {
-          const a = (b / 5) * 6.28, g = new THREE.ConeGeometry(0.16, 1.5 + (b % 3) * 0.35, 3);
+          const a = (b / 5) * 6.28, g = new THREE.ConeGeometry(0.16, 1.5 + (b % 3) * 0.35, 3, 1, true); // sem a tampa, que fica enterrada
           g.translate(0, 0.75, 0).rotateZ(Math.cos(a) * 0.35).rotateX(Math.sin(a) * 0.35).translate(Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25);
           blades.push(g.toNonIndexed());
         }
-        const im = new THREE.InstancedMesh(mergeGeometries(blades), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), spots.length);
+        const im = new THREE.InstancedMesh(weld(mergeGeometries(blades)), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), spots.length);
         const mt = new THREE.Matrix4(), qq = new THREE.Quaternion(), ee = new THREE.Euler(), col = new THREE.Color();
         spots.forEach(([x, z], i) => {
           const s = 0.7 + rng() * 0.7;

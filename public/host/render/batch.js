@@ -8,8 +8,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const HIDDEN = 31;
 const CELL = 96; // u: o lote ainda sai do quadro inteiro pelo teste do Three
+const STRIP = 400; // celula das faixas de estrada (malha ja em coordenadas do mundo): poucas faces e muitas malhas
 const MAX_VERTS = 6000; // malha maior ja vale uma chamada sozinha
 const noHook = THREE.Object3D.prototype.onBeforeRender;
+
+const at = new THREE.Vector3();
+function cell(o, flat) {
+  if (!flat) return [Math.floor(o.matrixWorld.elements[12] / CELL), Math.floor(o.matrixWorld.elements[14] / CELL)];
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  o.geometry.boundingBox.getCenter(at);
+  return ['f', Math.floor(at.x / STRIP), Math.floor(at.z / STRIP)];
+}
 
 export class Batcher {
   constructor(root) {
@@ -20,8 +29,10 @@ export class Batcher {
     root.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.morphTargetInfluences || o.userData.mirror || o.userData.noBatch) return;
       if (o.layers.mask !== 1 || !o.frustumCulled || o.onBeforeRender !== noHook || o.renderOrder) return;
-      const m = o.material, g = o.geometry;
-      if (Array.isArray(m) || m.transparent || m.isShaderMaterial || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.alphaToCoverage) return;
+      const m = o.material, g = o.geometry, e = o.matrixWorld.elements;
+      const flat = e.every((v, i) => v === (i % 5 ? 0 : 1)); // sem transformacao: o shader proprio ve as mesmas posicoes depois de juntar
+      if (Array.isArray(m) || m.isShaderMaterial || m.alphaToCoverage) return;
+      if (!flat && (m.transparent || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) return;
       if (g.morphAttributes.position || !g.attributes.position || g.attributes.position.count > MAX_VERTS || g.drawRange.count !== Infinity) return;
       if (det.setFromMatrix4(o.matrixWorld).determinant() <= 0) return; // espelhada inverte a ordem dos vertices
       for (const k in g.attributes) if (g.attributes[k].isInterleavedBufferAttribute) return;
@@ -31,9 +42,8 @@ export class Batcher {
       }
       for (let p = o.parent; p && p !== root; p = p.parent) if (!p.visible) return;
       if (!o.visible) return;
-      const e = o.matrixWorld.elements;
       const sig = Object.keys(g.attributes).sort().map((k) => k + g.attributes[k].itemSize).join() + (g.index ? 'i' : 'n');
-      const key = [m.id, o.castShadow, o.receiveShadow, sig, Math.floor(e[12] / CELL), Math.floor(e[14] / CELL)].join('|');
+      const key = [m.id, o.castShadow, o.receiveShadow, sig, ...cell(o, flat)].join('|');
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(o);
     });

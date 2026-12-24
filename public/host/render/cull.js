@@ -3,6 +3,8 @@
 //  - instancias: o espelho recebe a cada quadro apenas as visiveis (a original segue sendo escrita por quem a anima);
 //  - sombra: so projeta quem tem a sombra (o objeto arrastado na direcao do sol ate o ponto mais baixo do chao) no quadro;
 //  - plantas recortadas (alphaTest): da mais perto para a mais longe, para a placa descartar o que ficou escondido;
+//  - versoes de longe (`userData.farGeos` = [[geometria, distancia], ...], ate 2, mesma forma com menos triangulos): os blocos
+//    alem de cada distancia vao para outro espelho;
 //  - malha unica grande (relevo): vira pedacos que dividem os mesmos vertices, e o Three descarta os de fora do quadro.
 // A original fica na camada HIDDEN: ninguem a desenha, mas `visible` e a matriz dela continuam valendo para o espelho.
 import * as THREE from 'three';
@@ -22,6 +24,7 @@ const m4 = new THREE.Matrix4(), ZERO = new THREE.Vector3();
 export class Culler {
   constructor(root) {
     this.inst = [];
+    this.lod = !globalThis.__fullShadow; // tools/check-cull.js compara com a malha inteira
     this.parts = [];
     const found = [];
     root.updateMatrixWorld(true);
@@ -56,11 +59,11 @@ export class Culler {
   addInstanced(o) {
     const g = o.geometry, max = o.instanceMatrix.count, tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
     const multi = this.multi?.has(o);
-    if (!multi && (max < 8 || tris * max < 400)) return;
+    if (!multi && !o.userData.farGeos && (max < 8 || tris * max < 400)) return;
     for (const k in g.attributes) if (g.attributes[k].isInstancedBufferAttribute) return; // dado por instancia fora da matriz: nao da para reordenar
     if (o.frustumCulled) {
       o.computeBoundingSphere();
-      if (!multi && o.boundingSphere.radius < 130 && tris * max < (o.material.alphaTest > 0 ? 3000 : 20000)) return; // ja e um setor leve: o Three o descarta inteiro
+      if (!multi && !o.userData.farGeos && o.boundingSphere.radius < 130 && tris * max < (o.material.alphaTest > 0 ? 3000 : 20000)) return; // ja e um setor leve: o Three o descarta inteiro
     }
     if (!g.boundingSphere) g.computeBoundingSphere();
     const p = new THREE.InstancedMesh(dedupe(g), o.material, max);
@@ -71,7 +74,21 @@ export class Culler {
     this.attach(o, p);
     p.frustumCulled = false;
     if (o.userData.shadowGeo && o.castShadow) { p.castShadow = false; this.addSimple(o, max); }
-    this.inst.push({ sort: o.material.alphaTest > 0 && !o.material.transparent, eye: new THREE.Vector3(Infinity, 0, 0), o, p, sph: new Float32Array(max * 4), ver: -1, cver: -1, count: -1, still: 0, chunks: new Float32Array(Math.ceil(max / CHUNK) * 4), shown: new Uint8Array(Math.ceil(max / CHUNK)) });
+    const fs = !this.lod ? [] : (o.userData.farGeos || []).map(([geo]) => {
+      const f = this.farMirror(o, geo, max);
+      if (o.instanceColor) this.addColor(o, f);
+      this.attach(o, f);
+      if (o.userData.shadowGeo) f.castShadow = false; // quem faz sombra na tela fica no espelho de perto (ver update)
+      return f;
+    });
+    this.inst.push({ fs, sort: o.material.alphaTest > 0 && !o.material.transparent, eye: new THREE.Vector3(Infinity, 0, 0), o, p, sph: new Float32Array(max * 4), ver: -1, cver: -1, count: -1, still: 0, chunks: new Float32Array(Math.ceil(max / CHUNK) * 4), shown: new Uint8Array(Math.ceil(max / CHUNK)) });
+  }
+
+  farMirror(o, geo, max) {
+    const f = new THREE.InstancedMesh(dedupe(geo), o.material, max);
+    f.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    f.count = 0; f.visible = f.frustumCulled = false; f.near = 1e9;
+    return f;
   }
 
   /** Sombra pela malha simples (`userData.shadowGeo`): um espelho so, que aparece no passe de sombra e junta todas as malhas que a usam. */
@@ -243,7 +260,13 @@ export class Culler {
       p.frustumCulled = false; p.userData.mirror = true;
       o.parent.add(p);
       const g = { p, list, dirty: true };
-      for (const e of list) { e.p.removeFromParent(); e.p = p; e.grp = g; }
+      g.fs = list[0].fs.map((_, i) => {
+        const f = this.farMirror(o, o.userData.farGeos[i][0], max);
+        if (o.instanceColor) this.addColor({ instanceColor: p.instanceColor }, f);
+        this.attach(o, f); f.matrix.copy(o.matrix); f.matrixWorldNeedsUpdate = true; o.parent.add(f);
+        return f;
+      });
+      for (const e of list) { for (const q of [e.p, ...e.fs]) q.removeFromParent(); e.p = p; e.fs = g.fs; e.grp = g; }
       this.shared.push(g);
     }
   }
@@ -270,13 +293,15 @@ export class Culler {
     while (frusta.length < views.length) frusta.push(new THREE.Frustum());
     let far0 = null, last = null, lastCast = false; // setores seguidos do mesmo espelho estao no mesmo lugar: reaproveitam as contas
     for (const e of this.inst) {
-      const { o, p, grp } = e;
+      const { o, p, fs, grp } = e;
       if (p.material !== o.material) p.material = o.material;
+      for (const f of fs) if (f.material !== o.material) f.material = o.material;
       if (!o.visible) { if (e.k) { e.k = 0; if (this.simple) this.simple.dirty = true; } e.stale = true; if (grp && !e.hid) grp.dirty = true; e.hid = true; continue; }
       if (e.hid) { e.hid = false; if (grp) grp.dirty = true; }
       if (o.instanceColor && !p.instanceColor) {
         if (!grp) this.addColor(o, p);
         else { p.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(p.instanceMatrix.count * 3).fill(1), 3); p.instanceColor.setUsage(THREE.DynamicDrawUsage); grp.dirty = true; }
+        for (const f of fs) if (!f.instanceColor) this.addColor({ instanceColor: p.instanceColor }, f);
       }
       const cver = o.instanceColor ? o.instanceColor.version : 0;
       const moved = e.ver !== o.instanceMatrix.version || e.count !== o.count, dirty = moved || e.cver !== cver;
@@ -294,9 +319,10 @@ export class Culler {
             const first = e.slot[i / CHUNK | 0];
             if (first < 0) continue;
             const at = (first + i % CHUNK) * 16;
-            p.instanceMatrix.array.set(o.instanceMatrix.array.subarray(i * 16, i * 16 + 16), at);
-            p.instanceMatrix.addUpdateRange(at, 16);
-            p.instanceMatrix.needsUpdate = true;
+            const M = mirrorOf(e, e.shown[i / CHUNK | 0]).instanceMatrix;
+            M.array.set(o.instanceMatrix.array.subarray(i * 16, i * 16 + 16), at);
+            M.addUpdateRange(at, 16);
+            M.needsUpdate = true;
           }
           tilted.length = 0;
           continue;
@@ -322,7 +348,15 @@ export class Culler {
         if (farOk(t, 0, far)) far = null;
       }
       // 1 = a camera ve, 2 = a sombra cai na tela (as de sombra vao primeiro no espelho: o passe de sombra desenha so elas)
-      const seen = (s, q) => (inside(s, q, frusta, nv) && (!far || farOk(s, q, far)) ? 1 : 0) | (cast && s[q + 3] >= 0 && hits(frusta[nv].planes, s[q], s[q + 1], s[q + 2], s[q + 3], d, 0)
+      // 4 e 8 = longe de todas as cameras: vai para o espelho da 1a ou da 2a versao de longe
+      const lods = fs.length && far0 ? o.userData.farGeos : null, sc = Math.sqrt(k0), solo = !!o.userData.shadowGeo;
+      const seen = (s, q) => {
+        const v = look(s, q);
+        if (!v || !lods || (solo && v & 2)) return v;
+        for (let i = lods.length - 1; i >= 0; i--) if (beyond(s, q, far0, lods[i][1] / sc)) return v | (4 << i);
+        return v;
+      };
+      const look = (s, q) => (inside(s, q, frusta, nv) && (!far || farOk(s, q, far)) ? 1 : 0) | (cast && s[q + 3] >= 0 && hits(frusta[nv].planes, s[q], s[q + 1], s[q + 2], s[q + 3], d, 0)
         && sweeps(frusta, nv, s[q], s[q + 1], s[q + 2], s[q + 3], d, this.reach(w[1] * s[q] + w[5] * s[q + 1] + w[9] * s[q + 2] + w[13] + s[q + 3] * Math.sqrt(k0), dir)) ? 2 : 0);
       const blocks = e.still >= 20;
       if (blocks) {
@@ -331,14 +365,14 @@ export class Culler {
         for (let b = 0, total = Math.ceil(o.count / CHUNK); b < total; b++) { const v = seen(e.chunks, b * 4); if (v !== e.shown[b]) { e.shown[b] = v; same = false; } }
         if (same && !dirty) continue; // nada mudou: nem copia nem envia
         // mesmos blocos visiveis, so matrizes/cores novas (planta que tomba, bicho parado): reescreve no lugar de cada bloco
-        if (same && grp && !grp.dirty && e.slotOk) { this.rewrite(e, p); continue; }
+        if (same && grp && !grp.dirty && e.slotOk) { this.rewrite(e); continue; }
       } else {
         const vis = e.vis || (e.vis = new Uint8Array(o.instanceMatrix.count));
         for (let i = 0; i < o.count; i++) vis[i] = seen(e.sph, i * 4);
       }
       e.blocks = blocks;
       if (grp) { grp.dirty = true; continue; } // o espelho do grupo e refeito inteiro depois
-      const k = this.place(e, p, 0, cams[0].position, 2, 2), n = this.place(e, p, k, cams[0].position, 3, 1);
+      const k = this.place(e, p, 0, cams[0].position, 14, 2), n = this.place(e, p, k, cams[0].position, 15, 1);
       shadowCount(p, k);
       e.k = k;
       if (o.userData.shadowGeo) this.simple.dirty = true;
@@ -346,6 +380,7 @@ export class Culler {
       p.visible = n > 0;
       send(p.instanceMatrix, n * 16);
       if (o.instanceColor) send(p.instanceColor, n * 3);
+      fs.forEach((f, i) => this.fillFar(f, 4 << i, [e], cams[0].position));
     }
     this.fillSimple();
     // espelhos divididos: setores na ordem do mais perto (plantas recortadas) e as instancias visiveis de cada um
@@ -355,28 +390,42 @@ export class Culler {
       g.dirty = false;
       const list = g.sort ? [...g.list].sort((a, b) => a.d - b.d) : g.list;
       let n = 0;
-      for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, g.p, n, cams[0].position, 2, 2);
+      for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, g.p, n, cams[0].position, 14, 2);
       shadowCount(g.p, n);
-      for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, g.p, n, cams[0].position, 3, 1);
+      for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, g.p, n, cams[0].position, 15, 1);
       g.p.count = n;
       g.p.visible = n > 0;
       send(g.p.instanceMatrix, n * 16);
       if (g.p.instanceColor) send(g.p.instanceColor, n * 3);
+      g.fs.forEach((f, i) => this.fillFar(f, 4 << i, list, cams[0].position));
     }
   }
 
+  /** Espelho de uma versao de longe: as instancias marcadas com `bit`, as de sombra primeiro. */
+  fillFar(f, bit, list, eye) {
+    let n = 0;
+    for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, f, n, eye, 14, bit | 2);
+    shadowCount(f, n);
+    for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, f, n, eye, 15, bit | 1);
+    f.count = n;
+    f.visible = n > 0;
+    send(f.instanceMatrix, n * 16);
+    if (f.instanceColor) send(f.instanceColor, n * 3);
+  }
+
   /** Reescreve, na posicao que cada bloco visivel ja ocupa no espelho do grupo, as matrizes e cores atuais de `e`. */
-  rewrite(e, p) {
-    const o = e.o, A = o.instanceMatrix.array, B = p.instanceMatrix.array, C = o.instanceColor?.array, D = p.instanceColor?.array;
+  rewrite(e) {
+    const o = e.o, A = o.instanceMatrix.array, C = o.instanceColor?.array;
     for (let b = 0; b < e.slot.length; b++) {
       const at = e.slot[b];
       if (at < 0) continue;
+      const p = mirrorOf(e, e.shown[b]), B = p.instanceMatrix.array, D = p.instanceColor?.array;
       const from = b * CHUNK, to = Math.min(o.count, from + CHUNK);
+      p.instanceMatrix.needsUpdate = true;
       B.set(A.subarray(from * 16, to * 16), at * 16);
       p.instanceMatrix.addUpdateRange(at * 16, (to - from) * 16);
       if (C && D) { D.set(C.subarray(from * 3, to * 3), at * 3); p.instanceColor.addUpdateRange(at * 3, (to - from) * 3); p.instanceColor.needsUpdate = true; }
     }
-    p.instanceMatrix.needsUpdate = true;
   }
 
   /** Copia para o espelho `p`, a partir da posicao `n`, as instancias de `e` com (marca & mask) === want (decididas em update). */
@@ -426,7 +475,7 @@ export class Culler {
 function shareKey(o) {
   if (o.matrixAutoUpdate || !o.frustumCulled || !o.parent || o.userData.ownShadow || o.userData.noCull) return null;
   for (const k in o.geometry.attributes) if (o.geometry.attributes[k].isInstancedBufferAttribute) return null;
-  return [o.parent.id, o.geometry.id, o.material.id, o.castShadow, o.receiveShadow, o.renderOrder, !!o.instanceColor, o.customDepthMaterial?.id, !!o.userData.tilt, o.material.alphaTest > 0 && !o.material.transparent, ...o.matrix.elements].join();
+  return [o.parent.id, o.geometry.id, o.material.id, o.castShadow, o.receiveShadow, o.renderOrder, !!o.instanceColor, o.customDepthMaterial?.id, o.userData.farGeos?.map(([geo, d]) => geo.id + ':' + d).join('/'), !!o.userData.tilt, o.material.alphaTest > 0 && !o.material.transparent, ...o.matrix.elements].join();
 }
 
 /** O passe de sombra desenha so as primeiras `k` instancias do espelho (as que fazem sombra na tela). */
@@ -471,6 +520,14 @@ function farOk(s, q, f) {
     if ((d - r < f.fog || y + r - e.y > d * 0.01) && d < r * f.px && d - r < f.max) return true;
   }
   return false;
+}
+
+const mirrorOf = (e, v) => (v & 8 ? e.fs[1] : v & 4 ? e.fs[0] : e.p);
+
+/** Longe de todas as cameras (a borda da esfera a mais de `min`)? */
+function beyond(s, q, f, min) {
+  for (let i = 0; i < f.n; i++) { const e = f.eyes[i]; if (Math.hypot(s[q] - e.x, s[q + 1] - e.y, s[q + 2] - e.z) - s[q + 3] < min) return false; }
+  return true;
 }
 
 function inside(s, q, frusta, n) {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { makeRng } from '../sim/rng.js';
-import { buildPeople, personGeo, OUTFITS, ACT } from '../public/host/render/people.js';
+import { buildPeople, personGeo, material, OUTFITS, ACT } from '../public/host/render/people.js';
 
 // pista reta ao longo de x, meia-largura 10
 function scene(zone, outfit = 'tourist') {
@@ -89,6 +89,24 @@ test('atropelada voa, cai deitada no chao, fica la e levanta 25 s depois', () =>
   for (let k = 0; k < 30 * 26; k++) step(t++ / 30);
   assert.equal(r.state, 'idle');
   assert.ok(r.x === r.homeX && r.z === r.homeZ && r.sb === ACT.idle);
+});
+
+test('ninguem pula de lugar: quem passeia continua de onde estava quando o pelotao chega', () => {
+  const { people, items } = scene({ walkR: 3, cross: 0 }), was = items.map((r) => [r.x, r.z]);
+  const check = () => items.forEach((r, i) => { assert.ok(Math.hypot(r.x - was[i][0], r.z - was[i][1]) < 0.5, 'pulou'); was[i] = [r.x, r.z]; });
+  for (let i = 0; i < 300; i++) { people.update(i / 30, 1 / 30, [], 1e6, 1e6, 1e6, 1e6); check(); } // pelotao longe
+  for (let i = 300; i < 600; i++) { people.update(i / 30, 1 / 30, [], -1e9, 1e9, -1e9, 1e9); check(); }
+});
+
+test('atropelada nao levanta em casa enquanto a camera olha', () => {
+  const { items, step } = scene({ cross: 0 }), r = standing(items)[0], cam = new THREE.PerspectiveCamera(50, 1.8, 0.1, 1000);
+  const look = (away) => { cam.position.set(r.homeX, 5, r.homeZ + 30); cam.lookAt(r.homeX, 1, r.homeZ + (away ? 60 : 0)); cam.updateMatrixWorld(); material.onBeforeRender(null, null, cam); };
+  Object.assign(r, { state: 'down', t: 0, settle: 1, landed: true, face: 1 }); r.x += 3;
+  let t = 1;
+  for (let k = 0; k < 30 * 40; k++) { look(false); step(t++ / 30); }
+  assert.equal(r.state, 'down');
+  look(true); step(t++ / 30);
+  assert.equal(r.state, 'idle');
 });
 
 test('baile: zona com act dance danca o tempo todo, com ou sem carro perto', () => {

@@ -86,7 +86,14 @@ try {
         const frame = () => new Promise(requestAnimationFrame);
         while (g.state === 'COUNTDOWN') await frame();
         for (let i = 0; i < 30; i++) await frame(); // passa a largada e o primeiro aquecimento
-        // GPU: uma consulta por chamada de render() do quadro
+        // FPS e CPU: primeiro sem nenhuma consulta de GPU (cada uma e uma ida e volta ao processo grafico, ~3 ms por quadro)
+        window.__cpu.length = 0;
+        const times = [], free = performance.now();
+        if (prof) console.profile('m');
+        for (let last = free; last - free < dur;) { await frame(); const now = performance.now(); times.push(now - last); last = now; }
+        const wall = performance.now() - free, cpu = [...window.__cpu].sort((a, b) => a - b);
+        if (prof) console.profileEnd('m');
+        // GPU e contagens: segunda passada, curta, com uma consulta por chamada de render() do quadro
         const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
         const pend = [], gpu = [];
         const r0 = R.render;
@@ -128,16 +135,13 @@ try {
           return out;
         };
         info.reset();
-        window.__cpu.length = 0;
-        if (prof) console.profile('m');
-        const times = [];
         let last = performance.now();
         const t0 = last;
         let gpuFrame = 0, gpuDone = [];
-        while (last - t0 < dur) {
+        while (last - t0 < Math.min(dur, 700)) {
           await frame();
           const now = performance.now();
-          times.push(now - last); last = now; frames++;
+          last = now; frames++;
           // recolhe as consultas prontas (chegam alguns quadros depois)
           while (pend.length && gl.getQueryParameter(pend[0], gl.QUERY_RESULT_AVAILABLE)) {
             const q = pend.shift();
@@ -145,14 +149,13 @@ try {
             gl.deleteQuery(q);
           }
         }
-        if (prof) console.profileEnd('m');
         R.render = r0; R.renderBufferDirect = rb0; sm.render = sr0; info.autoReset = true;
         calls.main = info.render.calls - calls.shadow; tris.main = info.render.triangles - tris.shadow;
-        const sorted = [...times].sort((a, b) => a - b), cpu = [...window.__cpu].sort((a, b) => a - b), gs = [...gpu].sort((a, b) => a - b);
+        const sorted = [...times].sort((a, b) => a - b), gs = [...gpu].sort((a, b) => a - b);
         const pct = (a, p) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0;
         const slow1 = sorted.slice(Math.floor(sorted.length * 0.99));
         const out = {
-          frac, frames, fps: +(1000 * times.length / (last - t0)).toFixed(1),
+          frac, frames: times.length, fps: +(1000 * times.length / wall).toFixed(1),
           low1: +(1000 / (slow1.reduce((a, b) => a + b, 0) / slow1.length)).toFixed(1),
           cpu10: +pct(cpu, 0.1).toFixed(1), cpuMs: +pct(cpu, 0.5).toFixed(1), cpu95: +pct(cpu, 0.95).toFixed(1),
           gpu10: +pct(gs, 0.1).toFixed(1), gpuMs: +pct(gs, 0.5).toFixed(1), gpu95: +pct(gs, 0.95).toFixed(1),

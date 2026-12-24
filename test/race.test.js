@@ -4,7 +4,7 @@ import { buildTrack } from '../sim/track.js';
 import { Game, RACE_POINTS } from '../sim/game.js';
 import { makeBrain, think } from '../sim/ai.js';
 import { makeRng } from '../sim/rng.js';
-import testCircuit from '../sim/tracks/testcircuit.js';
+import testCircuit from './fixtures/testcircuit.js';
 
 function runRace(bots, secs, laps = 1) {
   const track = buildTrack({ ...testCircuit, laps });

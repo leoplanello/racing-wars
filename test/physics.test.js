@@ -83,7 +83,7 @@ test('raio unico: mina e missil matam quem esta a menos de 7 m, e quem esta fora
 });
 
 test('objetos que caem (1.1.2): cada tipo vira obstaculo na pista, sempre sobra passagem, e some na rodada nova', async () => {
-  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  const test0 = (await import('./fixtures/testcircuit.js')).default;
   const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack(test0), seed: 3 });
   const kinds = new Set(g.traps.sites.map((t) => t.kind));
   for (const k of ['pole', 'crane', 'tires', 'billboard', 'facade']) assert.ok(kinds.has(k), 'a Ponte do Rio tem ' + k);
@@ -109,7 +109,7 @@ test('objetos que caem (1.1.2): cada tipo vira obstaculo na pista, sempre sobra 
 
 test('Plano 2.0: cada tipo de objeto que cai bloqueia parte da pista e deixa uma faixa livre do comeco ao fim', async () => {
   const { TRAP_KINDS } = await import('../sim/traps.js');
-  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  const test0 = (await import('./fixtures/testcircuit.js')).default;
   for (const kind of Object.keys(TRAP_KINDS)) {
     const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: [kind] }), seed: 3 });
     const tr = g.track;
@@ -140,7 +140,7 @@ test('Plano 2.0: cada tipo de objeto que cai bloqueia parte da pista e deixa uma
 
 test('Plano 2.0: botijao e carro estacionado explodem ao cair (raio BLAST na base, causa propria)', async () => {
   const { BLAST } = await import('../sim/items.js');
-  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  const test0 = (await import('./fixtures/testcircuit.js')).default;
   for (const kind of ['gas', 'parkedcar']) {
     const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: [kind] }), seed: 3 });
     const t = g.traps.sites[0], [a, b] = g.cars;
@@ -157,7 +157,7 @@ test('Plano 2.0: botijao e carro estacionado explodem ao cair (raio BLAST na bas
 });
 
 test('objeto que cai arrebenta o que esta no caminho (cerca e cenario leve: evento blast ao longo da queda)', async () => {
-  const test0 = (await import('../sim/tracks/testcircuit.js')).default;
+  const test0 = (await import('./fixtures/testcircuit.js')).default;
   const g = new Game([0, 1].map((i) => ({ id: i, name: 'P' + i, color: i, isBot: true })), { track: buildTrack({ ...test0, trapKinds: ['pole'] }), seed: 3 });
   const t = g.traps.sites[0];
   g.traps.start(t, g, -1);

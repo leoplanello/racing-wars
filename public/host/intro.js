@@ -2,9 +2,9 @@
 // Um corte troca de assunto. Dentro de cada tomada o drone percorre um arco.
 const routes = {
   test: [
-    ['Ponte de madeira', .055, 0, 1, 94, 42, -1.25, -.55],
-    ['À beira da pista', .15, 0, 1.3, 9, 8, -.8, .15, 'tourist'],
-    ['Pastagem', .42, 0, 1.1, 10, 10, 1, .1, 'goat'],
+    ['Ponte velha', .99, 0, 1, 94, 42, -1.25, -.55], // 2.0: fracoes da vila nova (sim/tracks/testcircuit.js)
+    ['Feira na praça', .075, 0, 1.3, 9, 8, -.8, .15, 'townsfolk'],
+    ['Pasto das cabras', .447, 0, 1.1, 10, 10, 1, .1, 'goat'],
   ],
   mountain: [
     ['Travessia do desfiladeiro', .813, 0, 1, 110, 48, 1.75, .94],

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX_PLAYERS, COLORS } from '../shared/protocol.js';
 import { buildTrack } from '../sim/track.js';
-import testCircuit from '../sim/tracks/testcircuit.js';
+import testCircuit from './fixtures/testcircuit.js';
 import { Game, gridSlot, scoreRound, RULES } from '../sim/game.js';
 import { makeBrain, think } from '../sim/ai.js';
 import { makeRng } from '../sim/rng.js';

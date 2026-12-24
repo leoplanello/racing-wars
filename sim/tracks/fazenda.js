@@ -155,7 +155,7 @@ export default {
       { x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
   },
   farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86, high: 0.7 }, fields, only: true, face: [0, 0, 95, 62, -20] },
-  boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(600, -600), at(1050, -450), at(400, -20), at(200, 70)],
+  boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(682, -600), at(1050, -450), at(400, -20), at(200, 70)],
   boxes: [40, 80, 120, 160, 196].flatMap((d, i) => [[6, 0], [-6, 18]].map(([lat, s]) => ({ at: [LIP + u(d + s), lat], h: airY(d + s) - 1, outer: i % 2 }))),
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),
   streets, blocks, traps, branches,
@@ -177,7 +177,7 @@ export default {
       // cooperativa, estacao, posto
       ppl([300, -600], [420, -600], 22, 'worker', 3, 16, { side: -1 }), ppl([370, -600], [430, -600], 34, 'resident', 3, 12, { side: 1, act: 'cheer' }), ppl([530, -600], [600, -600], 14, 'worker', 3, 12), ppl([700, -600], [770, -530], 12, 'fisher', 2, 8),
       // subida, pouso e girassois
-      ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([500, -85], [400, -30], 34, 'farmer', 2, 9, { act: 'cheer' }), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
+      ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([500, -85], [400, -30], 34, 'farmer', 0.2, 1.6, { act: 'cheer' }), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
     ],
     chickens: [{ from: at(-300, 78), to: at(-420, 56), count: 26 }, { from: at(-438, -340), to: at(-340, -340), count: 24 }, { from: at(-330, -340), to: at(-215, -340), count: 16 }, { from: at(230, 70), to: at(180, 70), count: 10 }],
     extra: [{ sp: 'dog', from: at(20, -760), to: at(262, -760), count: 7, d0: 1, d1: 5, walkR: 3 }, { sp: 'horse', from: at(-290, 76), to: at(-430, 50), count: 9, d0: 8, d1: 30, walkR: 3 }],

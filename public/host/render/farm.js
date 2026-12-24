@@ -102,7 +102,7 @@ const wheatSideTexture = () => once('wheatSide', () => {
   return toTex(c);
 });
 
-const sunflowerStemTexture = () => once('sfStem', () => {
+export const sunflowerStemTexture = () => once('sfStem', () => {
   const rng = makeRng(53);
   const [c, g] = canvas(256, 128);
   for (let k = 0; k < 8; k++) {

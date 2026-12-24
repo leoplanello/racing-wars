@@ -6,6 +6,7 @@ import { hash, PASS } from '/sim/fazendaPlan.js';
 import { box, cyl, P, join, pick, frac, tex } from './rio.js';
 import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './animals.js';
 import { IncidentClock } from './incidents.js';
+import { sunflowerHeadTexture, sunflowerStemTexture } from './farm.js';
 import { combine, pickup, roundBale, squareBale } from './fazenda.js';
 
 const WHITE = 0xf4f0e6;
@@ -46,6 +47,20 @@ export function buildFazendaLife(kit) {
       mesh(g, new THREE.MeshStandardMaterial({ map: carpet(col), roughness: 1 })).castShadow = false;
       const map = blossom(col, k); map.anisotropy = 1; inst(clump, petal(map), bands[k], { cast: false, size: 90, detail: 230 });
     });
+    // pasto sem estrada: flores miudas onde os carros passam
+    const wild = [[], []];
+    for (let k = 0; k < (low ? 260 : 700); k++) { const x = -445 + hash(k, 81) * 200, z = 34 + hash(k, 82) * 84; if (track.branchAt(x, z, 2) || roadD(x, z) > 60) continue; wild[k % 2].push({ x, z, y: gy(x, z) - 0.1, yaw: hash(k, 83) * 3, sx: 0.4, sy: 0.32 + hash(k, 84) * 0.2, sz: 0.4 }); }
+    wild.forEach((w, k) => inst(clump, petal(blossom(FLOWERS[k ? 1 : 3], k ? 1 : 3)), w, { cast: false, size: 90, detail: 200 }));
+    // girassois rentes a estrada, do pouso do salto ate a ultima curva, virados para quem chega
+    const at = (x, z) => track.nearest(x, z, -1, track.newNear()).s, sB = at(300, 62), row = [];
+    for (let s = at(585, -128); s < sB; s += low ? 3.4 : 2.3) for (const e of [-1, 1]) {
+      const q = track.pointAt(s), o0 = track.edgeAt(q.idx) + 3.2;
+      for (let j = 0; j < 9; j++) { const o = e * (o0 + j * 2.3 + hash(s, j) * 0.8), x = q.x + q.nx * o + hash(j, s) * 1.2, z = q.z + q.nz * o; if (free(x, z, 2) && !plan.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2)) row.push({ x, z, y: gy(x, z) - 0.1, yaw: (hash(x, z) - 0.5) * 0.5, s: 0.82 + hash(z, x) * 0.3 }); }
+    }
+    const hm = sunflowerHeadTexture(), stem = new THREE.PlaneGeometry(2.4, 2.2).translate(0, 1.1, 0), uv = stem.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.4);
+    const heads = join([[0, 2.35, 0.1, 0.95], [0.75, 1.95, -0.65, 0.8], [0.6, 2.05, 0.95, 0.85]].map(([x, y, z, r]) => new THREE.CircleGeometry(r, 9).rotateX(-0.45).rotateY(Math.PI / 2).translate(x, y, z)));
+    inst(heads, new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.42, map: hm, emissive: 0xffffff, emissiveMap: hm, emissiveIntensity: 0.4 }), row, { size: 70, detail: 240, reach: 420 });
+    inst(join([stem, stem.clone().rotateY(Math.PI / 2)]), new THREE.MeshStandardMaterial({ map: sunflowerStemTexture(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1 }), row, { cast: false, size: 70, detail: 200, reach: 260 });
   }
 
   // ---------------------------------------------------------------- cercas que quebram (so visual: quem passa por cima arrebenta)

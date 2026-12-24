@@ -175,7 +175,7 @@ function jersey(x, z, len = 3) {
   return group(parts, x, 0, z);
 }
 /** Placa amarela grande com 3 setas (chevrons) apontando para o lado da curva (dir +1 = direita de quem chega). */
-function arrowBoard(x, z, dir, { w = 4.4, h = 1.5, y = 1.4, posts = true } = {}) {
+export function arrowBoard(x, z, dir, { w = 4.4, h = 1.5, y = 1.4, posts = true } = {}) {
   const parts = [P(box(w + 0.25, h + 0.25, 0.1), 0x1d1d1f, 0, y + h / 2, -0.02), P(box(w, h, 0.12), 0xffc81a, 0, y + h / 2, 0)];
   if (posts) for (const s of [-1, 1]) parts.push(P(box(0.14, y + h, 0.14), 0x8a8f96, s * w * 0.35, (y + h) / 2, -0.12));
   for (let k = -1; k <= 1; k++) {

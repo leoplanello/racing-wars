@@ -27,7 +27,7 @@ const crag = () => join([[1, -1, 0.75], [0.9, -0.3, 0.5], [0.74, 0.18, 0.42], [0
 }));
 export function buildMarks(kit) {
   const { track, root, gy, inst, mesh, unit, loc, V, V2, PL, wall, slate, tiles, glow, lampMat, C, low } = kit, T = track.terrain;
-  const near = track.newNear(), rng = makeRng(414), covers = [], spin = [];
+  const near = track.newNear(), rng = makeRng(414), spin = [];
   const glass = glow(new THREE.MeshStandardMaterial({ color: 0xb9dce6, emissive: 0xffb866, emissiveIntensity: 0.2, transparent: true, opacity: 0.5, roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }), 0.34, 0.75);
   const box3 = (list, b, a, q, y, w, h, d, c) => list.push({ ...loc(b, a, q), y, sx: w, sy: h, sz: d, c });
 
@@ -52,7 +52,7 @@ export function buildMarks(kit) {
     const a0 = s0 + 14, a1 = s1 - 14, n = Math.round((a1 - a0) / 11), st = (a1 - a0) / n, H = (k) => (k === 0 || k === n ? 0 : 11.5 + 2.5 * Math.sin((k / n) * Math.PI));
     for (let k = 0; k < n; k++) { const s = a0 + k * st, t = s + st; for (const e of [-1, 1]) { beam(at(s, e, H(k)), at(t, e, H(k + 1)), 0.95); beam(at(s, e, -0.4), at(t, e, -0.4), 0.95); beam(at(s, e, 1.3), at(t, e, 1.3), 0.22); if (k) beam(at(s, e, -0.4), at(s, e, H(k)), 0.6); if (k && k < n - 1) { beam(at(s, e, -0.2), at(t, e, H(k + 1)), 0.42); beam(at(s, e, H(k)), at(t, e, -0.2), 0.42); } } if (k > 1 && k < n - 1) { beam(at(s, -1, H(k)), at(s, 1, H(k)), 0.45, top); beam(at(s, -1, H(k)), at(t, 1, H(k + 1)), 0.28, top); } }
     const iron = new THREE.MeshStandardMaterial({ color: G, roughness: 0.55, metalness: 0.35 });
-    for (const list of [beams, top]) { const im = new THREE.InstancedMesh(box(1, 1, 1), iron, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = !low; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); if (list === top) covers.push({ m: im, x0: 930, x1: 1030, z0: -335, z1: -30 }); } // as travessas de cima somem com carro na ponte
+    for (const list of [beams, top]) { const im = new THREE.InstancedMesh(box(1, 1, 1), iron, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = !low; im.receiveShadow = true; im.computeBoundingSphere(); root.add(im); }
     for (let s = s0 - 6; s < s1 + 6; s += 4) { const p = track.pointAt(s), y = track.elevAt(s), w = track.edgeAt(p.idx) * 2 + 2; B.push({ x: p.x, z: p.z, yaw: Math.atan2(p.tz, p.tx), y: y - 1.5, sx: 4.2, sy: 1.35, sz: w, c: 0x566e58 }); }
     for (const s of [s0 + 4, s0 + (s1 - s0) * 0.35, s0 + (s1 - s0) * 0.65, s1 - 4]) { const p = track.pointAt(s), y = track.elevAt(s); floor.push({ x: p.x, z: p.z, yaw: Math.atan2(p.tz, p.tx), y: -10, sx: 9, sy: y + 8.4, sz: track.edgeAt(p.idx) * 2 + 7, c: 0xe8d8b8 }); }
     inst(unit, PL, B); inst(unit, wall('castelo'), floor);
@@ -70,7 +70,6 @@ export function buildMarks(kit) {
     for (let k = 1; k < prof.length; k++) if (k !== 5 && k !== 6) quad([x0, prof[k - 1][1], cz + prof[k - 1][0]], [x1, prof[k - 1][1], cz + prof[k - 1][0]], [x1, prof[k][1], cz + prof[k][0]], [x0, prof[k][1], cz + prof[k][0]]);
     for (const s of [-1, 1]) { quad([x0, 24.4, cz + s * 5.5], [x1, 24.4, cz + s * 5.5], [x1, 27.8, cz + s * 5.2], [x0, 27.8, cz + s * 5.2]); quad([x0, 27.8, cz + s * 5.2], [x1, 27.8, cz + s * 5.2], [x1, 30, cz], [x0, 30, cz]); }
     const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); pg.setIndex(idx); pg.computeVertexNormals(); const roof = mesh(pg, glass, 0, 0, 0, 0, g); roof.castShadow = false; roof.renderOrder = 3;
-    covers.push({ m: roof, x0: x0 - 6, x1: x1 + 42, z0: z0 - 4, z1: z1 + 4 });
     const fan = tex(512, 256, (q) => { q.clearRect(0, 0, 512, 256); q.fillStyle = 'rgba(255,190,96,.55)'; q.beginPath(); q.ellipse(256, 256, 250, 246, 0, Math.PI, 0); q.fill(); q.strokeStyle = '#2f4a40'; q.lineWidth = 9; q.stroke(); q.lineWidth = 5; for (let k = 1; k < 12; k++) { const a = (k / 12) * Math.PI; q.beginPath(); q.moveTo(256, 256); q.lineTo(256 - Math.cos(a) * 250, 256 - Math.sin(a) * 246); q.stroke(); } for (const r of [0.4, 0.7]) { q.beginPath(); q.ellipse(256, 256, 250 * r, 246 * r, 0, Math.PI, 0); q.stroke(); } }, false);
     for (const x of [x0, x1]) { const m = mesh(new THREE.PlaneGeometry(W * 2, 13), glow(new THREE.MeshStandardMaterial({ map: fan, emissiveMap: fan, emissive: 0xffc070, transparent: true, side: THREE.DoubleSide, depthWrite: false }), 0.4, 1.1), x, 18.5, cz, Math.PI / 2, g); m.castShadow = false; m.renderOrder = 3; }
     const st = [], lamps = []; for (let x = x0 + 5; x < x1; x += 6.4) for (const [z, f] of [[z0 + 5, 1], [z1 - 5, -1], [z0 - 5, 1]]) if (kit.free(x, z, 2.2) && frac(x * 0.713 + z) < 0.9) st.push({ x, z, y: gy(x, z), yaw: f > 0 ? Math.PI : 0, c: pick([0xffffff, 0xf6d8c8, 0xd84a4a, 0xf2c04a, 0x5f9a6a], frac(x * 0.317 + z * 0.1)) });
@@ -102,9 +101,9 @@ export function buildMarks(kit) {
     const TZ = -22; // eixo do transepto (z -622)
     for (const s of [-1, 1]) for (const a of [-35, 35]) box3(W, b, a, TZ + s * 13, y0, 50, 32, 3, c);
     for (const s of [-1, 1]) { const g2 = (a, q, w, h, y) => hideW.push({ x: b.x + a, z: b.z + q, y, sx: 3, sy: h, sz: w, c, yaw: 0 }); if (s < 0) var hideW = []; g2(s * 60, TZ - 11.4, 5, 32, y0); g2(s * 60, TZ + 11.4, 5, 32, y0); g2(s * 60, TZ, 26, 11, y0 + 21); }
-    inst(unit, wall('gotico'), hideW, { to: hide }); const RT = [{ x: b.x, z: b.z + TZ, y: y0 + 32, sx: 124, sy: 13, sz: 29, yaw: 0, c: SLATE }];
+    inst(unit, wall('gotico'), hideW, { to: hide }); const RT = [-59, -39, -19, 19, 39, 59].map((a) => ({ x: b.x + a, z: b.z + TZ, y: y0 + 32, sx: 4, sy: 13, sz: 29, yaw: 0, c: SLATE })); // so as tesouras: o carro aparece entre elas e o telhado nunca some (1.5.0)
     const ridge = new THREE.BufferGeometry(); { const p = [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5], [-0.5, 1, 0], [0.5, 1, 0]], f = [[0, 4, 5], [0, 5, 1], [2, 5, 4], [2, 4, 3], [1, 5, 2], [3, 4, 0]].flat(); ridge.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap((i) => p[i]), 3)); ridge.setAttribute('uv', new THREE.Float32BufferAttribute(f.flatMap((i) => [p[i][0] * 10, p[i][1] * 3 + p[i][2]]), 2)); ridge.computeVertexNormals(); }
-    inst(ridge, slate, R); inst(ridge, slate, RT, { to: hide }); covers.push({ m: hide, x0: -200, x1: -20, z0: -650, z1: -596 });
+    inst(ridge, slate, R); inst(ridge, slate, RT, { to: hide });
     parts.push(P(new THREE.ConeGeometry(2.6, 26, 8), SLATE, 0, y0 + 56, -46), P(cyl(17, 17, 24, 12, 1), STONE, 0, y0 + 12, -92), P(new THREE.ConeGeometry(18, 11, 12), SLATE, 0, y0 + 29.5, -92));
     const cand = []; for (let a = -52; a <= 52; a += 8) for (const s of [-1, 1]) { box3(S, b, a, TZ + s * 10.6, y0 + 6, 1.4, 26, 1.4, PALE); cand.push({ x: b.x + a + 4, z: b.z + TZ + s * 10.6, y: y0 + 12, sx: 0.5, sy: 0.9, sz: 0.5 }); } inst(unit, lampMat, cand, { cast: false });
     inst(unit, wall('gotico'), W, { size: 400 }); inst(unit, PL, S, { size: 400 }); mesh(join(parts), V, b.x, 0, b.z);
@@ -167,12 +166,11 @@ export function buildMarks(kit) {
     mesh(join([P(cyl(11, 11.6, 5, 20), PALE, 0, 29.5, 0), ...Array.from({ length: 20 }, (_, k) => P(box(0.7, 4, 0.7), 0xffc878, Math.cos(k * 0.314) * 11.4, 29.6, Math.sin(k * 0.314) * 11.4)), P(cyl(12.2, 12.2, 0.8, 20), PALE, 0, 32.2, 0), P(new THREE.SphereGeometry(11, 24, 12, 0, 6.3, 0, 1.58).scale(1, 0.98, 1), 0x5a74a0, 0, 32.4, 0), ...Array.from({ length: 12 }, (_, k) => P(new THREE.TorusGeometry(11.1, 0.22, 4, 12, 1.5).rotateY(k * 0.5236), PALE, 0, 32.4, 0)), P(cyl(1.6, 2, 3, 10), PALE, 0, 44.4, 0), P(new THREE.ConeGeometry(1.9, 3.4, 10), 0x5a74a0, 0, 47.4, 0), ...[-1, 1].flatMap((s) => [P(box(4, 26, 4), PALE, -9.5, 13, s * 16.8), P(new THREE.ConeGeometry(3, 5, 4).rotateY(0.785), 0x5a74a0, -9.5, 28.5, s * 16.8)])]), V, x0 + 10, 0, cz, 0, front);
     const clk = clockTex(), cm = glow(new THREE.MeshStandardMaterial({ map: clk, emissiveMap: clk, emissive: 0xffffff }), 0.35, 1); const cl = mesh(new THREE.CircleGeometry(2.8, 28), cm, x0 - 1.2, 22, cz, 0, front); cl.rotation.y = -Math.PI / 2;
     const name = tex(1024, 96, (q) => { q.fillStyle = '#f6ead2'; q.fillRect(0, 0, 1024, 96); q.fillStyle = '#5a3a20'; q.font = 'bold 66px serif'; q.textAlign = 'center'; q.fillText('ESTAÇÃO CENTRAL', 512, 72); }, false); const nm = mesh(new THREE.PlaneGeometry(26, 2.5), glow(new THREE.MeshStandardMaterial({ map: name, emissiveMap: name, emissive: 0xffd9a0 }), 0.2, 0.6), x0 - 1.1, 18.2, cz, 0, front); nm.rotation.y = -Math.PI / 2;
-    covers.push({ m: front, x0: x0 - 8, x1: x0 + 78, z0: -420, z1: -380 });
     // abóbada
     const zA = z0 + 2, zB = z1 - 2, R = (zB - zA) / 2, zc = (zA + zB) / 2, sx0 = x0 + 21, len = x1 - sx0, prof = Array.from({ length: 15 }, (_, k) => { const a = (Math.PI * k) / 14; return [-Math.cos(a) * R, 13 + Math.sin(a) * 23]; }), rib = [], G = 0x3a4f5a;
     for (let k = 1; k < 15; k++) { const [a, b] = [prof[k - 1], prof[k]], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy); rib.push(P(box(0.7, 0.9, l + 0.3).rotateX(-Math.atan2(dy, dz)), G, 0, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2)); } for (const s of [-1, 1]) rib.push(P(cyl(0.5, 0.65, 13, 8), G, 0, 6.5, s * R), P(box(1.6, 0.9, 1.6), 0xc9a24a, 0, 12.8, s * R));
     const ribs = []; for (let x = sx0; x <= x1 + 0.1; x += len / 9) ribs.push({ x, y: 0, z: zc }); inst(join(rib), V, ribs); inst(unit, PL, prof.map(([z, y]) => ({ x: sx0 + len / 2, y, z: zc + z, sx: len, sy: 0.25, sz: 0.25, c: G })));
-    const pos = [], idx = []; prof.forEach(([z, y], k) => { pos.push(sx0, y, zc + z, x1, y, zc + z); if (k) { const a = k * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const roof = mesh(g, glass); roof.castShadow = false; roof.renderOrder = 3; covers.push({ m: roof, x0: x0 - 4, x1: x1 + 44, z0: -470, z1: -340 });
+    const pos = [], idx = []; prof.forEach(([z, y], k) => { pos.push(sx0, y, zc + z, x1, y, zc + z); if (k) { const a = k * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const roof = mesh(g, glass); roof.castShadow = false; roof.renderOrder = 3; 
     // vias, plataformas e trens vermelhos e brancos
     const rails = [], sleep = [], plat = []; for (const z of [-470, -463, -452, -445, -434]) { for (const o of [-0.8, 0.8]) rails.push({ x: 1050, z: z + o, y: 0.35, sx: 560, sy: 0.22, sz: 0.16, c: 0x8a8a90 }); for (let x = 772; x < 1330; x += 2.2) sleep.push({ x, z, y: 0.12, sx: 0.8, sy: 0.24, sz: 2.8, c: 0x5a4638 }); }
     for (const z of [-457.5, -439.6]) plat.push({ x: 880, z, y: 0, sx: 180, sy: 1.1, sz: 5, c: 0xd8c8ac }, { x: 880, z: z + 2.3, y: 1.1, sx: 180, sy: 0.06, sz: 0.4, c: 0xf2c84a }); inst(unit, PL, rails, { cast: false, size: 900 }); inst(unit, PL, sleep, { cast: false, detail: 300 }); inst(unit, PL, plat, { cast: false });
@@ -196,9 +194,8 @@ export function buildMarks(kit) {
   return {
     
     mood(k) { water.uniforms.k.value = spin.casc.uniforms.k.value = k; spin.lake.material.color.setHex(k > 0.5 ? 0x14283c : 0x2f6f86); },
-    update(t, cars) {
+    update(t) {
       water.uniforms.t.value = spin.casc.uniforms.t.value = t % 1000; level += ((track.water ?? -4) - level) * 0.1; spin.cascade.visible = level > -3.95; for (const f of spin) f(t, level);
-      for (const c of covers) c.m.visible = !cars.some((q) => q.alive !== false && q.x > c.x0 && q.x < c.x1 && q.z > c.z0 && q.z < c.z1);
     },
   };
 }

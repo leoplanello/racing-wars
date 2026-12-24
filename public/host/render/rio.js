@@ -512,7 +512,7 @@ if (uChar > 0.0) {
       inst(new THREE.PlaneGeometry(6, 4.4).translate(0, 2.2, 0), shopMat(), wall, { cast: false });
     } else if (b.cover === 'garagem') {
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) { out.push({ ...sideAt(q, s * (b.hw + 0.9), 0), sx: 5.2, sy: 5, sz: 0.7, c: 0xb9b3a8 }, { ...sideAt(q, s * (b.hw + 0.5), 1), sx: 5.2, sy: 0.5, sz: 0.14, c: k % 2 ? 0xf2b51a : 0x26262a }); if (k % 2) out.push({ ...sideAt(q, s * (b.hw + 0.2), 0), sx: 0.9, sy: 5, sz: 0.9, c: 0xd8d0c2 }); lights.push({ ...sideAt(q, s * (b.hw - 0.6), 4.4), sx: 2.4, sy: 0.12, sz: 0.3 }); } });
-      const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 5.3, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
+      const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 1.5, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
       const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), roof, { cast: false, to: rg });
     } else if (b.cover === 'tunel') {
       const rg = new THREE.Group(), rock = []; root.add(rg);

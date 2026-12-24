@@ -283,7 +283,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   const sky = buildSky(root), water = buildWater(track, root, def.flood || 0);
 
   // ---------------------------------------------------------------- desvios e atalhos
-  const covers = [], decks = [], floats = [], gates = [], doors = [], arrows = [];
+  const decks = [], floats = [], gates = [], doors = [], arrows = [];
   const along = (b, step, fn) => { const n = Math.max(1, Math.floor(b.len / step)); for (let k = 0; k <= n; k++) { const f = k / n, q = track.branchPoint(b, f, {}), j = Math.min(b.y.length - 1, Math.round(f * (b.y.length - 1))); track.nearest(q.x, q.z, -1, near); fn({ x: q.x, z: q.z, yaw: Math.atan2(q.tz, q.tx), tx: q.tx, tz: q.tz, y: b.deck ? b.y[j] : gy(q.x, q.z), g: gy(q.x, q.z), j, out: near.dist > track.edgeAt(near.idx) + b.hw + 1, off: near.dist > track.edgeAt(near.idx), k, n }); } };
   const side = (q, d, y) => ({ x: q.x - q.tz * d, z: q.z + q.tx * d, y: q.y + y, yaw: q.yaw });
   const deckMat = { terraco: slabs(), varanda: slabs(), arcada: slabs(), nave: slabs(), mezanino: slabs(), claustro: setts(), cais: slabs(), telhados: slabs() };
@@ -340,10 +340,10 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
       if (b.cover === 'vitrais') { const pan = []; along(b, 3, (q) => { if (q.out) for (const s of [-1, 1]) pan.push({ ...side(q, s * (b.hw + 0.7), 0.6), sx: 2.6, sy: 3.2, sz: 0.2, c: pick([0x4b6fc0, 0xc04b5a, 0xd99a3c, 0x3f8f78, 0x7a55b0], frac(q.k * 0.39 + s * 0.2)) }); }); inst(unit, glow(new THREE.MeshStandardMaterial({ roughness: 0.25, emissive: 0x6a5a48 }), 0.5, 1.4), pan, { cast: false, to: g }); }
     }
     inst(unit, PL, S, { to: g });
-    if (R.length) { inst(unit, b.cover === 'cozinha' || b.cover === 'correio' ? slate : tiles, R, { to: roof, cast: false }); covers.push({ b, g: roof }); }
+    if (R.length) { inst(unit, b.cover === 'cozinha' || b.cover === 'correio' ? slate : tiles, R, { to: roof, cast: false }); }
     decks.push({ b, g });
   }
-  function roof_(q, H, R, b) { R.push({ ...side(q, 0, H), sx: 3.15, sy: 0.35, sz: b.hw * 2 + 3, c: b.cover === 'galeria' ? 0x8a7e72 : b.cover === 'cozinha' ? SLATE : 0xb0553a }); }
+  function roof_(q, H, R, b) { R.push({ ...side(q, 0, H), sx: 1, sy: 0.35, sz: b.hw * 2 + 3, c: b.cover === 'galeria' ? 0x8a7e72 : b.cover === 'cozinha' ? SLATE : 0xb0553a }); }
 
   // portões: grade e tapume com motivo; somem quando a rota existe e está aberta
   kit.routes = null;
@@ -381,10 +381,9 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     },
     /** 0 = pôr do sol, 1 = noite fechada. */
     set mood(k) { sky.k = k; for (const [m, prop, a, b] of night) { const v = a + (b - a) * smooth(0.1, 0.75, k); if (prop === 'bright') m.color.setScalar(v); else m[prop] = v; } marks.mood?.(k); },
-    update(t, cars) {
-      sky.t = t % 5000; marks.update?.(t, cars);
+    update(t) {
+      sky.t = t % 5000; marks.update?.(t);
       for (const { m } of arrows) pulseArrow(m, t);
-      for (const c of covers) c.g.visible = !cars.some((q) => q.alive !== false && track.branchAt(q.x, q.z, 1, {}, [c.b]));
     },
   };
   api.mood = 0; api.sync(new Routes(track));

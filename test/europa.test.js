@@ -81,6 +81,15 @@ test('Europa: cidade igual pela semente e nada sólido na rua nem nos desvios', 
   assert.deepEqual(bad, []);
 });
 
+test('Europa: o carro pisa no tabuleiro que se vê, também nas rampas', () => {
+  const t = buildTrack(europa), n = t.newNear();
+  for (const b of t.decks) for (let k = 5; k < b.pts.length - 5; k++) {
+    const p = b.pts[k]; t.nearest(p.x, p.z, -1, n); if (n.dist < t.edgeAt(n.idx) + 3) continue;
+    const y = t.deckAt(p.x, p.z), top = Math.max(...t.decks.map((o) => (t.branchAt(p.x, p.z, 2.4, {}, [o]) ? 1 : 0) && o !== b ? 1 : 0));
+    if (!top) assert.ok(Math.abs(y - b.y[k]) < 0.15, `${b.name} ${k}: pisa em ${y.toFixed(2)}, tabuleiro em ${b.y[k].toFixed(2)}`);
+  }
+});
+
 test('Europa: a proteção do atalho vale em toda a extensão dele, também nos inclinados', () => {
   const g = new Game(bots(2), { track: buildTrack(europa), seed: 1 }), t = g.track, c = g.cars[0];
   for (const b of t.branches.filter((e) => !e.route)) {

@@ -369,7 +369,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     g.computeVertexNormals();
     const nrm = g.getAttribute('normal');
     for (let i = 0; i < nrm.count; i++) if (nrm.getY(i) < 0) nrm.setXYZ(i, -nrm.getX(i), -nrm.getY(i), -nrm.getZ(i));
-    if (rio && !/casas|escada/.test(b.cover)) { // galeria, garagem e túnel: piso próprio que começa no meio-fio (na galeria, depois do calçadão)
+    const ownFloor = rio && !/casas|escada/.test(b.cover);
+    if (ownFloor || eu) { // galeria, garagem e túnel: piso próprio que começa no meio-fio (na galeria, depois do calçadão)
       const keep = [], nr = track.newNear(), A = g.getIndex().array, c = [0, 0];
       for (let t = 0; t < A.length; t += 3) {
         for (const q of [0, 1]) c[q] = (pos[A[t] * 3 + q * 2] + pos[A[t + 1] * 3 + q * 2] + pos[A[t + 2] * 3 + q * 2]) / 3;
@@ -377,7 +378,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         if (nr.dist > EDGEf(nr.idx) - 0.4 && !(b.cover === 'galeria' && c[1] < 23)) keep.push(A[t], A[t + 1], A[t + 2]);
       }
       g.setIndex(keep);
-    } else if (town) for (const end of [0, 1]) { // boca do desvio: o piso da rua entra uns metros e some; onde os dois se encostam, a rua cobre
+    }
+    if (town && !ownFloor) for (const end of [0, 1]) { // boca do desvio: o piso da rua entra uns metros e some; onde os dois se encostam, a rua cobre
       const sE = end ? b.sTo : b.sFrom, clsE = classOf(((Math.round(sE / ds) % N) + N) % N), W = across + 1, nr = track.newNear(), over = [], id = (i, j) => (end ? P.length - 1 - i : i) * W + j;
       let n = 1, l = 0;
       for (; n < P.length * 0.45; n++) {
@@ -385,12 +387,12 @@ export function buildWorld(track, quality = 'high', opts = {}) {
         track.nearest(P[i].x, P[i].z, -1, nr);
         if (l > 58 && nr.dist > EDGEf(nr.idx) + b.hw + 5) break;
       }
-      for (let i = 0; i <= n; i++) for (let j = 0; j <= across; j++) { const v0 = id(i, j) * 3; track.nearest(pos[v0], pos[v0 + 2], -1, nr); over.push([classOf(nr.idx), Math.min(1, Math.max(0, 1 - (nr.dist - EDGEf(nr.idx)) / 5))]); }
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= across; j++) { const v0 = id(i, j) * 3; track.nearest(pos[v0], pos[v0 + 2], -1, nr); over.push([classOf(nr.idx), Math.min(1, Math.max(0, 1 - (nr.dist - EDGEf(nr.idx)) / 5)), nr.dist < EDGEf(nr.idx) - 0.4]); }
       for (const cls of new Set([clsE, ...over.map((o) => o[0])])) {
         if (!M[cls]) continue;
         add(fadeGeo(n, across, (t, c) => {
           const i = Math.round(t * n), j = Math.round(c * across), v0 = id(i, j), o = over[i * W + j];
-          return [pos[v0 * 3], pos[v0 * 3 + 1] + 0.05, pos[v0 * 3 + 2], uv[v0 * 2] * 2, uv[v0 * 2 + 1] * 2, cls === clsE ? 1 : 0, o[0] === cls ? o[1] : 0];
+          return [pos[v0 * 3], pos[v0 * 3 + 1] + 0.05, pos[v0 * 3 + 2], uv[v0 * 2] * 2, uv[v0 * 2 + 1] * 2, eu && o[2] ? 0 : cls === clsE ? 1 : 0, eu && o[2] ? 0 : o[0] === cls ? o[1] : 0];
         }), fadeMat(M[cls]));
       }
     }

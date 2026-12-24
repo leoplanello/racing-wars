@@ -554,6 +554,7 @@ export function buildTrack(def, spacing = 1) {
     let y = null;
     for (const b of this.decks) {
       if (!this.branchAt(x, z, 2.4, dk, [b])) continue;
+      if (this.branchSide(b, x, z, dk.f, side)) dk.f = side.f; // `branchAt` para no primeiro trecho ao alcance, atras do carro: na rampa ele flutuava ou afundava
       const m = b.pts.length - 1, u = Math.min(m - 1e-6, dk.f * m), k = Math.floor(u), v = b.y[k] + (b.y[k + 1] - b.y[k]) * (u - k);
       if (y !== null && v <= y) continue;
       y = v;

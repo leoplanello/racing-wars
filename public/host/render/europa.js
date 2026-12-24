@@ -234,7 +234,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
     for (let x = 335; x < 760; x += 24) lawn(x, -33.4, 0);
     for (let x = -240; x < 60; x += 27) for (const z of [-486, -470, -440, -424]) lawn(x, z, 0);
     for (let s = 0; s < L; s += 7) { const p = track.pointAt(s); for (const sg of [-1, 1]) for (const o of [15, 28, 41]) { const d = sg * (track.edgeAt(p.idx) + o); lawn(p.x + p.nx * d, p.z + p.nz * d, Math.atan2(p.tz, p.tx)); } }
-    inst(lawnModel(), V, lawns, { detail: 640, cast: false });
+    inst(lawnModel(), V, lawns, { detail: 300, cast: false });
     inst(lampPost(), V, lamps, { detail: 420 }); inst(lampGlow(), lampMat, lamps, { cast: false }); kit.lamps = lamps;
     inst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), pool, lamps.map((l) => ({ x: l.x, z: l.z, y: l.y + 0.16, sx: 19, sz: 19, sy: 1 })), { cast: false });
     inst(cafe(), V, tables, { detail: 300, cast: false }); inst(new THREE.ConeGeometry(1.8, 0.7, 6).translate(0, 2.84, 0), V, tables, { detail: 300 }); inst(planter(), V, pots, { detail: 280, cast: false }); inst(bench(), V, benches, { detail: 240, cast: false });
@@ -245,7 +245,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   // ---------------------------------------------------------------- árvores, vinhedos e colinas do horizonte
   if (!fast) {
     const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-    leaf.onBeforeCompile = (sh) => { // folhas: celulas de 0,55 u com tom proprio e vao escuro entre elas; ao longe vira cor lisa (sem cintilar)
+    if (!low) leaf.onBeforeCompile = (sh) => { // folhas: celulas de 0,55 u com tom proprio e vao escuro entre elas; ao longe vira cor lisa (sem cintilar)
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vLeaf;
@@ -283,7 +283,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
 
   // ---------------------------------------------------------------- desvios e atalhos
   const covers = [], decks = [], floats = [], gates = [], doors = [], arrows = [];
-  const along = (b, step, fn) => { const n = Math.max(1, Math.floor(b.len / step)); for (let k = 0; k <= n; k++) { const f = k / n, q = track.branchPoint(b, f, {}), j = Math.min(b.y.length - 1, Math.round(f * (b.y.length - 1))); track.nearest(q.x, q.z, -1, near); fn({ x: q.x, z: q.z, yaw: Math.atan2(q.tz, q.tx), tx: q.tx, tz: q.tz, y: b.deck ? b.y[j] : gy(q.x, q.z), g: gy(q.x, q.z), j, out: near.dist > track.edgeAt(near.idx) + b.hw + 1, k, n }); } };
+  const along = (b, step, fn) => { const n = Math.max(1, Math.floor(b.len / step)); for (let k = 0; k <= n; k++) { const f = k / n, q = track.branchPoint(b, f, {}), j = Math.min(b.y.length - 1, Math.round(f * (b.y.length - 1))); track.nearest(q.x, q.z, -1, near); fn({ x: q.x, z: q.z, yaw: Math.atan2(q.tz, q.tx), tx: q.tx, tz: q.tz, y: b.deck ? b.y[j] : gy(q.x, q.z), g: gy(q.x, q.z), j, out: near.dist > track.edgeAt(near.idx) + b.hw + 1, off: near.dist > track.edgeAt(near.idx), k, n }); } };
   const side = (q, d, y) => ({ x: q.x - q.tz * d, z: q.z + q.tx * d, y: q.y + y, yaw: q.yaw });
   const deckMat = { terraco: slabs(), varanda: slabs(), arcada: slabs(), nave: slabs(), mezanino: slabs(), claustro: setts(), cais: slabs(), telhados: slabs() };
   const wood = tex(256, 256, (g) => { const r = makeRng(8); for (let j = 0; j < 8; j++) { const c = 150 + r() * 50; g.fillStyle = `rgb(${c},${c * 0.74},${c * 0.52})`; g.fillRect(0, j * 32, 256, 31); g.fillStyle = 'rgba(60,34,18,.5)'; g.fillRect(0, j * 32 + 30, 256, 2); for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(70,40,22,.16)'; g.fillRect(r() * 200, j * 32 + r() * 28, 30 + r() * 60, 1.5); } } });
@@ -369,7 +369,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
       if (!gates.length) placeGates(R);
       if (R.level !== lvl) {
         lvl = R.level; water.level = lvl;
-        for (const f of floats) { f.at = f.all.filter((q) => (q.z < -54 && q.z > -308) || (R.level > 1 && q.out)); f.im.count = f.at.length; /* sobre a agua; na rua, so com a cidade alagada */ f.at.forEach((q, i) => { const y = f.b.y[q.j], n = f.at[i + 1] || q, o = f.at[i - 1] || q, e = Math.hypot(n.x - o.x, n.z - o.z) || 1; f.im.setMatrixAt(i, M4.compose(pv.set(q.x, y + 0.02, q.z), Q.setFromEuler(E.set(0, -q.yaw, Math.atan2(f.b.y[n.j] - f.b.y[o.j], e), 'YXZ')), one)); f.im.setColorAt(i, C.set([0xc9a274, 0xb88f62, 0xd4b088][i % 3])); }); f.im.instanceMatrix.needsUpdate = true; if (f.im.instanceColor) f.im.instanceColor.needsUpdate = true; }
+        for (const f of floats) { f.at = f.all.filter((q) => (q.off && q.y > q.g - 0.3) || (R.level > 1 && q.out)); f.im.count = f.at.length; /* onde a rampa sai do chao; na rua, so com a cidade alagada */ f.at.forEach((q, i) => { const y = f.b.y[q.j], n = f.at[i + 1] || q, o = f.at[i - 1] || q, e = Math.hypot(n.x - o.x, n.z - o.z) || 1; f.im.setMatrixAt(i, M4.compose(pv.set(q.x, y + 0.02, q.z), Q.setFromEuler(E.set(0, -q.yaw, Math.atan2(f.b.y[n.j] - f.b.y[o.j], e), 'YXZ')), one)); f.im.setColorAt(i, C.set([0xc9a274, 0xb88f62, 0xd4b088][i % 3])); }); f.im.instanceMatrix.needsUpdate = true; if (f.im.instanceColor) f.im.instanceColor.needsUpdate = true; }
       }
       const k = R.d.map(Number).join('') + [...R.doors].map(([n]) => n + R.doorOpen(n)).join();
       if (k === key) return; key = k;

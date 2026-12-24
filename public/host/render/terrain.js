@@ -146,16 +146,25 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
   tmat.onBeforeCompile = (sh) => {
     sh.uniforms.grassMap = { value: grassMap }; if (eur) sh.uniforms.paveMap = { value: slabs() };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', ['#include <common>', 'attribute float aRock;', 'varying float vRock;'].join(NL))
-      .replace('#include <begin_vertex>', ['#include <begin_vertex>', 'vRock = aRock;'].join(NL));
+      .replace('#include <common>', ['#include <common>', 'attribute float aRock;', 'varying float vRock;', 'varying vec3 vTW;', 'varying float vUp;'].join(NL))
+      .replace('#include <begin_vertex>', ['#include <begin_vertex>', 'vRock = aRock; vTW = position; vUp = normal.y;'].join(NL));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', ['#include <common>', 'uniform sampler2D grassMap;', eur ? 'uniform sampler2D paveMap;' : '', 'varying float vRock;'].join(NL))
+      .replace('#include <common>', ['#include <common>', 'uniform sampler2D grassMap;', eur ? 'uniform sampler2D paveMap;' : '', 'varying float vRock;', 'varying vec3 vTW;', 'varying float vUp;'].join(NL))
       .replace('#include <map_fragment>', [
         'vec4 rockD = texture2D( map, vMapUv );',
         'vec4 grassD = texture2D( grassMap, vMapUv * 1.7 );',
         'float macro = 0.8 + 0.4 * texture2D( map, vMapUv * 0.13 ).r;',
         eur ? 'rockD = mix( rockD, texture2D( paveMap, vMapUv * 0.92 ) * 1.25, clamp( vRock - 1.0, 0.0, 1.0 ) );' : '',
         'diffuseColor *= mix( grassD, rockD, min( vRock, 1.0 ) ) * macro;',
+        eur ? [ // paredoes: textura projetada de lado (de cima ela estica) e camadas de rocha com sulco entre elas
+          'float wallK = smoothstep( 0.45, 0.85, vRock ) * ( 1.0 - smoothstep( 1.0, 1.05, vRock ) ) * ( 1.0 - smoothstep( 0.86, 0.95, vUp ) );',
+          'if ( wallK > 0.0 ) {',
+          '  vec2 sideUv = vec2( ( vTW.x + vTW.z ) * 0.05, vTW.y * 0.09 );',
+          '  float bend = texture2D( map, sideUv * 0.21 ).r, layer = vTW.y * 0.3 + bend * 2.2 + ( vTW.x - vTW.z ) * 0.012, id = floor( layer ), f = fract( layer );',
+          '  float tone = 0.72 + 0.4 * fract( sin( id * 12.9 ) * 437.5 );',
+          '  vec3 strata = vec3( 1.15, 1.08, 1.02 ) * tone * ( 0.7 + 0.7 * texture2D( map, sideUv ).r ) * mix( 0.5, 1.0, smoothstep( 0.0, 0.16, f ) );',
+          '  diffuseColor.rgb = mix( diffuseColor.rgb, strata, wallK * 0.9 );',
+          '}'].join(NL) : '',
       ].join(NL));
   };
   const mesh = new THREE.Mesh(g, tmat);

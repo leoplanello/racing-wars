@@ -19,6 +19,12 @@ export const turret = (r, h, roof = SLATE, flag = true, c = 0xe6d4b2) => {
   return join(p);
 };
 
+/** Penhasco em degraus: blocos de sete lados com parede quase vertical, cada um recuado, girado e com o seu tom. */
+const crag = () => join([[1, -1, 0.75], [0.9, -0.3, 0.5], [0.74, 0.18, 0.42], [0.55, 0.58, 0.36], [0.32, 0.92, 0.26]].map(([r, y, h], k) => {
+  const g = cyl(r * 0.9, r, h, 7), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const a = Math.round(Math.atan2(p.getZ(i), p.getX(i)) * 1.114), q = Math.hypot(p.getX(i), p.getZ(i)) < 0.01 ? 0 : 0.78 + 0.36 * frac(Math.sin(a * 7.3 + k * 3.1) * 91.7); p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); }
+  return P(g.rotateY(k * 1.1), [0xb8b0aa, 0xe2d8cc, 0xc4bab2, 0xf0e6d8, 0xd0c6bc][k], (frac(k * 0.37) - 0.5) * 0.3, y + h / 2, (frac(k * 0.61) - 0.5) * 0.3);
+}));
 export function buildMarks(kit) {
   const { track, root, gy, inst, mesh, unit, loc, V, V2, PL, wall, slate, tiles, glow, lampMat, C, low } = kit, T = track.terrain;
   const near = track.newNear(), rng = makeRng(414), covers = [], spin = [];
@@ -128,8 +134,8 @@ export function buildMarks(kit) {
     mesh(join(tw.map(([x, yy, z, r, h]) => turret(r, h).translate(x - b.x, yy, z - b.z))), V, b.x, 0, b.z);
     const win = []; for (const [a, q, w, h, n] of [[0, 13.1, 56, 27, 9], [-44, 6.1, 30, 21, 5], [44, 9.1, 32, 23, 5]]) for (let k = 0; k < n; k++) for (const f of [0.28, 0.62]) win.push({ x: b.x + a - w / 2 + ((k + 0.5) / n) * w, z: b.z + q, y: y + h * f, sx: 1.5, sy: 3.4, sz: 0.25 }); inst(unit, glow(new THREE.MeshStandardMaterial({ color: 0x6a5238, emissive: 0xffab4a }), 0.5, 1.7), win, { cast: false, size: 400 });
     const gate = new THREE.Shape([new THREE.Vector2(-4.4, 0), new THREE.Vector2(4.4, 0)]); gate.lineTo(4.4, 5); gate.absarc(0, 5, 4.4, 0, Math.PI); gate.closePath(); mesh(new THREE.ShapeGeometry(gate), new THREE.MeshStandardMaterial({ color: 0x3a2418 }), b.x, y, b.z + 50.2);
-    const cliff = [], cr = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }); // penhasco: o relevo sozinho fica liso
-    for (let k = 0; k < 520; k++) { const a = rng() * 6.283, r = 108 + rng() * 150, x = 600 + Math.cos(a) * r * 1.15, z = -775 + Math.sin(a) * r * 0.86, h = gy(x, z), g = Math.hypot(gy(x + 4, z) - gy(x - 4, z), gy(x, z + 4) - gy(x, z - 4)) / 8; if (g < 0.42 || h < 8 || !kit.free(x, z, 5)) continue; const s = 3 + rng() * 6; cliff.push({ x, z, y: h - s * 0.35, yaw: rng() * 6, rx: rng(), sx: s, sy: s * (0.9 + rng() * 0.9), sz: s, c: pick([0xa8948a, 0x94807a, 0xb8a494, 0x847270], rng()) }); }
+    const cliff = [], cr = new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }); // penhasco: o relevo sozinho fica liso
+    for (let k = 0; k < 520; k++) { const a = rng() * 6.283, r = 108 + rng() * 150, x = 600 + Math.cos(a) * r * 1.15, z = -775 + Math.sin(a) * r * 0.86, h = gy(x, z), g = Math.hypot(gy(x + 4, z) - gy(x - 4, z), gy(x, z + 4) - gy(x, z - 4)) / 8; if (g < 0.42 || h < 8 || !kit.free(x, z, 5)) continue; const s = 3 + rng() * 6; cliff.push({ x, z, y: h - s * 0.35, yaw: rng() * 6, rx: rng(), sx: s, sy: s * (0.9 + rng() * 0.9), sz: s, c: pick([0xc4aa9a, 0xb09a90, 0xd2bca6, 0xa08c84], rng()) }); }
     inst(new THREE.DodecahedronGeometry(1, 0), cr, cliff);
   }
 
@@ -177,7 +183,7 @@ export function buildMarks(kit) {
   {
     const [x0, z0, x1, z1] = PLACES.terminal, y = gy(810, 68), W = [{ x: (x0 + x1) / 2, z: (z0 + z1) / 2, y, sx: x1 - x0 - 6, sy: 12, sz: z1 - z0 - 6, c: 0xffffff }]; inst(unit, wall('classico'), W); inst(kit.mansard(), slate, [{ ...W[0], y: y + 12, sy: 5, c: 0x56668f }]);
     const rock = [], dam = track.def.bigActions[2].pos; // paredões que abraçam a represa
-    for (let k = 0; k < 150; k++) { const s = k % 2 ? 1 : -1, x = dam[0] - 60 + rng() * 150, z = -185 + s * (128 + rng() * 70), r = 16 + rng() * 24; rock.push({ x, z, y: rng() * 42 - 6, yaw: rng() * 6, rx: rng() * 0.7, sx: r, sy: r * 1.2, sz: r, c: pick([0x9a8078, 0x87706c, 0xa8907e, 0x74625e], rng()) }); } inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rock, { size: 600 });
+    for (let k = 0; k < 230; k++) { const s = k % 2 ? 1 : -1, x = dam[0] - 60 + rng() * 150, u = rng(), z = -185 + s * (124 + u * 74), r = 11 + rng() * 11; rock.push({ x, z, y: rng() * (26 + u * 26) - 6, yaw: rng() * 6, rx: (rng() - 0.5) * 0.16, sx: r * 1.2, sy: r * 1.5, sz: r * 1.2, c: pick([0xc4aa9a, 0xb09a90, 0xd2bca6, 0xa08c84], rng()) }); } inst(crag(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), rock, { size: 600 });
     const lake = mesh(new THREE.PlaneGeometry(900, 330).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f6f86, roughness: 0.12, metalness: 0.2 }), dam[0] + 456, 34, -185); lake.castShadow = false; spin.lake = lake;
     const casc = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { t: { value: 0 }, k: { value: 0 } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float t, k; varying vec2 u; float h(vec2 p) { return fract(sin(dot(p, vec2(12.98, 78.2))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); } void main() { float v = u.y, w = n(vec2(u.x * 60., v * 5. + t * 3.4)) * .6 + n(vec2(u.x * 140., v * 13. + t * 6.)) * .4; vec3 c = mix(vec3(.16, .44, .48), vec3(1., .95, .92), smoothstep(.3, .72, w + (1. - v) * .25)); c *= mix(1., .28, k); gl_FragColor = vec4(c, smoothstep(0., .06, u.x) * smoothstep(1., .94, u.x) * (.75 + .25 * w)); }' });
     const cp = new THREE.PlaneGeometry(150, 1, 30, 14), cpos = cp.getAttribute('position'); for (let i = 0; i < cpos.count; i++) { const e = cpos.getY(i) + 0.5, d = 1 - e; cpos.setXYZ(i, dam[0] - 4 - d * d * 46, -4 + 38 * (1 - d * d), -185 + cpos.getX(i)); } cp.computeVertexNormals(); const cas = mesh(cp, casc); cas.castShadow = cas.receiveShadow = false; cas.visible = false; cas.renderOrder = 3; spin.cascade = cas; spin.casc = casc;

@@ -4,10 +4,10 @@
 import { makeRoute, blockObjects } from '../streetkit.js';
 
 const R = makeRoute([
-  [0, 0], [-150, 0, 60], [-250, 75, 70], [-400, 70, 70], [-500, -15, 60], [-500, -340, 42], // a manada empurra para o pasto; flores
+  [0, 0], [-150, 0, 60], [-250, 75, 70], [-400, 70, 70], [-500, -15, 60], [-500, -340, 50], // a manada empurra para o pasto; flores
   [-210, -340, 55], [-130, -400, 45], [-130, -480, 38], [-230, -560, 50], [-420, -560, 60], // celeiro, curral e silos
   [-500, -660, 60], [-430, -780, 60], [-250, -830, 80], [-90, -815, 70], [0, -760, 60], // milharal e moinho
-  [250, -760, 42], [250, -600, 42], [690, -600, 60], [760, -520, 50], [1000, -520, 45], [1060, -430, 45], // cidade, trilhos e ponte
+  [275, -760, 42], [275, -600, 42], [690, -600, 60], [760, -520, 50], [1000, -520, 45], [1060, -430, 45], // cidade, trilhos e ponte
   [1000, -300, 60], [440, -58, 70], [310, 70, 70], [170, 70, 55], [105, 0, 50], // encosta, salto, girassois e portal
 ]);
 const at = R.at, u = (d) => d / R.length;
@@ -22,16 +22,16 @@ const AVIAO = 0, SILO = 1, TORRE = 2, VAGOES = 3, PONTE = 4, BOIADA = 5, COLHEDO
 const route = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 7, sync: true, grade: true, route: true, ...more });
 const cut = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 5, sync: true, grade: true, ...more });
 const deck = (y) => ({ deck: true, grade: false, top: y });
-const DAM = [[740, -455, 40], [985, -455, 40]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
+const DAM = [[740, -455, 40], [985, -455, 40], [1036, -402, 26]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
 const branches = [
   route('Faixa entre a asa e a fuselagem', [-500, -42], [-500, -146], [[-533, -66, 22], [-533, -122, 22]], { cover: 'aviao', when: (d) => d[AVIAO] }),
   route('Entrada pelo milho', [-262, -560], [-335, -807], [[-300, -512, 40], [-460, -500, 50], [-578, -640, 60], [-500, -822, 70]], { cover: 'milho', open: true, when: (d) => d[SILO] }),
-  route('Oficina azul', [48, -760], [196, -760], [[84, -727, 30], [160, -727, 30]], { hw: 6, cover: 'oficina', when: (d) => d[TORRE] }),
-  route('Rampa dos vagões', [366, -600], [500, -600], [[398, -571, 30], [462, -571, 30]], { ...deck(9), prof: [[0, 0], [12, 0], [48, 8], [62, 8], [62.01, 0]], hw: 6.5, cover: 'vagoes', when: (d) => d[VAGOES] }),
-  route('Crista da barragem', [708, -590], [1038, -382], DAM, { ...deck(6), ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
+  route('Oficina azul', [46, -760], [194, -760], [[82, -727, 30], [158, -727, 30]], { hw: 6, cover: 'oficina', when: (d) => d[TORRE] }),
+  route('Rampa dos vagões', [352, -600], [508, -600], [[388, -571, 30], [472, -571, 30]], { ...deck(9), prof: [[0, 0], [16, 0], [52, 8], [64, 8], [64.01, 0]], hw: 6.5, cover: 'vagoes', when: (d) => d[VAGOES] }),
+  route('Crista da barragem', [708, -590], [1026, -356], DAM, { ...deck(6), ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
   route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', when: (d) => d[COLHEDORAS] }),
-  route('Acostamento dos fardos', [545, -600], [655, -598], [[576, -632, 26], [624, -632, 26]], { cover: 'carreta', when: (d) => d[CARRETA] }),
-  route('Pátio da cooperativa', [330, -600], [525, -600], [[362, -638, 36], [493, -638, 36]], { ...deck(9), ramp: 46, hw: 6.5, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
+  route('Acostamento dos fardos', [551, -600], [662, -599], [[582, -632, 26], [632, -632, 26]], { cover: 'carreta', when: (d) => d[CARRETA] }),
+  route('Pátio da cooperativa', [340, -600], [536, -600], [[372, -638, 36], [503, -638, 36]], { ...deck(9), ramp: 46, hw: 6.5, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
   cut('Abertura da boiada', [-222, 58], [-465, 28], [[-290, 122, 50], [-420, 122, 50]], { hw: 8, cover: 'boiada', open: true, when: (d) => d[BOIADA] }),
   // os doze atalhos: dez abrem com um ponto ou explosao (`door`), dois sao livres
   cut('Porteira do bebedouro', [-262, 74], [-440, 40], [[-320, 26, 40], [-400, 20, 40]], { door: 'Porteira do bebedouro', cover: 'bebedouro' }),
@@ -40,10 +40,10 @@ const branches = [
   cut('Baia dos fundos', [-430, -340], [-306, -340], [[-398, -314, 26], [-338, -314, 26]], { hw: 4.5, door: 'Divisória da baia', cover: 'baia' }),
   cut('Balança de grãos', [-246, -560], [-468, -716], [[-292, -608, 40], [-400, -690, 40]], { door: 'Cancela da balança', cover: 'balanca', when: (d) => !d[SILO] }),
   cut('Pomar do moinho', [-190, -828], [-22, -776], [[-120, -782, 50]], { cover: 'pomar' }),
-  cut('Fundos da lanchonete', [196, -760], [250, -690], [[214, -722, 22]], { hw: 4.5, door: 'Grade da lanchonete', cover: 'lanchonete', when: (d) => !d[TORRE] }),
-  cut('Doca da cooperativa', [250, -664], [326, -600], [[280, -634, 26]], { hw: 4.5, door: 'Prancha da doca', cover: 'doca', when: (d) => !d[VAGOES] && !d[TREM] }),
-  cut('Estrada do vertedouro', [708, -590], [1038, -382], DAM, { ...deck(6), ramp: 50, hw: 6, door: 'Cancela do vertedouro', cover: 'barragem', when: (d) => !d[PONTE] }),
-  cut('Claro dos pinheiros', [1024, -352], [930, -270], [[976, -322, 40]], { cover: 'pinheiros' }),
+  cut('Fundos da lanchonete', [218, -760], [275, -690], [[238, -722, 22]], { hw: 4.5, door: 'Grade da lanchonete', cover: 'lanchonete', when: (d) => !d[TORRE] }),
+  cut('Doca da cooperativa', [275, -664], [336, -600], [[302, -632, 24]], { hw: 4.5, door: 'Prancha da doca', cover: 'doca', when: (d) => !d[VAGOES] && !d[TREM] }),
+  cut('Estrada do vertedouro', [708, -590], [1026, -356], DAM, { ...deck(6), ramp: 50, hw: 6, door: 'Cancela do vertedouro', cover: 'barragem', when: (d) => !d[PONTE] }),
+  cut('Claro dos pinheiros', [1022, -347], [925, -268], [[970, -316, 40]], { cover: 'pinheiros' }),
   cut('Caminho do apiário', [462, -68], [268, 70], [[372, -4, 60]], { door: 'Portão do apiário', cover: 'apiario' }),
   cut('Garagem da sede', [218, 70], [62, 0], [[180, 34, 40], [118, 22, 60]], { hw: 4.5, door: 'Porta da garagem', cover: 'garagem' }),
 ];
@@ -53,9 +53,9 @@ const streets = [
   { name: 'Estrada Municipal', pts: [[-150, 0], [-900, 0]], hw: 9, surf: 'asphalt' },
   { name: 'Estrada do Norte', pts: [[-500, -340], [-500, -470]], hw: 7, surf: 'dirt' },
   { name: 'Estrada dos Silos', pts: [[-130, -480], [-60, -600], [0, -680], [0, -760]], hw: 6, surf: 'dirt' },
-  { name: 'Rua Principal', pts: [[250, -760], [520, -760]], hw: 9, surf: 'asphalt' },
+  { name: 'Rua Principal', pts: [[275, -760], [520, -760]], hw: 9, surf: 'asphalt' },
   { name: 'Rua do Coreto', pts: [[110, -760], [110, -960]], hw: 7, surf: 'asphalt' },
-  { name: 'Rua da Cooperativa', pts: [[250, -600], [40, -600]], hw: 7, surf: 'asphalt' },
+  { name: 'Rua da Cooperativa', pts: [[275, -600], [40, -600]], hw: 7, surf: 'asphalt' },
   { name: 'Estrada da Serra', pts: [[690, -600], [1180, -640]], hw: 7, surf: 'dirt' },
   { name: 'Estrada do Lago', pts: [[1060, -430], [1200, -250]], hw: 7, surf: 'dirt' },
   { name: 'Ramal da Sede', pts: [[310, 70], [330, 330]], hw: 6, surf: 'dirt' },
@@ -64,8 +64,8 @@ const streets = [
 const blocks = [
   { kind: 'herd', at: [-208, 0], dir: W, hw: 11, wing: 1, arrow: 'L' }, // a manada no asfalto: cerca aberta para o pasto
   { kind: 'combine', at: [-500, -384], dir: N, hw: 8, wing: 2, arrow: 'R' }, // colheitadeira em manutencao: entra no celeiro
-  { kind: 'works', at: [278, -760], dir: E, hw: 9, wing: 1, arrow: 'R' },
-  { kind: 'cars', at: [208, -600], dir: W, hw: 7, wing: 1, arrow: 'L' },
+  { kind: 'works', at: [303, -760], dir: E, hw: 9, wing: 1, arrow: 'R' },
+  { kind: 'cars', at: [232, -600], dir: W, hw: 7, wing: 1, arrow: 'L' },
   { kind: 'cones', at: [110, -790], dir: N, hw: 7, wing: 0 },
   { kind: 'works', at: [752, -607], dir: E, hw: 7, wing: 1, arrow: 'R' },
   { kind: 'gate', at: [1085, -396], dir: [0.62, 0.78], hw: 7, wing: 1, arrow: 'R' },
@@ -81,9 +81,9 @@ const traps = [
   // silos e milharal
   TR('Funil', -262, -560, 'hopper', 1), TR('Correia', -392, -560, 'conveyor', -1), TR('Carreta de grãos', -478, -630, 'graincart', 1), TR('Rede do armazém', -350, -802, 'cargonet', 1), TR('Painel de madeira', -190, -828, 'hump', -1), TR('Moinho', -70, -806, 'jets', -1),
   // rua principal e ferrovia
-  TR('Letreiro da oficina', 26, -760, 'shopsign', 1), TR('Hidrante', 92, -760, 'hydrant', 1), TR('Caixas de fruta', 156, -760, 'crates', -1), TR('Toldo da lanchonete', 222, -758, 'awning', 1), TR('Carrinho da oficina', 250, -700, 'cart', -1), TR('Paletes', 262, -614, 'pallets', 1), TR('Porta do vagão', 420, -600, 'wagondoor', 1), TR('Painel de preços', 520, -600, 'pricesign', -1),
+  TR('Letreiro da oficina', 26, -760, 'shopsign', 1), TR('Hidrante', 92, -760, 'hydrant', 1), TR('Caixas de fruta', 160, -760, 'crates', -1), TR('Toldo da lanchonete', 236, -758, 'awning', 1), TR('Carrinho da oficina', 275, -700, 'cart', -1), TR('Paletes', 288, -613, 'pallets', 1), TR('Porta do vagão', 424, -600, 'wagondoor', 1), TR('Painel de preços', 526, -600, 'pricesign', -1),
   // ponte e encosta
-  TR('Cancela de manutenção', 680, -600, 'taxigate', 1), TR('Válvula', 752, -530, 'valve', 1), TR('Troncos', 852, -520, 'logs', -1), TR('Prancha articulada', 940, -520, 'hump', 1), TR('Carga de cascalho', 1052, -440, 'rocks', 1), TR('Galhos', 960, -284, 'branches', -1),
+  TR('Cancela de manutenção', 692, -598, 'taxigate', 1), TR('Válvula', 752, -530, 'valve', 1), TR('Troncos', 852, -520, 'logs', -1), TR('Prancha articulada', 940, -520, 'hump', 1), TR('Carga de cascalho', 1052, -440, 'rocks', 1), TR('Galhos', 960, -284, 'branches', -1),
   // salto do acude: na subida e no pouso (ninguem precisa desviar no ar)
   TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1), TR('Cabo de caixas', 560, -110, 'cargonet', -1), TR('Roda de pás', 494, -82, 'jets', 1),
   // girassois e chegada
@@ -133,12 +133,12 @@ export default {
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),
   streets, blocks, traps, branches,
   bigActions: [
-    big('plane', 'Avião pulverizador', -500, -94, 8, 0, { side: -1 }), big('grain', 'Silo de grãos', -340, -560, 8, 1, { side: 1 }),
-    big('watertower', 'Torre de água', 122, -760, 8, 2, { side: -1 }), big('derail', 'Trem de carga', 432, -600, 8, 3, { side: 1 }),
+    big('plane', 'Avião pulverizador', -500, -94, 8, 0, { side: -1 }), big('grain', 'Silo de grãos', -352, -560, 8, 1, { side: 1 }),
+    big('watertower', 'Torre de água', 122, -760, 8, 2, { side: -1 }), big('derail', 'Trem de carga', 442, -600, 8, 3, { side: 1 }),
     big('bridge', 'Ponte do açude', 880, -520, 44, 4),
     big('stampede', 'Boiada', -300, 76, 8, 8, { side: -1, auto: true, free: true }), big('harvesters', 'Colheitadeiras', -500, -218, 8, 5, { side: -1, auto: true }),
-    big('haytruck', 'Carreta de feno', 600, -600, 8, 6, { side: 1, auto: true }), big('pipe', 'Irrigação', 266, 70, 20, undefined, { side: 1, auto: true, free: true }),
-    big('freight', 'Trem de passagem', 432, -600, 8, 7, { side: 1, auto: true, pass: 6, rows: 2 }),
+    big('haytruck', 'Carreta de feno', 608, -600, 8, 6, { side: 1, auto: true }), big('pipe', 'Irrigação', 266, 70, 20, undefined, { side: 1, auto: true, free: true }),
+    big('freight', 'Trem de passagem', 442, -600, 8, 7, { side: 1, auto: true, pass: 6, rows: 2 }),
   ],
   living: {},
   barrels: false, scenery: { trees: 0, rocks: 0, houses: 0 },

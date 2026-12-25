@@ -284,6 +284,8 @@ Corrida normal de três voltas ao meio-dia de verão, com corte e eliminação; 
 
 **12 atalhos.** Dez abrem com uma ação pequena na porta; o Pomar do moinho e o Claro dos pinheiros são livres.
 
+**Cercas brancas.** Toda cerca branca quebra ao toque, sem ponto de estilo. As que fecham a oficina azul, a rampa dos vagões, o acostamento dos fardos e o pátio da cooperativa também: o primeiro carro arrebenta a cerca e o caminho vira atalho até o fim da partida. Porta vermelha continua pedindo um ponto.
+
 **45 ações pequenas** com nome próprio. Todas deixam passagem.
 
 `node tools/check-fazenda.mjs <pasta> [trechos]` fotografa cada trecho com a câmera da TV. `DOWN=all` ou `DOWN=0,2` derruba as estruturas antes; `RUN=5` fotografa depois de 5 s de corrida. `cena0` a `cena9` e `jogo0` a `jogo9` mostram cada estrutura do alto e da altura de quem chega (use com `DOWN`).

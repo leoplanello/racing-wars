@@ -637,7 +637,7 @@ export class Game {
     this.traps.update(dt, this);
     this.big.update(dt, this);
     this.luck?.update(dt, this);
-    this.routes.update(dt);
+    this.routes.update(dt, this.cars);
     if (this.state === 'RACING') styleTick(this, dt);
     this.updatePumps(dt);
 
@@ -688,7 +688,7 @@ export class Game {
     this.traps.update(dt, this);
     this.big.update(dt, this);
     this.luck?.update(dt, this);
-    this.routes.update(dt);
+    this.routes.update(dt, this.cars);
     if (this.state === 'RACING') styleTick(this, dt);
     this.frameCamera(false, dt);
     this.sinceGo += dt;

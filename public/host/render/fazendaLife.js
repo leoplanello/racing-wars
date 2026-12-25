@@ -9,7 +9,7 @@ import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './an
 import { IncidentClock } from './incidents.js';
 import { cropBand } from '/sim/farm.js';
 import { crushField, sunflowerHeadTexture } from './farm.js';
-import { combine, pickup, roundBale, squareBale } from './fazenda.js';
+import { baleShade, combine, painted, pickup, roundBale, shadeMat, squareBale } from './farmMachines.js';
 
 const WHITE = 0xf4f0e6;
 const FLOWERS = ['#e23b34', '#ffc81e', '#8a4fd0', '#fbf6ee', '#f06aa4']; // vermelho, amarelo, roxo, branco, rosa
@@ -63,7 +63,7 @@ export function buildFazendaLife(kit) {
     const X0 = -540, X1 = -472, Z0 = -296, Z1 = -20, st = low ? 2.4 : 1.6, plants = [], cells = [];
     for (let x = X0; x < X1; x += 4) for (let z = Z0; z < Z1; z += 4) if (!inPass(x + 2, z + 2)) cells.push([x, z, 4]);
     for (let x = X0; x < X1; x += st) for (let z = Z0; z < Z1; z += st) { const px = x + (hash(x, z) - 0.5) * st * 0.7, pz = z + (hash(z, x) - 0.5) * st * 0.7; if (!open(px, pz) || onStreet(track, px, pz, 1)) continue; plants.push({ x: px, z: pz, y: floor(px, pz), yaw: hash(px, pz) * 3, h: 1 + hash(pz, px) * 0.45, s: 0.85 + hash(px, 7) * 0.35, k: stripe(px), state: 0, t0: 0, dx: 1, dz: 0 }); }
-    soil(cells); crops.push(crushField(root, plants, { geo: clump, mat: flower, low, gy, bits: FLOWERS, color, zone: inBand(bf), half: 1.7, back: 3 }));
+    soil(cells); crops.push(crushField(root, plants, { geo: clump, mat: flower, low, gy, bits: FLOWERS, color, zone: inBand(bf), half: 1.7, back: 3, still: true }));
     // as mesmas faixas seguem para fora do alcance dos carros, ja paradas
     const areas = [[-644, -310, X0, -18], [X1, -300, -388, -18]], bands = [], flat = FLOWERS.map(() => ({ p: [], u: [] })), S = 4;
     for (const [x0, z0, x1, z1] of areas) for (let x = x0; x < x1; x += S) for (let z = z0; z < z1; z += S) {
@@ -74,9 +74,10 @@ export function buildFazendaLife(kit) {
     FLOWERS.forEach((col, k) => { if (!flat[k].p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(flat[k].p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(flat[k].u, 2)); g.computeVertexNormals(); mesh(g, new THREE.MeshStandardMaterial({ map: carpet(col), roughness: 1 })).castShadow = false; });
     inst(clump, flower, bands, { cast: false, size: 90, detail: 230 });
     // pasto: flores miudas e so o rastro das rodas (sem estrada)
-    const wild = []; for (let k = 0; k < (low ? 140 : 380); k++) { const x = -470 + hash(k, 81) * 225, z = 14 + hash(k, 82) * 104; if (roadD(x, z) > 60) continue; wild.push({ x, z, y: floor(x, z) - 0.1, yaw: hash(k, 83) * 3, sx: 0.26, sy: 0.36 + hash(k, 84) * 0.2, sz: 0.26, c: FLOWERS[k % 2 ? 1 : 3] }); } inst(clump, flower, wild, { cast: false, size: 90, detail: 200 });
-    const rutT = tex(64, 64, (g) => { g.clearRect(0, 0, 64, 64); for (let i = 0; i < 500; i++) { const a = hash(i, 5), w = 1 - Math.abs(a - 0.5) * 2; g.fillStyle = `rgba(${96 + hash(i, 6) * 36},${70 + hash(i, 6) * 26},40,${0.25 + w * 0.6})`; g.fillRect(a * 60, hash(i, 7) * 64, 5, 7); } }), rp = [], ru = [], ri = [], s0 = track.nearest(-255, 70, -1, track.newNear()).s, s1 = track.nearest(-500, -16, -1, track.newNear()).s;
-    for (const o of [-6.4, -4.2, 3.2, 5.4]) { let n = 0; for (let s = s0; s < s1; s += 3) { const q = track.pointAt(s), d = o + Math.sin(s * 0.021 + (o > 0 ? 2 : 0)) * 3; for (const e of [-0.62, 0.62]) { const x = q.x + q.nx * (d + e), z = q.z + q.nz * (d + e); rp.push(x, floor(x, z) + 0.05, z); ru.push(e > 0 ? 1 : 0, s / 4); } if (n++) { const a = rp.length / 3 - 4; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } }
+    const wild = []; for (let k = 0; k < (low ? 260 : 1100); k++) { const h = k % 40, x = -470 + hash(h, 81) * 225 + (hash(k, 85) - 0.5) * 26, z = 14 + hash(h, 82) * 104 + (hash(k, 86) - 0.5) * 18; if (roadD(x, z) > 60) continue; wild.push({ x, z, y: floor(x, z) - 0.04, yaw: hash(k, 83) * 3, sx: 0.15, sy: 0.22 + hash(k, 84) * 0.12, sz: 0.15, c: pick([0xf4f2e6, 0xf2c838, 0xf2c838, 0xb488d8], hash(h, 89)) }); } for (let k = 0; k < (low ? 200 : 700); k++) { const q = track.pointAt(3640 + hash(k, 101) * 270), o = (k % 2 ? 1 : -1) * (track.edgeAt(q.idx) + 1.2 + hash(k, 102) ** 1.6 * 16), x = q.x + q.nx * o, z = q.z + q.nz * o; if (free(x, z, 1)) wild.push({ x, z, y: gy(x, z), yaw: k, c: pick([0xf4f2e6, 0xf2c838, 0xf2c838, 0xf4f2e6], hash(k, 103)) }); } // flores da subida
+    inst(join([0, 1, 2, 3, 4, 5].map((k) => new THREE.CircleGeometry(0.1 + hash(k, 87) * 0.07, 6).rotateX(-Math.PI / 2).translate(Math.cos(k * 2.4) * (0.15 + k * 0.17), 0.2 + hash(k, 88) * 0.12, Math.sin(k * 2.4) * (0.15 + k * 0.17)).toNonIndexed())), new THREE.MeshStandardMaterial({ roughness: 1 }), wild.map((o) => ({ ...o, sx: 1, sy: 1, sz: 1 })), { cast: false, size: 90, detail: 160 });
+    const rutT = tex(64, 256, (g) => { g.clearRect(0, 0, 64, 256); for (let i = 0; i < 2600; i++) { const a = hash(i, 5), y = hash(i, 7) * 256, w = 1 - Math.abs(a - 0.5) * 2, k = 0.55 + 0.45 * Math.sin(y * 0.0491 + 1); g.fillStyle = `rgba(${128 + hash(i, 6) * 44},${98 + hash(i, 6) * 34},${58 + hash(i, 6) * 20},${w * 0.75 * k})`; g.beginPath(); g.ellipse(a * 64, y, 2 + hash(i, 8) * 3, 3 + hash(i, 9) * 6, 0, 0, 7); g.fill(); } }), rp = [], ru = [], ri = [], s0 = track.nearest(-255, 70, -1, track.newNear()).s, s1 = track.nearest(-500, -16, -1, track.newNear()).s;
+    for (const o of [-6.6, -4, 2.8, 5.4]) { let n = 0; for (let s = s0; s < s1; s += 3) { const q = track.pointAt(s), d = o + Math.sin(s * 0.021 + (o > 0 ? 2 : 0)) * 3; for (const e of [-1, 1]) { const x = q.x + q.nx * (d + e), z = q.z + q.nz * (d + e); rp.push(x, floor(x, z) + 0.05, z); ru.push(e > 0 ? 1 : 0, s / 22); } if (n++) { const a = rp.length / 3 - 4; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } }
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2)); rg.setIndex(ri); rg.computeVertexNormals(); const rm = mesh(rg, new THREE.MeshStandardMaterial({ map: rutT, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); rm.castShadow = false;
     // girassois: comecam na margem, cobrem o pouso e seguem dos dois lados ate a ultima curva, virados para quem chega
     const H = 2.5, stem = new THREE.PlaneGeometry(1.5, 2.2).translate(0, 1.1, 0), half = (g, k) => { const a = g.getAttribute('uv'); for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * 0.5 + k * 0.5, k ? 0.5 + a.getY(i) * 0.5 : a.getY(i)); return g; };
@@ -85,7 +86,7 @@ export function buildFazendaLife(kit) {
     for (let s = sA; s < sB; s += d) { const q = track.pointAt(s), wild = track.UNMARKED[q.idx], e = track.edgeAt(q.idx); for (let o = -bs.width; o <= bs.width; o += d) { if (!wild && Math.abs(o) < e + 1.6) continue; const oo = o + (hash(s, o) - 0.5) * d * 0.7, x = q.x + q.nx * oo, z = q.z + q.nz * oo; track.nearest(x, z, -1, near); if (Math.abs(near.dist - Math.abs(oo)) > 3 || !open(x, z) || onStreet(track, x, z, 1)) continue; rows.push({ x, z, y: floor(x, z), yaw: Math.atan2(q.tz, -q.tx) + (hash(x, z) - 0.5) * 0.5, h: H * (0.86 + hash(z, x) * 0.24), s: 0.9 + hash(x, 3) * 0.25, state: 0, t0: 0, dx: 1, dz: 0 }); } }
     for (const r of new Map(rows.map((r) => [Math.floor(r.x / 2) + ',' + Math.floor(r.z / 2), r])).values()) scell.push([Math.floor(r.x / 2) * 2, Math.floor(r.z / 2) * 2, 2]);
     soil(scell); const sm = new THREE.MeshBasicMaterial({ map: sunAtlas(), alphaTest: 0.42, side: THREE.DoubleSide }); sm.map.anisotropy = 1;
-    crops.push(crushField(root, rows, { geo: sun, mat: sm, low, gy, bits: ['#ffc81e', '#f0b20c', '#6b9a31'], color: (r) => C.setScalar(0.82 + hash(r.x, r.z) * 0.18), zone: inBand(bs), half: 2.3, back: 5.5 }));
+    crops.push(crushField(root, rows, { geo: sun, mat: sm, low, gy, bits: ['#ffc81e', '#f0b20c', '#6b9a31'], color: (r) => C.setScalar(0.82 + hash(r.x, r.z) * 0.18), zone: inBand(bs), half: 2.3, back: 5.5, still: true }));
   }
 
   // ---------------------------------------------------------------- cercas que quebram (so visual: quem passa por cima arrebenta)
@@ -105,7 +106,7 @@ export function buildFazendaLife(kit) {
       const o = track.pointAt(s.s), sg = s.detour ? Math.sign((s.detour.lx - o.x) * s.nx + (s.detour.lz - o.z) * s.nz) || 1 : -s.side, d = sg * (s.hw + 4);
       for (let k = -12; k <= 12; k++) { const a = 6 + k * 3, x = o.x + s.tx * a + s.nx * d, z = o.z + s.tz * a + s.nz * d; list.push({ x, z, y: gy(x, z), yaw: Math.atan2(s.tz, s.tx), sx: 1.25, c: WHITE, gap: Math.abs(k) <= 2 }); }
     }
-    const slots = inst(kit.railGeo, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); const f = { ...o, ...slots[i] }; grid.get(k).push(f); if (o.gap) gap.push(f); });
+    const slots = inst(kit.railUp, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); const f = { ...o, ...slots[i] }; grid.get(k).push(f); if (o.gap) gap.push(f); });
   }
 
   {
@@ -139,9 +140,11 @@ export function buildFazendaLife(kit) {
     for (const [x, z, a, b] of [[-292, 92, 5, 2.6], [-346, 98, 6.5, 3], [-404, 88, 4.4, 2.4], [-452, 60, 5.4, 2.6], [-322, 46, 5, 2.4], [-476, 24, 3.6, 2]]) pools.push({ x, z, y: gy(x, z) + 0.09, sx: a, sz: b, yaw: hash(x, z) * 3 });
     const pool = new THREE.CircleGeometry(1, 30).rotateX(-Math.PI / 2), pp = pool.getAttribute('position'); for (let i = 1; i < pp.count; i++) { const a = ((i - 1) / 30) * 6.2832, r = 1 + 0.16 * Math.sin(a * 3 + 1) + 0.09 * Math.sin(a * 7); pp.setXYZ(i, pp.getX(i) * r, 0, pp.getZ(i) * r); } // contorno irregular
     inst(pool, new THREE.MeshStandardMaterial({ color: 0x6e5a40, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), pools.map((p) => ({ ...p, y: p.y - 0.02, sx: p.sx * 1.25, sz: p.sz * 1.35 })), { cast: false });
-    inst(pool, new THREE.MeshStandardMaterial({ color: 0x7c8a86, roughness: 0.06, metalness: 0.45, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), pools, { cast: false });
+    inst(pool, new THREE.MeshStandardMaterial({ color: 0x86a9c4, roughness: 0.08, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), pools, { cast: false });
     for (const t of plan.trees) if (t.kind === 'carvalho' && t.s > 1.4) for (let k = 0; k < 7; k++) { const a = hash(k, t.x) * 6.3, r = 3 + hash(t.z, k) * 6; rock(t.x + Math.cos(a) * r, t.z + Math.sin(a) * r, 0.7 + hash(k, t.z) * 1.4); }
     for (let k = 0; k < 420; k++) { const s = hash(k, 31) * L, q = track.pointAt(s); if (!(q.x > 560 || (q.x < -240 && q.z < -640) || (q.z > -20 && q.x < -200))) continue; const o = (hash(k, 32) < 0.5 ? -1 : 1) * (track.edgeAt(q.idx) + 5 + hash(k, 33) ** 2 * 46); rock(q.x + q.nx * o, q.z + q.nz * o, 0.6 + hash(k, 34) ** 3 * 3.4); }
+    for (let k = 0; k < 90; k++) { const s = 3700 + hash(k, 35) * 215, q = track.pointAt(s), g = k % 3 ? 1 : -1, o = g * (track.edgeAt(q.idx) + 7 + hash(k, 36) * 20); rock(q.x + q.nx * o, q.z + q.nz * o, 2 + hash(k, 37) * 3.4); } // costao da encosta do salto
+    for (const [x, z] of [[768, -436], [956, -438]]) for (let k = 0; k < 16; k++) { const a = x + (hash(k, x) - 0.5) * 40, b = z + (hash(x, k) - 0.2) * 24; if (free(a, b, 3)) rocks.push({ x: a, z: b, y: Math.max(-1.6, gy(a, b)) - 0.4, yaw: k, sx: 2 + hash(k, 3) * 2.6, sy: 1.6 + hash(k, 4) * 2.2, sz: 2 + hash(k, 5) * 2, c: pick([0xa8a196, 0x938c82, 0xb8b0a2], hash(k, 6)) }); } // ombreiras da barragem
     inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rocks);
   }
 
@@ -161,7 +164,7 @@ export function buildFazendaLife(kit) {
     for (const f of track.def.farm.fields) if (f.crop === 'plowed' || (f.crop === 'wheat' && hash(f.x, f.z) < 0.35)) for (let k = 0; k < 7; k++) { const x = f.x + (hash(k, f.x) - 0.5) * (f.w - 6), z = f.z + (hash(f.z, k) - 0.5) * (f.d - 6); A.bale.push({ x, z, y: gy(x, z), yaw: hash(x, z) * 3, s: 1.15, c: 0xe0b850 }); }
     for (let k = 0; k < 90; k++) { const x = -455 + hash(k, 71) * 300, z = -440 + hash(k, 72) * 170; if (!free(x, z, 2.2) || x > -345 && x < -205 && z < -354 && z > -430) continue; const y = gy(x, z), v = hash(k, 73), yaw = v * 9; if (v < 0.35) A.bale.push({ x, z, y, yaw, s: 1, c: 0xe0b850 }); else if (v < 0.6) for (let q = 0; q < 5; q++) A.sq.push({ x: x + (q % 3) * 2.3 * Math.cos(yaw) + (q > 2 ? 1.1 * Math.cos(yaw) : 0), z: z + (q % 3) * 2.3 * Math.sin(yaw) + (q > 2 ? 1.1 * Math.sin(yaw) : 0), y: y + (q > 2 ? 1.06 : 0), yaw, c: 0xe2bc58 }); else (v < 0.8 ? A.drum : A.crate).push({ x, z, y, yaw, c: pick([0x2f6fae, 0xb8322a, 0x3f7a5c], frac(v * 31)) }); }
     for (let x = 322, k = 0; x < 386; x += 4.6, k++) for (let q = 0; q < 1 + (hash(x, 3) * 3 | 0); q++) for (const z of [-653.5, -621 + (x - 322) * 0.02]) if (z < -640 || (k % 4 === 0 && x > 345)) { const y = gy(x, z); if (k % 3) A.crate.push({ x, z, y: y + q * 1.35, yaw: hash(q, x) * 0.3, s: 1.35 }); else A.sq.push({ x, z, y: y + 0.3 + q * 0.62, yaw: hash(q, x) * 0.2, s: 1.2, c: 0xe0b850 }); } // patio da cooperativa
-    inst(lamp, FV, A.lamp, { detail: 420 }); inst(bench, FV, A.bench, { detail: 260 }); inst(planter, FV, A.planter, { detail: 260 }); inst(roundBale(), FV, A.bale, { detail: 420 }); inst(squareBale(), FV, A.sq, { detail: 320 });
+    inst(lamp, FV, A.lamp, { detail: 420 }); inst(bench, FV, A.bench, { detail: 260 }); inst(planter, FV, A.planter, { detail: 260 }); inst(roundBale(), FV, A.bale, { detail: 420, cast: false }); inst(baleShade(), shadeMat(), A.bale, { detail: 420 }); inst(squareBale(), FV, A.sq, { detail: 320 });
     inst(join([P(cyl(0.5, 0.5, 1.4, 12), 0xffffff, 0, 0.7, 0), P(cyl(0.53, 0.53, 0.08, 12), 0xd0d0d0, 0, 0.5, 0), P(cyl(0.53, 0.53, 0.08, 12), 0xd0d0d0, 0, 0.95, 0)]), FV, A.drum, { detail: 260 });
     inst(join([P(box(1.3, 1, 1.3), 0xa8784a, 0, 0.5, 0), P(box(1.36, 0.14, 1.36), 0x7a5230, 0, 0.1, 0), P(box(1.36, 0.14, 1.36), 0x7a5230, 0, 0.92, 0)]), FV, A.crate.map((o) => ({ ...o, c: undefined })), { detail: 260 });
     // trilha dupla amarela no asfalto do portal
@@ -173,7 +176,7 @@ export function buildFazendaLife(kit) {
   const N = 60, birds = new THREE.InstancedMesh(join([P(new THREE.ConeGeometry(0.1, 0.62, 5).rotateZ(-Math.PI / 2), 0x4a4038, 0, 0, 0), ...[-1, 1].map((s) => P(new THREE.ConeGeometry(0.14, 0.62, 3).scale(1, 1, 0.2).rotateX(s * 1.25), 0x6a5c4e, -0.05, 0.1, s * 0.3))]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), N), petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), 160), C = new THREE.Color();
   for (const im of [birds, petals]) { im.userData.noCull = true; im.frustumCulled = false; im.count = 0; im.castShadow = false; root.add(im); }
   for (let i = 0; i < 160; i++) petals.setColorAt(i, C.set(FLOWERS[i % 5]));
-  const dogs = new THREE.InstancedMesh(animalGeo('dog').near, animalMaterial('dog').mat, 1), van = new THREE.Mesh(pickup(), new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x3f7a5c, roughness: 0.55 }));
+  const dogs = new THREE.InstancedMesh(animalGeo('dog').near, animalMaterial('dog').mat, 1), van = new THREE.Mesh(painted(pickup(), 0x3f7a5c), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
   dogs.userData.noCull = true; dogs.frustumCulled = false; van.userData.noBatch = true; dogs.visible = van.visible = false; van.castShadow = dogs.castShadow = !low; root.add(dogs, van);
   const clock = new IncidentClock(), D = new THREE.Object3D(); let ev = null, lastT = null;
   const KIND = (s) => { const q = track.pointAt(s); return q.x < -380 && q.z > -330 && q.z < 0 ? ['petalas', 'cachorro'] : q.x > 560 && q.z > -330 ? ['aves'] : q.z < -560 && q.x > 0 ? ['picape', 'cachorro', 'aves'] : ['aves', 'cachorro']; };

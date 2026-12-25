@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
+import { tractor } from './farmMachines.js';
 import { animalGeo, animalMaterial, animalTint, APOSE } from './animals.js';
 
 // ------------------------------------------------------------------ texturas (canvas)
@@ -445,29 +446,8 @@ function farmhouseModel() {
 }
 
 function tractorModel() {
-  // trator vermelho parado: capo, cabine com vidro, rodas traseiras grandes
-  const red = 0xb3261e, dark = 0x1b1b1d, rim = 0xe8c23a;
-  const geo = mergeGeometries([
-    part(box(3.2, 1.2, 1.3), red, 0.9, 1.5, 0), // capo
-    part(box(0.2, 1.0, 1.2), 0x333333, 2.55, 1.45, 0), // grade
-    part(box(1.8, 0.5, 1.8), red, -0.9, 1.1, 0), // base da cabine
-    part(box(1.8, 0.2, 2.0), red, -0.9, 3.65, 0), // teto
-    part(cyl(0.09, 0.09, 1.4), 0x2b2b2b, 1.8, 2.6, 0.4), // escapamento
-    ...[[-1.75, 0.9], [-0.05, 0.9], [-1.75, -0.9], [-0.05, -0.9]].map(([x, z]) => part(box(0.12, 2.3, 0.12), dark, x, 2.4, z)),
-    part(cyl(1.35, 1.35, 0.7, 16).rotateX(Math.PI / 2), dark, -1.1, 1.35, 1.25),
-    part(cyl(1.35, 1.35, 0.7, 16).rotateX(Math.PI / 2), dark, -1.1, 1.35, -1.25),
-    part(cyl(0.7, 0.7, 0.74, 12).rotateX(Math.PI / 2), rim, -1.1, 1.35, 1.25),
-    part(cyl(0.7, 0.7, 0.74, 12).rotateX(Math.PI / 2), rim, -1.1, 1.35, -1.25),
-    part(cyl(0.7, 0.7, 0.45, 12).rotateX(Math.PI / 2), dark, 1.8, 0.7, 0.85),
-    part(cyl(0.7, 0.7, 0.45, 12).rotateX(Math.PI / 2), dark, 1.8, 0.7, -0.85),
-    part(cyl(0.38, 0.38, 0.48, 10).rotateX(Math.PI / 2), rim, 1.8, 0.7, 0.85),
-    part(cyl(0.38, 0.38, 0.48, 10).rotateX(Math.PI / 2), rim, 1.8, 0.7, -0.85),
-    part(box(1.2, 0.1, 1.0), dark, -1.1, 2.75, 1.25), part(box(1.2, 0.1, 1.0), dark, -1.1, 2.75, -1.25), // paralamas
-  ]);
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(geo, vcol()));
-  const glass = new THREE.Mesh(box(1.6, 2.0, 1.7), std({ color: 0x9fc7d8, transparent: true, opacity: 0.35, roughness: 0.1 }));
-  glass.position.set(-0.9, 2.45, 0); g.add(glass);
+  g.add(new THREE.Mesh(tractor(0xb3261e), vcol()));
   return g;
 }
 
@@ -746,7 +726,7 @@ function cornfield(track, group, { low, rng, gy }) {
   mat.map.anisotropy = 1;
   const tint = new THREE.Color();
   return crushField(group, stalks, {
-    geo, mat, low, gy, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 6 }),
+    geo, mat, low, gy, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 7, still: true }),
     color: (st) => { const band = Math.sin(st.x * 0.18 + Math.sin(st.z * 0.12) * 2 + st.z * 0.06); return tint.setHSL(0.11 + rng() * 0.13, 0.5, 0.56 + rng() * 0.18 + band * 0.15); },
     zone: (c) => { const f = c.near.idx / N; return f >= cf.from - 0.004 && f <= cf.to + 0.004 && Math.abs(c.near.d) <= cf.width; },
   });
@@ -756,7 +736,7 @@ function cornfield(track, group, { low, rng, gy }) {
  * Plantas instanciadas { x, y, z, yaw, h, s } que cada carro derruba ao tocar e que ficam no chao (milho, flores, girassois).
  * `half`/`back`: meia largura do rastro e quanto ele alcanca atras do carro; `zone(c)`: o carro esta na lavoura?
  */
-export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK }) {
+export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK, still = false }) {
   const im = new THREE.InstancedMesh(geo, mat, stalks.length);
   const tint = new THREE.Color();
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -836,7 +816,7 @@ export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone
             if (st.state === 2) continue;
             const dx = st.x - c.x, dz = st.z - c.z;
             const along = dx * hx + dz * hz, lateral = Math.abs(dx * hz - dz * hx);
-            if (st.state || sp < 0.4 || along < -back || along > reach || lateral > half) continue;
+            if (st.state || (sp < 0.4 && !still) || along < -back || along > reach || lateral > half) continue;
             st.state = 1; st.t0 = t; st.dx = sp > 1 ? c.vx / sp : hx; st.dz = sp > 1 ? c.vz / sp : hz;
             st.fallTo = 1.37 + Math.random() * 0.08;
             falling.add(i); touched.push(i);

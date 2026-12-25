@@ -88,7 +88,11 @@ const FAZENDA_KINDS = {
   feedsacks: { cover: 0.5, r: 0.8, scatter: 9, trunk: 1.4 }, hoist: { cover: 0.4, r: 1.5, drop: true, trunk: 0.9 }, compressor: { cover: 0.7, r: 7, soft: 'fog', trunk: 1.4 }, trough: { cover: 0.6, r: 5, soft: 'slick', trunk: 1.5 },
   hopper: { cover: 0.62, r: 5, soft: 'slick', trunk: 1.8 }, conveyor: { cover: 0.55, r: 0.9, trunk: 1.3 }, graincart: { cover: 0.42, r: 1.6, slide: true, trunk: 1.8 }, wagondoor: { cover: 0.45, r: 1, trunk: 0.9 }, pricesign: { cover: 0.55, r: 1, trunk: 1 },
   valve: { cover: 0.6, r: 5, soft: 'slick', trunk: 1.2 }, logs: { cover: 0.5, r: 1.1, scatter: 7, trunk: 1.7 }, branches: { cover: 0.55, r: 1, trunk: 0.8 }, pump: { cover: 0.6, r: 5, soft: 'slick', trunk: 1.4 }, winch: { cover: 0.5, r: 0.8, trunk: 1.3 },
-  pumpkins: { cover: 0.55, r: 0.8, scatter: 10, trunk: 1.8 }, seedboxes: { cover: 0.5, r: 0.9, scatter: 8, trunk: 1.2 }, petals: { cover: 0.5, r: 0.8, trunk: 0.7 },
+  pumpkins: { cover: 0.55, r: 0.8, scatter: 10, trunk: 1.8 },
+  // mesmas medidas das pecas da Europa que substituem: cargonet, coldroom, jets, hump, opengate, taxigate e hose
+  pivot: { cover: 0.42, r: 1.4, drop: true, trunk: 1 }, tanktower: { cover: 0.45, r: 1.4, trunk: 1.2 }, sprayer: { cover: 0.7, r: 7, soft: 'fog', trunk: 1.8 }, millpump: { cover: 0.8, r: 8, soft: 'fog', trunk: 1.2 }, paddle: { cover: 0.8, r: 8, soft: 'fog', trunk: 1.2 },
+  chute: { cover: 0.7, r: 4.5, soft: 'ramp', trunk: 1.2 }, tiltbed: { cover: 0.7, r: 4.5, soft: 'ramp', trunk: 1.2 }, farmgate: { cover: 0.5, r: 0.7, trunk: 0.6 }, barrier: { cover: 0.42, r: 0.6, trunk: 0.5 }, hosereel: { cover: 0.6, r: 5, soft: 'slick', trunk: 1 },
+  seedboxes: { cover: 0.5, r: 0.9, scatter: 8, trunk: 1.2 }, petals: { cover: 0.5, r: 0.8, trunk: 0.7 },
 };
 const kindOf = (k) => TRAP_KINDS[k] || FAZENDA_KINDS[k];
 /** 4.0: legenda curta (2 a 3 palavras) de cada acao pequena: mural, TV e celular (`site.name`). */

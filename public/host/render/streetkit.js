@@ -15,6 +15,7 @@ import { streetLines } from '/sim/streetkit.js';
 import { asphaltTexture, sidewalkTexture } from './textures.js';
 import { colored } from './colored.js';
 import { busModel } from './rio.js';
+import { hayTrailer, painted, pickup, semi, tractor } from './farmMachines.js';
 import { arrowGeo } from './arrows.js';
 import { bigSites } from '/sim/bigactions.js';
 
@@ -191,16 +192,6 @@ export function arrowBoard(x, z, dir, { w = 7, h = 2.4, y = 1.6, posts = true } 
 }
 /** Placa de aviso de curva: a mesma, menor. */
 const turnSign = (dir) => [arrowBoard(0, 0, dir, { w: 3.6, h: 2.1, y: 1.6 })];
-function tractorGeo() {
-  const red = 0x2f7d32, dark = 0x1b1b1d, rim = 0xe8c23a;
-  return mergeGeometries([
-    P(box(3.2, 1.2, 1.3), red, 0.9, 1.5, 0), P(box(0.2, 1.0, 1.2), 0x333333, 2.55, 1.45, 0), P(box(1.8, 0.5, 1.8), red, -0.9, 1.1, 0),
-    P(box(1.8, 0.2, 2.0), red, -0.9, 3.65, 0), P(cyl(0.09, 0.09, 1.4), 0x2b2b2b, 1.8, 2.6, 0.4),
-    ...[[-1.75, 0.9], [-0.05, 0.9], [-1.75, -0.9], [-0.05, -0.9]].map(([x, z]) => P(box(0.12, 2.3, 0.12), dark, x, 2.4, z)),
-    ...[1.25, -1.25].flatMap((z) => [P(cyl(1.35, 1.35, 0.7, 14), dark, -1.1, 1.35, z, Math.PI / 2), P(cyl(0.7, 0.7, 0.74, 10), rim, -1.1, 1.35, z, Math.PI / 2)]),
-    ...[0.85, -0.85].flatMap((z) => [P(cyl(0.7, 0.7, 0.45, 12), dark, 1.8, 0.7, z, Math.PI / 2), P(cyl(0.38, 0.38, 0.48, 10), rim, 1.8, 0.7, z, Math.PI / 2)]),
-  ]);
-}
 function carGeo(hex) {
   return mergeGeometries([
     P(box(4.2, 0.8, 1.8), hex, 0, 0.75, 0), P(box(2.3, 0.7, 1.6), hex, -0.2, 1.5, 0), P(box(2.1, 0.55, 1.62), 0x9cc4d8, -0.2, 1.5, 0),
@@ -237,7 +228,7 @@ function blockParts(b, rng) {
     for (const x of [-hw * 0.6, 0, hw * 0.6]) out.push(sawhorse(x, 4.5));
     board();
   } else if (b.kind === 'tractor') {
-    out.push(group([tractorGeo().scale(1.5, 1.5, 1.5)], 0.5, 1.9, -1, Math.PI / 2, 0.5, 0)); // tombado de lado (trator grande de lavoura)
+    out.push(group([tractor().scale(1.45, 1.45, 1.45)], 0.5, 2.1, -1, Math.PI / 2, 0.5, 0)); // tombado de lado (trator grande de lavoura)
     out.push(P(new THREE.IcosahedronGeometry(2.2, 1).scale(1.6, 0.35, 1.1), 0x6e4e30, -hw * 0.5, 0.2, 1.5)); // terra que veio junto
     for (let k = 0; k < 4; k++) out.push(bale(-hw + 2 + rng() * hw * 2 - 2, -3 + rng() * 6, 0.9, rng() * 3));
     out.push(sawhorse(dir * hw * 0.6, 5));
@@ -268,9 +259,7 @@ function blockParts(b, rng) {
     out.push(P(cyl(0.95, 1.1, 1.0, 9), 0x6b4a2a, -hw - 7, 0.5, -3)); // toco
     board();
   } else if (b.kind === 'spill') {
-    out.push(group([P(box(6.5, 2.2, 2.4), 0xd9d2c0, -1.2, 0, 0), P(box(2.2, 2.0, 2.4), 0x2f5fa8, 3.3, -0.1, 0), P(box(0.1, 1.0, 2.0), 0x9cc4d8, 4.42, 0.3, 0),
-      ...[[-3.4], [-0.8], [3.3]].flatMap(([x]) => [P(cyl(0.55, 0.55, 0.4, 10), 0x18181a, x, -1.3, 1.1, Math.PI / 2), P(cyl(0.55, 0.55, 0.4, 10), 0x18181a, x, -1.3, -1.1, Math.PI / 2)])],
-    0, 1.2, -1.5, Math.PI / 2, 0.25, 0).scale(1.35, 1.35, 1.35)); // caminhao de feno tombado de lado
+    out.push(group([semi(0x2f5fa8).translate(6.4, 0, 0), hayTrailer().translate(3.2, 0, 0)].map((g) => g.scale(0.62, 0.62, 0.62)), 0, 1.36, -1.5, Math.PI / 2, 0, 0).rotateY(0.2)); // carreta de feno tombada de lado
     for (let k = 0; k < 9; k++) out.push(bale(-hw + 1 + rng() * (hw * 2 - 2), 1 + rng() * 9, 0.9, rng() * 3));
     for (let k = 0; k < 4; k++) out.push(crate(-hw * 0.6 + rng() * hw * 1.2, 0.5, -4 + rng() * 2, rng()));
     board();
@@ -330,7 +319,7 @@ function blockParts(b, rng) {
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 1.5 + k * hw * 0.45, 7.5));
     board();
   } else if (b.kind === 'cars') {
-    out.push(group([carGeo(0xc0392b)], -hw * 0.45, 0, 0, 0, 0.15, 0), group([carGeo(0xe8e2d0)], hw * 0.5, 0, -1.5, 0, -0.2, 0));
+    out.push(group([painted(pickup(), 0xc0392b)], -hw * 0.45, 0, 0, 0, 0.15, 0), group([painted(pickup(), 0xe8e2d0)], hw * 0.5, 0, -1.5, 0, -0.2, 0));
     for (let k = 0; k < 5; k++) out.push(cone(-hw + 2 + k * hw * 0.45, 4));
   } else if (b.kind === 'herd' || b.kind === 'combine') { // manada e colheitadeira da Fazenda: render/fazendaLife.js
   } else { // cones e cavaletes (rua lateral fechada)
@@ -437,7 +426,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
   const mats = {
     curb: rio && new THREE.MeshStandardMaterial({ map: sidewalkTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     asphalt: new THREE.MeshStandardMaterial({ map: rio ? asphaltTexture() : ruralAsphaltTexture(), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    dirt: new THREE.MeshStandardMaterial({ map: track.theme?.kind === 'desert' ? desertGravelTexture() : dirtRoadTexture(), color: track.theme?.kind === 'desert' ? 0xd8a07a : 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // deserto: terra vermelha, sem a faixa de grama
+    dirt: new THREE.MeshStandardMaterial({ map: track.theme?.kind === 'desert' ? desertGravelTexture() : dirtRoadTexture(), color: track.theme?.kind === 'desert' ? 0xd8a07a : track.def.id === 'fazenda' ? new THREE.Color(1.12, 1.24, 1.42) : 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // deserto: terra vermelha, sem a faixa de grama
     gravel: new THREE.MeshStandardMaterial({ map: dirtRoadTexture(), color: 0xc8c0b0, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     shoulder: new THREE.MeshStandardMaterial({ map: shoulderTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     ruts: new THREE.MeshStandardMaterial({ map: rutsTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),

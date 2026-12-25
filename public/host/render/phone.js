@@ -264,7 +264,7 @@ export function createPhoneView(canvas, opts = {}) {
     setRoutes(m) {
       if (!routes) return;
       const key = JSON.stringify(m); if (key === routesKey) return; routesKey = key;
-      routes.apply(m.d.map(Boolean), m.doors, Math.max(m.f, m.f < 0 ? -1 : routes.floodT)); moodTo = m.k;
+      routes.apply(m.d.map(Boolean), m.doors, Math.max(m.f, m.f < 0 ? -1 : routes.floodT), m.bk); moodTo = m.k;
     },
     push,
     world: worldMsg,

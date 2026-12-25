@@ -7,6 +7,7 @@
 export const FLOOD = { rise: 18, sink: 1.7, shallow: 0.15 }; // s de subida; profundidade em que o carro afunda; a partir de onde e agua rasa
 export const DOOR = { opening: 0.25, open: 6.25, again: 21.25 }; // 4.0: a porta abre no toque (0,25 s de giro)
 // s desde o acionamento: abriu, fechou e pode abrir de novo
+// `picket: true` = a boca e fechada por uma cerca branca: qualquer carro a quebra ao passar e o desvio vira atalho ate o fim da partida
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
@@ -17,6 +18,7 @@ export class Routes {
     this.sites = null; // sim/bigactions.js (estado da partida)
     this.d = (track.def.bigActions || []).map(() => false);
     this.doors = new Map(); // nome da porta -> s desde que foi acionada
+    this.broken = new Set(); // cercas brancas quebradas (desvios)
     this.floodT = -1;
     this.level = track.terrain?.level ?? -1;
     this.obs = [];
@@ -36,7 +38,7 @@ export class Routes {
   /** E a rota obrigatoria agora? (nao vale como atalho) */
   isRoute(b) { return this.on ? !!b.route && this.exists(b) : !!this.sites?.some((s) => s.br === b && s.state !== 'ready'); }
   /** Da para entrar agora? */
-  open(b) { return this.exists(b) && (!b.door || this.doorOpen(b.door)); }
+  open(b) { return this.broken.has(b) || this.exists(b) && (!b.door || this.doorOpen(b.door)); }
   doorOpen(name) { const t = this.doors.get(name); return t !== undefined && t >= DOOR.opening && t < DOOR.open; }
 
   /** Balsas (`float`): o tabuleiro sobe com a agua. */
@@ -50,18 +52,18 @@ export class Routes {
   refresh() {
     this.lift();
     const T = this.track;
-    T.live = T.branches.filter((b) => this.exists(b));
+    T.live = T.branches.filter((b) => this.exists(b) || this.broken.has(b));
     let m = 0;
-    T.branches.forEach((b, i) => { if (this.exists(b)) m |= 1 << i; });
+    T.branches.forEach((b, i) => { if (b.picket || T.live.includes(b)) m |= 1 << i; });
     for (const b of T.branches) b.wall0.forEach((w, k) => { b.wall[k] = (w & 1 && !(b.lap[k][0] & m) ? 1 : 0) | (w & 2 && !(b.lap[k][1] & m) ? 2 : 0); });
-    this.obs = this.gates.flatMap((g, i) => (T.branches.some((b, k) => (k === i || b.cover === T.branches[i].cover) && this.open(b)) ? [] : g)); // os dois finais do convés dividem a mesma boca
+    this.obs = this.gates.flatMap((g, i) => (T.branches[i].picket || T.branches.some((b, k) => (k === i || b.cover === T.branches[i].cover) && this.open(b)) ? [] : g)); // os dois finais do convés dividem a mesma boca
     T.water = this.level;
     for (const p of T.sandPatches) if (p.event !== undefined) p.off = !this.d[p.event];
   }
 
   /** Estado vindo do Game no celular: estruturas acionadas e portas abertas. */
-  apply(d, doors = [], floodT = this.floodT) {
-    this.d = d.slice(); this.doors = new Map(doors); this.setFlood(floodT); this.refresh();
+  apply(d, doors = [], floodT = this.floodT, broken = []) {
+    this.broken = new Set(broken.map((i) => this.track.branches[i])); this.d = d.slice(); this.doors = new Map(doors); this.setFlood(floodT); this.refresh();
   }
 
   setFlood(t) {
@@ -70,9 +72,14 @@ export class Routes {
     this.level = t < 0 ? lo : lo + (hi - lo) * smooth(Math.min(1, t / FLOOD.rise));
   }
 
-  update(dt) {
+  update(dt, cars = []) {
     if (!this.on) return;
     let ch = false;
+    for (const g of this.gates) {
+      const b = g.br, q = g.at;
+      if (!b?.picket || !g.length || this.broken.has(b)) continue; // sem portao, `at` seria o metodo da lista
+      if (cars.some((c) => c.alive && Math.abs(c.y - q.y) < 3 && Math.abs((c.x - q.x) * q.tx + (c.z - q.z) * q.tz) < 2.4 && Math.abs((c.z - q.z) * q.tx - (c.x - q.x) * q.tz) < b.hw + 1.4)) { this.broken.add(b); ch = true; }
+    }
     this.sites.forEach((s, i) => {
       const on = s.state !== 'ready' && s.state !== 'gone'; // 'gone': o trem que passou libera a rua
       if (on !== this.d[i]) { this.d[i] = on; ch = true; }

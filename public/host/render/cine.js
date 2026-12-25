@@ -4,7 +4,7 @@
 //   ponto da pista onde ela cai e a camera se aproxima e baixa. Ponte: de lado, sobre o rio. Viaduto e passarela: da pista,
 //   antes deles, olhando o tabuleiro ceder.
 // Fase 2 (tempo real): voa para a pista principal antes da entrada do desvio e olha para dentro dele.
-import { bigDur, bigLast } from '/sim/bigactions.js';
+import { bigDur, bigLast, chargeAt } from '/sim/bigactions.js';
 
 export const CINE = {
   slow: 0.5, // escala de tempo da simulacao durante a fase 1
@@ -14,28 +14,50 @@ export const CINE = {
 };
 
 /**
- * Rio: missil do submarino (`site.launch`). Escreve a posicao em `out` e devolve a fracao do voo (< 0 antes de sair).
- * Sai na vertical da agua e desce sobre a laje no instante da primeira carga.
+ * Rio: missil do submarino (`site.launch`), Plano 3.0 item 19. Fases (tempo da simulacao desde o toque):
+ *  0 .. SUB.hatch   o submarino emerge e a escotilha abre (o missil ainda dentro, k < 0)
+ *  .. SUB.ignite    ejecao a frio: sai da agua na vertical e sobe por inercia, perdendo velocidade, motor apagado
+ *  .. site.lead     o motor acende: arco sobre Copacabana ate a favela
+ * Escreve a posicao em `out` (out.motor = motor aceso) e devolve a fracao do voo (< 0 antes de sair, 1 no impacto).
  */
-export const LAUNCH = 0.55;
+export const SUB = { rise: 1.3, hatch: 1.9, ignite: 3.0, coast: 24 };
+export const LAUNCH = SUB.hatch;
 export function missileAt(site, t, out) {
-  const [x0, z0] = site.launch, k = (t - LAUNCH) / ((site.lead ?? 0) - LAUNCH), q = Math.min(1, Math.max(0, k)), e = q * q * (1.6 - 0.6 * q), y1 = site.y + 7;
-  out.x = lerp(x0, site.x, e); out.z = lerp(z0, site.z, e); out.y = lerp(0, y1, Math.min(1, q * 1.6)) + Math.sin(Math.PI * Math.min(1, q)) * 62;
-  return k >= 1 ? 1 : k;
+  const [x0, z0] = site.launch, lead = site.lead ?? 5, y1 = site.y + 7;
+  out.motor = false;
+  if (t < SUB.hatch) { out.x = x0 + 3; out.z = z0; out.y = -1.5; return (t - SUB.hatch) / SUB.hatch; }
+  if (t < SUB.ignite) { // sobe por inercia: v cai linearmente ate parar perto do topo
+    const q = (t - SUB.hatch) / (SUB.ignite - SUB.hatch);
+    out.x = x0 + 3; out.z = z0; out.y = -1.5 + SUB.coast * (1 - (1 - q) * (1 - q));
+    return 0.25 * q;
+  }
+  const q = Math.min(1, (t - SUB.ignite) / (lead - SUB.ignite)), e = q * q * (1.5 - 0.5 * q), top = -1.5 + SUB.coast;
+  out.motor = q < 1;
+  out.x = lerp(x0 + 3, site.x, e); out.z = lerp(z0, site.z, e);
+  out.y = lerp(top, y1, e) + Math.sin(Math.PI * Math.min(1, e)) * 70;
+  return q >= 1 ? 1 : 0.25 + 0.75 * q;
 }
 const mA = {}, mB = {};
 
 /** Duracao da fase 1 em tempo de simulacao. `site.brief` (Rio): cena de 6 a 8 s, com camera lenta so na queda. */
 const BRIEF = { slow: 0.55, fast: 0.9, after: 0.7, detour: 1.9 }, AUTO = 1.1; // `auto` (sorteio da Fazenda): mostra o desvio so de passagem
-export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + (site.brief ? BRIEF.after : CINE.after); }
+// 4.0 (item 18): cada estrutura tem a sua duracao: a alta fica mais tempo no ar e na poeira; o missil tem a cena mais longa
+const afterOf = (site) => site.launch ? 4.2 : site.brief ? BRIEF.after : CINE.after + Math.min(0.9, (site.tall ?? 10) * 0.025);
+const slowOf = (site) => site.launch ? 0.8 : (site.tall ?? 10) > 16 ? 0.38 : (site.tall ?? 10) > 9 ? 0.45 : CINE.slow;
+export function cineSimDur(site) { return (site.dur ?? bigDur(site)) + afterOf(site); }
 /** Escala de tempo da simulacao no instante `simT` da fase 1. */
-export function cineRate(site, simT) { return !site?.brief ? CINE.slow : simT < bigLast(site) - 0.1 ? BRIEF.fast : BRIEF.slow; }
+export function cineRate(site, simT) {
+  if (site?.launch) return simT < (site.dur ?? bigDur(site)) + 0.2 ? slowOf(site) : 0.5; // o cogumelo sobe devagar
+  return !site?.brief ? slowOf(site ?? {}) : simT < bigLast(site) - 0.1 ? BRIEF.fast : BRIEF.slow;
+}
 /** Segundos reais da fase 2 (o desvio). */
 export function cineDetour(site) { return site?.auto ? AUTO : site?.brief ? BRIEF.detour : CINE.detour; }
 /** Segundos reais que faltam da fase 1. */
 export function cineLeft(site, simT) {
-  const end = cineSimDur(site), cut = site.brief ? Math.min(end, Math.max(simT, bigLast(site) - 0.1)) : simT;
-  return Math.max(0, cut - simT) / BRIEF.fast + Math.max(0, end - cut) / cineRate(site, end);
+  const end = cineSimDur(site);
+  if (site.launch) { const td = (site.dur ?? bigDur(site)) + 0.2; return Math.max(0, td - simT) / slowOf(site) + Math.max(0, end - Math.max(simT, td)) / 0.5; }
+  const cut = site.brief ? Math.min(end, Math.max(simT, bigLast(site) - 0.1)) : simT;
+  return Math.max(0, cut - simT) / (site.brief ? BRIEF.fast : slowOf(site)) + Math.max(0, end - cut) / cineRate(site, end);
 }
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -80,21 +102,50 @@ export function cinePose(site, simT, realD, out = {}) {
     // o olhar sai da estrutura (um pouco abaixo do meio, com a pista embaixo) e desce ate a pista onde ela cai
     lx = lerp(site.x - vx * 4, (site.x + rx) / 2, k); lz = lerp(site.z - vz * 4, (site.z + rz) / 2, k); ly = lerp(y0 + tall * 0.33, y0 + 1.5, k);
   }
-  if (site.view?.hit) { // enquadramento proprio da fase 1 (Rio: a favela inteira sendo varrida), recuando devagar
-    const v = site.view.hit, b = 1 + 0.12 * u;
-    [lx, ly, lz] = v.slice(3); x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b; z = lz + (v[2] - lz) * b;
+  if (site.view?.hit) { // enquadramento proprio da queda (Rio: a favela inteira sendo varrida), recuando devagar
+    const v = site.view.hit, nuke = site.launch ? smooth(td, cineSimDur(site), simT) : 0, b = 1 + 0.12 * u + 1.4 * nuke; // missil: recua para caber o cogumelo
+    [lx, ly, lz] = v.slice(3); ly += nuke * 55; x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b - nuke * 30; z = lz + (v[2] - lz) * b;
   }
-  if (site.launch && simT < site.lead) {
-    if (simT < 1.05) { // o submarino emerge na baia e dispara, com a orla e o morro ao fundo
-      const [sx, sz] = site.launch, u2 = simT / 1.05; missileAt(site, simT, mA);
-      out.x = sx - 34 + u2 * 6; out.z = sz - 46 + u2 * 8; out.y = 9 + u2 * 3; out.lx = sx + 3; out.lz = sz; out.ly = 7 + Math.max(0, mA.y) * 0.45;
-      return out;
+  if (site.launch && simT < td) { // item 19: o submarino emerge, a escotilha abre, o missil sobe apagado, acende e cruza a orla
+    const [sx, sz] = site.launch;
+    missileAt(site, simT, mA);
+    if (simT < SUB.hatch) { // 1: rente a agua, o casco sobe
+      const q = simT / SUB.hatch;
+      return shake(site, simT, setOut(out, sx - 30 + q * 6, 3.2 + q, sz - 34 + q * 8, sx + 3, 1.5 + q * 2, sz), 0);
     }
-    if (simT < site.lead - 0.55) { // atras do missil, passando sobre Copacabana rumo ao morro
-      missileAt(site, simT, mA); missileAt(site, simT + 0.25, mB);
+    if (simT < SUB.ignite) { // 2: de perto, a escotilha aberta e o missil saindo da agua, subindo e perdendo forca
+      return shake(site, simT, setOut(out, sx - 9, 2.4, sz - 13, mA.x, Math.max(2, mA.y * 0.85), mA.z), 0);
+    }
+    if (simT < site.lead - 0.7) { // 3: atras do missil, o motor aceso, passando sobre Copacabana rumo ao morro
+      missileAt(site, simT + 0.25, mB);
       const dx = mB.x - mA.x, dz = mB.z - mA.z, l = Math.hypot(dx, dz) || 1;
-      out.x = mA.x - (dx / l) * 30 + (dz / l) * 9; out.z = mA.z - (dz / l) * 30 - (dx / l) * 9; out.y = mA.y + 9; out.lx = mA.x + (dx / l) * 50; out.lz = mA.z + (dz / l) * 50; out.ly = mA.y - 10;
-      return out;
+      return setOut(out, mA.x - (dx / l) * 30 + (dz / l) * 9, mA.y + 9, mA.z - (dz / l) * 30 - (dx / l) * 9, mA.x + (dx / l) * 50, mA.y - 10, mA.z + (dz / l) * 50);
+    }
+    // 4: da favela, o missil chegando (a pose de queda, logo abaixo)
+  }
+  // 4.0 (item 18): planos com corte seco. A: a estrutura inteira com as cargas; B: de baixo e perto enquanto inclina;
+  // C: a queda (a pose de cima); D: rente ao chao, na poeira; o desvio vem na fase 2. Camera sempre sobre a pista.
+  if (!site.far && !site.launch && realD <= 0) {
+    const a1 = Math.max(tl + 0.12, 0.35), b1 = a1 + (td - a1) * 0.5, span = site.bridge || site.over;
+    const ox = span ? site.x : site.x - nx * side * Math.abs(site.off ?? 0), oz = span ? site.z : site.z - nz * side * Math.abs(site.off ?? 0);
+    const vx = nx * side, vz = nz * side, top = y0 + tall;
+    if (simT < a1) {
+      const q = smooth(0, a1, simT), back = (48 + tall * 0.9) * (1 - 0.12 * q);
+      if (site.bridge) setOut(out, site.x + nx * 70 - tx * 30, y0 + 14, site.z + nz * 70 - tz * 30, site.x, y0, site.z);
+      else setOut(out, ox - tx * back - vx * hw * 0.5, y0 + 7 + tall * 0.35, oz - tz * back - vz * hw * 0.5, site.x, y0 + tall * 0.45, site.z);
+      return shake(site, simT, out, 0.4);
+    }
+    if (simT < b1) {
+      if (site.bridge) setOut(out, site.x + nx * 20 - tx * 6, y0 + 1.5, site.z + nz * 20 - tz * 6, site.x, y0 - 1, site.z);
+      else if (site.over) setOut(out, site.x - tx * 10 + vx * hw * 0.6, y0 + 1.5, site.z - tz * 10 + vz * hw * 0.6, site.x + tx * 4, top, site.z + tz * 4);
+      else setOut(out, ox - vx * (hw - 2.5) + tx * (4 + tall * 0.25), y0 + 1.4, oz - vz * (hw - 2.5) + tz * (4 + tall * 0.25), (site.x + ox) / 2, y0 + tall * 0.75, (site.z + oz) / 2);
+      return shake(site, simT, out, 1);
+    }
+    if (simT >= td + 0.25) {
+      const q = smooth(td + 0.25, cineSimDur(site), simT);
+      if (site.bridge) setOut(out, site.x + nx * 26 - tx * 12, y0 + 1 + q * 2, site.z + nz * 26 - tz * 12, site.x, y0 - 4, site.z);
+      else setOut(out, ox - tx * (10 + 4 * q) - vx * hw * 0.35, y0 + 1.8 + q, oz - tz * (10 + 4 * q) - vz * hw * 0.35, ox, y0 + 1.5, oz);
+      return shake(site, simT, out, 1);
     }
   }
   if (realD > 0 && site.detour) {
@@ -108,7 +159,21 @@ export function cinePose(site, simT, realD, out = {}) {
     x = lerp(x, dx - (dx - site.x) * 0.4, m); z = lerp(z, dz - (dz - site.z) * 0.4, m); y = lerp(y, y0 + 30, m);
     lx = lerp(lx, dx, m); lz = lerp(lz, dz, m); ly = lerp(ly, y0, m);
   }
-  out.x = x; out.y = y; out.z = z; out.lx = lx; out.ly = ly; out.lz = lz;
+  setOut(out, x, y, z, lx, ly, lz);
+  return realD > 0 ? out : shake(site, simT, out, 1);
+}
+
+function setOut(out, x, y, z, lx, ly, lz) { out.x = x; out.y = y; out.z = z; out.lx = lx; out.ly = ly; out.lz = lz; return out; }
+/** Tremor da camera nas cargas e no impacto. Funcao do tempo (sem sorteio): TV e celulares tremem igual. */
+function shake(site, t, out, k) {
+  if (!k) return out;
+  const td = site.dur ?? bigDur(site), n = site.charges?.length ?? 0;
+  let a = 0;
+  for (let i = 0; i < n; i++) { const tc = chargeAt(site, i); if (t > tc) a = Math.max(a, 0.35 * Math.exp(-(t - tc) * 6)); }
+  if (t > td) a = Math.max(a, Math.min(1.4, 0.5 + (site.tall ?? 10) / 18) * Math.exp(-(t - td) * 3.5));
+  a *= k;
+  out.x += Math.sin(t * 71) * a * 0.6; out.y += Math.sin(t * 59 + 1) * a * 0.4; out.z += Math.sin(t * 83 + 2) * a * 0.6;
+  out.lx += Math.sin(t * 67 + 3) * a; out.ly += Math.sin(t * 61 + 4) * a * 0.6;
   return out;
 }
 

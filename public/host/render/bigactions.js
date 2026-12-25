@@ -8,7 +8,7 @@
 // linha do tempo; quem entra no meio recebe so o tempo decorrido.
 import * as THREE from 'three';
 import { BIG, bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
-import { missileAt } from './cine.js';
+import { missileAt, SUB } from './cine.js';
 import { pulseArrow, routeArrow } from './arrows.js';
 import { archUnder, clockTex } from './europaMarks.js';
 import { farmScene } from './fazendaBig.js';
@@ -19,6 +19,7 @@ const FLY = 0.62; // s antes do impacto em que as pecas se soltam (e o entulho s
 const FRAGS = 48; // estilhacos por estrutura (pecas que se partem no chao)
 const m4 = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0), tmpC = new THREE.Color();
+const tmpE2 = new THREE.Vector3();
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ------------------------------------------------------------------ formas e materiais compartilhados
@@ -36,6 +37,7 @@ function shared() {
   const std = (o) => new THREE.MeshStandardMaterial({ color: 0xffffff, ...o });
   MAT.plain = std({ roughness: 0.88, metalness: 0.03 });
   MAT.metal = std({ roughness: 0.55, metalness: 0.28 });
+  MAT.glass = std({ roughness: 0.12, metalness: 0.6, transparent: true, opacity: 0.7 }); // cacos de vidro
   MAT.facade = std({ roughness: 0.82, metalness: 0.04, map: canvasTex(bayTexture) });
   MAT.curtain = std({ roughness: 0.35, metalness: 0.35, map: canvasTex(curtainTexture) });
   MAT.ad = std({ roughness: 0.6, metalness: 0.05, map: canvasTex(adTexture, 512, 256) });
@@ -161,6 +163,24 @@ const dusty = (c, site, sd) => (site.brief && site.kind !== 'landslide' ? c.lerp
  * { p, q, sc (atual), rest: {p, q}, v, w (velocidades), live, settled, delay, half, sink, fixed, burn, broke }.
  * `ground(x, z)` = altura do chao (terreno; no vao da ponte, o fundo do rio).
  */
+/** Item 20: pecas de destrocos. w = [largura, espessura]; len = comprimento; lie = deitada (senao espetada); sink/up = quanto
+ * entra no pedaco de baixo (fracao da altura dele / do comprimento); tilt = inclinacao maxima (rad). */
+const DEB = {
+  rebar: { mat: 'metal', col: [0x5e3626, 0x6b4430, 0x4e3022], w: [0.1, 0.1], len: [1.6, 3.4], tilt: 1.1, sink: 0.35, up: 0.14 }, // vergalhao torto
+  brick: { mat: 'plain', col: [0xa8553a, 0xb8643f, 0x94492f], w: [0.5, 0.26], len: [0.9, 1.1], lie: true, tilt: 0.8, sink: 0.48, up: 0 },
+  beam: { mat: 'metal', col: [0x6d757d, 0x8a3b2a, 0x5a6168], w: [0.35, 0.55], len: [3, 6], lie: true, tilt: 1.4, sink: 0.42, up: 0 }, // viga torcida
+  glass: { mat: 'glass', col: [0xbfe3ef, 0xa9d4e4, 0xd6eef5], w: [0.9, 0.04], len: [0.6, 1.4], lie: true, tilt: 0.9, sink: 0.5, up: 0 },
+  wood: { mat: 'plain', col: [0x8a6236, 0x9c7244, 0x6e4c2a], w: [0.28, 0.18], len: [1.4, 3.2], lie: true, tilt: 1.2, sink: 0.44, up: 0 }, // madeira lascada
+  log: { mat: 'plain', col: [0x4a3322], w: [0.42, 0.42], len: [2.4, 4.4], lie: true, tilt: 0.6, sink: 0.4, up: 0 },
+};
+const DEBRIS = {
+  building: ['rebar', 'brick', 'brick', 'glass'], highrise: ['rebar', 'glass', 'glass', 'beam'], overpass: ['rebar', 'rebar', 'beam'],
+  footbridge: ['rebar', 'beam', 'glass'], tower: ['beam', 'rebar'], silo: ['rebar', 'beam'], pylon: ['beam', 'beam'], crane: ['beam', 'beam', 'rebar'],
+  billboard: ['beam', 'wood', 'wood'], gasstation: ['glass', 'beam', 'rebar'], containers: ['beam'], laje: ['rebar', 'brick', 'brick'],
+  landslide: ['log', 'wood'], worksite: ['rebar', 'beam', 'wood'], clocktower: ['brick', 'beam', 'glass'], fortress: ['brick', 'brick'],
+  grain: ['beam', 'wood'], watertower: ['beam', 'wood'], haytruck: ['wood', 'wood'], pipe: ['beam'], plane: ['beam', 'glass'],
+};
+
 class Structure {
   constructor(site, track, ground) {
     shared();
@@ -221,14 +241,21 @@ class Structure {
         this.chunks.push({ im, slot: j, to: top, p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(tmpE.set(sd * 3, sd * 9, sd * 2)), sc: new THREE.Vector3(b.sc.x * k * 0.5, b.sc.y * k * 0.7, b.sc.z * k * 0.5), v: new THREE.Vector3(), t: 0, T: b.T + 0.08, live: false, shown: false, w: (sd - 0.5) * 6 });
       });
     }
-    // Rio: vergalhao torto saindo do concreto, tronco no meio do barro
-    if (site.brief && this.chunks.length) {
-      const base = this.chunks.slice(0, site.rubble.length), log = site.kind === 'landslide', im = this.inst(GEO.box, log ? MAT.plain : MAT.metal, base.length * 2);
-      for (let j = 0; j < base.length * 2; j++) {
-        const b = base[j >> 1], sd = (j * 0.7548777) % 1, len = log ? 2.4 + sd * 2 : 1.6 + sd * 1.8;
-        im.setColorAt(j, tmpC.setHex(log ? 0x4a3322 : 0x5e3626)); im.setMatrixAt(j, ZERO);
-        const to = b.to.clone(); to.x += (sd - 0.5) * b.sc.x * 0.5; to.z += (((sd * 7) % 1) - 0.5) * b.sc.z * 0.5; to.y += b.sc.y * 0.4 + len * 0.14;
-        this.chunks.push({ im, slot: j, to, p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(tmpE.set((sd - 0.5) * 2.2, sd * 9, (((sd * 5) % 1) - 0.5) * 2.2)), sc: new THREE.Vector3(log ? 0.42 : 0.1, len, log ? 0.42 : 0.1), v: new THREE.Vector3(), t: 0, T: b.T, live: false, shown: false, w: 3 });
+    // 4.0 (item 20): destrocos de cada material, sempre cravados num pedaco que bate (nada no ar, nada fora da pilha):
+    // ferro de laje (vergalhao), tijolo, viga torcida, caco de vidro e madeira lascada
+    if (this.chunks.length && site.rubble.length) {
+      const kinds = DEBRIS[site.kind] || DEBRIS.building, base = this.chunks.slice(0, site.rubble.length), per = {};
+      base.forEach((b, j) => [0, 1, 2].forEach((n) => { const sd = ((j * 3 + n) * 0.7548777) % 1, type = kinds[Math.floor(sd * 997) % kinds.length]; (per[type] ||= []).push({ b, sd }); }));
+      for (const [type, list] of Object.entries(per)) {
+        const D = DEB[type], im = this.inst(GEO.box, MAT[D.mat], list.length);
+        list.forEach(({ b, sd }, j) => {
+          const len = D.len[0] + sd * (D.len[1] - D.len[0]);
+          im.setColorAt(j, tmpC.setHex(D.col[Math.floor(sd * 31) % D.col.length])); im.setMatrixAt(j, ZERO);
+          const to = b.to.clone(); to.x += (sd - 0.5) * b.sc.x * 0.6; to.z += (((sd * 7) % 1) - 0.5) * b.sc.z * 0.6;
+          to.y += b.sc.y * D.sink + len * D.up; // a ponta enterrada no pedaco de baixo
+          const tilt = D.tilt * (((sd * 5) % 1) - 0.5) * 2;
+          this.chunks.push({ im, slot: j, to, p: new THREE.Vector3(), q: new THREE.Quaternion().setFromEuler(tmpE.set(D.lie ? tilt * 0.3 : tilt, sd * 9, D.lie ? tilt * 0.2 : (((sd * 3) % 1) - 0.5) * D.tilt * 2)), sc: new THREE.Vector3(D.w[0], D.lie ? D.w[1] : len, D.lie ? len : D.w[1]), v: new THREE.Vector3(), t: 0, T: b.T, live: false, shown: false, w: 3 });
+        });
       }
     }
     // estilhacos: pecas que se partem no chao viram 2 ou 3 menores (sem criar malha nova)
@@ -372,8 +399,10 @@ class Structure {
   }
 
   reset() {
-    this.t = -1; this.k = 0; this.down = false; this.released = false; this.burns.length = 0;
+    this.t = -1; this.k = 0; this.down = false; this.released = false; this.burns.length = 0; this.lit = this.ejected = false;
     if (this.missile) this.missile.visible = false;
+    if (this.sub) poseSub(this.sub, 0);
+    this.nuke?.hide();
     for (const pc of this.pieces) {
       pc.p.copy(pc.rest.p); pc.q.copy(pc.rest.q); pc.sc.copy(pc.rest.s);
       pc.live = false; pc.settled = false; pc.gone = false; pc.broke = false; pc.splashed = false; pc.burn = 0;
@@ -480,7 +509,9 @@ class Structure {
   /** Instante do impacto: poeira grande, fumaca saindo do entulho, desvio sinalizado. */
   impact(ctx) {
     const s = this.site, fx = ctx?.fx, col = dustOf(s.kind);
+    this.nuke?.start();
     if (!fx) return;
+    if (this.nuke) { fx.flash(s.x, s.z, 14, s.y + 20, 0xfff4dc); fx.flash(s.x, s.z, 8, s.y + 40, 0xffc070); fx.shockRing(s.x, s.z, 120, s.y + 0.5); fx.shockRing(s.x, s.z, 70, s.y + 0.5); }
     if (s.style === 'tip') {
       // estrutura deitada atravessada: poeira ao longo da linha de queda
       const L = s.tall * 0.95, [x0, z0] = [this.pivot.x, this.pivot.z], x1 = x0 - this.v.x * L, z1 = z0 - this.v.z * L;
@@ -515,15 +546,23 @@ class Structure {
     if (this.t < 0) return null;
     const out = [], s = this.site, n = s.charges.length, fx = quiet ? null : ctx?.fx, debris = quiet ? null : ctx?.debris;
     this.t += dt;
-    if (this.missile) { // voo do submarino ate a laje, com rastro de fumaca (a cena segue o mesmo caminho, render/cine.js)
-      const k = missileAt(s, this.t, tmpV), next = missileAt(s, this.t + 0.03, tmpW);
+    if (this.missile) { // item 19: o submarino emerge, abre a escotilha, solta o missil, que sobe apagado e acende no ar
+      poseSub(this.sub, this.t);
+      const k = missileAt(s, this.t, tmpV), motor = tmpV.motor, next = missileAt(s, this.t + 0.03, tmpW);
       this.missile.visible = !quiet && k >= 0 && k < 1;
+      if (fx && this.t < SUB.rise) { const a = rnd(0, 6.28); FX.splash(fx, s.launch[0] + Math.cos(a) * rnd(0, 14), s.launch[1] + Math.sin(a) * 3, 0.5, WATER_Y, true); } // agua escorrendo do casco
       if (this.missile.visible) {
-        this.missile.position.copy(tmpV); this.missile.lookAt(next >= 0 ? tmpW : tmpV);
-        if (fx) for (let i = 0; i < 3; i++) FX.smoke(fx, tmpV.x, tmpV.y - 1, tmpV.z, 0.7, 0.82);
-        if (fx && k < 0.06) FX.splash(fx, s.launch[0], s.launch[1], 1.6);
+        this.missile.position.copy(tmpV);
+        if (motor) this.missile.lookAt(tmpW); else this.missile.quaternion.setFromAxisAngle(tmpE2.set(1, 0, 0), -Math.PI / 2); // apagado: de pe
+        this.missile.userData.flame.visible = motor;
+        this.missile.userData.flame.scale.set(1, 1, 0.8 + Math.random() * 0.5);
+        if (fx && !this.lit && motor) { this.lit = true; fx.flash(tmpV.x, tmpV.z, 2.4, tmpV.y, 0xffd27a); fx.explosion(tmpV.x, tmpV.z, 0.9, tmpV.y - 1); } // ignicao
+        if (fx && motor) for (let i = 0; i < 4; i++) FX.smoke(fx, tmpV.x, tmpV.y - 1, tmpV.z, 0.9, 0.86);
+        else if (fx && Math.random() < 0.6) fx.emit({ x: tmpV.x, z: tmpV.z, y: tmpV.y - 2, vx: rnd(-1, 1), vz: rnd(-1, 1), vy: -1, life: 1.2, s0: 2, s1: 5, c0: [0.95, 0.97, 1], a0: 0.55, a1: 0, drag: 1.5 }); // vapor da ejecao
+        if (fx && !this.ejected) { this.ejected = true; for (let i = 0; i < 3; i++) FX.splash(fx, tmpV.x, tmpV.z, 2.2, WATER_Y); }
       }
     }
+    this.nuke?.update(this.t - s.dur, dt, fx);
     // cargas piscando ate explodir
     if (this.k < n) this.chargeMat.emissiveIntensity = 0.4 + 0.6 * (Math.sin(this.t * 18) > 0 ? 1 : 0);
     while (this.k < n && this.t >= chargeAt(s, this.k)) {
@@ -973,7 +1012,7 @@ const BUILD = {
     for (let k = 0; k < 8; k++) S.box('plain', [0xe8e2d4, 0xd8402c, 0xf2c12e][k % 3], 2.3, 5.6, 0.2, -8 + k * 2.32, g + 8.4, 4.4); // telao
     for (const a of [-9.6, 9.6]) for (let k = 0; k < 3; k++) { S.box('plain', 0x1a1a20, 2.6, 2.2, 1.8, a, g + 5.7 + k * 2.25, -4.4); S.box('plain', 0x4a4a52, 1.3, 1.3, 0.1, a, g + 5.7 + k * 2.25, -5.36); }
     S.box('plain', 0x24242c, 6, 1.5, 1.6, 0, g + 5.3, -1.5); S.box('plain', 0xf4ecd8, 5.8, 0.6, 0.1, 0, g + 5.4, -2.36); // mesa do DJ
-    if (s.launch) { S.missile = missileMesh(); S.group.add(S.missile); }
+    if (s.launch) { S.missile = missileMesh(); S.group.add(S.missile); S.sub = submarineMesh(s); S.group.add(S.sub.g); S.nuke = new Nuke(S.group, s); }
   },
 
   containers(S, s) {
@@ -987,15 +1026,112 @@ const BUILD = {
   },
 };
 
-/** Missil do submarino (laje do baile): so aparece entre o lancamento e o impacto. */
+/** Missil do submarino (item 19): branco com faixas, ogiva, quatro aletas e bocal; a chama so aparece com o motor aceso. */
 function missileMesh() {
-  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.4, metalness: 0.4 }), red = new THREE.MeshStandardMaterial({ color: 0xc8281c, roughness: 0.5 });
-  const m = (geo, mat, z) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; o.castShadow = true; o.userData.noCull = true; g.add(o); };
-  m(new THREE.CylinderGeometry(0.8, 0.8, 7, 14).rotateX(Math.PI / 2), body, 0); m(new THREE.ConeGeometry(0.8, 2.2, 14).rotateX(Math.PI / 2), red, 4.6);
-  m(new THREE.BoxGeometry(3.6, 0.16, 1.6), red, -2.8); m(new THREE.BoxGeometry(0.16, 3.6, 1.6), red, -2.8);
-  m(new THREE.ConeGeometry(0.75, 5, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb040, toneMapped: false }), -6);
-  g.visible = false;
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0xe9e8e2, roughness: 0.35, metalness: 0.35 }), dark = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.5, metalness: 0.5 });
+  const m = (geo, mat, z, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.z = z; o.castShadow = true; o.userData.noCull = true; to.add(o); return o; };
+  m(new THREE.CylinderGeometry(1, 1, 11, 18).rotateX(Math.PI / 2), body, 0);
+  m(new THREE.ConeGeometry(1, 3.2, 18).rotateX(Math.PI / 2), body, 7.1);
+  for (const z of [3.2, -1.5]) m(new THREE.CylinderGeometry(1.02, 1.02, 0.45, 18).rotateX(Math.PI / 2), dark, z);
+  for (let k = 0; k < 4; k++) { const f = m(new THREE.BoxGeometry(0.14, 1.6, 2.2), dark, -4.6); f.rotation.z = (k * Math.PI) / 2; f.position.set(Math.sin((k * Math.PI) / 2) * 1.5, Math.cos((k * Math.PI) / 2) * 1.5, -4.6); }
+  m(new THREE.CylinderGeometry(0.7, 0.95, 1, 14).rotateX(Math.PI / 2), dark, -6);
+  const flame = new THREE.Group(); flame.position.z = -6.5; g.add(flame);
+  m(new THREE.ConeGeometry(0.85, 7, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb648, toneMapped: false }), -3.5, flame);
+  m(new THREE.ConeGeometry(0.45, 4, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff2c8, toneMapped: false }), -2, flame);
+  g.userData.flame = flame; g.visible = false;
   return g;
+}
+
+/** Submarino (item 19): casco longo, vela com lemes, seis escotilhas de missil atras da vela, cruz de lemes e helice. */
+function submarineMesh(s) {
+  const g = new THREE.Group(), hull = new THREE.MeshStandardMaterial({ color: 0x23282e, roughness: 0.55, metalness: 0.4 }), deck = new THREE.MeshStandardMaterial({ color: 0x31373e, roughness: 0.7, metalness: 0.3 });
+  const m = (geo, mat, x, y, z, to = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; o.userData.noCull = true; to.add(o); return o; };
+  m(new THREE.CapsuleGeometry(3, 40, 8, 18).rotateZ(Math.PI / 2), hull, 0, 0, 0);
+  m(new THREE.BoxGeometry(30, 0.4, 3.2), deck, -1, 2.9, 0);
+  m(new THREE.CapsuleGeometry(1.2, 5.4, 4, 12), hull, 9, 5.6, 0).scale.set(2.6, 1, 1); // vela
+  m(new THREE.BoxGeometry(1.6, 0.25, 8.4), hull, 9.8, 6.6, 0); // lemes da vela
+  for (const [y, h] of [[9.6, 3.6], [9.2, 2.6]]) m(new THREE.CylinderGeometry(0.14, 0.14, h, 6), deck, 8 + (h - 3) * 2, y, 0); // periscopio e antena
+  m(new THREE.BoxGeometry(3.4, 6, 0.3), hull, -22.5, 0.5, 0); m(new THREE.BoxGeometry(3.4, 0.3, 9), hull, -22.5, 0, 0);
+  const prop = m(new THREE.CylinderGeometry(1.6, 1.6, 0.4, 7).rotateZ(Math.PI / 2), deck, -24.6, 0, 0);
+  const hatches = [];
+  for (let k = 0; k < 6; k++) { // escotilhas em duas fileiras; a da frente a direita e a do missil
+    const x = 2.5 - (k >> 1) * 3.2, z = k % 2 ? 0.85 : -0.85, pivot = new THREE.Group(); pivot.position.set(x, 3.15, z + (k % 2 ? 0.75 : -0.75)); g.add(pivot);
+    m(new THREE.CylinderGeometry(0.72, 0.72, 0.18, 14), deck, 0, 0, k % 2 ? -0.75 : 0.75, pivot); hatches.push(pivot);
+  }
+  const yaw = 0.12;
+  g.rotation.y = yaw;
+  const sub = { g, hatch: hatches[1], prop, x: s.launch[0], z: s.launch[1], low: WATER_Y - 3.4, high: WATER_Y + 0.2 };
+  poseSub(sub, 0);
+  return sub;
+}
+/** Pose do submarino no instante t da cena (t < 0: parado, so a vela fora d'agua). */
+function poseSub(sub, t) {
+  if (!sub) return;
+  const e = t <= 0 ? 0 : Math.min(1, t / SUB.rise), ee = e * e * (3 - 2 * e);
+  sub.g.position.set(sub.x, sub.low + (sub.high - sub.low) * ee, sub.z);
+  sub.g.rotation.z = Math.sin(Math.PI * e) * 0.03; // proa sobe um pouco ao emergir
+  const h = t <= SUB.rise ? 0 : Math.min(1, (t - SUB.rise) / (SUB.hatch - SUB.rise));
+  sub.hatch.rotation.x = -h * 1.9;
+  sub.prop.rotation.x = t > 0 ? t * 9 : 0;
+}
+
+/**
+ * Explosao nuclear (item 19): bola de fogo, coluna e cogumelo gigante de nuvens instanciadas. Tudo nasce na carga da pista
+ * (sem shader novo no meio da corrida); cresce por ~10 s e a fumaca fica no ceu por 90 s depois da cena, sumindo devagar.
+ */
+class Nuke {
+  constructor(group, s) {
+    const geo = new THREE.IcosahedronGeometry(1, 1);
+    this.fire = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 1, depthWrite: false }), 40);
+    this.smoke = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), 120);
+    for (const im of [this.fire, this.smoke]) { im.userData.noCull = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im); }
+    this.smoke.castShadow = true;
+    this.x = s.x; this.y = s.y; this.z = s.z;
+    // cada nuvem: parte (0 coluna, 1 anel do chapeu, 2 domo, 3 saia, 4 poeira do chao), angulo, altura relativa, tamanho
+    this.puffs = [];
+    for (let i = 0; i < 120; i++) {
+      const part = i < 26 ? 0 : i < 70 ? 1 : i < 88 ? 2 : i < 100 ? 3 : 4, sd = (i * 0.618034) % 1;
+      this.puffs.push({ part, a: sd * 6.283 + i * 0.37, h: (i % 26) / 26, sz: 0.75 + ((i * 0.7548) % 1) * 0.5, sd });
+      this.smoke.setColorAt(i, tmpC.setHex(0x5e5650));
+    }
+    for (let i = 0; i < 40; i++) this.fire.setColorAt(i, tmpC.setHex(0xffd27a));
+    this.tau = -1; this.hide();
+  }
+  hide() { this.tau = -1; for (const im of [this.fire, this.smoke]) { for (let i = 0; i < im.count; i++) im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true; } }
+  start() { this.tau = 0; }
+  /** tau: s (simulacao) desde o impacto. */
+  update(tau, dt, fx) {
+    if (this.tau < 0 || tau < 0) return;
+    this.tau = tau;
+    const H = 130 * (1 - Math.exp(-tau / 2.6)), Rc = 10 + 34 * (1 - Math.exp(-tau / 3)), Rs = 4 + 6 * (1 - Math.exp(-tau / 2)), fade = tau < 90 ? 1 : Math.max(0, 1 - (tau - 90) / 30);
+    const heat = Math.max(0, 1 - tau / 5), m = new THREE.Matrix4();
+    this.puffs.forEach((p, i) => {
+      let x, y, z, r;
+      const roll = tau * 0.25 + p.sd * 6.28;
+      if (p.part === 0) { r = Rs * p.sz * (1.2 - p.h * 0.4); y = H * p.h * 0.92; x = Math.cos(p.a) * Rs * 0.35; z = Math.sin(p.a) * Rs * 0.35; }
+      else if (p.part === 1) { r = Rc * 0.34 * p.sz; const rr = Rc * 0.8 + Math.cos(roll) * Rc * 0.18; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H + Math.sin(roll) * Rc * 0.2; }
+      else if (p.part === 2) { r = Rc * 0.42 * p.sz; const rr = Rc * 0.45 * p.sd; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H + Rc * 0.28 + (1 - p.sd) * Rc * 0.15; }
+      else if (p.part === 3) { r = Rs * 1.3 * p.sz; const rr = Rs * 2.2; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H * 0.45; }
+      else { const g = Math.min(1, tau / 4); r = (5 + 9 * g) * p.sz; const rr = 10 + 70 * g * p.sd + 8; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = r * 0.35; }
+      r *= (tau < 0.6 ? tau / 0.6 : 1) * (0.25 + 0.75 * fade);
+      m.compose(tmpV.set(this.x + x, this.y + y, this.z + z), tmpQ.setFromEuler(tmpE.set(p.sd * 6, roll * 0.3, p.sd * 3)), tmpW.set(r, r * 0.85, r));
+      this.smoke.setMatrixAt(i, m);
+      const c = heat * (p.part === 4 ? 0.2 : 1); // de dentro para fora: laranja, marrom, cinza
+      tmpC.setRGB(0.37 + c * 0.55, 0.34 + c * 0.2, 0.31 + c * 0.02); this.smoke.setColorAt(i, tmpC);
+    });
+    // bola de fogo: enorme no primeiro segundo, depois so o miolo do chapeu ainda brilha
+    for (let i = 0; i < 40; i++) {
+      const sd = (i * 0.618034) % 1, a = sd * 6.28 + i, early = tau < 1.4;
+      const r = early ? (8 + 22 * Math.min(1, tau / 0.5)) * (0.7 + sd * 0.4) : Rc * 0.3 * (0.6 + sd * 0.5) * heat;
+      const y = early ? 6 + tau * 28 + sd * 10 : H + Rc * 0.1, rr = (early ? 8 : Rc * 0.5) * sd;
+      m.compose(tmpV.set(this.x + Math.cos(a) * rr, this.y + y, this.z + Math.sin(a) * rr), tmpQ.identity(), tmpW.setScalar(heat > 0 ? r : 0));
+      this.fire.setMatrixAt(i, m);
+    }
+    this.fire.material.opacity = Math.min(1, heat * 1.6);
+    this.fire.instanceMatrix.needsUpdate = this.smoke.instanceMatrix.needsUpdate = true;
+    this.smoke.instanceColor.needsUpdate = true;
+    if (fx && tau < 3 && Math.random() < dt * 40) { const a = rnd(0, 6.28), rr = rnd(0, Rc); FX.smoke(fx, this.x + Math.cos(a) * rr, this.y + H, this.z + Math.sin(a) * rr, 3, 0.4); }
+  }
 }
 
 /** Predio de fachada em vaos (um vao = uma janela da textura), com lajes; usado pelo predio e pelo edificio. */

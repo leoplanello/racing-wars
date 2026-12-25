@@ -1,4 +1,4 @@
-// node tools/shot-big.mjs <pista> <indices> <saida-prefixo> [fases|segundos,...]
+// node tools/shot-big.mjs <pista> <indices> <saida-prefixo> [fases|segundos,...]  (fases = um quadro por plano da cena)
 // Dispara as acoes grandes <indices> (ex.: 0 ou 0,5,7), uma de cada vez, e fotografa a TV.
 //  - fases (padrao): antes, cargas, inclinando, queda, desvio e entulho, cada foto tirada pelo estado da simulacao
 //    (o Chrome sem tela roda devagar, entao o relogio nao serve): <prefixo>-<indice>-<fase>.png
@@ -75,14 +75,17 @@ try {
     await rig(i, 'pose');
     await shoot(`${prefix}-${i}-antes.png`, i);
     await rig(i, null);
-    // fases pela linha do tempo da demolicao (tempo da simulacao em site.t; cena em __rw.cine)
-    const dur = await page.evaluate((i) => { const g = window.__rw.game, s = g.big.sites[i]; g.big.arm(s, g, 0); return { lead: 0.45, gap: 0.32, n: s.charges.length, fall: s.fall, dur: s.dur }; }, i);
-    const at = (simT) => page.waitForFunction((i, simT) => { const s = window.__rw.game.big.sites[i]; return s.state === 'down' ? s.t + 99 >= simT : s.t >= simT; }, { timeout: 120000, polling: 'raf' }, i, simT);
-    await at(dur.lead + dur.gap * Math.max(0, dur.n - 2) + 0.05); await shoot(`${prefix}-${i}-cargas.png`, i);
-    await at(dur.lead + dur.gap * (dur.n - 1) + 0.8 * (dur.dur - 0.62 - dur.lead - dur.gap * (dur.n - 1))); await shoot(`${prefix}-${i}-inclinando.png`, i); // 80% da inclinacao, antes das pecas se soltarem
-    await page.waitForFunction((i) => window.__rw.game.big.sites[i].state === 'down', { timeout: 120000, polling: 'raf' }, i);
-    await frames(page, 3);
-    await shoot(`${prefix}-${i}-queda.png`, i);
+    // 4.0: um quadro por plano da cena, pelo tempo da cena (__rw.cine.simT); missil: emerge, escotilha, motor, chegada, cogumelo
+    const T = await page.evaluate((i) => {
+      const g = window.__rw.game, s = g.big.sites[i]; g.big.arm(s, g, 0);
+      const tl = (s.lead ?? 0) + 0.05 * (s.charges.length - 1), td = s.dur, a1 = Math.max(tl + 0.12, 0.35);
+      return s.launch ? [['emerge', 0.9], ['escotilha', 2.5], ['motor', 3.8], ['chegada', td - 0.3], ['clarao', td + 0.4], ['cogumelo', td + 3.5]]
+        : [['cargas', a1 * 0.6], ['inclinando', a1 + (td - a1) * 0.3], ['queda', td - 0.1], ['poeira', td + 0.7]];
+    }, i);
+    for (const [name, simT] of T) {
+      await page.waitForFunction((simT) => (window.__rw.cine?.simT ?? 0) >= simT || !window.__rw.cine, { timeout: 120000, polling: 'raf' }, simT);
+      await shoot(`${prefix}-${i}-${name}.png`, i);
+    }
     await page.waitForFunction(() => (window.__rw.cine?.realD ?? 0) > 1.1 || !window.__rw.cine, { timeout: 120000, polling: 'raf' });
     await shoot(`${prefix}-${i}-desvio.png`, i);
     await page.waitForFunction(() => !window.__rw.cine, { timeout: 120000, polling: 'raf' });

@@ -71,7 +71,7 @@ export const KINDS = {
   haytruck: { place: 'side', style: 'slide', tall: 5, foot: [18, 5], charges: 0, lead: 0.8, fall: 1.4, d: -9, tilt: 0 },
   pipe: { place: 'side', style: 'slide', tall: 9, foot: [6, 6], charges: 0, lead: 0.6, fall: 1.2, d: 4, tilt: 0 },
   freight: { place: 'side', style: 'slide', tall: 6, foot: [60, 6], charges: 0, lead: 1.2, fall: 1.2, d: 14, tilt: 0 },
-  laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 2.6, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
+  laje: { place: 'side', style: 'pancake', tall: 13, foot: [24, 12], charges: 1, lead: 5.2, fall: 1.0, d: 9, blast: 12, tilt: 0.2 },
 };
 export const kindOf = (k) => KINDS[k] || KINDS.building;
 
@@ -212,6 +212,9 @@ export class BigActions {
       if (t.state !== 'ready' || t.far || t.auto) continue;
       let ds = t.sFrom - s0;
       if (ds < -40) ds += L;
+      // 4.0 (item 19): o missil sai de qualquer ponto perto do submarino (orla) ou da favela, inclusive ao lado da laje
+      const near = t.launch && (Math.hypot(car.x - t.launch[0], car.z - t.launch[1]) < 320 || (ds >= -80 && ds <= 600));
+      if (near && !best) { best = t; bd = Math.max(0, ds); continue; }
       if (ds >= BIG.reachMin - 40 && ds <= BIG.reachMax && ds < bd) { bd = ds; best = t; }
     }
     return best || this.sites.find((t) => t.far && t.state === 'ready') || null; // a barragem responde de qualquer setor

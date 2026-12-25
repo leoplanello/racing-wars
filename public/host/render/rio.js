@@ -516,8 +516,7 @@ if (uChar > 0.0) {
   const boats = [];
   for (let k = 0; k < 16; k++) { const x = -400 + rng() * 1500; boats.push({ x, z: shoreZ(x) - 110 - rng() * 330, y: -1, yaw: rng() * 6.28, s: 1.2 + rng() }); }
   inst(boatModel(), V2, boats, { size: 500 });
-  const sub = def.bigActions.find((b) => b.launch)?.launch;
-  if (sub) { const s = mesh(submarineModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.35 }), sub[0], -0.9, sub[1], 0.12); s.userData.sub = true; }
+  // 4.0: o submarino e desenhado pela acao grande da laje (render/bigactions.js), que o faz emergir e disparar
 
   // ---------------------------------------------------------------- desvios: portões, galeria, garagem, casas, túnel e escadaria
   const gates = [];

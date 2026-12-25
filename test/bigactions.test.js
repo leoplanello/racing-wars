@@ -135,7 +135,7 @@ test('1.1.3: bater no entulho rapido explode; devagar so raspa', () => {
 test('2.0: o entulho nunca encosta no desvio e a demolicao termina no impacto (site.dur)', () => {
   const g = mk(2);
   for (const t of g.big.sites) {
-    assert.ok(t.dur > 2 && t.dur <= 4.5, `${t.kind}: duracao ${t.dur}`);
+    assert.ok(t.dur > 0.7 && t.dur <= 4.5, `${t.kind}: duracao ${t.dur}`);
     assert.equal(t.dur, bigDur(t));
     for (const r of t.rubble) {
       const hit = g.track.branchAt(r.x, r.z, r.r + 0.5);

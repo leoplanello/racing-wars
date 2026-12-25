@@ -1116,7 +1116,7 @@ function handleEvents(events) {
         audio.play('twister');
         break;
       }
-      case 'trapWarn': { // arvore rangendo: 1 s para sair de baixo
+      case 'trapWarn': { // 4.0: a acao pequena cai no toque (trapFall vem no mesmo quadro); o rangido acompanha a queda
         const t = g.traps.sites[e.id];
         if (t && onScreen(t.bx, t.y + 4, t.bz, 14)) audio.play('creak');
         feed.trap(e);

@@ -15,8 +15,8 @@ import { startFall, RUBBLE_KILL } from './car.js';
 export const BIG = {
   cost: 3, // pontos de estilo
   reachMin: 25, reachMax: 260, // a estrutura tem que estar a frente, entre estas distancias (ao longo da pista)
-  lead: 0.45, // s ate a 1a carga
-  gap: 0.32, // s entre cargas
+  lead: 0, // s ate a 1a carga (4.0: no toque; tipos com voo, como o missil, tem o proprio lead)
+  gap: 0.05, // s entre cargas (4.0: rajada; a estrutura comeca a cair logo no toque)
   fall: 1.1, // s da ultima carga ate a estrutura cair de vez (padrao; cada tipo tem o seu em KINDS)
   blast: 6.5, // raio de cada carga: quem estiver dentro explode
   slow: 3.4, // s de camera lenta (o host decide a escala)

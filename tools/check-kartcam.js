@@ -4,7 +4,8 @@
 //  - fora da pista: clareia e fica vermelha em <= 300 ms; de volta ao pelotao escurece em <= 1,2 s
 //  - a camera nunca some durante a corrida. Depois: fotos com a garra, um arremesso em voo e uma segunda corrida no mesmo celular.
 //  - contexto WebGL perdido no meio da corrida: a camera volta sozinha (antes so recarregando a pagina)
-// Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3), PADQ=legacy (versao compativel: npm run legacy antes).
+// Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3), PADQ=legacy (versao compativel: npm run legacy antes),
+// VISIBLE=1 (TV e controle em janelas de verdade: a corrida em tempo real que o Plano 4.0 pede antes de publicar).
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -18,7 +19,7 @@ const ok = (c, msg) => { console.log((c ? 'OK   ' : 'FALHA ') + msg); if (!c) fa
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync('tmp', { recursive: true });
 try {
-  const launch = () => puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  const launch = () => puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: !process.env.VISIBLE, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   browser = await launch(); browser2 = await launch();
   const origin = 'http://127.0.0.1:' + app.port;
   const host = await browser.newPage();
@@ -161,7 +162,7 @@ try {
   const rec = await pad.evaluate(() => ({ fails: window.__v3d.fails, shown: window.__v3d.shown, failed: window.__v3d.failed, scale: window.__v3d.scale }));
   ok(rec.fails === 1 && rec.shown && !rec.failed, 'contexto perdido: a camera voltou sozinha ' + JSON.stringify(rec));
   // celular emulado lento: a tela nova compila os shaders antes do primeiro quadro (ate 8 s)
-  await pad.waitForFunction(() => window.__v3d.view && window.__v3d.view.fps(1500) > 0, { timeout: 8000 }).catch(() => {});
+  await pad.waitForFunction(() => window.__v3d.view && window.__v3d.view.fps(1500) > 0 && performance.now() - window.__v3d.view.lastPacket < 1000, { timeout: 8000 }).catch(() => {});
   const nv = await pad.evaluate(() => ({ pacote: Math.round(performance.now() - window.__v3d.view.lastPacket), fps: Math.round(window.__v3d.view.fps(1500)), on: window.__v3d.on, fails: window.__v3d.fails, shown: window.__v3d.shown, perdido: window.__v3d.view.renderer.getContext().isContextLost(), canvas: document.getElementById('v3d') === window.__v3d.view.renderer.domElement, esc: document.getElementById('v3d').hidden }));
   ok(nv.pacote < 1000 && nv.fps > 0, 'contexto perdido: a camera nova desenha e recebe o estado ' + JSON.stringify(nv));
   await pad.evaluate(() => { window.__off.hid = 0; });
@@ -185,7 +186,9 @@ try {
 
   // ---- morto: a camera continua atras da caveira
   await host.evaluate((me) => { const g = window.__rw.game; clearInterval(window.__kc.hold); delete g.kill; delete g.explodeCar; const c = g.carById(me); if (c.alive) g.explodeCar(c, 'offroad'); }, id);
-  await sleep(900);
+  // a TV rapida pode renascer o carro em menos de 1 s: olha assim que a caveira aparece
+  await pad.waitForFunction(() => !document.getElementById('skull').hidden && !document.body.classList.contains('offtrack'), { timeout: 3000, polling: 30 }).catch(() => {});
+  await sleep(500); // a pelicula escura assenta (transicao de opacidade)
   const dead = await look();
   ok(dead.cam && dead.dim > 0.5 && !dead.red && await pad.evaluate(() => !document.getElementById('skull').hidden), 'morto: camera escura atras da caveira ' + JSON.stringify(dead));
   await pad.screenshot({ path: `tmp/kartcam-${track}-morto.png` });

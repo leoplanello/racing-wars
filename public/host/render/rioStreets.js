@@ -112,7 +112,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
   const of = (k) => street.filter((o) => o.kind === k).map((o) => ({ ...o, y: o.y + 0.2 }));
   const leaf = new THREE.MeshLambertMaterial({ vertexColors: true });
   const green = [...trees, ...of('arvore').map((o) => ({ ...o, yaw: o.seed * 6.28, s: 0.42 + o.seed * 0.16, c: pick([0x4f8a38, 0x5f9a40, 0x41762f, 0x7a9a3c], frac(o.seed * 31)) }))], copa = crown();
-  for (const far of [false, true]) inst(copa, leaf, green.filter((o) => !!o.far === far), { size: far ? 400 : 130, detail: 420, cast: !far, make: crown });
+  for (const far of [false, true]) inst(copa, leaf, green.filter((o) => !!o.far === far), { detail: 420, cast: !far, make: crown });
   inst(join([P(cyl(0.28, 0.24, 1, 8), 0xe0701e, 0, 0.7, 0), P(cyl(0.3, 0.3, 0.1, 8), 0x33343a, 0, 1.22, 0)]), V, of('lixeira'), { cast: false, size: 400, detail: 160, reach: 160 });
   const poles = of('poste'), wire = [];
   inst(join([P(cyl(0.14, 0.2, 9, 6), 0xa8a49b, 0, 4.5, 0), P(box(0.16, 0.16, 2.4), 0x6a5038, 0, 8.4, 0), P(box(0.14, 0.14, 2.6), 0x8a8e92, 0, 7, 1.2), P(box(0.4, 0.2, 0.9), 0xf0ead8, 0, 6.95, 2.5), P(cyl(0.3, 0.3, 0.9, 8), 0x7d838c, 0.4, 7.2, -0.3)]), V, poles, { size: 400, detail: 420, reach: 500, cast: false });

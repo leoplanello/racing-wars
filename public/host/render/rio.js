@@ -279,7 +279,7 @@ const shapeOf = (geo, down) => { const k = down ? 'a' : 'b', s = shapes.get(geo)
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root, make = null, order = 0 } = {}) => { // `order` negativo: desenha antes do chão, que assim não gasta placa atrás do objeto
+  const inst = (geo, mat, items, { cast = true, detail = 0, size = detail ? 170 : 400, reach = 0, to = root, make = null, order = 0 } = {}) => { // `order` negativo: desenha antes do chão, que assim não gasta placa atrás do objeto
     if (!items.length) return [];
     // versoes de longe quando o lote pesa (cada uma e mais uma chamada de desenho); `make` monta o modelo com menos lados
     const tris = (geo.index || geo.attributes.position).count / 3, load = tris * items.length;
@@ -401,7 +401,7 @@ if (uChar > 0.0) {
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
-  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, size: hut ? 170 : 340, order: -3 }); }
+  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, order: -3 }); }
   inst(unit, new THREE.MeshLambertMaterial(), slabs, { order: -3 });
   inst(hipRoof(), roofTile, roofs, { order: -3 }); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
   inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400, order: -3 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
@@ -525,7 +525,7 @@ if (uChar > 0.0) {
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
   {
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), car = carModel(), taxi = taxiModel();
-    for (const far of [false, true]) { const o = { reach: 600, cast: !far, size: far ? 400 : 170 }; inst(car, paint, parked.filter((c) => c.far === far), { ...o, make: carModel }); inst(taxi, V, taxis.filter((c) => c.far === far), { ...o, make: taxiModel }); }
+    for (const far of [false, true]) { const o = { reach: 600, cast: !far }; inst(car, paint, parked.filter((c) => c.far === far), { ...o, make: carModel }); inst(taxi, V, taxis.filter((c) => c.far === far), { ...o, make: taxiModel }); }
   }
 
   if (!fast) { // mata: três copas e palmeiras altas misturadas

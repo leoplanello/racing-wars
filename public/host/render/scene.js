@@ -106,7 +106,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 
 // Acabamento por tipo de mapa: exposicao, luz do ceu (clareia a sombra), quanto o sol esquenta e forca dos raios de sol na nevoa
 const LOOK = {
-  farm: { exp: 1.28, sky: 1.15, warm: 0.4, rays: 0.04 },
+  farm: { exp: 1.28, sky: 1.15, warm: 0.4, rays: 0 }, // sem raios: custavam 1 FPS e o trecho mais pesado ja esta em 50
   mountain: { exp: 1.12, sky: 1.15, warm: 0.3, rays: 0.05 },
   desert: { exp: 1.08, sky: 1.05, warm: 0.15, rays: 0.03 },
   coast: { exp: 1.06, sky: 1.05, warm: 0.2, rays: 0.025 },
@@ -267,6 +267,7 @@ export function createScene(canvas, quality = 'high') {
       farSun.shadow.intensity = x; farSun.shadow.normalBias = y; farSun.shadow.radius = z - 2 * k[2] / (sun.shadow.camera.far - sun.shadow.camera.near); // folga de 2 u contra o serrilhado na propria superficie
     };
     farSun.shadow.autoUpdate = false;
+    farSun.shadow.needsUpdate = true; // o mapa nasce no 1o quadro, antes de haver pista: sem mapa a placa recusa os desenhos com sombra
     scene.add(farSun, farSun.target);
   }
   // Raios de sol: feixes inclinados na direcao do sol, em pontos fixos do mundo, que somam um pouco de luz e somem perto e longe da camera
@@ -316,12 +317,12 @@ export function createScene(canvas, quality = 'high') {
     farSun.position.copy(farSun.target.position).addScaledVector(lz, hi[2] - lo[2] + 10);
     cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.near = 1; cam.far = hi[2] - lo[2] + 20; cam.updateProjectionMatrix();
     for (const o of off) o.castShadow = false;
-    const others = scene.children.filter((o) => o !== root && !o.isLight && o.visible && o !== farSun.target), eye = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), rt = new THREE.WebGLRenderTarget(1, 1), auto = sun.shadow.autoUpdate;
+    const others = scene.children.filter((o) => o !== root && !o.isLight && o.visible && o !== farSun.target), eye = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), rt = new THREE.WebGLRenderTarget(1, 1);
     for (const o of others) o.visible = false;
     eye.position.y = 1e5; eye.lookAt(0, 2e5, 0); // olha para o vazio: so o passe de sombra interessa
-    farSun.shadow.needsUpdate = true; sun.shadow.autoUpdate = false;
+    farSun.shadow.needsUpdate = true;
     renderer.setRenderTarget(rt); renderer.render(scene, eye); renderer.setRenderTarget(null);
-    sun.shadow.autoUpdate = auto; rt.dispose();
+    rt.dispose();
     for (const o of others) o.visible = true;
     for (const o of off) o.castShadow = true;
   }

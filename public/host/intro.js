@@ -46,7 +46,7 @@ const routes = {
     ['Estação Central', [859, -410], 0, 10, 150, 60, -.5, -.1],
   ],
   fazenda: [
-    ['Praça da igreja', [106, -842], 0, 10, 72, 22, -.7, -.2],
+    { label: 'Praça da igreja', cam: [[159, 41, -778], [137, 36, -777]], look: [[106, 18, -842], [100, 20, -842]] }, // para antes do telhado do galpao
     ['Cooperativa', [406, -674], 0, 12, 80, 20, .6, .1],
     ['Barragem', [860, -455], 0, 4, 120, 55, -.6, 0],
   ],
@@ -64,7 +64,7 @@ Object.assign(routes, {
     ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', .598, -40, 7, 48, 18, 1.25, 2.08],
   ],
-  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice.map((r) => (r.at(-1) === 'penguin' ? [r[0], .09, 0, 1, 17, 5, -.85, -.55, 'penguin'] : r)), // a cerca da V1 tapa o resto do arco
+  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice.map((r) => (r.at(-1) === 'penguin' ? [r[0], .09, 0, 1, 17, 11, -.85, -.55, 'penguin'] : r)), // por cima da cerca da V1
   'desert-v1': routes.desert,
 });
 export const hasTour = id => !!routes[id];

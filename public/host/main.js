@@ -809,8 +809,24 @@ async function rehearse(tour, stage) {
     sc.render();
     if (!await stage(text)) return false;
   }
-  sc.frame(cam);
-  sc.render();
+  // o primeiro quadro da contagem inteiro, sem o tempo andar: simulacao, bots, placar, efeitos e semaforo tambem nasciam na tela
+  const { timer, countN } = g, early = g.drainEvents(); // os eventos da abertura ficam para a contagem de verdade
+  g.countN = 0;
+  ui.initHud(g, S.names, S.avatars);
+  ui.bannerEl.classList.add('rehearsal'); // quase invisivel, por cima do carregamento: escondido atras dele, o navegador nao o pintaria
+  ui.banner(trafficLight(3));
+  try {
+    for (let i = 0; i < 3; i++) {
+      g.step(1 / 120);
+      S.phase = 'game';
+      try { tick(0, performance.now()); } finally { S.phase = 'loading'; }
+      if (!await stage(text)) return false;
+    }
+  } finally {
+    g.timer = timer; g.countN = countN; g.events.push(...early);
+    audio.motors?.stop();
+    ui.bannerClear(); ui.bannerEl.classList.remove('rehearsal'); ui.clearHud();
+  }
   if (tour) { sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
   const gl = sc.renderer.getContext();
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // espera a placa terminar a fila
@@ -1399,7 +1415,7 @@ function tick(dt, now, runAi = true) {
       const TS = dbg.timeScale * cineSlow() * (S.cine ? 1 : leapSlow.rate(g, dt)); // camera lenta da acao grande e do salto do Rio (na acao, so a destruicao anda: a corrida fica congelada)
       g.frozen = !!S.cine; // 4.0: carros totalmente parados na cena inteira, inclusive na parte do desvio
       g.update(dt * TS);
-      if (g.state === 'COUNTDOWN' && TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
+      if (g.state === 'COUNTDOWN' && dt * TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }

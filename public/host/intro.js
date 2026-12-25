@@ -35,9 +35,10 @@ const routes = {
   rio: [
     { label: 'Copacabana', cam: [[205, 20, -78], [330, 27, -84]], look: [[520, 14, -40], [820, 34, -70]] },
     { label: 'Arcos da Lapa', cam: [[846, 44, 318], [904, 36, 342]], look: [[878, 16, 452], [882, 17, 452]], fov: 56 },
-    { label: 'Favela', cam: [[770, 92, 500], [640, 122, 520]], look: [[610, 72, 660], [520, 98, 730]] },
-    { label: 'Baile na laje', cam: [[596, 134, 779], [535, 123, 779]], look: [[490, 114, 779], [440, 116, 779]], fov: 54 },
+    { label: 'Favela', cam: [[720, 92, 530], [640, 108, 550]], look: [[610, 72, 660], [550, 92, 710]], fov: 44 },
+    { label: 'Baile na laje', cam: [[536, 136, 770], [522, 126, 772]], look: [[494, 113, 781], [486, 114, 781]], fov: 44 },
     { label: 'Cristo Redentor', cam: [[-508, 247, 104], [-418, 264, 116]], look: [[-462, 260, 35], [-462, 264, 35]], fov: 50 }, // de frente: a estatua olha para +z, com o mar atras
+    { label: 'Largada', cam: [[7, 6, 10], [3, 3.5, 7]], look: [[-14, 3, -5], [-14, 3, -4]], fov: 58, cut: true }, // entre o portico e o grid: o semaforo nao tapa os carros
   ],
   // tomadas presas a um ponto fixo do mapa ([x, z] em vez da fracao da volta); o drone olha da rua mais perto para o ponto
   europa: [

@@ -48,6 +48,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e16; col
 @keyframes fadein { from { opacity: 0; transform: translateX(20px); } }
 
 #banner { display: flex; align-items: center; justify-content: center; text-align: center; }
+#banner.rehearsal { z-index: 901; opacity: .01; }
 #banner .big { font-size: min(22vw, 260px); font-weight: 900; color: #fff; text-shadow: 0 8px 0 #000a, 0 0 40px #000a; animation: pop .5s ease-out; }
 #banner .mid { font-size: min(7vw, 84px); font-weight: 900; text-shadow: 0 5px 0 #000a; animation: pop .4s ease-out; }
 #banner .sub { font-size: min(3vw, 30px); font-weight: 700; margin-top: 6px; text-shadow: 0 2px 0 #000; }

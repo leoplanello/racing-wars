@@ -35,9 +35,9 @@ export const CAR = {
   b: 0.92, // CG -> eixo traseiro
   inertia: 0.85, // momento de inercia (massa = 1)
   g: 122, // 1.5.0 (era 99): curva mais fechada e imediata; escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
-  cruise: 48, // 0.9.0: 15% mais rapido (era 42)
+  cruise: 43.2, // 1.6.1: 10% mais lento (era 48)
   reverseSpeed: 16,
-  boostSpeed: 71,
+  boostSpeed: 63.9,
   engineCap: 48, // aceleracao maxima do motor
   boostCap: 100,
   brakeCap: 26,

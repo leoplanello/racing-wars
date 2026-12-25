@@ -163,6 +163,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #trapico .ic { width: 100%; height: 100%; display: block; }
 #trapn { font: 900 clamp(14px, 4vw, 22px)/1 system-ui, sans-serif; color: #fff; }
 #traphint { font: 800 clamp(9px, 2.4vw, 12px)/1 system-ui, sans-serif; letter-spacing: .12em; opacity: .8; }
+#trapbtn.ready #traphint { max-width: 76%; text-align: center; line-height: 1.1; letter-spacing: .04em; text-transform: uppercase; } /* legenda da acao: ate 3 palavras, quebra em 2 linhas */
 #trapbtn.ready { color: #ffb000; background: radial-gradient(circle at 50% 40%, #5a3d00, #1d1400 70%); animation: special 0.7s ease-in-out infinite alternate; }
 #trapbtn.ready #traphint { color: #ffd34d; opacity: 1; }
 @keyframes special { from { box-shadow: 0 6px 0 #0007, 0 0 0 0 #ffb00088; } to { box-shadow: 0 6px 0 #0007, 0 0 22px 6px #ffb00088; } }

@@ -364,7 +364,7 @@ function phoneView(id) {
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, act: actName(S.game, c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -392,6 +392,12 @@ function syncPhone(d) {
   const v = JSON.stringify(view);
   if (v !== d.sent) { d.sent = v; net.sendTo(d.id, view); }
 }
+/** Legenda da acao que o botao dispara agora (2 a 3 palavras): `short` da frente de acoes; sem ele, o nome do lugar. */
+function actName(g, c) {
+  const t = g.big.canTrigger(c) ? g.big.siteAhead(c) : g.traps.canTrigger(c) ? g.traps.targetAhead(c)?.t : null;
+  const n = t && (t.short || t.name);
+  return n ? String(n).split(/\s+/).slice(0, 3).join(' ') : '';
+}
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
 // 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
@@ -408,7 +414,8 @@ function kartTick() {
     const st = d.kart || (d.kart = newKartOff()), was = st.off;
     const c = live && g.carById(d.id);
     if (!c || !c.alive || c.state === 'falling') { st.off = false; st.t = 0; }
-    else kartOffStep(st, c.place === 'off' || c.place === 'shortcut' || c.place === 'closed', dt); // fora do caminho oficial da TV
+    // fora do caminho oficial da TV, ou ficou para tras e sumiu do quadro (Plano 4.0: antes seguia escura na contagem do corte)
+    else kartOffStep(st, c.place === 'off' || c.place === 'shortcut' || c.place === 'closed' || (S.camMode !== 'split' && !g.camera.onScreen(c)), dt);
     if (st.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }

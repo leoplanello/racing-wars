@@ -405,18 +405,16 @@ export function createScene(canvas, quality = 'high') {
       m.visible = dx * dx + dz * dz < reach * reach;
     }
   }
-  function render(crowded = false) {
+  // A TV nunca esconde cenario para ganhar FPS: arvore que some ao longe e volta aparecendo do nada. `detailStep` so vale em renderViews.
+  function render() {
     splitOn = false;
     sun.shadow.autoUpdate = !shadowOff; // sombra redesenhada em todo quadro: reaproveitar um quadro fazia a imagem alternar
-    const kd = detailStep ? detailSteps[detailStep] : crowded ? 1 : 0;
-    if (kd && !capture && !debug) limitDetails(camera.position.x, camera.position.z, kd);
     cull([camera]);
     scene.matrixWorldAutoUpdate = false;
     farCut([camera]);
     renderer.render(scene, camera);
     farBack();
     scene.matrixWorldAutoUpdate = true;
-    if (kd && !capture && !debug) for (const m of DETAIL) m.visible = true;
   }
   const viewCams = [];
   const sunTarget = new THREE.Vector3();

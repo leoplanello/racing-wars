@@ -7,12 +7,12 @@ const routes = {
     ['Acampamento', [474, -34], 0, 2, 50, 15, -.5, .15],
   ],
   mountain: [
-    ['Travessia do desfiladeiro', .813, 0, 1, 110, 48, 1.75, .94],
+    ['Travessia do desfiladeiro', .813, 0, 1, 100, 40, -1.75, -.94],
     ['Praia no pé da serra', [-536, -300], 0, 2, 70, 24, -.9, -.3],
     ['Acampamento da serra', [488, -650], 0, 1, 26, 8, -.5, .2],
   ],
   water: [
-    ['Farol do cabo', .53, 48, 14, 68, 26, 1.2, 2.12, 'tower'],
+    ['Farol do cabo', .53, 48, 14, 68, 26, 1.5, 2.2, 'tower'],
     ['Orla', .345, 0, 2, 62, 17, -.55, .05],
     ['Vila de pescadores', [-930, -165], 0, 3, 74, 19, .5, .05],
   ],
@@ -27,16 +27,16 @@ const routes = {
     ['Rua principal', .985, 0, 3, 45, 15, -.62, .23],
   ],
   farm: [
-    ['Voo sobre os girassóis', .31, 0, 14, 22, 8, .92, .15, 'plane'], // 2.0: fracoes da rota nova (sim/tracks/farm.js)
+    ['Voo sobre os girassóis', .31, 0, 14, 20, 12, -.92, -.3, 'plane'], // 2.0: fracoes da rota nova (sim/tracks/farm.js)
     ['No curral', .932, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', [-420, -300], 0, 6, 56, 16, .5, -.1],
   ],
   // tomada por quadros-chave: camera e alvo andam de [x, y, z] ate [x, y, z] (alturas do mundo). Na ordem da volta.
   rio: [
-    { label: 'Copacabana', cam: [[205, 20, -78], [330, 27, -84]], look: [[520, 14, -40], [820, 34, -70]] },
+    { label: 'Copacabana', cam: [[205, 20, -78], [330, 27, -84]], look: [[520, 14, -40], [820, 34, -70]], fov: 38 },
     { label: 'Arcos da Lapa', cam: [[846, 44, 318], [904, 36, 342]], look: [[878, 16, 452], [882, 17, 452]], fov: 56 },
-    { label: 'Favela', cam: [[720, 92, 530], [640, 108, 550]], look: [[610, 72, 660], [550, 92, 710]], fov: 44 },
-    { label: 'Baile na laje', cam: [[536, 136, 770], [522, 126, 772]], look: [[494, 113, 781], [486, 114, 781]], fov: 44 },
+    { label: 'Favela', cam: [[720, 92, 530], [640, 108, 550]], look: [[610, 72, 660], [550, 92, 710]], fov: 40 },
+    { label: 'Baile na laje', cam: [[526, 128, 770], [512, 121, 773]], look: [[494, 114, 780], [488, 115, 780]], fov: 38 },
     { label: 'Cristo Redentor', cam: [[-508, 247, 104], [-418, 264, 116]], look: [[-462, 260, 35], [-462, 264, 35]], fov: 50 }, // de frente: a estatua olha para +z, com o mar atras
     { label: 'Largada', cam: [[7, 6, 10], [3, 3.5, 7]], look: [[-14, 3, -5], [-14, 3, -4]], fov: 58, cut: true }, // entre o portico e o grid: o semaforo nao tapa os carros
   ],
@@ -44,7 +44,7 @@ const routes = {
   europa: [
     ['Catedral', [-110, -640], 0, 26, 170, 34, -.45, .05],
     ['Castelo', [592, -828], 0, 20, 110, 30, .6, .1],
-    ['Estação Central', [859, -410], 0, 10, 150, 60, -.5, -.1],
+    ['Estação Central', [859, -410], 0, 12, 115, 42, .5, .1],
   ],
   fazenda: [
     { label: 'Praça da igreja', cam: [[159, 41, -778], [137, 36, -777]], look: [[106, 18, -842], [100, 20, -842]] }, // para antes do telhado do galpao

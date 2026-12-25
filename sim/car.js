@@ -46,7 +46,7 @@ export const CAR = {
   steerRef: 41, // a esterco diminui com a velocidade
   steerIn: 4.2, // 1/s: rapidez com que o volante enche enquanto a seta fica apertada; toque curto = correcao pequena, segurar = curva fechada
   steerSlow: 55, // u/s: em velocidade alta o volante enche mais devagar (dividido por 1 + (v / steerSlow)^2)
-  steerOut: 20, // 1/s: soltou (ou trocou de lado), o volante volta ao centro na hora
+  steerOut: 60, // 1/s: soltou (ou trocou de lado), o volante volta ao centro na hora
   gripAssist: 1.75, // fracao da aderencia que o auxilio de direcao deixa o volante usar (evita rodar so de esterçar)
   driftLoss: 0.2, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
   driftSpeed: 30, // velocidade a partir da qual o drift comeca a valer

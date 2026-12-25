@@ -21,7 +21,7 @@ function press(ms, surf, k, boost = false) {
   c.steer = 1;
   for (let i = 0; i < Math.round(ms / 1000 / DT); i++) { if (boost) c.boost = 1; stepCar(c, yard, DT, []); }
   const h1 = c.h; c.steer = 0;
-  for (let i = 0; i < 180; i++) { if (boost) c.boost = 1; stepCar(c, yard, DT, []); if (Math.abs(c.w) > 0.2) stop = (i + 1) * DT; back = Math.min(back, c.w); }
+  for (let i = 0; i < 180; i++) { if (boost) c.boost = 1; stepCar(c, yard, DT, []); if (Math.abs(c.w) > 0.15) stop = (i + 1) * DT; back = Math.min(back, c.w); }
   return { deg: (c.h - h0) * 57.3, after: (c.h - h1) * 57.3, stop, back };
 }
 
@@ -41,8 +41,8 @@ test('direcao: toque curto corrige pouco e segurar vira cada vez mais, no asfalt
 test('direcao: ao soltar, o carro para de girar logo, sem balancar para o outro lado', () => {
   for (const surf of [0, 1]) for (const ms of [60, 200, 500, 1000]) {
     const r = press(ms, surf, 1), tag = `piso ${surf} ${ms} ms`;
-    assert.ok(r.stop < 0.12, `${tag}: girou por mais ${r.stop.toFixed(2)} s`);
-    assert.ok(r.after < 10, `${tag}: virou mais ${r.after.toFixed(1)} graus depois de soltar`);
+    assert.ok(r.stop < 0.14, `${tag}: girou por mais ${r.stop.toFixed(2)} s`);
+    assert.ok(r.after < 5, `${tag}: virou mais ${r.after.toFixed(1)} graus depois de soltar`);
     assert.ok(r.back > -0.25, `${tag}: balancou ${r.back.toFixed(2)} rad/s`);
   }
 });

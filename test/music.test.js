@@ -165,16 +165,31 @@ test('engasgo de 200 ms, pausa no meio da contagem e faixa carregando atrasada',
   assert.equal(a.ctx.starts.length, 1);
 });
 
-test('reagrupamento e reinicio: o "1" mais perto cai no novo VAI', () => {
+test('rodada nova, reagrupamento e renascimento nao mexem na faixa; reinicio volta ao go', () => {
   const a = fakeAudio(META);
   run(a, 1, 4, (t) => 4 - t); // largada: go no VAI
+  const n = a.ctx.starts.length, p0 = a.trackPos(4);
   run(a, 4, 20.3, () => null); // correndo
   run(a, 20.3, 23.3, (t) => 23.3 - t); // reagrupamento: nova contagem de 3 s
-  const p = a.trackPos(23.308);
-  assert.ok(META.downbeats.some((d) => Math.abs(loopDiff(p, d, 8, 40)) < 0.002), `posicao ${p}`);
-  assert.notEqual(nearestDownbeat(a.track.meta, p), 16); // nao volta para o go: segue a musica
-  // reinicio da corrida: setMusic(false/true) sorteia outra faixa e a primeira largada dela usa o go de novo
+  assert.equal(a.ctx.starts.length, n); // 4.0: a musica segue sem salto
+  assert.ok(Math.abs(loopDiff(a.trackPos(23.3), loopPos(p0, 19.3, 8, 40), 8, 40)) < 1e-9);
+  // reinicio da corrida: a mesma faixa (repeatTrack) recomeca e a primeira largada usa o go de novo
   a.stopTrack();
   assert.equal(a.track, null);
   assert.equal(a.cue, null);
+});
+
+test('quadros lentos e irregulares: uma correcao no maximo, nenhuma nas rodadas seguintes', () => {
+  const a = fakeAudio(META);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const frames = (t0, go) => {
+    const n = a.ctx.starts.length;
+    // quadro de 30 a 60 ms; o relogio do audio e lido ate 25 ms depois do quadro, em blocos de 10 ms
+    for (let T = t0; T < go; T += 0.03 + rnd() * 0.03) { a.ctx.currentTime = Math.floor((T + rnd() * 0.025) / 0.01) * 0.01; a.syncGo(go - T); }
+    return a.ctx.starts.length - n;
+  };
+  assert.ok(frames(1, 4) <= 2); // a entrada e no maximo um ajuste (antes: 9 reinicios)
+  assert.ok(Math.abs(loopDiff(a.trackPos(4.022), 16, 8, 40)) < 0.03);
+  assert.equal(frames(20, 23), 0); // antes: 11 reinicios
 });

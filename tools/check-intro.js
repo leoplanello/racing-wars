@@ -12,10 +12,11 @@ let browser;
 const errors = [], dir = process.argv[2];
 if (dir) fs.mkdirSync(dir, {recursive:true});
 try {
-  browser = await puppeteer.launch({executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true});
+  browser = await puppeteer.launch({executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true, protocolTimeout: 900000});
   const page = await browser.newPage();
   const origin = 'http://127.0.0.1:' + app.port;
   await page.setViewport({width: 800, height: 450});
+  page.setDefaultTimeout(600000); // Rio, Europa e Fazenda levam mais de 30 s para montar no Chrome sem placa
   await page.setRequestInterception(true);
   page.on('request', r => {
     const url = new URL(r.url());
@@ -27,7 +28,8 @@ try {
   await page.goto(origin + '/?q=ultra');
   await page.waitForFunction(() => window.__rw && window.__start);
   const ids = await page.evaluate(() => window.__tracks.filter(t => t.def && !t.group).map(t => t.id));
-  assert.deepEqual(ids, ['test','mountain','farm','ice','water','desert']);
+  for (const id of ['test','mountain','farm','ice','water','desert','rio','europa','fazenda']) assert.ok(ids.includes(id), id); // 4.0: toda pista do menu tem sobrevoo
+  console.log('pistas', ids.join(' '));
   const key = k => page.keyboard.press(k);
   for (let i = 0; i < 3; i++) await key('Enter');
   await page.waitForFunction(() => window.__rw.phase === 'tracks');
@@ -37,7 +39,7 @@ try {
   await page.waitForFunction(() => window.__rw.phase === 'tracks' && document.querySelector('#loader').hidden);
   console.log('OK cancelar carregamento');
   for (const id of ids) {
-    if (process.env.ONLY && !process.env.ONLY.split(',').includes(id)) continue;
+    if (id === 'lab' || (process.env.ONLY && !process.env.ONLY.split(',').includes(id))) continue; // Campo de Provas: sem sobrevoo
     await page.evaluate(id => {
       window.__rw.trackIdx = window.__tracks.findIndex(t => t.id === id);
     },id);
@@ -50,9 +52,9 @@ try {
       assert.equal(errors.length,0);
       const status = await page.evaluate(() => {
         const g = window.__rw.game;
-        return [g.time, g.state, g.track.def.id, !!window.__plane?.visible, document.querySelector('#loader').hidden];
+        return [g.time, g.state, g.track.def.tour || g.track.def.id, !!window.__plane?.visible, document.querySelector('#loader').hidden];
       });
-      assert.deepEqual(status,[0,'COUNTDOWN',id,id === 'farm' && i === 0,true]);
+      assert.deepEqual(status,[0,'COUNTDOWN',id,id.startsWith('farm') && i === 0,true]);
       if (dir) await page.screenshot({path: dir + '/' + id + i + '.png'});
       await page.evaluate(shot => {
         const st = window.__rw;
@@ -61,11 +63,11 @@ try {
     }
     await page.waitForFunction(() => window.__rw.phase === 'game' && window.__rw.game.state === 'COUNTDOWN');
     console.log('OK',id);
-    await key('Escape');
-    await key('Escape');
+    await key('Escape'); // menu de pausa (1.1.3): para cima = sair
+    await key('ArrowUp');
     await key('Enter');
-    await key('Enter');
-    await page.waitForFunction(() => window.__rw.phase === 'tracks');
+    await page.waitForFunction(() => window.__rw.phase !== 'game');
+    await page.evaluate(() => window.__goto('tracks'));
   }
   await key('Enter');
   await page.waitForSelector('.tour-skip');

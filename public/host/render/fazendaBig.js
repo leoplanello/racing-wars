@@ -1,21 +1,24 @@
 // Fazenda: as cinco destruições e os cinco acontecimentos sorteados (sim/bigactions.js). Cada cena é um conjunto de peças
 // rígidas com poses marcadas no tempo (`keys`), para o que cai continuar reconhecível: o silo deita, o trem sai dos trilhos,
-// as colheitadeiras se enroscam. O que bate na simulação são os círculos de `site.rubble`; `cover` desenha uma peça em cada um.
+// as colheitadeiras se enroscam. Nada se solta antes do impacto (`S.hit`): os pedacos saem nele e pousam ate `site.dur`,
+// quando o entulho passa a bater. O que bate na simulação são os círculos de `site.rubble`; `cover` desenha uma peça em cada um.
 // Mesma interface de Structure (bigactions.js): group, t, down, start, advance, snapDown, reset.
 import * as THREE from 'three';
 import { box, cyl, P, join, tex } from './rio.js';
 import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './animals.js';
-import { boxcar, combine, diesel, hopperCar, roundBale, trussPanel, UPPER, wheels } from './fazenda.js';
+import { trussPanel, UPPER } from './fazenda.js';
+import { boxcar, combine, diesel, header, hayTrailer, HAY_DECK, hopperCar, planeParts, roundBale, semi } from './farmMachines.js';
 import { hash } from '/sim/fazendaPlan.js';
 import { EFX } from './bigactions.js';
 import { chargeAt } from '/sim/bigactions.js';
 
-const YEL = 0xf2c020, RED = 0xb8322a, WHITE = 0xf4f0e6, STEEL = 0xc4ccd2, IRON = 0x3a3f45, WOOD = 0x9a7048, DARK = 0x5e4430, GRAIN = 0xe4b440, EARTH = 0x6e4e30;
+const YEL = 0xf2c020, WHITE = 0xf4f0e6, STEEL = 0xc4ccd2, IRON = 0x3a3f45, WOOD = 0x9a7048, DARK = 0x5e4430, GRAIN = 0xe4b440, EARTH = 0x6e4e30;
 const V = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), M = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.4, side: THREE.DoubleSide });
 const FOAM = tex(256, 256, (g) => { g.fillStyle = '#4d6c7e'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${hash(i, 1) < 0.6 ? '240,248,250' : '66,84,92'},${0.12 + hash(i, 2) * 0.4})`; g.lineWidth = 1 + hash(i, 3) * 2.4; const x = hash(i, 4) * 256, y = hash(i, 5) * 256, w = 10 + hash(i, 6) * 34; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y + (hash(i, 7) - 0.5) * 22, x + w, y + (hash(i, 8) - 0.5) * 12); g.stroke(); } });
 const WATER = new THREE.MeshStandardMaterial({ map: FOAM, roughness: 0.14, metalness: 0.1, transparent: true, opacity: 0.74, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
 const MUD = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), P3 = new THREE.Vector3(), S3 = new THREE.Vector3(), C = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const LAND = 0.5; // s que os destrocos tem para pousar
 const rnd = (a, b) => a + Math.random() * (b - a), lerp = (a, b, k) => a + (b - a) * k, clamp = (x) => Math.max(0, Math.min(1, x));
 const EASE = { in: (k) => k * k, out: (k) => 1 - (1 - k) * (1 - k), lin: (k) => k };
 const ico = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
@@ -24,7 +27,6 @@ const ico = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
 const mound = () => ico(1.25, 2).scale(1, 0.62, 1), paint = (g, c) => P(g, c);
 const COVER = {
   earth: () => [paint(mound(), 0xffffff), V], grain: () => [paint(mound().scale(1.25, 1, 1.25), 0xffffff), V],
-  bale: () => [roundBale().translate(0, -1.25, 0).scale(0.8, 0.8, 0.8).translate(0, 0.9, 0), V],
   scrap: () => [join([P(box(1.7, 0.16, 1.1), 0xffffff, 0, 0.45, 0, 0.3, 0.2, 0.25), P(box(1.2, 0.9, 0.14), 0xffffff, 0.2, 0.6, 0.3, -0.5, 0.8, 0), P(box(1.6, 0.18, 0.18), IRON, 0, 0.9, -0.2, 0, 0.6, 0.5), P(box(0.7, 0.6, 0.6), 0xffffff, -0.5, 0.3, -0.5, 0.2, 0.5, 0.1), P(cyl(0.12, 0.12, 1.7, 6), IRON, 0.2, 0.7, 0.1, 1.1, 0.3, 0.6)]), M],
   planks: () => [join(Array.from({ length: 7 }, (_, k) => P(box(1.9, 0.14, 0.34), k % 3 ? 0xffffff : 0xd0c0b0, (k % 3 - 1) * 0.2, 0.2 + k * 0.17, (k % 4 - 1.5) * 0.35, (k % 2 - 0.5) * 0.4, k * 0.9, (k % 3 - 1) * 0.3))), V],
 };
@@ -34,6 +36,7 @@ class FarmScene {
     Object.assign(this, { site, track, ground, t: -1, down: false, clock: hash(site.i, 3) * 9, parts: [], covers: [], marks: [], burns: [], done: new Set() });
     this.group = new THREE.Group(); this.group.name = 'big-' + site.kind;
     this.yaw = Math.atan2(site.tz, site.tx); this.p0 = track.pointAt(site.s); this.road = track.elevAt(site.s);
+    this.hit = site.dur - LAND; // impacto
     this.t0 = site.charges.length ? chargeAt(site, site.charges.length - 1) : site.lead ?? 0; // comeca a cair na ultima carga
     this.free = site.detour ? Math.sign((site.detour.lx - this.p0.x) * site.nx + (site.detour.lz - this.p0.z) * site.nz) || 1 : -site.side; // lado do desvio
     SCENE[site.kind](this, site);
@@ -57,7 +60,7 @@ class FarmScene {
   spill(mat, x, z, r, y) { const g = []; const n = 26; for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832; g.push(new THREE.Vector2(Math.cos(a) * (1 + 0.13 * Math.sin(a * 3 + x) + 0.08 * Math.sin(a * 7)), Math.sin(a) * (1 + 0.13 * Math.sin(a * 3 + x) + 0.08 * Math.sin(a * 7)))); } const m = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(g)).rotateX(-Math.PI / 2), mat); m.position.set(x, y, z); m.receiveShadow = true; m.userData.noBatch = true; this.group.add(m); this.marks.push({ m, r }); }
   /** Monte contínuo (grão, terra): um relevo só, que cobre os círculos do entulho e desce do ponto `src` {a, d, h, r}. */
   heap(mat, src, o = {}) {
-    const { a0 = -14, a1 = 14, d0 = -this.site.hw - 4, d1 = this.site.hw + 4, filter = () => true, k = 0.85, t0 = this.site.dur - 0.25, grow = 1.3 } = o, s = this.site, st = 0.9, na = Math.ceil((a1 - a0) / st), nd = Math.ceil((d1 - d0) / st);
+    const { a0 = -14, a1 = 14, d0 = -this.site.hw - 4, d1 = this.site.hw + 4, filter = () => true, k = 0.85, t0 = this.hit, grow = 1 } = o, s = this.site, st = 0.9, na = Math.ceil((a1 - a0) / st), nd = Math.ceil((d1 - d0) / st);
     const list = s.rubble.filter(filter).map((r) => ({ a: (r.x - this.p0.x) * s.tx + (r.z - this.p0.z) * s.tz, d: (r.x - this.p0.x) * s.nx + (r.z - this.p0.z) * s.nz, r: r.r })), pos = [], uv = [], idx = [], H = [];
     for (let i = 0; i <= na; i++) for (let j = 0; j <= nd; j++) {
       const a = a0 + i * st, d = d0 + j * st; let v = 0; for (const r of list) { const q = Math.hypot(r.a - a, r.d - d) / (r.r * 1.15); if (q < 1.6) v += (r.r * k * Math.exp(-q * q * 1.1)) ** 3; }
@@ -80,7 +83,7 @@ class FarmScene {
   on(t, fn) { (this.cues ||= []).push([t, fn]); }
 
   place(t) {
-    const td = this.site.dur;
+    const hit = this.hit, td = this.site.dur;
     for (const p of this.parts) {
       const K = p.keys; let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;
       const a = K[i], b = K[Math.min(K.length - 1, i + 1)], k = b === a ? 0 : EASE[b[2]](clamp((t - a[0]) / (b[0] - a[0]))), q = a[1], r = b[1];
@@ -88,12 +91,12 @@ class FarmScene {
       p.m.visible = t >= (p.from ?? -Infinity) && t < (p.to ?? Infinity);
     }
     for (const c of this.covers) {
-      const vis = t > td - 0.75; if (!vis && c.off) continue; if (c.set && t > td + 0.5) continue; c.off = !vis; c.set = t > td + 0.5;
-      c.list.forEach((q, i) => { const k = clamp((t - (td - 0.75) - q.d * 0.5) / 0.62), e = EASE.out(k); c.im.setMatrixAt(i, k <= 0 ? ZERO : M4.compose(P3.set(lerp(c.src.x, q.x, e), lerp(c.src.y, q.y, e) + Math.sin(Math.PI * k) * 5, lerp(c.src.z, q.z, e)), Q.setFromEuler(E.set((1 - k) * 4, q.yaw, (1 - k) * 3)), S3.setScalar(q.s * (0.4 + 0.6 * k)))); }); c.im.instanceMatrix.needsUpdate = true;
+      const vis = t > hit; if (!vis && c.off) continue; if (c.set && t > td + 0.5) continue; c.off = !vis; c.set = t > td + 0.5;
+      c.list.forEach((q, i) => { const k = clamp((t - hit - q.d * 0.28) / 0.4), e = EASE.out(k); c.im.setMatrixAt(i, k <= 0 ? ZERO : M4.compose(P3.set(lerp(c.src.x, q.x, e), lerp(c.src.y, q.y, e) + Math.sin(Math.PI * k) * 2.4, lerp(c.src.z, q.z, e)), Q.setFromEuler(E.set((1 - k) * 4, q.yaw, (1 - k) * 3)), S3.setScalar(q.s * (0.4 + 0.6 * k)))); }); c.im.instanceMatrix.needsUpdate = true;
     }
     for (const h of this.heaps || []) { const k = clamp((t - h.t0) / h.grow); h.m.visible = k > 0; h.m.scale.y = Math.max(0.01, EASE.out(k)); }
-    for (const f of this.flows || []) f.m.visible = t >= f.from;
-    for (const q of this.marks) { const k = clamp((t - td + 0.3) / 2.2); q.m.visible = k > 0; q.m.scale.setScalar(Math.max(0.01, q.r * EASE.out(k))); }
+    for (const f of this.flows || []) { const k = clamp((t - f.from) / 0.45); f.m.visible = k > 0; f.m.geometry.setDrawRange(0, Math.floor((f.m.geometry.index.count / 60) * k) * 60); } // a agua avanca ao longo do arco
+    for (const q of this.marks) { const k = clamp((t - (this.wet ?? hit)) / 2); q.m.visible = k > 0; q.m.scale.setScalar(Math.max(0.01, q.r * EASE.out(k))); }
   }
   reset() { this.t = -1; this.down = false; this.done.clear(); for (const c of this.covers) c.off = c.set = false; this.place(-1); this.idle?.(0, null); }
   start(elapsed = 0) { if (this.t >= 0) return; this.begin?.(); this.t = 0; if (elapsed >= this.site.dur) this.snapDown(elapsed); else if (elapsed > 0) this.advance(elapsed, null); }
@@ -103,10 +106,10 @@ class FarmScene {
     if (was < 0) { this.idle?.(dt, fx); return null; }
     this.t += dt; if (this.t < this.site.dur + 4 || this.live) this.place(this.t);
     (this.cues || []).forEach(([t, fn], i) => { if (this.t >= t && !this.done.has(i)) { this.done.add(i); if (fx) fn(fx); } });
-    const out = []; if (!this.down && this.t >= this.site.dur) { this.down = true; out.push({ type: 'collapse' }); }
+    const out = []; if (was < this.hit && this.t >= this.hit) out.push({ type: 'collapse' }); if (this.t >= this.site.dur) this.down = true;
     if (fx && this.down) for (const b of this.burns) { const w = this.t < 14 ? 1 : 0.45; if (b.fire && Math.random() < dt * 24 * w) EFX.fire(fx, b.x, b.y, b.z, b.fire); if (b.smoke && Math.random() < dt * 5 * w) EFX.smoke(fx, b.x, b.y + 1.5, b.z, b.smoke, b.dark ?? 0.2); if (b.jet && Math.random() < dt * 34) spray(fx, b); }
     if (FLOWMAP) FLOWMAP.offset.x = -(this.clock * 1.7) % 1;
-    if (fx) for (const j of this.jets || []) if (this.t >= j.from) for (let n = dt * 150; n > 0; n--) if (Math.random() < n) { const k = Math.random() < 0.45 ? 1 : Math.random(), p = j.curve.getPoint(k), r = lerp(j.r0, j.r1, k), q = j.curve.getTangent(k); fx.emit({ x: p.x + rnd(-r, r), z: p.z + rnd(-r, r), y: p.y + (k === 1 ? 0.3 : rnd(-r, r)), vx: q.x * 7 + rnd(-3, 3), vz: q.z * 7 + rnd(-3, 3), vy: k === 1 ? rnd(3, 8) : q.y * 7 + rnd(0, 2), g: 18, life: rnd(0.4, 0.9), s0: 0.7, s1: 2.6, c0: [0.95, 0.98, 1], a0: 0.62, a1: 0 }); }
+    if (fx) for (const j of this.jets || []) if (this.t >= j.from + 0.45) for (let n = dt * 150; n > 0; n--) if (Math.random() < n) { const k = Math.random() < 0.45 ? 1 : Math.random(), p = j.curve.getPoint(k), r = lerp(j.r0, j.r1, k), q = j.curve.getTangent(k); fx.emit({ x: p.x + rnd(-r, r), z: p.z + rnd(-r, r), y: p.y + (k === 1 ? 0.3 : rnd(-r, r)), vx: q.x * 7 + rnd(-3, 3), vz: q.z * 7 + rnd(-3, 3), vy: k === 1 ? rnd(3, 8) : q.y * 7 + rnd(0, 2), g: 18, life: rnd(0.4, 0.9), s0: 0.7, s1: 2.6, c0: [0.95, 0.98, 1], a0: 0.62, a1: 0 }); }
     this.idle?.(dt, fx);
     return out;
   }
@@ -125,28 +128,25 @@ const soilMat = () => (SOILM ||= new THREE.MeshStandardMaterial({ map: speck('#5
 const DIRT = [0.62, 0.5, 0.34], DRY = [0.82, 0.7, 0.42];
 
 // ------------------------------------------------------------------ cenas
-const planeParts = () => ({
-  body: join([P(cyl(0.95, 0.8, 6.6, 12).rotateZ(Math.PI / 2), YEL, 0.8, 0, 0), P(cyl(0.78, 0.35, 4, 10).rotateZ(Math.PI / 2), YEL, -4.2, 0.15, 0), P(cyl(1.02, 1.02, 1.1, 12).rotateZ(Math.PI / 2), IRON, 4.2, 0, 0), P(box(1.8, 1, 1.1), 0x2a3c48, 0.2, 1, 0), P(box(5.4, 0.3, 1.98), 0x2f6fae, 0.6, -0.1, 0), P(box(0.12, 4.2, 0.34), 0x1d1f22, 4.9, 0, 0, 0, 0, 0), ...[-1, 1].flatMap((s) => [P(cyl(0.5, 0.5, 0.3, 12).rotateX(Math.PI / 2), 0x1b1c1f, 1.6, -1.7, s * 1.3), P(box(0.14, 1.3, 0.14), IRON, 1.6, -1.2, s * 0.9, s * 0.5)])]),
-  wing: (s) => join([...[0, 1, 2, 3].map((k) => P(box(0.6, 0.1, 0.7), k % 2 ? STEEL : 0x8a8f94, -0.9 + k * 0.6, 0.05 * k, -s * 0.2, 0.3 * k, k, 0.2)), P(box(2.3, 0.22, 7.2), YEL, 0, 0, s * 3.6), P(box(2.34, 0.24, 1.2), 0x2f6fae, 0, 0, s * 6.4), P(box(0.12, 0.12, 6.2), 0xd8dcde, -1.3, -0.3, s * 3.6)]),
-  tail: join([P(box(1.4, 0.16, 4.6), YEL, 0, 0, 0), P(box(1.5, 2.1, 0.18), YEL, -0.1, 1, 0), P(box(1.52, 0.6, 0.2), 0x2f6fae, -0.1, 1.7, 0)]),
-});
 const flat = (w = 13) => join([P(box(w, 0.5, 3), 0x8a5a34, 0, 1.6, 0), P(box(w - 0.6, 0.5, 2.4), IRON, 0, 1.1, 0), ...[-4.4, 4.4].flatMap((x) => [-0.9, 0.9].flatMap((d) => [-1, 1].map((z) => P(cyl(0.5, 0.5, 0.24, 12).rotateX(Math.PI / 2), 0x25272a, x + d, 0.5, z))))]);
 const tint = (c) => { const m = V.clone(); m.color.set(c); return m; };
 
 const SCENE = {
   // 1: o motor em chamas enterrado no meio da pista, uma asa de cada lado; os carros passam entre a fuselagem e a asa solta
   plane(S, s) {
-    const G = planeParts(), K = 1.75, td = s.dur, f = S.free, c = S.at(-46, -f * 46), end = S.at(0, 0, 2.9), nose = Math.atan2(-s.tz + s.nz * f * 1.1, -s.tx + s.nx * f * 1.1);
+    const G = planeParts(), K = 1.75, td = S.hit, f = S.free, c = S.at(-46, -f * 46), end = S.at(0, 0, 2.9), nose = Math.atan2(-s.tz + s.nz * f * 1.1, -s.tx + s.nx * f * 1.1);
     for (const g of [G.body, G.tail]) g.scale(K, K, K); const wings = [-1, 1].map((k) => G.wing(k).scale(K, K, K));
     const fus = { rz: -0.2, rx: 0.12, yaw: nose }, tl = { x: end.x - Math.cos(nose) * 9.9, z: end.z - Math.sin(nose) * 9.9, y: end.y + 2.6 };
-    const parts = [[G.body, 0, 0, 0, end, fus], [wings[0], 1, 0.6, -1, S.at(5, -f * (s.hw - 3), 1.5), { rx: 0.1, rz: 0.12, yaw: S.yaw + 0.5 }], [wings[1], 1, 0.6, 1, S.at(-9, f * (s.hw + 22), 1.4), { rx: -0.1, rz: -0.14, yaw: S.yaw + 1 }], [G.tail, -10.1, 0.7, 0, tl, fus]].map(([g, x, y, z, to, q]) => ({ off: [x, y, z], p: S.part(g, V, [[0, { ...to, ...q }]]) }));
+    const parts = [[G.body, 0, 0, 0, end, fus], [wings[0], 1, 0.6, -1, S.at(5, -f * (s.hw - 3), 1.5), { rx: 0.1, rz: 0.12, yaw: S.yaw + 0.5 }], [wings[1], 1, 0.6, 1, S.at(-9, f * (s.hw + 22), 1.4), { rx: -0.1, rz: -0.14, yaw: S.yaw + 1 }], [G.tail, -10.1, 0.7, 0, tl, fus]].map(([g, ...o]) => ({ g, o })), b = S.at(62, 4); // chega de frente para quem vem, baixo sobre a estrada
+    b.y = S.road + 24; { const yaw = nose + Math.atan2(Math.sin(Math.atan2(end.z - b.z, end.x - b.x) - nose), Math.cos(Math.atan2(end.z - b.z, end.x - b.x) - nose)), pitch = Math.atan2(end.y - b.y, Math.hypot(end.x - b.x, end.z - b.z)), roll = Math.sin(14) * 0.4;
+      Q.setFromEuler(E.set(roll, -yaw, pitch, 'YXZ')); for (const q of parts) { const [x, y, z, to, r] = q.o; P3.set(x, y, z).applyQuaternion(Q); q.off = [x, y, z]; q.p = S.part(q.g, V, [[td, { x: end.x + P3.x, y: end.y + P3.y, z: end.z + P3.z, yaw, rz: pitch, rx: roll }], [td + (x === 1 ? 0.75 : 0.4), { ...to, ...r, arc: x === 1 ? 3.4 : 0.5 }, 'out']]); } } // no impacto as asas se soltam de onde estavam
     let from = null;
     const pose = (x, y, z, yaw, pitch, roll) => { E.set(roll, -yaw, pitch, 'YXZ'); Q.setFromEuler(E); for (const { off, p } of parts) { P3.set(...off).applyQuaternion(Q); p.m.position.set(x + P3.x, y + P3.y, z + P3.z); p.m.quaternion.copy(Q); p.m.visible = true; } };
     const orbit = (k) => { const a = k * 0.42; return [c.x + Math.cos(a) * 95, S.road + 40 + Math.sin(k * 0.7) * 4, c.z + Math.sin(a) * 95, a + Math.PI / 2, 0, 0.42]; };
     S.begin = () => { from = orbit(S.clock); };
     S.idle = (dt, fx) => {
       if (S.t < 0) { const o = orbit(S.clock); pose(...o); if (fx && Math.sin(S.clock * 0.5) > 0.3 && Math.random() < dt * 14) fx.emit({ x: o[0], y: o[1] - 1, z: o[2], vx: rnd(-1, 1), vz: rnd(-1, 1), vy: -4, life: 1.8, s0: 1.5, s1: 6, c0: [0.95, 0.96, 0.9], a0: 0.3, a1: 0, drag: 0.6 }); return; }
-      if (S.t >= td) return; const k = S.t / td, q = 1 - k, b = S.at(-60, 6), by = S.road + 24, w = [q * q, 2 * q * k, k * k], x = from[0] * w[0] + b.x * w[1] + end.x * w[2], y = from[1] * w[0] + by * w[1] + end.y * w[2], z = from[2] * w[0] + b.z * w[1] + end.z * w[2];
+      if (S.t >= td) return; const k = S.t / td, q = 1 - k, by = b.y, w = [q * q, 2 * q * k, k * k], x = from[0] * w[0] + b.x * w[1] + end.x * w[2], y = from[1] * w[0] + by * w[1] + end.y * w[2], z = from[2] * w[0] + b.z * w[1] + end.z * w[2];
       const vx = 2 * q * (b.x - from[0]) + 2 * k * (end.x - b.x), vy = 2 * q * (by - from[1]) + 2 * k * (end.y - by), vz = 2 * q * (b.z - from[2]) + 2 * k * (end.z - b.z); pose(x, y, z, Math.atan2(vz, vx), Math.atan2(vy, Math.hypot(vx, vz)), Math.sin(k * 14) * 0.4 * k); if (fx) EFX.smoke(fx, x, y, z, 0.7, 0.16);
     };
     S.heap(soilMat(), [{ a: -3, d: 0, h: 1.6, r: 11 }], { a0: -13, a1: 13, k: 0.62, grow: 0.35, t0: td });
@@ -156,7 +156,7 @@ const SCENE = {
   },
   // 2: o silo deita rasgado, a chapa aberta para quem chega, e o grao desce num monte so por cima da pista
   grain(S, s) {
-    const R = 7.4, H = 22, td = s.dur, foot = { x: s.x, z: s.z, y: S.ground(s.x, s.z) }, sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), piv = { x: s.x + s.nx * sg * R, z: s.z + s.nz * sg * R, y: foot.y + 2 };
+    const R = 7.4, H = 22, td = S.hit, foot = { x: s.x, z: s.z, y: S.ground(s.x, s.z) }, sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), piv = { x: s.x + s.nx * sg * R, z: s.z + s.nz * sg * R, y: foot.y + 2 };
     const z = Math.sign(-Math.sin(yaw) * -s.tx + Math.cos(yaw) * -s.tz) || 1, wall = 0xdfe5e8, rib = 0xa8b0b6; // z local que olha para quem chega
     const deco = [P(new THREE.ConeGeometry(R * 1.06, 3.4, 24), 0xc8d0d6, -R, H + 1.7, 0), P(cyl(0.9, 0.9, 0.9, 10), 0x9aa4aa, -R, H + 3.4, 0), ...Array.from({ length: 12 }, (_, k) => P(box(0.9, 0.1, 0.1), IRON, 0.12, 1 + k * 1.6, 0)), P(box(0.1, H, 0.08), IRON, 0.14, H / 2, -0.45), P(box(0.1, H, 0.08), IRON, 0.14, H / 2, 0.45)];
     const whole = join([P(cyl(R, R, H, 24), wall, -R, H / 2, 0), ...Array.from({ length: 20 }, (_, k) => P(cyl(R * 1.012, R * 1.012, 0.14, 24), rib, -R, 0.6 + k * 1.05, 0)), ...deco]);
@@ -168,7 +168,7 @@ const SCENE = {
     S.part(join([P(cyl(R + 0.7, R + 0.9, 2, 20), 0xb0aaa0, 0, 1, 0), ...[0, 1, 2, 3, 4, 5].map((k) => P(box(0.5, 1.5, 0.5), IRON, Math.cos(k * 1.047) * R, 2, Math.sin(k * 1.047) * R))]), V, [[0, { ...foot, y: foot.y - 0.6 }]]);
     // passarela e trelica da correia: vem junto e fica retorcida ao lado do corpo
     const truss = join([...[-0.7, 0.7].flatMap((a) => [-0.7, 0.7].map((b) => P(box(13, 0.16, 0.16), 0x8d959b, 0, a, b))), ...Array.from({ length: 10 }, (_, k) => P(box(1.95, 0.12, 0.12), 0x9aa3a9, -5.8 + k * 1.3, 0, k % 2 ? 0.7 : -0.7, 0, 0, k % 2 ? 0.8 : -0.8))]);
-    for (const [a, d, h, y0, r] of [[-8, s.hw * 0.55, 1, 0.5, 0.1], [9, -s.hw * 0.4, 1.1, -0.35, -0.12], [-10, -s.hw - 2, 0.9, 1.3, 0.05]]) S.part(truss, M, [[td - 0.8, { x: s.x, z: s.z, y: foot.y + H, yaw }], [td + 0.15, { ...S.at(a, d, h), yaw: S.yaw + y0, rz: r, rx: 0.4 }, 'in']], { from: td - 0.8 });
+    for (const [a, d, h, y0, r] of [[-8, s.hw * 0.55, 1, 0.5, 0.1], [9, -s.hw * 0.4, 1.1, -0.35, -0.12], [-10, -s.hw - 2, 0.9, 1.3, 0.05]]) S.part(truss, M, [[td, { ...S.at(a * 0.7, d * 0.7, 5), yaw: S.yaw + y0 * 0.4 }], [td + 0.45, { ...S.at(a, d, h), yaw: S.yaw + y0, rz: r, rx: 0.4 }, 'in']], { from: td }); // solta do corpo quando ele bate
     S.heap(grainMat(), [{ a: -4, d: 0, h: 4.6, r: 12 }, { a: -4.5, d: s.side * 6, h: 4.2, r: 10 }, { a: -5, d: -s.side * 7, h: 3, r: 9 }], { a0: -20, a1: 13, k: 0.8 }); S.cover('scrap', [STEEL, 0xdfe5e8, 0x9aa4aa], S.at(0, 0, 7), (r) => r.seed < 0.2, 0.7);
     const c = S.at(0, 0, 6);
     S.on(td, (fx) => { for (let i = -2; i <= 2; i++) { const q = S.at(0, i * 5); EFX.dustWall(fx, q.x, S.road, q.z, 8, DRY, 14); } for (let i = 0; i < 60; i++) { const v = rnd(2, 14); fx.emit({ x: c.x + rnd(-9, 9), z: c.z + rnd(-9, 9), y: S.road + rnd(2, 7), vx: -s.tx * v + rnd(-4, 4), vz: -s.tz * v + rnd(-4, 4), vy: rnd(2, 9), g: 20, life: rnd(0.8, 1.5), s0: 0.7, s1: 0.4, c0: [0.95, 0.75, 0.28], a0: 1, a1: 0.4 }); } });
@@ -176,7 +176,7 @@ const SCENE = {
   },
   // 3: o reservatorio vermelho cai deitado sobre a trelica amassada e despeja a agua na rua
   watertower(S, s) {
-    const H = 19, R = 4.8, td = s.dur, t0 = S.t0, y = S.ground(s.x, s.z), sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), w = 3.6, piv = { x: s.x + s.nx * sg * w, z: s.z + s.nz * sg * w, y }, RUST = 0x8a3028;
+    const H = 19, R = 4.8, td = S.hit, t0 = S.t0, y = S.ground(s.x, s.z), sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), w = 3.6, piv = { x: s.x + s.nx * sg * w, z: s.z + s.nz * sg * w, y }, RUST = 0x8a3028;
     const legs = [], staves = Array.from({ length: 28 }, (_, k) => P(box(0.1, 6.5, 0.92), k % 3 ? 0xffffff : 0xdccac4, Math.cos((k / 28) * 6.2832) * R, 3.2, Math.sin((k / 28) * 6.2832) * R, 0, -(k / 28) * 6.2832)), side = P(new THREE.CylinderGeometry(R * 0.985, R * 0.985, 6.4, 24, 1, true), 0xb8a8a4, 0, 3.2, 0), hoops = [0.3, 1.8, 3.2, 4.8, 6.1].map((q) => P(new THREE.TorusGeometry(R * 1.02, 0.12, 5, 28).rotateX(Math.PI / 2), 0x9a8a86, 0, q, 0)), floor = P(cyl(R, R, 0.3, 24), 0xe0d8d0, 0, 0, 0);
     for (const a of [-1, 1]) for (const b of [-1, 1]) legs.push(P(cyl(0.3, 0.36, H, 7), RUST, -w + a * w * 0.86, H / 2, b * w * 0.86, b * -0.045, 0, a * 0.045));
     for (let q = 3; q < H; q += 5) for (const a of [-1, 1]) legs.push(P(box(w * 1.8, 0.24, 0.24), RUST, -w, q, a * w * 0.85), P(box(0.24, 0.24, w * 1.8), RUST, -w + a * w * 0.85, q, 0), P(box(w * 2.3, 0.18, 0.18), RUST, -w, q + 2.5, a * w * 0.85, 0, 0, 0.75), P(box(w * 2.3, 0.18, 0.18), RUST, -w, q + 2.5, a * w * 0.85, 0, 0, -0.75));
@@ -195,7 +195,7 @@ const SCENE = {
   },
   // 4: vagoes marrons tombados com o grao saindo pela porta; a prancha do trem vira a rampa do desvio
   derail(S, s) {
-    const X = 442, td = s.dur, hit = S.t0 + 0.1, y = S.road, V0 = 38, rail = (z) => Math.max(y, S.ground(X, z)) + 0.45, run = (z1, t1) => [[0, { x: X, z: z1 - V0 * t1, y: rail(z1 - V0 * t1), yaw: Math.PI / 2 }], [t1, { x: X, z: z1, y: y + 0.1, yaw: Math.PI / 2 }]];
+    const X = 442, td = S.hit, hit = S.t0 + 0.1, y = S.road, V0 = 38, rail = (z) => Math.max(y, S.ground(X, z)) + 0.45, run = (z1, t1) => [[0, { x: X, z: z1 - V0 * t1, y: rail(z1 - V0 * t1), yaw: Math.PI / 2 }], [t1, { x: X, z: z1, y: y + 0.1, yaw: Math.PI / 2 }]];
     const add = (geo, m, z1, end, e = td - hit) => { const k = run(z1, hit); k.push([hit + e, { yaw: Math.PI / 2, ...end, arc: 0.9 }, 'out']); S.part(geo, m, k, { from: 0 }); }, BR = tint(0xa85038), BR2 = tint(0x96422c), open = () => join([boxcar(), ...[-1, 1].map((k) => P(box(2.9, 2.7, 0.1), 0x1c100a, 0, 2.95, k * 1.63))]);
     add(diesel(0xa82a20), V, -588, { x: 446, z: -566, y: S.ground(446, -566) + 0.4, yaw: 1.2, rz: -0.06, rx: 0.16 }, td - hit + 0.3);
     add(open(), BR, -603, { x: 443, z: -593, y: y + 1.5, yaw: 2.15, rx: 1.3 }); add(open(), BR2, -618, { x: 440.5, z: -607, y: y + 1.3, yaw: 1.1, rx: -1.2 });
@@ -204,6 +204,7 @@ const SCENE = {
     S.on(hit, (fx) => { for (let i = 0; i < 8; i++) fx.sparks(X + rnd(-2, 2), -603 + i * 3, 10, 0, 1, y); }); S.on(td, (fx) => { EFX.dustWall(fx, c.x, y, c.z, 16, DIRT, 44); fx.explosion(446, -570, 1.3, y); }); S.burns.push({ x: 449, y: y + 3, z: -561, fire: 0.8, smoke: 1.1 }, { x: 442, y: y + 2, z: -606, smoke: 0.6, dark: 0.5 });
   },
   bridge(S, s) {
+    S.hit = s.dur;
     const n = 11, len = (s.sTo - s.sFrom) / n, T = S.track, td = s.dur, wood = 0xa87c50;
     for (let i = 0; i < n; i++) {
       const q = T.pointAt(s.sFrom + i * len), y = T.elevAt(s.sFrom + i * len), p = [], hw = s.hw; trussPanel(null, q, y, hw + 0.4, 0, (sx, sy, sz, a, h, b, c, rz = 0) => p.push(P(box(sx, sy, sz), c, a - len / 2, h, b, 0, 0, rz)));
@@ -233,34 +234,64 @@ const SCENE = {
     // cerca branca em pe: fazendaLife.js (quebra ao toque); aqui, so as tabuas do vao de 15 u voando quando a boiada sai
     S.begin = () => { S.track.stampeding = true; };
     const panel = () => [...[0.55, 1.05, 1.55].map((h) => P(box(3.1, 0.24, 0.12), WHITE, 0, h, 0)), P(box(0.26, 1.9, 0.26), WHITE, -1.5, 0.95, 0)], P0 = join(panel());
-    for (let k = -2; k <= 2; k++) { const a = ga + k * 3, q = S.at(a, sg * D), h = hash(k + 9, 3), e = S.at(a + (h - 0.5) * 9, sg * (D + 2 + h * 5), 0.12); S.part(P0, V, [[0.35, q], [0.95, { ...e, yaw: S.yaw + (h - 0.5) * 2.4, rx: 1.5, arc: 1.2 }, 'out']], { from: 0 }); }
-    S.on(0.4, (fx) => { const q = S.at(ga, sg * D); EFX.dustWall(fx, q.x, q.y, q.z, 9, DIRT, 18); });
+    const t0 = Math.min(...herd.map((o) => o.t0 + o.l[0] / o.v)); // o primeiro boi chega na cerca
+    for (let k = -2; k <= 2; k++) { const a = ga + k * 3, q = S.at(a, sg * D), h = hash(k + 9, 3), e = S.at(a + (h - 0.5) * 9, sg * (D + 2 + h * 5), 0.12), t = t0 + Math.abs(k) * 0.09; S.part(P0, V, [[t, q], [t + 0.6, { ...e, yaw: S.yaw + (h - 0.5) * 2.4, rx: 1.5, arc: 1.2 }, 'out']], { from: 0 }); }
+    S.hit = t0; S.on(t0, (fx) => { const q = S.at(ga, sg * D); EFX.dustWall(fx, q.x, q.y, q.z, 9, DIRT, 18); });
   },
   // 7: duas colheitadeiras de frente, plataformas enroscadas no meio da pista e fumaca cinza
   harvesters(S, s) {
-    const td = s.dur, g = combine().scale(1.6, 1.6, 1.6), dir = (e) => Math.atan2(-e * s.nz, -e * s.nx);
-    for (const e of [-1, 1]) S.part(g, V, [[0, { ...S.at(e * -3, e * 48), yaw: dir(e) }], [td - 0.1, { ...S.at(e * 1.4, e * 13.2), yaw: dir(e) + 0.1 }, 'lin'], [td + 0.15, { ...S.at(e * 2, e * 11.2, 0.15), yaw: dir(e) + 0.22, rx: e * 0.05, rz: 0.06 }, 'out']]);
-    // plataforma: calha verde, molinete preto e dentes; sobem uma na outra no choque
-    const head = join([P(box(1.7, 0.4, 12), 0x2f8038, 0, 0.5, 0), P(box(0.3, 1.6, 12), 0x2f8038, -0.9, 1.1, 0), ...[-6, 6].map((z) => P(box(2.6, 1.5, 0.25), 0x25692e, 0.2, 0.8, z)), ...[0, 1, 2, 3, 4, 5].map((k) => P(box(0.14, 0.14, 11.6), 0x1f2224, 0.5 + Math.cos(k * 1.047) * 1.1, 1.8 + Math.sin(k * 1.047) * 1.1, 0)), ...Array.from({ length: 7 }, (_, k) => P(cyl(1.12, 1.12, 0.08, 6).rotateX(Math.PI / 2), 0x2c3033, 0.5, 1.8, -5.4 + k * 1.8)), ...Array.from({ length: 18 }, (_, k) => P(box(0.9, 0.08, 0.1), 0xb8bec2, 1.2, 0.35, -5.6 + k * 0.66))]);
-    for (const [a, d, y0, rx, rz, h] of [[-1.5, 2.6, 0.35, 0.35, 0.35, 0.8], [1.8, -2.6, -0.3, -0.38, 0.45, 1], [-4.5, -4, 1, 0.12, 0.1, 0.1]]) S.part(head, V, [[td - 0.05, { ...S.at(a, d), yaw: dir(Math.sign(d)) }], [td + 0.3, { ...S.at(a, d, h), yaw: dir(Math.sign(d)) + y0, rx, rz, arc: 1.2 }, 'out']], { from: td - 0.05 });
-    const c = S.at(0, 0, 3); S.heap(soilMat(), [], { a0: -11, a1: 11, k: 0.42, grow: 0.3, t0: td }); S.cover('scrap', [0x2f8038, 0x25692e, 0xe8c23a, IRON], c, (r) => r.seed < 0.5, 0.8); S.cover('planks', [0x2c3033, 0x2f8038, 0x4a4f52], c, (r) => r.seed >= 0.5, 0.75);
+    const td = S.hit, K = 1.6, cx = 5.8, g = combine(0x2f7a30, false).scale(K, K, K), head = header().translate(-cx, -0.9, 0).scale(K, K, K), dir = (e) => Math.atan2(-e * s.nz, -e * s.nx);
+    for (const e of [-1, 1]) {
+      const y0 = dir(e), nose = (d, a = 0) => S.at(e * (1.4 - 4.4 * a), e * (d - cx * K), 0.9 * K), [a, d, yw, rx, rz, h] = e > 0 ? [-1.2, 3, 0.24, 0.3, 0.3, 2.1] : [1.6, -3, -0.26, -0.32, 0.36, 2.5];
+      S.part(g, V, [[0, { ...S.at(e * -3, e * 48), yaw: y0 }], [td, { ...S.at(e * 1.4, e * 12.4), yaw: y0 }], [td + 0.16, { ...S.at(e * 1.7, e * 11.6, 0.1), yaw: y0 + 0.1, rx: e * 0.04, rz: -0.07 }, 'out'], [td + 0.5, { ...S.at(e * 2, e * 12.1), yaw: y0 + 0.2, rx: e * 0.03, rz: 0.02 }, 'out']]); // freia de bico e assenta
+      S.part(head, V, [[0, { ...nose(48, 1), yaw: y0 }], [td, { ...nose(12.4), yaw: y0 }], [td + 0.34, { ...S.at(a, d, h), yaw: y0 + yw, rx, rz, arc: 0.8 }, 'out'], [td + 0.5, { ...S.at(a, d, h - 0.25), yaw: y0 + yw, rx: rx * 0.9, rz: rz * 0.9 }, 'in']]); // a plataforma da propria maquina arranca e sobe na outra
+    }
+    const c = S.at(0, 0, 3); S.heap(soilMat(), [], { a0: -11, a1: 11, k: 0.42, grow: 0.3, t0: td }); S.cover('scrap', [0x2f7a30, 0x25692e, 0xe8c23a, IRON], c, (r) => r.seed < 0.5, 0.8); S.cover('planks', [0x2c3033, 0x2f8038, 0x4a4f52], c, (r) => r.seed >= 0.5, 0.75);
     S.on(td, (fx) => { EFX.dustWall(fx, c.x, S.road, c.z, 12, DRY); fx.sparks(c.x, c.z, 26, 0, 0, S.road + 1); }); S.burns.push({ ...S.at(0, 0, 3), smoke: 1.5, dark: 0.42 }, { ...S.at(1, 5, 5), smoke: 1, dark: 0.45 }, { ...S.at(0, -2, 1.6), fire: 0.5 });
-    S.idle = (dt, fx) => { if (fx && S.t >= 0 && !S.down) for (const e of [-1, 1]) { const q = S.at(e, e * lerp(48, 16, S.t / td)); fx.dust(q.x, q.z, DRY, q.y); } };
+    S.idle = (dt, fx) => { if (fx && S.t >= 0 && S.t < td) for (const e of [-1, 1]) { const q = S.at(e, e * lerp(48, 16, S.t / td)); fx.dust(q.x, q.z, DRY, q.y); } };
   },
-  // 8: cavalo vermelho e carroceria de ripas deitados na beira, fardos grandes rolando por toda a pista
+  // 8: a carreta desvia, a roda de dentro perde o chao, tomba de lado, bate, desliza ate a beira e so ai a carga se solta
   haytruck(S, s) {
-    const td = s.dur, f = S.free, cab = [P(box(2.6, 3, 2.7), RED, 5.6, 2.4, 0), P(box(2.4, 1.8, 2.4), RED, 8, 1.8, 0), P(box(1.2, 1.1, 2.74), 0x26343f, 6, 3.1, 0), P(box(0.12, 1.1, 2.3), 0x26343f, 6.95, 3.1, 0), P(box(0.2, 1.2, 1.9), STEEL, 9.25, 1.8, 0), P(cyl(0.14, 0.14, 3, 8), STEEL, 4.1, 3.8, 1.2), P(cyl(0.14, 0.14, 3, 8), STEEL, 4.1, 3.8, -1.2)];
-    const slats = [-1, 1].flatMap((k) => [...Array.from({ length: 6 }, (_, q) => P(box(13.4, 0.4, 0.12), q % 2 ? 0xa87c4c : 0x92683c, -3.6, 1.9 + q * 0.56, k * 1.5)), ...Array.from({ length: 8 }, (_, q) => P(box(0.24, 3.5, 0.2), DARK, -10 + q * 1.85, 3.1, k * 1.6))]), ends = [-10.3, 3].flatMap((x) => Array.from({ length: 6 }, (_, q) => P(box(0.12, 0.4, 3), 0x9a6f42, x, 1.9 + q * 0.56, 0)));
-    const geo = join([...cab, ...slats, ...ends, P(box(13.6, 0.3, 3), 0x8a6238, -3.6, 1.45, 0), P(box(18, 0.4, 0.9), IRON, -1.2, 1.05, 0), ...wheels([-9, -7.4, -5.8, 2.6, 4.2, 8], 1.25, 0.66, 0.5)]).scale(1.5, 1.5, 1.5);
-    const lane = -f * 4, end = S.at(2, -f * (s.hw + 2), 2.3), roll = -f, go = S.yaw + Math.PI, key = [[0, { ...S.at(92, lane, 0.05), yaw: go }], [td - 0.8, { ...S.at(19, lane, 0.05), yaw: go - f * 0.15 }], [td, { ...end, yaw: go + f * 0.25, rx: roll * 1.25, arc: 0.8 }, 'in'], [td + 0.35, { ...end, yaw: go + f * 0.12, rx: roll * 1.5 }, 'out']];
-    S.part(geo, V, key, { from: 0 }); S.part(join(Array.from({ length: 5 }, (_, k) => roundBale().scale(1.3, 1.3, 1.3).translate(-13 + k * 3.7, 2.4, 0))), tint(0xe0b454), key.slice(0, 3), { from: 0, to: td - 0.25 });
-    S.cover('bale', [0xe0b454, 0xd4a444, 0xe8c068], { ...S.at(4, lane), y: S.road + 4 }, (r, i) => i % 3 === 0, 1.02); S.heap(strawMat(), [], { k: 0.5, grow: 0.8 }); // palha solta em volta dos fardos
-    S.on(td, (fx) => { EFX.dustWall(fx, end.x, S.road, end.z, 13, DRY, 40); });
+    const f = S.free, back = S.yaw + Math.PI, T0 = 0.95, T1 = 2.1, T2 = s.dur - 0.35, V0 = 27, V1 = 15, half = Math.PI / 2, hill = (x, k) => (x < 0 ? 0 : x > 1 ? 1 : x ** k), st = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+    S.hit = T1;
+    // inclinacao: demora a sair do lugar, despenca, quica uma vez e assenta
+    const roll = (t) => { if (t < T0) return 0.03 * Math.sin(t * 9) * clamp(t * 2); if (t < T1) { const u = (t - T0) / (T1 - T0); return half * (0.17 * st(u * 1.6) + 0.83 * hill(u, 3.4)); } const q = (t - T1) / 0.34; return half - (q < 1 ? 0.13 * 4 * q * (1 - q) : q < 1.6 ? 0.03 * Math.sin(((q - 1) / 0.6) * Math.PI) : 0); };
+    const D1 = ((V1 + 2) * (T2 - T1)) / 2, along = (t) => (t < T0 ? V0 * t : t < T1 ? V0 * T0 + V0 * (t - T0) + ((V1 - V0) * (t - T0) ** 2) / (2 * (T1 - T0)) : V0 * T0 + ((V0 + V1) / 2) * (T1 - T0) + D1 * (1 - (1 - clamp((t - T1) / (T2 - T1))) ** 2)), A0 = along(T2) - 2;
+    const HULL = [[0, 1.87], [0.4, 1.95], [2.1, 2.17], [4.7, 2]], low = (th) => Math.max(...HULL.flatMap(([y, z]) => [-(y * Math.cos(th) - z * Math.sin(th)), -(y * Math.cos(th) + z * Math.sin(th))])); // altura da origem para o canto mais baixo encostar no chao
+    const lat = (t) => { const w = 1.9 * (1 - Math.cos(roll(t))); return -f * (3.4 + 1.1 * st((t - T0) / 0.8) + w + (s.hw - 8.4) * (1 - (1 - clamp((t - T1) / (T2 - T1))) ** 2)); };
+    const yawT = (t) => back + f * (0.1 * st((t - 0.55) / 0.7) + 0.1 * st((t - T1) / (T2 - T1))), yawC = (t) => yawT(t) + f * (0.16 * st((t - 0.5) / 0.6) + 0.3 * st((t - T1 + 0.3) / (T2 - T1))), PIN = 1.62;
+    const trailer = (t) => { const th = roll(t), q = S.at(A0 - along(t), lat(t)); return { x: q.x, z: q.z, y: S.road + low(th) + 0.03, yaw: yawT(t), rx: f * th }; };
+    const local = (o, x, y, z) => { Q.setFromEuler(E.set(o.rx, -o.yaw, 0, 'YXZ')); return P3.set(x, y, z).applyQuaternion(Q); };
+    const tractor = (t) => { const o = trailer(t), p = local(o, 0, PIN, 0).clone(), q = { yaw: yawC(t), rx: o.rx * (t < T1 ? 0.94 : 0.94 + 0.06 * st((t - T1) / 0.2)) }, v = local(q, -3.2, PIN, 0); return { ...q, x: o.x + p.x - v.x, y: o.y + p.y - v.y, z: o.z + p.z - v.z }; };
+    const times = [0]; for (let t = 0.15; t < T2; t += t > T0 && t < T1 + 0.6 ? 0.04 : 0.12) times.push(t); times.push(T2);
+    S.part(semi(), V, times.map((t) => [t, tractor(t)])); S.part(hayTrailer(), V, times.map((t) => [t, trailer(t)]));
+    // sombra de contato enquanto a carreta esta alem do alcance da sombra do sol
+    S.part(new THREE.PlaneGeometry(26, 4.8).rotateX(-Math.PI / 2).translate(-6.4 + 3.2, 0, 0), new THREE.MeshBasicMaterial({ color: 0x0c0e10, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), times.filter((t) => t <= T1).map((t) => { const q = trailer(t); return [t, { x: q.x, z: q.z, y: S.road + 0.07, yaw: q.yaw }]; }), { flat: true, to: T1 });
+    // carga: dois por fileira embaixo e outra camada encaixada em cima; cada fardo da carreta e um dos que ficam na estrada
+    const R = 1.25 * 1.32, load = []; for (let k = 0; k < 5; k++) for (const z of [-1, 1]) load.push([-1.2 - k * 3.34, HAY_DECK + R, z * 1.24, 0]); for (let k = 0; k < 4; k++) for (const z of [-1, 1]) load.push([-2.87 - k * 3.34, HAY_DECK + R * 2.72, z * 1.24, 1]);
+    const free = s.rubble.filter((r) => ((r.x - S.p0.x) * s.nx + (r.z - S.p0.z) * s.nz) * f > 6 - s.hw), step = free.length / load.length, im = new THREE.InstancedMesh(roundBale().translate(0, -1.25, 0).scale(1.32, 1.32, 1.32), V, load.length), spin = new THREE.Quaternion(), q1 = new THREE.Quaternion(), AX = new THREE.Vector3(0, 0, 1), pos = new THREE.Vector3();
+    im.castShadow = im.receiveShadow = true; im.userData.noCull = im.userData.noBatch = true; im.boundingSphere = new THREE.Sphere(new THREE.Vector3(s.x, S.road, s.z), 130); S.group.add(im);
+    const bales = load.map(([x, y, z, top], i) => { im.setColorAt(i, C.set([0xe0b454, 0xd4a444, 0xe8c068][i % 3])); const r = free[Math.floor(i * step)], t0 = T1 + 0.05 + (top ? 0 : 0.16) + hash(i, 31) * 0.28, o = trailer(t0), p = local(o, x, y, z), a = { x: o.x + p.x, y: o.y + p.y, z: o.z + p.z }, q0 = Q.clone(), l = Math.hypot(r.x - a.x, r.z - a.z), g = Math.max(r.y, S.track.elevAt(s.s)) + R - 0.08; q1.setFromEuler(E.set(0, -Math.atan2(r.z - a.z, r.x - a.x), 0, 'YXZ')); return { x, y, z, t0, a, q0, q1: q1.clone(), to: r, l, g, dur: Math.min(s.dur - t0, 0.95 + hash(i, 32) * 0.4) }; });
+    const pose = () => { bales.forEach((b, i) => {
+      const t = Math.min(S.t, T2);
+      if (S.t < b.t0) { const o = trailer(Math.max(0, t)); local(o, b.x, b.y, b.z); pos.set(o.x + P3.x, o.y + P3.y, o.z + P3.z); M4.compose(pos, Q, S3.setScalar(S.t < 0 ? 0 : 1)); }
+      else { const u = clamp((S.t - b.t0) / b.dur), k = 1 - (1 - u) ** 2, fall = 0.42, y = u < fall ? lerp(b.a.y, b.g, (u / fall) ** 2) + Math.sin((Math.PI * u) / fall) * 0.7 : b.g + Math.abs(Math.sin(((u - fall) / (1 - fall)) * Math.PI * 2)) * 0.75 * (1 - u); // cai, quica duas vezes e para rolando
+        spin.setFromAxisAngle(AX, (b.l * (1 - k)) / R); Q.copy(b.q0).slerp(b.q1, clamp(u / fall)).multiply(spin); M4.compose(pos.set(lerp(b.a.x, b.to.x, k), y, lerp(b.a.z, b.to.z, k)), Q, S3.setScalar(1)); }
+      im.setMatrixAt(i, M4); }); im.instanceMatrix.needsUpdate = true; };
+    let still = false; const re = S.reset.bind(S); S.reset = () => { still = false; re(); }; for (const p of S.parts) p.from ??= 0;
+    S.heap(strawMat(), [], { k: 0.5, t0: T1 + 0.7, grow: 0.9, filter: (r) => free.includes(r) }); // palha solta em volta dos fardos
+    S.idle = (dt, fx) => {
+      const end = S.t < 0 || S.t > s.dur + 0.2; if (!(end && still)) pose(); still = end; if (!fx || S.t < 0) return;
+      const o = trailer(Math.min(S.t, T2)), tail = local(o, -7 - Math.random() * 9, 0.5, f * 2), x = o.x + tail.x, z = o.z + tail.z;
+      if (S.t > T0 && S.t < T1 && Math.random() < dt * 40) EFX.smoke(fx, x, S.road + 0.3, z, 0.35, 0.75); // pneu cantando
+      if (S.t > T1 && S.t < T2) { if (Math.random() < dt * 60) fx.sparks(x, z, 3, 0, 0, S.road + 0.2); if (Math.random() < dt * 40) fx.dust(x, z, DRY, S.road); for (let n = dt * 90; n > 0; n--) if (Math.random() < n) fx.emit({ x: x + rnd(-3, 3), z: z + rnd(-3, 3), y: S.road + rnd(0.5, 4), vx: rnd(-3, 3) - s.tx * 4, vz: rnd(-3, 3) - s.tz * 4, vy: rnd(1, 5), g: 5, drag: 1.2, life: rnd(0.9, 1.8), s0: 0.3, s1: 0.22, c0: [0.9, 0.76, 0.4], a0: 1, a1: 0.2 }); }
+    };
+    S.on(T1, (fx) => { const q = S.at(A0 - along(T1) + 8, lat(T1) - f * 3); EFX.dustWall(fx, q.x, S.road, q.z, 13, DRY, 40); fx.sparks(q.x, q.z, 30, 0, 0, S.road + 0.5); });
   },
   // 9: cano enferrujado deitado na beira; o flange estoura e a agua cruza a estrada em arco; lama no meio, lados secos
   pipe(S, s) {
     MUD.map ||= speck('#5e432c', ['#7a5c3e', '#46301d', '#6b5038', '#8a6c4c'], 1400);
-    const td = s.dur, sd = s.side, y = S.ground(s.x, s.z), e0 = S.at(0, sd * (s.hw + 2.5)), h = 2.1, yaw = Math.atan2(-s.nz * sd, -s.nx * sd), ST = 0x9a9690, RU = 0x7c4426, hit = td - 0.9;
+    const td = s.dur, sd = s.side, y = S.ground(s.x, s.z), e0 = S.at(0, sd * (s.hw + 2.5)), h = 2.1, yaw = Math.atan2(-s.nz * sd, -s.nx * sd), ST = 0x9a9690, RU = 0x7c4426, hit = td - 0.9; S.hit = hit; S.wet = hit + 0.45;
     S.part(join([P(cyl(0.95, 0.95, 24, 16).rotateZ(Math.PI / 2), ST, -13, h, 0), ...[-3.4, -9, -15, -21].map((x) => P(cyl(1.02, 1.02, 0.5, 16).rotateZ(Math.PI / 2), RU, x, h, 0)), ...[-6, -13, -20].flatMap((x) => [P(box(0.9, 1.6, 0.3), RU, x, 0.6, 1.0, -0.4), P(box(0.9, 1.6, 0.3), RU, x, 0.6, -1.0, 0.4), P(box(1.3, 0.3, 3.2), 0x8a847a, x, 0.05, 0)]),
       P(cyl(1.55, 1.55, 0.5, 16).rotateZ(Math.PI / 2), RU, -0.8, h, 0), ...Array.from({ length: 8 }, (_, k) => P(cyl(0.16, 0.16, 1, 6).rotateZ(Math.PI / 2), 0x4a2c1c, -0.7, h + Math.cos(k * 0.785) * 1.25, Math.sin(k * 0.785) * 1.25)), P(box(1.4, 2, 0.4), RU, -1.2, 0.8, 1.3, -0.35), P(box(1.4, 2, 0.4), RU, -1.2, 0.8, -1.3, 0.35)]), V, [[0, { ...e0, yaw }]]);
     S.part(join([P(cyl(1.55, 1.55, 0.5, 16).rotateZ(Math.PI / 2), RU, 0, 0, 0), P(new THREE.SphereGeometry(1, 12, 8).scale(0.6, 1, 1), RU, 0.4, 0, 0)]), V, [[hit, { ...e0, x: e0.x - s.nx * sd * -0.1, y: e0.y + h, yaw }], [td + 0.3, { ...S.at(9, sd * (s.hw + 1), 0.6), yaw: yaw + 1, rz: 1.2, arc: 6 }, 'in']]);
@@ -270,6 +301,7 @@ const SCENE = {
   },
   // 10: locomotiva vermelha e vagoes de grao no cruzamento com as cancelas baixas; a corrida contorna pelo patio
   freight(S, s) {
+    S.hit = s.dur;
     const X = 442, td = s.dur, v = 30, end = td + s.pass, y = S.road, gy = (z) => Math.max(z > -618 && z < -582 ? y - 0.4 : 1, S.ground(X, z)) + 0.62, front = (t) => -613 + (t - td) * v, L0 = front(0), n = Math.floor(((end - td) * v - 14) / 15.4), cars = [diesel(0xa82a20), diesel(0xa82a20), ...Array.from({ length: n - 1 }, () => hopperCar())], col = [0xc8c0b0, 0xb4ac9e, 0xd4ccbc];
     const list = cars.map((g, k) => { const m = new THREE.Mesh(g, k > 1 ? tint(col[k % 3]) : V); m.castShadow = m.receiveShadow = true; m.userData.noBatch = true; m.rotation.y = -Math.PI / 2; S.group.add(m); return m; });
     // cancelas: braco listrado que desce sobre a pista dos dois lados do trilho

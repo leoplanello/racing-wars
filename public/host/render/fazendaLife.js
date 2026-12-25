@@ -9,7 +9,7 @@ import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './an
 import { IncidentClock } from './incidents.js';
 import { cropBand } from '/sim/farm.js';
 import { crushField, sunflowerHeadTexture } from './farm.js';
-import { combine, pickup, roundBale, squareBale } from './fazenda.js';
+import { combine, painted, pickup, roundBale, squareBale } from './farmMachines.js';
 
 const WHITE = 0xf4f0e6;
 const FLOWERS = ['#e23b34', '#ffc81e', '#8a4fd0', '#fbf6ee', '#f06aa4']; // vermelho, amarelo, roxo, branco, rosa
@@ -176,7 +176,7 @@ export function buildFazendaLife(kit) {
   const N = 60, birds = new THREE.InstancedMesh(join([P(new THREE.ConeGeometry(0.1, 0.62, 5).rotateZ(-Math.PI / 2), 0x4a4038, 0, 0, 0), ...[-1, 1].map((s) => P(new THREE.ConeGeometry(0.14, 0.62, 3).scale(1, 1, 0.2).rotateX(s * 1.25), 0x6a5c4e, -0.05, 0.1, s * 0.3))]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), N), petals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }), 160), C = new THREE.Color();
   for (const im of [birds, petals]) { im.userData.noCull = true; im.frustumCulled = false; im.count = 0; im.castShadow = false; root.add(im); }
   for (let i = 0; i < 160; i++) petals.setColorAt(i, C.set(FLOWERS[i % 5]));
-  const dogs = new THREE.InstancedMesh(animalGeo('dog').near, animalMaterial('dog').mat, 1), van = new THREE.Mesh(pickup(), new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x3f7a5c, roughness: 0.55 }));
+  const dogs = new THREE.InstancedMesh(animalGeo('dog').near, animalMaterial('dog').mat, 1), van = new THREE.Mesh(painted(pickup(), 0x3f7a5c), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }));
   dogs.userData.noCull = true; dogs.frustumCulled = false; van.userData.noBatch = true; dogs.visible = van.visible = false; van.castShadow = dogs.castShadow = !low; root.add(dogs, van);
   const clock = new IncidentClock(), D = new THREE.Object3D(); let ev = null, lastT = null;
   const KIND = (s) => { const q = track.pointAt(s); return q.x < -380 && q.z > -330 && q.z < 0 ? ['petalas', 'cachorro'] : q.x > 560 && q.z > -330 ? ['aves'] : q.z < -560 && q.x > 0 ? ['picape', 'cachorro', 'aves'] : ['aves', 'cachorro']; };

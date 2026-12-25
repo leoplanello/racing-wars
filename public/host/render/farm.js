@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
+import { tractor } from './farmMachines.js';
 import { animalGeo, animalMaterial, animalTint, APOSE } from './animals.js';
 
 // ------------------------------------------------------------------ texturas (canvas)
@@ -445,29 +446,8 @@ function farmhouseModel() {
 }
 
 function tractorModel() {
-  // trator vermelho parado: capo, cabine com vidro, rodas traseiras grandes
-  const red = 0xb3261e, dark = 0x1b1b1d, rim = 0xe8c23a;
-  const geo = mergeGeometries([
-    part(box(3.2, 1.2, 1.3), red, 0.9, 1.5, 0), // capo
-    part(box(0.2, 1.0, 1.2), 0x333333, 2.55, 1.45, 0), // grade
-    part(box(1.8, 0.5, 1.8), red, -0.9, 1.1, 0), // base da cabine
-    part(box(1.8, 0.2, 2.0), red, -0.9, 3.65, 0), // teto
-    part(cyl(0.09, 0.09, 1.4), 0x2b2b2b, 1.8, 2.6, 0.4), // escapamento
-    ...[[-1.75, 0.9], [-0.05, 0.9], [-1.75, -0.9], [-0.05, -0.9]].map(([x, z]) => part(box(0.12, 2.3, 0.12), dark, x, 2.4, z)),
-    part(cyl(1.35, 1.35, 0.7, 16).rotateX(Math.PI / 2), dark, -1.1, 1.35, 1.25),
-    part(cyl(1.35, 1.35, 0.7, 16).rotateX(Math.PI / 2), dark, -1.1, 1.35, -1.25),
-    part(cyl(0.7, 0.7, 0.74, 12).rotateX(Math.PI / 2), rim, -1.1, 1.35, 1.25),
-    part(cyl(0.7, 0.7, 0.74, 12).rotateX(Math.PI / 2), rim, -1.1, 1.35, -1.25),
-    part(cyl(0.7, 0.7, 0.45, 12).rotateX(Math.PI / 2), dark, 1.8, 0.7, 0.85),
-    part(cyl(0.7, 0.7, 0.45, 12).rotateX(Math.PI / 2), dark, 1.8, 0.7, -0.85),
-    part(cyl(0.38, 0.38, 0.48, 10).rotateX(Math.PI / 2), rim, 1.8, 0.7, 0.85),
-    part(cyl(0.38, 0.38, 0.48, 10).rotateX(Math.PI / 2), rim, 1.8, 0.7, -0.85),
-    part(box(1.2, 0.1, 1.0), dark, -1.1, 2.75, 1.25), part(box(1.2, 0.1, 1.0), dark, -1.1, 2.75, -1.25), // paralamas
-  ]);
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(geo, vcol()));
-  const glass = new THREE.Mesh(box(1.6, 2.0, 1.7), std({ color: 0x9fc7d8, transparent: true, opacity: 0.35, roughness: 0.1 }));
-  glass.position.set(-0.9, 2.45, 0); g.add(glass);
+  g.add(new THREE.Mesh(tractor(0xb3261e), vcol()));
   return g;
 }
 

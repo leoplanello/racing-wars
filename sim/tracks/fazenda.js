@@ -76,19 +76,19 @@ const blocks = [
 const TR = (name, x, z, kind, side) => ({ at: at(x, z), name, kind, side });
 const traps = [
   // portal e pasto
-  TR('Porteira lateral', -96, 0, 'opengate', -1), TR('Aspersor', -300, 74, 'sprinkler', -1), TR('Fardo de feno', -370, 72, 'haybale', 1), TR('Balanço de pneu', -432, 50, 'tireswing', -1), TR('Mangueira de irrigação', -500, -72, 'hose', 1), TR('Estacas de flores', -500, -200, 'stakes', 1),
+  TR('Porteira lateral', -96, 0, 'farmgate', -1), TR('Aspersor', -300, 74, 'sprinkler', -1), TR('Fardo de feno', -370, 72, 'haybale', 1), TR('Balanço de pneu', -432, 50, 'tireswing', -1), TR('Mangueira de irrigação', -500, -72, 'hosereel', 1), TR('Estacas de flores', -500, -200, 'stakes', 1),
   // celeiro e curral
-  TR('Pilha de feno', -500, -290, 'haystack', -1), TR('Sacos de ração', -440, -340, 'feedsacks', 1), TR('Talha do celeiro', -376, -340, 'hoist', 1), TR('Compressor', -290, -340, 'compressor', 1), TR('Barris', -222, -340, 'casks', 1), TR('Bebedouro', -160, -378, 'trough', 1), TR('Portão do curral', -130, -450, 'gate', -1), TR('Carrinho de ferramentas', -172, -520, 'toolcart', 1),
+  TR('Pilha de feno', -500, -290, 'haystack', -1), TR('Sacos de ração', -440, -340, 'feedsacks', 1), TR('Talha do celeiro', -376, -340, 'hoist', 1), TR('Compressor', -290, -340, 'compressor', 1), TR('Barris', -222, -340, 'casks', 1), TR('Bebedouro', -160, -378, 'trough', 1), TR('Portão do curral', -130, -450, 'farmgate', -1), TR('Carrinho de ferramentas', -172, -520, 'toolcart', 1),
   // silos e milharal
-  TR('Funil', -262, -560, 'hopper', 1), TR('Correia', -392, -560, 'conveyor', -1), TR('Carreta de grãos', -478, -630, 'graincart', 1), TR('Rede do armazém', -350, -802, 'cargonet', 1), TR('Painel de madeira', -190, -828, 'hump', -1), TR('Moinho', -70, -806, 'jets', -1),
+  TR('Funil', -262, -560, 'hopper', 1), TR('Correia', -392, -560, 'conveyor', -1), TR('Carreta de grãos', -478, -630, 'graincart', 1), TR('Pivô de irrigação', -350, -802, 'pivot', 1), TR('Embarcadouro', -190, -828, 'chute', -1), TR('Moinho', -70, -806, 'millpump', -1),
   // rua principal e ferrovia
   TR('Letreiro da oficina', 26, -760, 'shopsign', 1), TR('Hidrante', 92, -760, 'hydrant', 1), TR('Caixas de fruta', 160, -760, 'crates', -1), TR('Toldo da lanchonete', 236, -758, 'awning', 1), TR('Carrinho da oficina', 275, -700, 'cart', -1), TR('Paletes', 288, -613, 'pallets', 1), TR('Porta do vagão', 424, -600, 'wagondoor', 1), TR('Painel de preços', 526, -600, 'pricesign', -1),
   // ponte e encosta
-  TR('Cancela de manutenção', 692, -598, 'taxigate', 1), TR('Válvula', 752, -530, 'valve', 1), TR('Troncos', 852, -520, 'logs', -1), TR('Prancha articulada', 940, -520, 'hump', 1), TR('Carga de cascalho', 1052, -440, 'rocks', 1), TR('Galhos', 960, -284, 'branches', -1),
+  TR('Cancela de manutenção', 692, -598, 'barrier', 1), TR('Válvula', 752, -530, 'valve', 1), TR('Troncos', 852, -520, 'logs', -1), TR('Prancha articulada', 940, -520, 'tiltbed', 1), TR('Carga de cascalho', 1052, -440, 'rocks', 1), TR('Galhos', 960, -284, 'branches', -1),
   // salto do acude: na subida e no pouso (ninguem precisa desviar no ar)
-  TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1), TR('Cabo de caixas', 560, -110, 'cargonet', -1), TR('Roda de pás', 494, -82, 'jets', 1),
+  TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1), TR('Caixa de madeira', 560, -110, 'tanktower', -1), TR('Roda de pás', 494, -82, 'paddle', 1),
   // girassois e chegada
-  TR('Carroça de abóboras', 416, -36, 'pumpkins', 1), TR('Pulverizador', 366, 14, 'coldroom', -1), TR('Caixas de sementes', 316, 62, 'seedboxes', 1), TR('Pilha de tábuas', 236, 70, 'pallets', -1), TR('Portão de serviço', 164, 62, 'opengate', 1), TR('Cata-vento', 112, 10, 'petals', -1), TR('Reboque de pneus', 40, 0, 'tires', 1),
+  TR('Carroça de abóboras', 416, -36, 'pumpkins', 1), TR('Pulverizador', 366, 14, 'sprayer', -1), TR('Caixas de sementes', 316, 62, 'seedboxes', 1), TR('Pilha de tábuas', 236, 70, 'pallets', -1), TR('Portão de serviço', 164, 62, 'farmgate', 1), TR('Cata-vento', 112, 10, 'petals', -1), TR('Reboque de pneus', 40, 0, 'tires', 1),
 ];
 
 // Lavouras: tabuleiros de `w` x `d` que cabem na area, longe da pista, dos desvios, das ruas e dos trilhos (x = 442)
@@ -164,11 +164,11 @@ export default {
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),
   streets, blocks, traps, branches,
   bigActions: [
-    big('plane', 'Avião pulverizador', -500, -94, 8, 0, { side: -1, view: { hit: [-524, 11, -142, -500, 7, -86] } }), big('grain', 'Silo de grãos', -352, -560, 8, 1, { side: 1 }),
-    big('watertower', 'Torre de água', 122, -760, 8, 2, { side: -1 }), big('derail', 'Trem de carga', 442, -600, 8, 3, { side: 1 }),
+    big('plane', 'Avião pulverizador', -500, -94, 8, 0, { side: -1, fall: 0.85, view: { hit: [-524, 11, -142, -500, 7, -86] } }), big('grain', 'Silo de grãos', -352, -560, 8, 1, { side: 1, fall: 2 }),
+    big('watertower', 'Torre de água', 122, -760, 8, 2, { side: -1, fall: 2 }), big('derail', 'Trem de carga', 442, -600, 8, 3, { side: 1, fall: 1.5 }),
     big('bridge', 'Ponte do açude', 880, -520, 44, 4),
-    big('stampede', 'Boiada', -300, 76, 8, 8, { side: -1, auto: true, free: true, view: { hit: [-356, 24, 58, -300, 4, 86] } }), big('harvesters', 'Colheitadeiras', -500, -218, 8, 5, { side: -1, auto: true }),
-    big('haytruck', 'Carreta de feno', 608, -600, 8, 6, { side: 1, auto: true }), big('pipe', 'Irrigação', 266, 70, 20, undefined, { side: 1, auto: true, free: true }),
+    big('stampede', 'Boiada', -300, 76, 8, 8, { side: -1, auto: true, free: true, lead: 2.2, fall: 1.8, view: { hit: [-356, 24, 58, -300, 4, 86] } }), big('harvesters', 'Colheitadeiras', -500, -218, 8, 5, { side: -1, auto: true, lead: 1.2, fall: 1.8 }),
+    big('haytruck', 'Carreta de feno', 608, -600, 8, 6, { side: 1, auto: true, lead: 1.4, fall: 2.8, view: { hit: [584, 11, -607, 622, 5, -598] } }), big('pipe', 'Irrigação', 266, 70, 20, undefined, { side: 1, auto: true, free: true }),
     big('freight', 'Trem de passagem', 442, -600, 8, 7, { side: 1, auto: true, pass: 6, rows: 2, view: { hit: [386, 11, -607, 444, 5, -600] } }),
   ],
   living: {

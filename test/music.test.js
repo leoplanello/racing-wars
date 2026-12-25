@@ -194,10 +194,17 @@ test('quadros lentos e irregulares: uma correcao no maximo, nenhuma nas rodadas 
   assert.equal(frames(20, 23), 0); // antes: 11 reinicios
 });
 
-test('jogo em camera lenta (abaixo de 20 FPS): a faixa segue livre, sem ser arrastada', () => {
-  const a = fakeAudio(META);
-  // quadros de 0,5 s em que a contagem anda so 50 ms: o VAI previsto foge 0,45 s por quadro
-  let rem = 15.8;
-  for (let t = 0; rem > 0; t += 0.5, rem -= 0.05) { a.ctx.currentTime = t; a.syncGo(rem); }
-  assert.ok(a.ctx.starts.length <= 1, `saltos: ${a.ctx.starts.length}`); // antes: um salto por segundo
+test('jogo em camera lenta (abaixo de 20 FPS): o tempo forte cai no VAI mesmo assim, sem arrastar a faixa', () => {
+  // 12 FPS: quadros de 83 ms em que a intro e a contagem andam so 50 ms (60% do relogio)
+  let a = fakeAudio(META), rem = 15.8, t = 0;
+  for (; rem > 0; t += 1 / 12, rem -= 0.05) { a.ctx.currentTime = t; a.syncGo(rem); }
+  assert.ok(a.ctx.starts.length <= 2, `saltos: ${a.ctx.starts.length}`); // antes: um salto por segundo
+  // o 'go' toca no primeiro quadro com a contagem zerada (t)
+  assert.ok(Math.abs(loopDiff(a.trackPos(t), 16, 8, 40)) < 0.06, `erro no VAI: ${loopDiff(a.trackPos(t), 16, 8, 40)}`);
+  // FPS oscilando entre 6 e 15: a faixa nao e arrastada
+  a = fakeAudio(META); rem = 15.8; t = 0;
+  let seed = 3;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  while (rem > 0) { a.ctx.currentTime = t; a.syncGo(rem); const dt = 1 / (6 + 9 * rnd()); t += dt; rem -= Math.min(dt, 0.05); }
+  assert.ok(a.ctx.starts.length <= 3, `saltos com FPS oscilando: ${a.ctx.starts.length}`);
 });

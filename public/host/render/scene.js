@@ -54,6 +54,41 @@ function worldSky([top, mid, hor]) {
 // de nevoa do Three; a altura sai da propria matriz de vista (vale tambem para sprites e shaders proprios).
 // luz pontual apagada ou fora do alcance (o clarao das explosoes, quase sempre): a conta dela dava zero em cada pixel
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/(getPointLightInfo\([\s\S]*?)(RE_Direct\()/, '$1if ( directLight.visible ) $2');
+// Sombra ate o horizonte: com uma segunda luz de sombra (`farSun`, sem brilho), o mapa dela, fixo e do cenario parado, vale onde o do
+// pelotao acaba, com uma passagem suave entre os dois. Uma leitura so por pixel distante; a conta de luz dela e pulada.
+// As duas luzes tem a mesma direcao, entao a coordenada no mapa longe e a do perto com escala e deslocamento (`linkFar`), que viajam nos
+// campos que essa luz nao usa (cor; intensity, normalBias e radius da sombra): nada a mais por vertice nem entre vertice e pixel.
+{
+  const near = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
+  const line = `directLight.color *= ( directLight.visible && receiveShadow ) ? ${near} : 1.0;`, lit = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const [head, tail] = THREE.ShaderChunk.lights_fragment_begin.split('DirectionalLight directionalLight;');
+  if (!tail?.includes(line) || !tail.includes(lit)) throw new Error('lights_fragment_begin mudou: rever a sombra de longe');
+  THREE.ShaderChunk.lights_fragment_begin = head + 'DirectionalLight directionalLight;' + tail.replace(line, `
+		#if NUM_DIR_LIGHT_SHADOWS == 2
+			#if UNROLLED_LOOP_INDEX == 0
+			if ( receiveShadow ) {
+				vec2 farE = abs( vDirectionalShadowCoord[ 0 ].xy - 0.5 );
+				float farK = smoothstep( 0.42, 0.495, max( farE.x, farE.y ) ), sunLit = 1.0;
+				if ( farK < 1.0 ) sunLit = ${near};
+				if ( farK > 0.0 ) {
+					vec3 farC = vDirectionalShadowCoord[ 0 ].xyz * directionalLights[ 1 ].color + vec3( directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowNormalBias, directionalLightShadows[ 1 ].shadowRadius );
+					bool farIn = all( greaterThan( farC, vec3( 0.0 ) ) ) && all( lessThan( farC, vec3( 1.0 ) ) );
+					float farLit = farIn ? texture( directionalShadowMap[ 1 ], farC ) : 1.0;
+					sunLit = mix( sunLit, mix( 1.0, farLit, directionalLightShadow.shadowIntensity ), farK );
+				}
+				directLight.color *= sunLit;
+			}
+			#endif
+		#else
+			${line}
+		#endif`).replace(lit, `
+		#if NUM_DIR_LIGHT_SHADOWS != 2 || UNROLLED_LOOP_INDEX != 1
+		${lit}
+		#endif`);
+  for (const k of ['shadowmap_pars_vertex', 'shadowmap_pars_fragment']) THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace('vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ]', 'vDirectionalShadowCoord[ 1 ]');
+  THREE.ShaderChunk.shadowmask_pars_fragment = THREE.ShaderChunk.shadowmask_pars_fragment.replace('vDirectionalShadowCoord[ i ]', 'vDirectionalShadowCoord[ 0 ]');
+  THREE.ShaderChunk.shadowmap_vertex = THREE.ShaderChunk.shadowmap_vertex.replace('i < NUM_DIR_LIGHT_SHADOWS', 'i < 1');
+}
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying float vFogH;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvFogH = ( mvPosition.xyz * mat3( viewMatrix ) ).y;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
@@ -154,6 +189,7 @@ export function createScene(canvas, quality = 'high') {
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material.userData.last || 0) - (b.material.userData.last || 0) || a.material.id - b.material.id || a.materialVariant - b.materialVariant
     || (a.object.near ?? 0) - (b.object.near ?? 0) || a.z - b.z || a.id - b.id);
   const shadows = quality !== 'low';
+  let linkFar = null;
   if (shadows) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap; // o PCFSoft saiu do Three: ele trocava por este no 1o quadro e invalidava os shaders pedidos na carga
@@ -163,6 +199,7 @@ export function createScene(canvas, quality = 'high') {
       color.setMask(false); color.setLocked(true);
       draw.apply(this, arguments);
       color.setLocked(false); color.setMask(true);
+      linkFar?.();
     };
   }
 
@@ -190,12 +227,57 @@ export function createScene(canvas, quality = 'high') {
     const smSize = capture ? 4096 : ultra ? 2048 : 1024;
     sun.shadow.mapSize.set(smSize, smSize);
     const sc = sun.shadow.camera;
-    const sExt = capture ? 120 : ultra ? 85 : 70;
+    const sExt = capture ? 120 : 70;
     sc.left = -sExt; sc.right = sExt; sc.top = sExt; sc.bottom = -sExt; sc.near = 10; sc.far = 340;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
   }
   scene.add(sun, sun.target);
+  const farSun = ultra && shadows && !capture && !qs.has('nofarshadow') ? new THREE.DirectionalLight(0x000000, 1) : null;
+  if (farSun) {
+    farSun.castShadow = true;
+    farSun.shadow.mapSize.set(2048, 2048);
+    linkFar = () => {
+      const A = sun.shadow.matrix.elements, B = farSun.shadow.matrix.elements, k = [0, 1, 2].map((i) => Math.hypot(B[i], B[i + 4], B[i + 8]) / Math.hypot(A[i], A[i + 4], A[i + 8]));
+      const [x, y, z] = k.map((q, i) => B[i + 12] - q * A[i + 12]);
+      farSun.color.r = k[0]; farSun.color.g = k[1]; farSun.color.b = k[2];
+      farSun.shadow.intensity = x; farSun.shadow.normalBias = y; farSun.shadow.radius = z - 2 * k[2] / (sun.shadow.camera.far - sun.shadow.camera.near); // folga de 2 u contra o serrilhado na propria superficie
+    };
+    farSun.shadow.autoUpdate = false;
+    scene.add(farSun, farSun.target);
+  }
+  /** Desenha uma vez a sombra de todo o cenario parado de `root` (antes do Culler esconder as malhas originais). */
+  // shortcut: o que cai na partida mantem a sombra antiga fora dos 70 u do pelotao; redesenhar aqui quando isso incomodar
+  function bakeFarShadow(root) {
+    if (!farSun) return;
+    root.updateMatrixWorld(true);
+    lz.copy(sunOff).normalize(); lx.crossVectors(up, lz).normalize(); ly.crossVectors(lz, lx);
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], off = [], c = new THREE.Vector3();
+    root.traverse((o) => {
+      if (!o.isMesh || !o.castShadow) return;
+      if (o.matrixAutoUpdate || !o.frustumCulled) { off.push(o); return; } // quem anda deixaria a sombra parada para tras
+      const g = o.isInstancedMesh ? o : o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const rad = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
+      if (!(rad > 0) || rad > 1500) { off.push(o); return; }
+      c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
+      [lx, ly, lz].forEach((a, i) => { const d = c.dot(a); lo[i] = Math.min(lo[i], d - rad); hi[i] = Math.max(hi[i], d + rad); });
+    });
+    if (lo[0] > hi[0]) return;
+    const cam = farSun.shadow.camera, w = (hi[0] - lo[0]) / 2, h = (hi[1] - lo[1]) / 2;
+    farSun.target.position.set(0, 0, 0).addScaledVector(lx, (lo[0] + hi[0]) / 2).addScaledVector(ly, (lo[1] + hi[1]) / 2).addScaledVector(lz, lo[2]);
+    farSun.position.copy(farSun.target.position).addScaledVector(lz, hi[2] - lo[2] + 10);
+    cam.left = -w; cam.right = w; cam.top = h; cam.bottom = -h; cam.near = 1; cam.far = hi[2] - lo[2] + 20; cam.updateProjectionMatrix();
+    for (const o of off) o.castShadow = false;
+    const others = scene.children.filter((o) => o !== root && !o.isLight && o.visible && o !== farSun.target), eye = new THREE.PerspectiveCamera(1, 1, 0.1, 0.2), rt = new THREE.WebGLRenderTarget(1, 1), auto = sun.shadow.autoUpdate;
+    for (const o of others) o.visible = false;
+    eye.position.y = 1e5; eye.lookAt(0, 2e5, 0); // olha para o vazio: so o passe de sombra interessa
+    farSun.shadow.needsUpdate = true; sun.shadow.autoUpdate = false;
+    renderer.setRenderTarget(rt); renderer.render(scene, eye); renderer.setRenderTarget(null);
+    sun.shadow.autoUpdate = auto; rt.dispose();
+    for (const o of others) o.visible = true;
+    for (const o of off) o.castShadow = true;
+  }
 
   const sunOff = { x: -45, y: 90, z: 30 };
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, capture ? 5500 : FAR);
@@ -265,7 +347,7 @@ export function createScene(canvas, quality = 'high') {
     camera.lookAt(camera.position.x + fx * 50, camera.position.y - sp * 50, camera.position.z + fz * 50);
     camera.updateMatrixWorld();
     // sombra e luz seguem o pelotao
-    const scm = sun.shadow.camera, ext0 = capture ? 120 : ultra ? 85 : 70;
+    const scm = sun.shadow.camera, ext0 = capture ? 120 : 70;
     if (shadows && scm.right !== ext0) { scm.left = -ext0; scm.right = ext0; scm.top = ext0; scm.bottom = -ext0; scm.updateProjectionMatrix(); }
     aimSun(cam.ax, cam.ay, cam.az, ext0);
   }
@@ -422,7 +504,7 @@ export function createScene(canvas, quality = 'high') {
   const vq = new THREE.Vector3();
 
   /** Liga/desliga a sombra do sol (com muitas celulas ela e re-renderizada em cada uma). */
-  function setSunShadow(on) { sunShadowWant = on; if (shadows) sun.castShadow = on && sunShadowOn; }
+  function setSunShadow(on) { sunShadowWant = on; if (shadows) sun.castShadow = on && sunShadowOn; if (farSun) farSun.castShadow = sun.castShadow; }
 
   /**
    * views: [{ rect:{x,y,w,h} (px CSS, origem no topo), fov (vertical), x,y,z (posicao), fx,fy,fz (frente),
@@ -442,7 +524,7 @@ export function createScene(canvas, quality = 'high') {
       sx /= n; sy /= n; sz /= n;
       let spread = 0;
       for (const v of views) if (v.sunAt) spread = Math.max(spread, Math.hypot(v.sunAt.x - sx, v.sunAt.z - sz));
-      const ext = Math.min(170, Math.ceil(((ultra ? 85 : 70) + spread) / 10) * 10); // degraus de 10 u: o texel muda pouco e a borda nao treme
+      const ext = Math.min(170, Math.ceil((70 + spread) / 10) * 10); // degraus de 10 u: o texel muda pouco e a borda nao treme
       const scm = sun.shadow.camera;
       if (scm.right !== ext) { scm.left = -ext; scm.right = ext; scm.top = ext; scm.bottom = -ext; scm.updateProjectionMatrix(); }
       aimSun(sx, sy, sz, ext);
@@ -509,6 +591,7 @@ export function createScene(canvas, quality = 'high') {
   function forgetWorld(root) { culler = null; fogged = []; root.traverse((o) => { DETAIL.delete(o); }); }
   /** Mundo pronto na cena: passa a desenhar so o que aparece (render/cull.js). */
   function setWorld(root) {
+    bakeFarShadow(root);
     batcher = capture || debug ? null : new Batcher(root); // antes do Culler: as originais juntadas ficam fora das listas dele
     culler = new Culler(root);
     // setores parados (relevo, cenario em lotes) que o Culler nao espelha: saem do quadro quando estao inteiros alem do

@@ -35,7 +35,7 @@ export const CAR = {
   b: 0.92, // CG -> eixo traseiro
   inertia: 0.85, // momento de inercia (massa = 1)
   g: 122, // 1.5.0 (era 99): curva mais fechada e imediata; escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
-  cruise: 43.2, // 1.6.1: 10% mais lento (era 48)
+  cruise: 43.2, // 1.6.2: 10% mais lento (era 48)
   reverseSpeed: 16,
   boostSpeed: 63.9,
   engineCap: 48, // aceleracao maxima do motor
@@ -65,6 +65,7 @@ export const CAR = {
   offroadMax: 36, // distancia alem da borda da estrada em que o carro explode
   maxTilt: 0.35, // rad (~20 graus): o carro vivo nunca passa disso (sem capotagem)
   climbLoss: 2.6, // fracao da forca do motor perdida por unidade de seno da subida (lábio de rampa ~0,35: motor a ~10%)
+  soilHop: 0.4, // 1.6.2: barranco ou terra fora da pista so devolve esta fracao da subida (o pulo segue a inclinacao, mas baixo); rampa de pista nao muda
   crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro balanca e perde velocidade (nunca vira)
   rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes disso
   wreckMass: 0.3, // 1.5.0: a carcaca e ultraleve, sai voando ao toque
@@ -368,6 +369,10 @@ function verticalStep(car, track, dt, events, px, pz) {
     car.air = car.leap = car.rampJump = true; car.vy = lp.vy;
     if (events) events.push({ type: 'leap', car: car.id, x: car.x, y: car.y, z: car.z });
   }
+  // ao cruzar a borda, um degrau minimo entre a pista e o relevo, medido em um passo de 1/120 s, virava dezenas de u/s para cima:
+  // nesse passo a subida vem da inclinacao do piso. No relevo o carro decola e quica baixo (CAR.soilHop)
+  const out = !track.map && !near.br && Math.abs(near.d) > track.edgeAt(near.idx), cross = !track.map && !near.br && out !== !!car.outWas, soil = out || cross;
+  car.outWas = out;
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
     // pistas de mapa: degraus pequenos para baixo (rampas feitas de pisos 3D empilhados) nao fazem o carro decolar
@@ -375,12 +380,13 @@ function verticalStep(car, track, dt, events, px, pz) {
     const tol = walled ? 1.2 : track.map ? step * 0.6 : 0.03; // folga: descidas suaves colam no chao em vez de quicar
     if (GP.y < yFree - tol && (car.y - GP.y > tol || (car.vy > 3 && !walled))) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
       car.air = true;
+      if (soil && car.vy > 0) car.vy *= CAR.soilHop;
       car.rampJump = car.vy > 3; // saiu subindo (lábio de rampa): pouso tolerante; queda de plateau continua capotando
       // o pulo depende do embalo com que o carro chegou ao pe da rampa (1.1.1): devagar, pulo baixo
       if (car.rampJump && !track.map && !(car.boost > 0)) car.vy *= Math.sqrt(Math.min(1, Math.max(0.0625, (car.rampIn ?? CAR.cruise) / CAR.cruise)));
     }
     else {
-      car.vy = car.vy * 0.2 + ((GP.y - car.y) / dt) * 0.8;
+      car.vy = car.vy * 0.2 + (cross ? -(GP.nx * car.vx + GP.nz * car.vz) / Math.max(0.2, GP.ny) : (GP.y - car.y) / dt) * 0.8;
       if (track.map) car.vy = Math.max(-30, Math.min(30, car.vy));
       // degrau subido de lado (entrar na rampa pela lateral): o salto do piso nao vira velocidade de decolagem
       else car.vy = Math.min(car.vy, 4 + 0.6 * Math.hypot(car.vx, car.vz));
@@ -405,13 +411,16 @@ function verticalStep(car, track, dt, events, px, pz) {
       const soft = landing && near.s >= landing.from * track.length && near.s <= landing.to * track.length;
       const limit = soft ? landing.limit : CAR.crashSpeed * (boosted ? 1.4 : ramp ? CAR.rampLandTol : 1);
       if (impact < -limit) crashLand(car, impact, events); // 1.1.1: sem a capotagem de bico (pouso torto agora so quica)
-      else if (impact < -6) {
+      else if (impact < -6 && !soil) {
         // quique da suspensao, relativo ao piso: em face de subida o piso ja sobe `groundVy`; sem somar isso o carro
         // re-pousava a cada passo (quicando ate sair da rampa)
         // (na descida tambem: o piso foge para baixo e, sem acompanha-lo, o carro quicava encosta abaixo sem parar)
         car.vy = groundVy - impact * 0.1; // 1.1.1: um quique curto, nao varios
         if (events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: Math.min(1, -impact / 14) });
-      } else { car.air = false; car.vy = Math.min(0, groundVy); } // pouso suave: segue a inclinacao do chao (na descida, desce junto)
+      } else {
+        if (impact < -6 && events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: Math.min(1, -impact / 14) });
+        car.air = false; car.vy = Math.min(0, groundVy);
+      } // pouso suave: segue a inclinacao do chao (na descida, desce junto)
     }
   }
 }

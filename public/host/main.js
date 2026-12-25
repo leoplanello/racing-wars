@@ -343,7 +343,7 @@ function nightOf(g) {
 /** Estado das rotas para o celular (sim/routes.js `apply`), em passos largos para nao reenviar a cada quadro. */
 function routeState(g) {
   const R = g.routes, step = (t) => (t < DOOR.opening ? 0 : t < DOOR.open ? DOOR.opening : DOOR.open);
-  return { d: R.d.map(Number), doors: [...R.doors].map(([n, t]) => [n, step(t)]), f: R.floodT < 0 ? -1 : Math.min(FLOOD.rise, Math.floor(R.floodT / 3) * 3), k: Math.round(nightOf(g) * 20) / 20 };
+  return { d: R.d.map(Number), doors: [...R.doors].map(([n, t]) => [n, step(t)]), f: R.floodT < 0 ? -1 : Math.min(FLOOD.rise, Math.floor(R.floodT / 3) * 3), k: Math.round(nightOf(g) * 20) / 20, bk: [...R.broken].map((b) => R.track.branches.indexOf(b)) };
 }
 function phoneView(id) {
   const d = S.devices.get(id);

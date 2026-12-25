@@ -230,9 +230,10 @@ const SCENE = {
       for (const im of mats) im.instanceMatrix.needsUpdate = true;
     };
     const re = S.reset.bind(S); S.reset = () => { S.still = false; re(); };
-    // cerca branca inteira antes; depois, um vao de 18 u com as tabuas no chao
+    // cerca branca em pe: fazendaLife.js (quebra ao toque); aqui, so as tabuas do vao de 15 u voando quando a boiada sai
+    S.begin = () => { S.track.stampeding = true; };
     const panel = () => [...[0.55, 1.05, 1.55].map((h) => P(box(3.1, 0.24, 0.12), WHITE, 0, h, 0)), P(box(0.26, 1.9, 0.26), WHITE, -1.5, 0.95, 0)], P0 = join(panel());
-    for (let k = -12; k <= 12; k++) { const a = ga + k * 3, hitP = Math.abs(k) <= 2, q = S.at(a, sg * D); if (!hitP) { S.part(P0, V, [[0, { ...q, rx: Math.abs(k) === 3 ? 0.35 : 0 }]]); continue; } const h = hash(k + 9, 3), e = S.at(a + (h - 0.5) * 9, sg * (D + 2 + h * 5), 0.12); S.part(P0, V, [[0.35, q], [0.95, { ...e, yaw: S.yaw + (h - 0.5) * 2.4, rx: 1.5, arc: 1.2 }, 'out']]); }
+    for (let k = -2; k <= 2; k++) { const a = ga + k * 3, q = S.at(a, sg * D), h = hash(k + 9, 3), e = S.at(a + (h - 0.5) * 9, sg * (D + 2 + h * 5), 0.12); S.part(P0, V, [[0.35, q], [0.95, { ...e, yaw: S.yaw + (h - 0.5) * 2.4, rx: 1.5, arc: 1.2 }, 'out']], { from: 0 }); }
     S.on(0.4, (fx) => { const q = S.at(ga, sg * D); EFX.dustWall(fx, q.x, q.y, q.z, 9, DIRT, 18); });
   },
   // 7: duas colheitadeiras de frente, plataformas enroscadas no meio da pista e fumaca cinza

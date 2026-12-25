@@ -27,7 +27,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
   const sheet = () => ({ pos: [], uv: [], idx: [] });
   /** `cols` = [afastamento, altura, u]; `skip(x, z)` abre a calçada nas esquinas. */
   const ribbon = (S, r, cols, dv, skip) => {
-    const n = Math.max(1, Math.round((r.b - r.a) / 3)), base = S.pos.length / 3, W = cols.length;
+    const n = Math.max(1, Math.round((r.b - r.a) / 4)), base = S.pos.length / 3, W = cols.length;
     for (let k = 0; k <= n; k++) { const q = r.a + ((r.b - r.a) * k) / n; for (const [o, h, u] of cols) { const [x, z] = at(r, q, o); S.pos.push(x, gy(x, z) + h, z); S.uv.push(u, q / dv); } }
     for (let k = 0; k < n; k++) for (let j = 0; j < W - 1; j++) {
       if (skip) { const [x, z] = at(r, r.a + ((r.b - r.a) * (k + 0.5)) / n, (cols[j][0] + cols[j + 1][0]) / 2); if (skip(x, z, r)) continue; }
@@ -37,15 +37,15 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
   const lay = (S, mat, order = 0) => { // as faixas entram antes do chão, da mais alta para a mais baixa
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(S.uv, 2)); g.setIndex(S.idx);
     g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(S.pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const m = mesh(g, mat); m.castShadow = false; m.renderOrder = order; return m;
+    const m = mesh(g, mat); m.castShadow = false; m.renderOrder = order; m.userData.noCull = true; return m; // inteira, em 1 chamada: em pedaços eram 34
   };
   const flat = (o) => new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, ...o });
   const near = track.newNear();
   const busy = (x, z, r) => roads.some((k) => k !== r && Math.abs((k.ew ? z : x) - k.c) < HW + 0.1 && (k.ew ? x : z) > k.a && (k.ew ? x : z) < k.b) || (track.nearest(x, z, -1, near), near.dist < track.edgeAt(near.idx) + 1.2) || !!track.branchAt(x, z, 1.5);
   const way = [sheet(), sheet()], walk = sheet();
   for (const r of roads) {
-    ribbon(way[r.ew ? 0 : 1], r, [[-HW, 0.09, 0], [-HW / 2, 0.1, 0.25], [0, 0.11, 0.5], [HW / 2, 0.1, 0.75], [HW, 0.09, 1]].map(([o, h, u]) => [o, h + (r.ew ? 0 : 0.03), u]), 12);
-    for (const s of [-1, 1]) ribbon(walk, r, [[s * HW, 0.02, 0], [s * HW, 0.24, 0.03], [s * (HW + 0.35), 0.24, 0.1], [s * (HW + 3.2), 0.22, 1], [s * (HW + 3.2), -0.3, 1.1]], 3.2, busy);
+    ribbon(way[r.ew ? 0 : 1], r, [[-HW, 0.1, 0], [0, 0.12, 0.5], [HW, 0.1, 1]].map(([o, h, u]) => [o, h + (r.ew ? 0 : 0.03), u]), 12);
+    for (const s of [-1, 1]) ribbon(walk, r, [[s * HW, 0.02, 0], [s * HW, 0.24, 0.03], [s * (HW + 3.2), 0.22, 1], [s * (HW + 3.2), -0.3, 1.1]], 3.2, busy);
   }
   const road = roadTexture(); way.forEach((S, k) => S.idx.length && lay(S, flat({ map: road, polygonOffsetFactor: -1 - k }), k ? -1.7 : -1.6));
   if (walk.idx.length) lay(walk, flat({ map: sidewalkTexture() }), -1.5);

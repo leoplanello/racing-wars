@@ -436,7 +436,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
   const mats = {
     curb: rio && new THREE.MeshStandardMaterial({ map: sidewalkTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     asphalt: new THREE.MeshStandardMaterial({ map: rio ? asphaltTexture() : ruralAsphaltTexture(), roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    dirt: new THREE.MeshStandardMaterial({ map: track.theme?.kind === 'desert' ? desertGravelTexture() : dirtRoadTexture(), color: track.theme?.kind === 'desert' ? 0xd8a07a : 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // deserto: terra vermelha, sem a faixa de grama
+    dirt: new THREE.MeshStandardMaterial({ map: track.theme?.kind === 'desert' ? desertGravelTexture() : dirtRoadTexture(), color: track.theme?.kind === 'desert' ? 0xd8a07a : track.def.id === 'fazenda' ? new THREE.Color(1.12, 1.24, 1.42) : 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), // deserto: terra vermelha, sem a faixa de grama
     gravel: new THREE.MeshStandardMaterial({ map: dirtRoadTexture(), color: 0xc8c0b0, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     shoulder: new THREE.MeshStandardMaterial({ map: shoulderTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     ruts: new THREE.MeshStandardMaterial({ map: rutsTexture(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),

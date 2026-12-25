@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
-import { makeWaterMaterial } from './water.js';
+import { makeWaterMaterial, LAKE } from './water.js';
 
 const hash = (ix, iz) => {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263);
@@ -207,7 +207,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
     wg.setAttribute('aDepth', new THREE.BufferAttribute(wdep, 1));
     wg.setIndex(new THREE.BufferAttribute(new Uint32Array(widx), 1));
     wg.computeVertexNormals();
-    waterMat = makeWaterMaterial({ depth: true });
+    waterMat = makeWaterMaterial({ depth: true, ...(track.def.id === 'fazenda' && { tone: LAKE }) });
     if (T.tunnelDistance) {
       // O mar continua acima do túnel, mas a câmera de cima enxerga os carros.
       const tint = new Float32Array(nx * nz * 4).fill(1);

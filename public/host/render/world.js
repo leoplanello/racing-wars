@@ -259,6 +259,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (desert) Object.assign(M, DESERT.desertRoadMaterials()); // cascalho, areia vermelha e arenito do deserto
   if (volcano) Object.assign(M, VOLCANO.volcanoRoadMaterials()); // cinza vulcanica, lajes de basalto e rocha escura
   if (track.def.streets && (!track.theme?.kind || track.theme.kind === 'farm' || track.def.ruralRoad)) Object.assign(M, streetRoadMaterials(), faz ? { verge: new THREE.MeshStandardMaterial({ map: gravelTexture(), color: 0xd2bd96, roughness: 1, side: THREE.DoubleSide }) } : null); // 2.0: ruas reais (render/streetkit.js): terra com trilhas, asfalto gasto
+  if (faz) M.dirt.color.setRGB(1.12, 1.24, 1.42); // terra clara do estudo
   if (theme.night) M.asphalt.roughness = 0.5; // asfalto molhado da chuva: brilho do neon e dos postes
   if (theme.kind === 'farm' || coast) M.steel = M.logs; // fazenda e pier da orla: ponte toda de madeira
 

@@ -37,18 +37,20 @@ function waveTexture() {
   return waves;
 }
 
-export function makeWaterMaterial({ depth = true, flat = 3, zenith = 0x3f86d6 } = {}) {
+/** Acude da Fazenda: azul-escuro, como no estudo. */
+export const LAKE = [0.5, 0.5, 0.72];
+export function makeWaterMaterial({ depth = true, flat = 3, zenith = 0x3f86d6, tone = [1, 1, 1] } = {}) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0, transparent: true, depthWrite: false });
   const uTime = { value: 0 }, uZenith = { value: new THREE.Color(zenith) };
   mat.userData.uTime = uTime;
   mat.userData.uZenith = uZenith;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime, uZenith, uWaves: { value: waveTexture() } });
+    Object.assign(sh.uniforms, { uTime, uZenith, uTone: { value: new THREE.Vector3(...tone) }, uWaves: { value: waveTexture() } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', ['#include <common>', depth ? 'attribute float aDepth;' : '', 'varying float vDepth;', 'varying vec3 vWat;'].join(NL))
       .replace('#include <begin_vertex>', ['#include <begin_vertex>', depth ? 'vDepth = aDepth;' : `vDepth = ${flat.toFixed(2)};`, 'vWat = ( modelMatrix * vec4( position, 1.0 ) ).xyz;'].join(NL));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', ['#include <common>', 'uniform float uTime;', 'uniform vec3 uZenith;', 'uniform sampler2D uWaves;', 'varying float vDepth;', 'varying vec3 vWat;', 'vec3 watN; float watFoam;'].join(NL))
+      .replace('#include <common>', ['#include <common>', 'uniform float uTime;', 'uniform vec3 uZenith;', 'uniform vec3 uTone;', 'uniform sampler2D uWaves;', 'varying float vDepth;', 'varying vec3 vWat;', 'vec3 watN; float watFoam;'].join(NL))
       .replace('#include <map_fragment>', [
         'float wd = vDepth, wDist = length( cameraPosition - vWat );',
         'vec4 w1 = texture2D( uWaves, vWat.xz * 0.0085 + vec2( uTime * 0.006, uTime * 0.004 ) );',
@@ -65,6 +67,7 @@ export function makeWaterMaterial({ depth = true, flat = 3, zenith = 0x3f86d6 } 
         'wcol += vec3( 0.02, 0.16, 0.14 ) * smoothstep( 0.56, 0.78, wh ) * ( 1.0 - 0.6 * wk );', // luz atravessando a crista
         'wcol += vec3( 0.3, 0.42, 0.34 ) * w3.a * w2.a * ( 1.0 - smoothstep( 0.4, 3.2, wd ) ) * wNear;', // desenho de luz no fundo raso
         // espuma: beirada viva, duas linhas que avancam do fundo para a margem e carneirinhos nas cristas
+        'wcol *= uTone;', // cor propria da pista (acude escuro da Fazenda)
         'float we = wd + ( w3.b - 0.5 ) * 0.55 + ( w2.b - 0.5 ) * 0.35;',
         'float wEdge = smoothstep( 0.0, 0.08, we ) * ( 1.0 - smoothstep( 0.16, 0.5, we ) );',
         'float wRoll = fract( we * 0.42 + uTime * 0.11 + ( w1.b - 0.5 ) * 0.6 );',

@@ -128,7 +128,7 @@ export default {
     { from: at(-270, 75), to: at(-420, 58), hw: 22 }, { from: at(-500, -40), to: at(-500, -285), hw: 19, blend: 30 },
     { from: at(-455, -340), to: at(-330, -340), hw: 8, blend: 30 }, { from: at(-300, -340), to: at(-215, -340), hw: 12, blend: 24 },
     { from: at(-480, -625), to: at(-140, -825), hw: 24, blend: 70 }, { from: at(20, -760), to: at(520, -600), hw: 10 },
-    { from: at(770, -520), to: at(985, -520), hw: 8, blend: 30 }, { from: at(1000, -300), to: at(850, -235), hw: 10 },
+    { from: at(770, -520), to: at(985, -520), hw: 8, blend: 30 }, { from: at(1000, -300), to: at(850, -235), hw: 8 },
     { from: LIP + u(GAP - 30), to: at(440, -58), hw: 22, blend: 40 }, { from: at(330, 50), to: at(230, 70), hw: 17 },
   ],
   surfaces: [

@@ -82,6 +82,7 @@ try {
       return s.launch ? [['emerge', 0.9], ['escotilha', 2.5], ['motor', 3.8], ['chegada', td - 0.3], ['clarao', td + 0.4], ['cogumelo', td + 3.5]]
         : [['cargas', a1 * 0.6], ['inclinando', a1 + (td - a1) * 0.3], ['queda', td - 0.1], ['poeira', td + 0.7]];
     }, i);
+    await page.waitForFunction(() => window.__rw.cine, { timeout: 60000, polling: 'raf' }); // a cena comeca no quadro seguinte ao disparo
     for (const [name, simT] of T) {
       await page.waitForFunction((simT) => (window.__rw.cine?.simT ?? 0) >= simT || !window.__rw.cine, { timeout: 120000, polling: 'raf' }, simT);
       await shoot(`${prefix}-${i}-${name}.png`, i);

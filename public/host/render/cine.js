@@ -10,7 +10,7 @@ export const CINE = {
   slow: 0.5, // escala de tempo da simulacao durante a fase 1
   after: 0.9, // s (simulacao) depois do impacto ainda olhando o entulho
   detour: 2.2, // s (reais) da fase 2
-  blendIn: 0.45, blendOut: 0.6, // s reais de transicao com a camera do jogo
+  blendIn: 0.25, blendOut: 0.6, // s reais de transicao com a camera do jogo
 };
 
 /**
@@ -126,7 +126,7 @@ export function cinePose(site, simT, realD, out = {}) {
   // 4.0 (item 18): planos com corte seco. A: a estrutura inteira com as cargas; B: de baixo e perto enquanto inclina;
   // C: a queda (a pose de cima); D: rente ao chao, na poeira; o desvio vem na fase 2. Camera sempre sobre a pista.
   if (!site.far && !site.launch && realD <= 0) {
-    const a1 = Math.max(tl + 0.12, 0.35), b1 = a1 + (td - a1) * 0.5, span = site.bridge || site.over;
+    const a1 = Math.max(tl + 0.12, 0.6), b1 = a1 + (td - a1) * 0.5, span = site.bridge || site.over;
     const ox = span ? site.x : site.x - nx * side * Math.abs(site.off ?? 0), oz = span ? site.z : site.z - nz * side * Math.abs(site.off ?? 0);
     const vx = nx * side, vz = nz * side, top = y0 + tall;
     if (simT < a1) {
@@ -144,7 +144,7 @@ export function cinePose(site, simT, realD, out = {}) {
     if (simT >= td + 0.25) {
       const q = smooth(td + 0.25, cineSimDur(site), simT);
       if (site.bridge) setOut(out, site.x + nx * 26 - tx * 12, y0 + 1 + q * 2, site.z + nz * 26 - tz * 12, site.x, y0 - 4, site.z);
-      else setOut(out, ox - tx * (10 + 4 * q) - vx * hw * 0.35, y0 + 1.8 + q, oz - tz * (10 + 4 * q) - vz * hw * 0.35, ox, y0 + 1.5, oz);
+      else setOut(out, ox - tx * (22 + 6 * q) - vx * hw * 0.45, y0 + 3.2 + q, oz - tz * (22 + 6 * q) - vz * hw * 0.45, ox, y0 + 2, oz); // fora da pilha (fundo ~14 u), rente a poeira
       return shake(site, simT, out, 1);
     }
   }

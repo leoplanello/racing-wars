@@ -1103,8 +1103,8 @@ class Nuke {
   update(tau, dt, fx) {
     if (this.tau < 0 || tau < 0) return;
     this.tau = tau;
-    const H = 130 * (1 - Math.exp(-tau / 2.6)), Rc = 10 + 34 * (1 - Math.exp(-tau / 3)), Rs = 4 + 6 * (1 - Math.exp(-tau / 2)), fade = tau < 90 ? 1 : Math.max(0, 1 - (tau - 90) / 30);
-    const heat = Math.max(0, 1 - tau / 5), m = new THREE.Matrix4();
+    const H = 170 * (1 - Math.exp(-tau / 1.8)), Rc = 12 + 48 * (1 - Math.exp(-tau / 2.2)), Rs = 5 + 9 * (1 - Math.exp(-tau / 1.6)), fade = tau < 90 ? 1 : Math.max(0, 1 - (tau - 90) / 30);
+    const heat = Math.max(0, 1 - tau / 7), m = new THREE.Matrix4();
     this.puffs.forEach((p, i) => {
       let x, y, z, r;
       const roll = tau * 0.25 + p.sd * 6.28;
@@ -1117,7 +1117,7 @@ class Nuke {
       m.compose(tmpV.set(this.x + x, this.y + y, this.z + z), tmpQ.setFromEuler(tmpE.set(p.sd * 6, roll * 0.3, p.sd * 3)), tmpW.set(r, r * 0.85, r));
       this.smoke.setMatrixAt(i, m);
       const c = heat * (p.part === 4 ? 0.2 : 1); // de dentro para fora: laranja, marrom, cinza
-      tmpC.setRGB(0.37 + c * 0.55, 0.34 + c * 0.2, 0.31 + c * 0.02); this.smoke.setColorAt(i, tmpC);
+      tmpC.setRGB(0.62 + c * 0.38, 0.57 + c * 0.1, 0.52 - c * 0.2); this.smoke.setColorAt(i, tmpC);
     });
     // bola de fogo: enorme no primeiro segundo, depois so o miolo do chapeu ainda brilha
     for (let i = 0; i < 40; i++) {

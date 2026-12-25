@@ -78,7 +78,7 @@ export class Culler {
       const f = this.farMirror(o, geo, max);
       if (o.instanceColor) this.addColor(o, f);
       this.attach(o, f);
-      if (o.userData.shadowGeo) f.castShadow = false; // quem faz sombra na tela fica no espelho de perto (ver update)
+      if (o.userData.shadowGeo) f.castShadow = false; // a sombra sai de fillSimple
       return f;
     });
     this.inst.push({ fs, sort: o.material.alphaTest > 0 && !o.material.transparent, eye: new THREE.Vector3(Infinity, 0, 0), o, p, sph: new Float32Array(max * 4), ver: -1, cver: -1, count: -1, still: 0, chunks: new Float32Array(Math.ceil(max / CHUNK) * 4), shown: new Uint8Array(Math.ceil(max / CHUNK)) });
@@ -108,7 +108,7 @@ export class Culler {
       o.parent.add(q);
     }
     let n = 0;
-    for (const e of this.inst) if (e.k && e.o.userData.shadowGeo === s.geo) { s.q.instanceMatrix.array.set(e.p.instanceMatrix.array.subarray(0, e.k * 16), n * 16); n += e.k; }
+    for (const e of this.inst) if (e.o.userData.shadowGeo === s.geo && !e.hid && e.blocks !== undefined) n = this.place(e, s.q, n, ZERO, 2, 2);
     shadowCount(s.q, n);
     s.q.visible = n > 0;
     send(s.q.instanceMatrix, n * 16);
@@ -296,7 +296,7 @@ export class Culler {
       const { o, p, fs, grp } = e;
       if (p.material !== o.material) p.material = o.material;
       for (const f of fs) if (f.material !== o.material) f.material = o.material;
-      if (!o.visible) { if (e.k) { e.k = 0; if (this.simple) this.simple.dirty = true; } e.stale = true; if (grp && !e.hid) grp.dirty = true; e.hid = true; continue; }
+      if (!o.visible) { if (!e.hid && o.userData.shadowGeo && this.simple) this.simple.dirty = true; e.stale = true; if (grp && !e.hid) grp.dirty = true; e.hid = true; continue; }
       if (e.hid) { e.hid = false; if (grp) grp.dirty = true; }
       if (o.instanceColor && !p.instanceColor) {
         if (!grp) this.addColor(o, p);
@@ -352,7 +352,7 @@ export class Culler {
       const lods = fs.length && far0 ? o.userData.farGeos : null, sc = Math.sqrt(k0), solo = !!o.userData.shadowGeo;
       const seen = (s, q) => {
         const v = look(s, q);
-        if (!v || !lods || (solo && v & 2)) return v;
+        if (!v || !lods) return v;
         for (let i = lods.length - 1; i >= 0; i--) if (beyond(s, q, far0, lods[i][1] / sc)) return v | (4 << i);
         return v;
       };
@@ -372,10 +372,10 @@ export class Culler {
       }
       e.blocks = blocks;
       if (grp) { grp.dirty = true; continue; } // o espelho do grupo e refeito inteiro depois
-      const k = this.place(e, p, 0, cams[0].position, 14, 2), n = this.place(e, p, k, cams[0].position, 15, 1);
+      // com sombra propria (`shadowGeo`) o espelho so leva quem aparece na tela; quem faz sombra vai para fillSimple
+      const k = solo ? 0 : this.place(e, p, 0, cams[0].position, 14, 2), n = this.place(e, p, k, cams[0].position, solo ? 13 : 15, 1);
       shadowCount(p, k);
-      e.k = k;
-      if (o.userData.shadowGeo) this.simple.dirty = true;
+      if (solo && this.simple) this.simple.dirty = true;
       p.count = n;
       p.visible = n > 0;
       send(p.instanceMatrix, n * 16);
@@ -404,9 +404,9 @@ export class Culler {
   /** Espelho de uma versao de longe: as instancias marcadas com `bit`, as de sombra primeiro. */
   fillFar(f, bit, list, eye) {
     let n = 0;
-    for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, f, n, eye, 14, bit | 2);
+    for (const e of list) if (!e.hid && e.blocks !== undefined && !e.o.userData.shadowGeo) n = this.place(e, f, n, eye, 14, bit | 2);
     shadowCount(f, n);
-    for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, f, n, eye, 15, bit | 1);
+    for (const e of list) if (!e.hid && e.blocks !== undefined) n = this.place(e, f, n, eye, e.o.userData.shadowGeo ? 13 : 15, bit | 1);
     f.count = n;
     f.visible = n > 0;
     send(f.instanceMatrix, n * 16);
@@ -453,7 +453,7 @@ export class Culler {
       } else if (run >= 0) { // instancias da sequencia, de uma vez
         const from = run * step, to = Math.min(last, b * step);
         B.set(A.subarray(from * 16, to * 16), n * 16);
-        if (C) D.set(C.subarray(from * 3, to * 3), n * 3); else if (D) D.fill(1, n * 3, (n + to - from) * 3);
+        if (C && D) D.set(C.subarray(from * 3, to * 3), n * 3); else if (D) D.fill(1, n * 3, (n + to - from) * 3);
         n += to - from; run = -1;
       }
     }
@@ -463,7 +463,7 @@ export class Culler {
         const bb = k % 1048576, from = bb * step, to = Math.min(last, from + step);
         if (slot) slot[bb] = n;
         B.set(A.subarray(from * 16, to * 16), n * 16);
-        if (C) D.set(C.subarray(from * 3, to * 3), n * 3); else if (D) D.fill(1, n * 3, (n + to - from) * 3);
+        if (C && D) D.set(C.subarray(from * 3, to * 3), n * 3); else if (D) D.fill(1, n * 3, (n + to - from) * 3);
         n += to - from;
       }
     }

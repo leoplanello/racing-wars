@@ -564,7 +564,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
       const at = track.nearest(s.at[0], s.at[1], -1, near).s, shut = bigSites(track).filter((b) => b.br && at > b.br.sFrom - 5 && at < b.br.sTo), own = geos.length;
       place(turnSign(s.arrow === 'R' ? 1 : -1).map((g) => g.scale(SIGN_SCALE, SIGN_SCALE, SIGN_SCALE)), s.at, s.dir);
       const m = new THREE.InstancedMesh(mergeGeometries(geos.splice(own)), smat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = !low; root.add(m);
-      signs.push({ x: s.at[0], z: s.at[1], y: gy(s.at[0], s.at[1]), mesh: m, slot: 0 });
+      signs.push({ x: s.at[0], z: s.at[1], y: gy(s.at[0], s.at[1]), mesh: m, slot: 0, r: 4.5 }); // r: a placa tem 7,9 u de largura
       if (shut.length) { m.userData.shut = shut.map((b) => b.i); } // trecho que fecha: a placa some quando a estrutura cai (render/bigactions.js)
     }
     if (geos.length) {

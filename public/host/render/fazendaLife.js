@@ -2,6 +2,7 @@
 // moveis de rua e os pequenos acontecimentos (IncidentClock, incidents.js). Chamado por fazenda.js, que passa o `kit`.
 import * as THREE from 'three';
 import { onStreet } from '/sim/streetkit.js';
+import { bigSites } from '/sim/bigactions.js';
 import { hash, PASS } from '/sim/fazendaPlan.js';
 import { box, cyl, P, join, pick, frac, tex } from './rio.js';
 import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './animals.js';
@@ -88,7 +89,8 @@ export function buildFazendaLife(kit) {
   }
 
   // ---------------------------------------------------------------- cercas que quebram (so visual: quem passa por cima arrebenta)
-  const broke = [], grid = new Map(), CELL = 6, key = (x, z) => Math.floor(x / CELL) * 7919 + Math.floor(z / CELL);
+  track.stampeding = false;
+  const gap = [], broke = [], grid = new Map(), CELL = 6, key = (x, z) => Math.floor(x / CELL) * 7919 + Math.floor(z / CELL);
   {
     const list = [], line = (x0, z0, x1, z1, c, m = 1.4) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 2.4)), yaw = Math.atan2(z1 - z0, x1 - x0); for (let k = 0; k < n; k++) { const f = (k + 0.5) / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; if (roadD(x, z) < m || track.branchAt(x, z, 1.2) || onStreet(track, x, z, 1) || gy(x, z) < 0) continue; list.push({ x, z, y: gy(x, z), yaw, sx: l / n / 2.4, c }); } };
     const pen = (x0, z0, x1, z1, c) => { line(x0, z0, x1, z0, c); line(x1, z0, x1, z1, c); line(x1, z1, x0, z1, c); line(x0, z1, x0, z0, c); };
@@ -98,7 +100,12 @@ export function buildFazendaLife(kit) {
     line(-250, -625, -120, -760, 0xb08a5c); line(-20, -742, -178, -742, WHITE); line(-20, -778, -20, -742, WHITE); // pomar
     for (const b of plan.buildings) if (b.kind === 'casa' && b.seed > 0.3) { const q = b.w / 2 + 3, r = b.d / 2 + 6, at = (a, c) => { const o = kit.loc(b, a, c); return [o.x, o.z]; }; for (const [a, c] of [[[-q, r], [-2, r]], [[2, r], [q, r]], [[q, r], [q, -r + 3]], [[-q, r], [-q, -r + 3]]]) line(...at(...a), ...at(...c), WHITE, 2.4); }
     list.push(...kit.softRails); // cerca branca dos desvios
-    const slots = inst(kit.railGeo, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push({ ...o, ...slots[i] }); });
+    const s = bigSites(track).find((q) => q.kind === 'stampede'); // cerca da boiada: `gap` = vao que ela abre (fazendaBig.js)
+    if (s) {
+      const o = track.pointAt(s.s), sg = s.detour ? Math.sign((s.detour.lx - o.x) * s.nx + (s.detour.lz - o.z) * s.nz) || 1 : -s.side, d = sg * (s.hw + 4);
+      for (let k = -12; k <= 12; k++) { const a = 6 + k * 3, x = o.x + s.tx * a + s.nx * d, z = o.z + s.tz * a + s.nz * d; list.push({ x, z, y: gy(x, z), yaw: Math.atan2(s.tz, s.tx), sx: 1.25, c: WHITE, gap: Math.abs(k) <= 2 }); }
+    }
+    const slots = inst(kit.railGeo, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); const f = { ...o, ...slots[i] }; grid.get(k).push(f); if (o.gap) gap.push(f); });
   }
 
   {
@@ -189,6 +196,7 @@ export function buildFazendaLife(kit) {
     broke, big: false,
     update(t, cars) {
       for (const f of crops) f.update(t, cars);
+      if (track.stampeding && gap.length) for (const f of gap.splice(0)) if (!f.off) { f.off = true; f.mesh.setMatrixAt(f.slot, ZERO); f.mesh.instanceMatrix.needsUpdate = true; } // a boiada leva o vao da cerca
       const dt = lastT === null ? 0 : Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
       if (ev) step(dt); else if (cars.length && clock.tick(dt, this.big)) start(cars);
       for (const c of cars) { if (!(c.alive || c.state === 'wreck') || c.speed < 3) continue; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of grid.get(key(c.x + a * CELL, c.z + b * CELL)) || []) { if (f.off || Math.hypot(f.x - c.x, f.z - c.z) > 2.6 || Math.abs((c.y ?? f.y) - f.y) > 2.4) continue; f.off = true; f.mesh.setMatrixAt(f.slot, ZERO); f.mesh.instanceMatrix.needsUpdate = true; broke.push({ x: f.x, z: f.z, y: f.y, kind: f.kind || 'wood', dx: c.vx / (c.speed || 1), dz: c.vz / (c.speed || 1), speed: c.speed }); } }

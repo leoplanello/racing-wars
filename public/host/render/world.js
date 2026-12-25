@@ -1123,7 +1123,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     farmView.fence.list.forEach((f, k) => breakables.push({ ...f, kind: 'rustic', broken: false, parts: [0, 1, 2].map((j) => ['pasto', k * 3 + j]) }));
   }
   fenceSlots.placa = [...(kit?.signs || []), ...(details?.signs || [])]; // placas de curva, grandes e pequenas
-  fenceSlots.placa.forEach((s, k) => breakables.push({ x: s.x, z: s.z, y: s.y, kind: 'iron', broken: false, parts: [['placa', k]] }));
+  fenceSlots.placa.forEach((s, k) => breakables.push({ x: s.x, z: s.z, y: s.y, r: s.r, kind: 'iron', broken: false, parts: [['placa', k]] }));
   function hideFence(tag, id) {
     const part = fenceSlots[tag]?.[id];
     const mesh = part?.mesh || meshes[tag];
@@ -1231,7 +1231,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
           const list = bkGrid.get((cx + a) * 100003 + (cz + b));
           if (!list) continue;
           for (const bk of list) {
-            if (bk.broken || Math.hypot(bk.x - c.x, bk.z - c.z) > 3.3) continue;
+            if (bk.broken || Math.hypot(bk.x - c.x, bk.z - c.z) > (bk.r ?? 3.3)) continue;
             bk.broken = true;
             for (const [tag, idx] of bk.parts) {
               hideFence(tag, idx);

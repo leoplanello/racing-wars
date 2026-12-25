@@ -69,8 +69,8 @@ Object.assign(routes, {
 });
 export const hasTour = id => !!routes[id];
 export const SHOT = 3.2;
-const START = ['Largada', 0, 0, 1, 54, 42, -.6, 0]; // a ultima tomada de toda pista desce ate a camera da corrida
-for (const id in routes) if (routes[id].at(-1) !== START) routes[id] = [...routes[id], START];
+const START = ['Largada', 0, 0, 1, 54, 42, -.6, 0]; // a ultima tomada desce ate a camera da corrida (com `cut` a pista tem a sua e corta para a contagem)
+for (const id in routes) if (routes[id].at(-1) !== START && !routes[id].at(-1).cut) routes[id] = [...routes[id], START];
 export const SHOTS = routes;
 const idOf = track => track.def.tour || track.def.id;
 export const shots = track => routes[idOf(track)] || [START];
@@ -85,7 +85,7 @@ export function flight(track, elapsed) {
   const def = list[index];
   if (def.cam) {
     const eye = mix(...def.cam, u), [x, y, z] = mix(...def.look, u);
-    return { index, count, last, label: def.label, t, u, x, y, z, eye, fov: def.fov };
+    return { index, count, last: last && !def.cut, label: def.label, t, u, x, y, z, eye, fov: def.fov };
   }
   const [label, at, side, lift, range, height, a, b, subject] = def;
   if (Array.isArray(at)) return { index, count, last, label, subject, t, u, ...fixed(track, at, lift, a + (b - a) * u), radius: range * (1.16 - .32 * u), height: height * (1.25 - .53 * u) };

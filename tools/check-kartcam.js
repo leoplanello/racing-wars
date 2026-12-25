@@ -1,9 +1,11 @@
 // node tools/check-kartcam.js [pista]  -- camera de kart no celular: ligada a corrida toda, escura; clara e com borda vermelha so fora da pista (1.2.3)
 // No Chrome headless, TV e celular em navegadores separados. O script segura o carro do piloto num lugar e confere o celular:
-//  - pelotao, muito atras, pelo lado (na pista) na rota: camera ligada e escura, sem borda; atalho: clara, com borda
+//  - pelotao na rota: camera ligada e escura, sem borda; muito atras (fora do quadro da TV) e atalho: clara, com borda (Plano 4.0)
 //  - fora da pista: clareia e fica vermelha em <= 300 ms; de volta ao pelotao escurece em <= 1,2 s
 //  - a camera nunca some durante a corrida. Depois: fotos com a garra, um arremesso em voo e uma segunda corrida no mesmo celular.
-// Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3).
+//  - contexto WebGL perdido no meio da corrida: a camera volta sozinha (antes so recarregando a pagina)
+// Fotos em tmp/kartcam-<pista>-*.png. Env: CPU (lentidao do celular, padrao 3), PADQ=legacy (versao compativel: npm run legacy antes),
+// VISIBLE=1 (TV e controle em janelas de verdade: a corrida em tempo real que o Plano 4.0 pede antes de publicar).
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -17,7 +19,7 @@ const ok = (c, msg) => { console.log((c ? 'OK   ' : 'FALHA ') + msg); if (!c) fa
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync('tmp', { recursive: true });
 try {
-  const launch = () => puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  const launch = () => puppeteer.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: !process.env.VISIBLE, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   browser = await launch(); browser2 = await launch();
   const origin = 'http://127.0.0.1:' + app.port;
   const host = await browser.newPage();
@@ -32,7 +34,7 @@ try {
   pad.on('console', (m) => { if (/camera de kart/.test(m.text())) console.log('  [pad] ' + m.text()); });
   const cdp = await pad.target().createCDPSession();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 3) });
-  await pad.goto(origin + '/pad/?room=' + code);
+  await pad.goto(origin + '/pad/?room=' + code + (process.env.PADQ ? '&' + process.env.PADQ : ''));
   await host.waitForFunction(() => window.__rw.devices.size === 1, { timeout: 30000 });
   await pad.waitForFunction(() => /P2P/.test(document.getElementById('ping').textContent), { timeout: 30000 });
   const id = await host.evaluate(() => [...window.__rw.devices.keys()][0]);
@@ -49,7 +51,8 @@ try {
       for (const f of ['kill', 'explodeCar']) { const orig = g[f].bind(g); g[f] = (car, ...a) => (car && car.id === me ? undefined : orig(car, ...a)); }
     }, id);
     await pad.waitForFunction(() => window.__v3d && window.__v3d.on, { timeout: 60000 }).catch(() => {});
-    await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 4, { timeout: 40000 });
+    await host.waitForFunction(() => window.__rw.game?.state === 'RACING' && window.__rw.game.time > 4, { timeout: 90000 }) // PC carregado: a TV a 6 FPS anda devagar
+      .catch(async (e) => { console.log('  host sem largar:', JSON.stringify(await host.evaluate(() => ({ fase: window.__rw.phase, st: window.__rw.game?.state, t: window.__rw.game?.time, pausa: window.__rw.paused })))); throw e; });
   };
   await host.evaluate(() => { for (let i = 0; i < 5; i++) window.__addBot?.(); });
   await race();
@@ -136,7 +139,13 @@ try {
   };
   const f0 = await host.evaluate(() => window.__kc.frames || 0); await sleep(2000);
   console.log('  TV a ' + (((await host.evaluate(() => window.__kc.frames || 0)) - f0) / 2).toFixed(0) + ' FPS');
-  await dark('pack'); await dark('behind'); await off();
+  const clear = async (mode) => {
+    await hold(mode); await sleep(1500);
+    const v = await look();
+    ok(v.cam && v.dim < 0.05 && v.red, `${mode}: sumiu da TV, a camera fica clara, com borda vermelha ${JSON.stringify(v)}`);
+    await shot(mode);
+  };
+  await dark('pack'); await clear('behind'); await off();
   if (await host.evaluate(() => window.__rw.game.track.branches.length > 0)) {
     await hold('branch'); await sleep(1500);
     const v = await look();
@@ -146,6 +155,17 @@ try {
   }
   else console.log('  (pista sem atalho: caso do atalho pulado)');
   ok((await pad.evaluate(() => window.__off.hid)) === 0, 'a camera nao sumiu nenhuma vez durante a corrida');
+  // ---- contexto WebGL perdido (tela bloqueada, troca de app, memoria): volta sozinha com tela nova e mais leve
+  await hold('pack'); await sleep(800);
+  await pad.evaluate(() => window.__v3d.view.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
+  await pad.waitForFunction(() => window.__v3d.fails >= 1 && window.__v3d.view && window.__v3d.shown, { timeout: 8000 }).catch(() => {});
+  const rec = await pad.evaluate(() => ({ fails: window.__v3d.fails, shown: window.__v3d.shown, failed: window.__v3d.failed, scale: window.__v3d.scale }));
+  ok(rec.fails === 1 && rec.shown && !rec.failed, 'contexto perdido: a camera voltou sozinha ' + JSON.stringify(rec));
+  // celular emulado lento: a tela nova compila os shaders antes do primeiro quadro (ate 8 s)
+  await pad.waitForFunction(() => window.__v3d.view && window.__v3d.view.fps(1500) > 0 && performance.now() - window.__v3d.view.lastPacket < 1000, { timeout: 8000 }).catch(() => {});
+  const nv = await pad.evaluate(() => ({ pacote: Math.round(performance.now() - window.__v3d.view.lastPacket), fps: Math.round(window.__v3d.view.fps(1500)), on: window.__v3d.on, fails: window.__v3d.fails, shown: window.__v3d.shown, perdido: window.__v3d.view.renderer.getContext().isContextLost(), canvas: document.getElementById('v3d') === window.__v3d.view.renderer.domElement, esc: document.getElementById('v3d').hidden }));
+  ok(nv.pacote < 1000 && nv.fps > 0, 'contexto perdido: a camera nova desenha e recebe o estado ' + JSON.stringify(nv));
+  await pad.evaluate(() => { window.__off.hid = 0; });
 
   // ---- garra: caixa e barril no teto, depois o arremesso em voo (fora da pista, para a camera estar na tela)
   await hold('off'); await sleep(600);
@@ -166,7 +186,9 @@ try {
 
   // ---- morto: a camera continua atras da caveira
   await host.evaluate((me) => { const g = window.__rw.game; clearInterval(window.__kc.hold); delete g.kill; delete g.explodeCar; const c = g.carById(me); if (c.alive) g.explodeCar(c, 'offroad'); }, id);
-  await sleep(900);
+  // a TV rapida pode renascer o carro em menos de 1 s: olha assim que a caveira aparece
+  await pad.waitForFunction(() => !document.getElementById('skull').hidden && !document.body.classList.contains('offtrack'), { timeout: 3000, polling: 30 }).catch(() => {});
+  await sleep(500); // a pelicula escura assenta (transicao de opacidade)
   const dead = await look();
   ok(dead.cam && dead.dim > 0.5 && !dead.red && await pad.evaluate(() => !document.getElementById('skull').hidden), 'morto: camera escura atras da caveira ' + JSON.stringify(dead));
   await pad.screenshot({ path: `tmp/kartcam-${track}-morto.png` });

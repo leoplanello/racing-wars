@@ -293,7 +293,7 @@ export class Actors {
       if (c.boost > 0) truck.flame.scale.set(0.8 + Math.random() * 0.7, 1, 1);
       if (v.blob) {
         const gnd = this._g || (this._g = { y: 0, nx: 0, ny: 1, nz: 0 });
-        const gy = track.map ? track.map.groundAt(c.x, c.z, c.y + 0.3, gnd).y : c.near ? track.groundFromNear(c.near, gnd).y : 0;
+        const gy = track.map ? track.map.groundAt(c.x, c.z, c.y + 0.3, gnd).y : c.near ? track.groundFromNear(c.near, gnd, c.x, c.z).y : 0;
         v.blob.position.set(c.x, gy + 0.1, c.z);
         v.blob.rotation.y = -c.h;
         v.blob.scale.setScalar(Math.max(0.35, 1 - Math.max(0, c.y) * 0.06));
@@ -425,8 +425,8 @@ export class Actors {
     const now = this.cargoNow;
     now.length = 0;
     for (const k of game.items.claws) if (k.cargo) now.push({ ...k.cargo, x: k.x, y: k.y - 1.1, z: k.z, yaw: k.h, spin: 0 });
-    for (const c of game.cars) if (c.cargo && c.cargo.kind !== 'car') now.push({ ...c.cargo, x: c.x, y: c.y + 2.7, z: c.z, yaw: c.h, spin: 0 });
-    for (const p of game.items.throws || []) if (p.kind !== 'car') now.push({ ...p, yaw: Math.atan2(p.vz, p.vx), spin: p.loot ? 0 : p.age * 9 });
+    for (const c of game.cars) if (c.cargo) now.push({ ...c.cargo, x: c.x, y: c.y + 2.7, z: c.z, yaw: c.h, spin: 0 });
+    for (const p of game.items.throws || []) now.push({ ...p, yaw: Math.atan2(p.vz, p.vx), spin: p.loot ? 0 : p.age * 9 });
     const shown = now.filter((o) => o.kind !== 'critter');
     sync(this.cargoViews, shown, () => {
       const g = new THREE.Group();

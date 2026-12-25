@@ -725,23 +725,41 @@ test('copas: Fast sem caixas, War com mais caixas que Super', () => {
   assert.ok(n('war') > n('super') && n('super') > 0);
 });
 
-test('re: segurar as duas setas leva o carro a andar de re em linha reta', () => {
-  const car = makeCar(0);
-  placeCar(car, track, 60, 0);
-  car.locked = false;
-  for (let i = 0; i < 360; i++) stepCar(car, track, DT, []);
-  assert.ok(car.speed > 20);
-  car.revIn = true; // 1.5.0: correndo, os dois dedos juntos nao freiam nem dao re
-  for (let i = 0; i < 240; i++) stepCar(car, track, DT, []);
-  assert.ok(car.vx * Math.cos(car.h) + car.vz * Math.sin(car.h) > 20, 'cruzar os dedos correndo nao da re');
-  car.revIn = false; car.vx = car.vz = 0; stepCar(car, track, DT, []);
-  car.vx = car.vz = 0; car.throttle = 0;
-  const h0 = car.h;
-  car.revIn = true;
-  for (let i = 0; i < 600; i++) stepCar(car, track, DT, []);
-  const fwd = car.vx * Math.cos(car.h) + car.vz * Math.sin(car.h);
-  assert.ok(fwd < -8, 'andando de re: ' + fwd);
-  assert.ok(Math.abs(car.h - h0) < 0.3, 'em linha reta');
+const fwdSpeed = (c) => c.vx * Math.cos(c.h) + c.vz * Math.sin(c.h);
+const cruising = (v) => { const c = makeCar(0); placeCar(c, track, 60, 0); c.locked = false; stepCar(c, track, DT, []); c.vx = Math.cos(c.h) * v; c.vz = Math.sin(c.h) * v; return c; };
+const braked = (c, secs) => { for (let i = 0; i < secs * 120; i++) stepCar(c, track, DT, []); return fwdSpeed(c); };
+
+test('duas setas: freiam na hora em qualquer velocidade, ate com nitro, e seguradas dao re em linha reta', () => {
+  for (const v of [15, 43, 70]) for (const boost of [0, 5]) for (const pad of [false, true]) {
+    const car = cruising(v), h0 = car.h, tag = `${v} u/s nitro ${boost} celular ${pad}`;
+    car.boost = boost; car.revIn = true; car.revPad = pad; car.steer = pad ? 1 : 0; // o celular segue mandando a ultima seta tocada
+    const v1 = braked(car, 0.5);
+    assert.ok(v1 < v - 8, `${tag}: em 0,5 s so caiu para ${v1.toFixed(1)}`);
+    if (pad) assert.ok(Math.abs(car.w) < 1, `${tag}: freia sem virar, giro ${car.w.toFixed(2)}`);
+    let low = 0, h = car.h;
+    for (let k = 0; k < 35 && low > -8; k++) low = Math.min(low, braked(car, 0.1));
+    assert.ok(low <= -8, `${tag}: nao entrou em re, ${low.toFixed(1)}`);
+    assert.ok(Math.abs(car.h - h) < 0.3 && Math.abs(car.h - h0) < 0.6, tag + ': re torta');
+  }
+});
+
+test('duas setas: trocar rapido de seta com os dedos cruzados nao da tranco', () => {
+  for (const v of [5, 43]) {
+    const car = cruising(v), free = cruising(v);
+    for (const c of [car, free]) { c.steer = -1; c.revPad = true; braked(c, 0.1); c.steer = 1; }
+    car.revIn = true; braked(car, 0.08); braked(free, 0.08); car.revIn = false;
+    const loss = free.speed - car.speed;
+    assert.ok(loss < 5, `perdeu ${loss.toFixed(1)} u/s a ${v}`);
+    assert.ok(Math.abs(car.w - free.w) < 1.5, `a curva mudou: ${car.w.toFixed(2)} x ${free.w.toFixed(2)}`);
+    assert.ok(fwdSpeed(car) > 0);
+  }
+});
+
+test('duas setas: nos 3 s da largada o carro freia mas nao anda de re', () => {
+  const car = cruising(43);
+  car.revIn = true; car.noRev = 3;
+  for (let i = 0; i < 360; i++) { stepCar(car, track, DT, []); assert.ok(fwdSpeed(car) > -0.3, 're na largada: ' + fwdSpeed(car)); }
+  assert.ok(car.speed < 1);
 });
 
 test('whomp: forca cai exponencialmente com a distancia e some fora do alcance', () => {

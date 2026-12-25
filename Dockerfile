@@ -25,7 +25,7 @@ COPY sim ./sim
 COPY public ./public
 COPY tools/page.js ./tools/page.js
 COPY --from=legacy /b/public/host/legacy.js /b/public/host/legacy.css ./public/host/
-COPY --from=legacy /b/public/pad/legacy.js /b/public/pad/legacy.css ./public/pad/
+COPY --from=legacy /b/public/pad/legacy.js /b/public/pad/legacy.css /b/public/pad/phone3d.js ./public/pad/
 
 USER node
 EXPOSE 3000

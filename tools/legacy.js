@@ -36,6 +36,9 @@ export async function buildLegacy() {
   };
   await build({ ...common, entryPoints: [path.join(ROOT, 'public/host/main.js')], outfile: path.join(ROOT, 'public/host/legacy.js') });
   await build({ ...common, entryPoints: [path.join(ROOT, 'public/pad/pad.js')], outfile: path.join(ROOT, 'public/pad/legacy.js') });
+  // Plano 4.0: o 3D do celular na versao compativel. O pad.js classico nao tem import map para `three`: carrega este pacote
+  // (phone.js + three) por <script> e usa window.RWPhone3D.createPhoneView
+  await build({ ...common, entryPoints: [path.join(ROOT, 'public/host/render/phone.js')], outfile: path.join(ROOT, 'public/pad/phone3d.js'), globalName: 'RWPhone3D' });
   // CSS: troca `inset`, aninhamento etc. por regras antigas (o `gap` do flex continua so nos navegadores novos)
   for (const d of ['host', 'pad']) {
     await build({ entryPoints: [path.join(ROOT, `public/${d}/${d}.css`)], outfile: path.join(ROOT, `public/${d}/legacy.css`), target: ['chrome58'], minify: true, logLevel: 'warning' });
@@ -44,5 +47,5 @@ export async function buildLegacy() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await buildLegacy();
-  console.log('Versao compativel gerada: public/host/legacy.js e public/pad/legacy.js');
+  console.log('Versao compativel gerada: public/host/legacy.js, public/pad/legacy.js e public/pad/phone3d.js');
 }

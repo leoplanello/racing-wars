@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import testCircuit from './fixtures/testcircuit.js';
 import { Game } from '../sim/game.js';
-import { TRAP } from '../sim/traps.js';
+import { TRAP, landTime } from '../sim/traps.js';
 import { placeCar } from '../sim/car.js';
 
 const track = buildTrack(testCircuit);
@@ -36,9 +36,9 @@ test('armadilhas: barra cheia aciona, avisa ~1 s, quem esta embaixo explode e o 
   const ev = g.drainEvents();
   assert.ok(ev.some((e) => e.type === 'trapWarn' && e.id === t.id), 'aviso primeiro');
   assert.ok(Math.abs(a.bar - 0.2) < 1e-6, 'gastou uma parte');
-  assert.ok(v.alive, 'durante o aviso ainda da para sair');
-  let fell = false;
-  for (let i = 0; i < Math.ceil((TRAP.warn + 0.05) * 120); i++) { v.x = mid.x; v.z = mid.z; v.vx = v.vz = 0; a.vx = a.vz = 0; g.traps.update(1 / 120, g); }
+  assert.ok(v.alive, '4.0: cai no toque, mas so mata quando chega ao chao');
+  let fell = ev.some((e) => e.type === 'trapFall' && e.id === t.id);
+  for (let i = 0; i < Math.ceil((landTime(t.kind) + 0.05) * 120); i++) { v.x = mid.x; v.z = mid.z; v.vx = v.vz = 0; a.vx = a.vz = 0; g.traps.update(1 / 120, g); }
   for (const e of g.drainEvents()) if (e.type === 'trapFall') fell = true;
   assert.ok(fell, 'caiu');
   assert.equal(v.alive, false, 'quem estava embaixo explodiu');
@@ -62,7 +62,7 @@ test('estilo: voar enche os pontos (ate 3); explosao de poder derruba a arvore s
   const t = g.traps.sites[1];
   g.cars[1].bar = 0;
   g.items.explode(g, t.bx + 2, t.bz, 'mine', 1, 1, null);
-  assert.equal(t.state, 'warn', 'explosao perto derrubou');
+  assert.equal(t.state, 'down', 'explosao perto derrubou (4.0: cai no toque)');
   assert.equal(g.cars[1].bar, 0);
 });
 

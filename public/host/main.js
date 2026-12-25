@@ -7,6 +7,7 @@ import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
+import { LeapSlow } from './render/leapslow.js';
 import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
@@ -355,7 +356,7 @@ function phoneView(id) {
     const mc = g.carById(id);
     // a camera do celular fica sempre ligada, escura; `off` (fora da pista, kartTick) clareia e poe a borda vermelha
     const off = !!d?.kart?.off;
-    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? 0]) };
+    base.v3d = { track: TRACKS[S.trackIdx].id, me: id, seed: g.seed ?? 1, off, cars: g.cars.map((c) => [c.id, c.paint ?? c.color, c.body ?? c.id % CARS.length]) }; // carroceria igual a da TV (kindOf); com `?? 0` a carcaca de um bot nao achava o lote e o desenho quebrava
     // acao grande: a cena aparece em todos os celulares (camera 3D ligada durante ela)
     if (S.cine) base.v3d.cine = { i: S.cine.i, simT: Math.round(S.cine.simT * 100) / 100 };
     const down = g.big?.sites.filter((t) => t.state === 'down').map((t) => t.i);
@@ -364,7 +365,7 @@ function phoneView(id) {
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, act: actName(S.game, c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -392,6 +393,12 @@ function syncPhone(d) {
   const v = JSON.stringify(view);
   if (v !== d.sent) { d.sent = v; net.sendTo(d.id, view); }
 }
+/** Legenda da acao que o botao dispara agora (2 a 3 palavras): `short` da frente de acoes; sem ele, o nome do lugar. */
+function actName(g, c) {
+  const t = g.big.canTrigger(c) ? g.big.siteAhead(c) : g.traps.canTrigger(c) ? g.traps.targetAhead(c)?.t : null;
+  const n = t && (t.short || t.name);
+  return n ? String(n).split(/\s+/).slice(0, 3).join(' ') : '';
+}
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
 setInterval(syncPhones, 120);
 // 1.2.3: a camera de kart do celular fica ligada a corrida toda, escurecida; fora da pista ela clareia com borda vermelha
@@ -408,7 +415,8 @@ function kartTick() {
     const st = d.kart || (d.kart = newKartOff()), was = st.off;
     const c = live && g.carById(d.id);
     if (!c || !c.alive || c.state === 'falling') { st.off = false; st.t = 0; }
-    else kartOffStep(st, c.place === 'off' || c.place === 'shortcut' || c.place === 'closed', dt); // fora do caminho oficial da TV
+    // fora do caminho oficial da TV, ou ficou para tras e sumiu do quadro (Plano 4.0: antes seguia escura na contagem do corte)
+    else kartOffStep(st, c.place === 'off' || c.place === 'shortcut' || c.place === 'closed' || (S.camMode !== 'split' && !g.camera.onScreen(c)), dt);
     if (st.off !== was) syncPhone(d); // envia na hora (nao espera o proximo syncPhones)
   }
 }
@@ -451,8 +459,8 @@ function worldSnap(g, full) {
   add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
   add('scn', JSON.stringify(deadScenery(g.track.scenery))); // cenario destruido na partida: o celular apaga o mesmo (e quem entra depois tambem)
   // 1.2: garra (o que vai no teto) e arremessos em voo; sem `t`/`age` que mudam todo passo (o diff so manda o que mudou)
-  add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0, c.cargo.id ?? -1])));
-  add('throws', JSON.stringify((g.items.throws || []).filter((p) => p.kind !== 'car').map((p) => (p.loot
+  add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0])));
+  add('throws', JSON.stringify((g.items.throws || []).map((p) => (p.loot
     ? { kind: p.kind, loot: 1, x: p.x, y: p.y, z: p.z }
     : { kind: p.kind, prop: p.prop, idx: p.idx, boom: p.boom ? 1 : 0, critter: p.critter, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, age: p.age })), snapRep));
   parts.push(`"lb":${Math.round(g.hazards?.lapBest || 0)}`);
@@ -1116,7 +1124,7 @@ function handleEvents(events) {
         audio.play('twister');
         break;
       }
-      case 'trapWarn': { // arvore rangendo: 1 s para sair de baixo
+      case 'trapWarn': { // 4.0: a acao pequena cai no toque (trapFall vem no mesmo quadro); o rangido acompanha a queda
         const t = g.traps.sites[e.id];
         if (t && onScreen(t.bx, t.y + 4, t.bz, 14)) audio.play('creak');
         feed.trap(e);
@@ -1354,9 +1362,10 @@ function tick(dt, now, runAi = true) {
       g.debug.noCut = gd.noCut || isLab;
       for (const c of g.cars) c.god = dbg.on && dbg.god && S.kinds.get(c.id) !== 'bot';
       debugActions(g);
-      const TS = dbg.timeScale * cineSlow(); // camera lenta da acao grande
+      const TS = dbg.timeScale * cineSlow() * (S.cine ? 1 : leapSlow.rate(g, dt)); // camera lenta da acao grande e do salto do Rio (na acao, so a destruicao anda: a corrida fica congelada)
+      g.frozen = !!S.cine; // 4.0: carros totalmente parados na cena inteira, inclusive na parte do desvio
       g.update(dt * TS);
-      if (g.state === 'COUNTDOWN' && TS > 0) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
+      if (g.state === 'COUNTDOWN' && TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }
@@ -1433,6 +1442,7 @@ ${rt}`);
 
 // ------------------------------------------------------------ acao grande: camera lenta e cena (render/cine.js)
 /** Escala de tempo da simulacao: lenta durante a demolicao, volta ao normal enquanto a cena mostra o desvio. */
+const leapSlow = new LeapSlow();
 function cineSlow() {
   const c = S.cine;
   if (!c) return 1;
@@ -1613,9 +1623,9 @@ function ambient(g, dt) {
     if (c.boost > 0) fx.fire(c.x - fx0 * 2.6, c.z - fz0 * 2.6, fx0, fz0, c.y);
     const onGround = c.state === 'run' && !c.air;
     // marcas dos pneus de tras quando derrapa, roda ou arranca de nitro
-    const mark = onGround && c.state === 'run' && (c.slip > 5 || c.oil > 0 || c.boost > 0) && !(c.freeze > 0);
+    const mark = onGround && c.state === 'run' && (c.slip > 2.7 || c.oil > 0 || c.boost > 0) && !(c.freeze > 0);
     for (const sd of [1, -1]) fx.skid(c.id * 2 + (sd > 0), mark, c.x - fx0 * 1.15 - fz0 * sd * 0.98, c.y, c.z - fz0 * 1.15 + fx0 * sd * 0.98);
-    if (onGround && c.slip > 4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
+    if (onGround && c.slip > 2.4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
     if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2 || c.surf === 8 || c.surf === 10) && Math.random() < dt * 30) {
       const dsK = g.track.theme?.kind === 'desert', vK = g.track.theme?.kind === 'volcano';
       const col = c.surf === 8 ? (dsK ? [0.78, 0.44, 0.25] : [0.88, 0.78, 0.56]) : c.surf === 10 ? (vK ? [0.28, 0.26, 0.30] : [0.76, 0.52, 0.36]) : vK ? [0.24, 0.22, 0.26] : dsK ? [0.74, 0.44, 0.26] : undefined;

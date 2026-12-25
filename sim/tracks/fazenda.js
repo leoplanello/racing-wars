@@ -22,14 +22,15 @@ const AVIAO = 0, SILO = 1, TORRE = 2, VAGOES = 3, PONTE = 4, BOIADA = 5, COLHEDO
 const route = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 7, sync: true, grade: true, route: true, ...more });
 const cut = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 5, sync: true, grade: true, ...more });
 const deck = (y) => ({ deck: true, grade: false, top: y });
+// `soft`: a cerca branca do desvio quebra e deixa passar (sem parede invisivel)
 const DAM = [[740, -455, 40], [985, -455, 40], [1036, -402, 26]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
 const branches = [
-  route('Faixa entre a asa e a fuselagem', [-500, -42], [-500, -146], [[-533, -66, 22], [-533, -122, 22]], { cover: 'aviao', when: (d) => d[AVIAO] }),
+  route('Faixa entre a asa e a fuselagem', [-500, -42], [-500, -146], [[-533, -66, 22], [-533, -122, 22]], { cover: 'aviao', open: true, when: (d) => d[AVIAO] }),
   route('Entrada pelo milho', [-262, -560], [-335, -807], [[-300, -512, 40], [-460, -500, 50], [-578, -640, 60], [-500, -822, 70]], { cover: 'milho', open: true, when: (d) => d[SILO] }),
   route('Oficina azul', [46, -760], [194, -760], [[82, -727, 30], [158, -727, 30]], { hw: 6, cover: 'oficina', when: (d) => d[TORRE] }),
   route('Rampa dos vagões', [352, -600], [508, -600], [[388, -571, 30], [472, -571, 30]], { ...deck(9), prof: [[0, 0], [16, 0], [52, 8], [64, 8], [64.01, 0]], hw: 6.5, cover: 'vagoes', when: (d) => d[VAGOES] }),
   route('Crista da barragem', [708, -590], [1026, -356], DAM, { ...deck(6), clear: true, ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
-  route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', when: (d) => d[COLHEDORAS] }),
+  route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', open: true, when: (d) => d[COLHEDORAS] }),
   route('Acostamento dos fardos', [551, -600], [662, -599], [[582, -632, 26], [632, -632, 26]], { cover: 'carreta', when: (d) => d[CARRETA] }),
   route('Pátio da cooperativa', [275, -652], [546, -600], [[320, -641, 30], [508, -641, 36]], { ...deck(9), grade: true, prof: [[0, 0], [124, 0], [170, 9], [188, 9], [234, 0]], hw: 9, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
   cut('Abertura da boiada', [-222, 58], [-465, 28], [[-290, 122, 50], [-420, 122, 50]], { hw: 8, cover: 'boiada', open: true, when: (d) => d[BOIADA] }),
@@ -39,12 +40,12 @@ const branches = [
   cut('Basculante', [-462, -340], [-205, -342], [[-428, -365, 24], [-236, -365, 24]], { ...deck(9), prof: [[0, 0], [8, 0], [44, 9], [92, 9], [104, 11], [104.01, 0]], hw: 4.5, door: 'Caçamba basculante', cover: 'basculante' }),
   cut('Baia dos fundos', [-430, -340], [-306, -340], [[-398, -314, 26], [-338, -314, 26]], { hw: 4.5, door: 'Divisória da baia', cover: 'baia' }),
   cut('Balança de grãos', [-246, -560], [-468, -716], [[-292, -608, 40], [-400, -690, 40]], { door: 'Cancela da balança', cover: 'balanca', when: (d) => !d[SILO] }),
-  cut('Pomar do moinho', [-190, -828], [-22, -776], [[-120, -782, 50]], { cover: 'pomar' }),
+  cut('Pomar do moinho', [-190, -828], [-22, -776], [[-120, -782, 50]], { cover: 'pomar', soft: true }),
   cut('Fundos da lanchonete', [218, -760], [275, -690], [[238, -722, 22]], { hw: 4.5, door: 'Grade da lanchonete', cover: 'lanchonete', when: (d) => !d[TORRE] }),
   cut('Doca da cooperativa', [275, -664], [336, -600], [[302, -632, 24]], { hw: 4.5, door: 'Prancha da doca', cover: 'doca', when: (d) => !d[VAGOES] && !d[TREM] }),
   cut('Estrada do vertedouro', [708, -590], [1026, -356], DAM, { ...deck(6), ramp: 50, hw: 6, door: 'Cancela do vertedouro', cover: 'barragem', when: (d) => !d[PONTE] }),
   cut('Claro dos pinheiros', [1022, -347], [925, -268], [[970, -316, 40]], { cover: 'pinheiros' }),
-  cut('Caminho do apiário', [462, -68], [268, 70], [[372, -4, 60]], { door: 'Portão do apiário', cover: 'apiario' }),
+  cut('Caminho do apiário', [462, -68], [268, 70], [[372, -4, 60]], { door: 'Portão do apiário', cover: 'apiario', soft: true }),
   cut('Garagem da sede', [218, 70], [62, 0], [[180, 34, 40], [118, 22, 60]], { hw: 4.5, door: 'Porta da garagem', cover: 'garagem' }),
 ];
 
@@ -109,9 +110,12 @@ const plots = (crops, x0, z0, x1, z1, w, d, m = 17) => {
 const fields = [
   ...plots(['pasture'], -378, -206, -196, -40, 86, 76), ...plots(['pasture', 'wheat'], -470, 142, -110, 330, 84, 60), ...plots(['wheat', 'sunflower', 'wheat'], -96, 168, 110, 330, 64, 50),
   ...plots(['wheat', 'plowed', 'corn', 'wheat'], -70, -550, 270, -330, 78, 48), ...plots(['plowed', 'wheat', 'pasture'], -180, -300, 60, -70, 72, 66), ...plots(['corn', 'wheat'], 290, -520, 600, -330, 62, 54),
-  ...plots(['sunflower'], 90, -322, 610, -20, 38, 24, 27), ...plots(['sunflower'], 120, 98, 580, 330, 40, 26, 21), ...plots(['sunflower'], 400, -40, 580, 100, 34, 24, 21),
+  ...plots(['sunflower'], 90, -322, 610, -20, 38, 24, 38), ...plots(['sunflower'], 120, 98, 580, 330, 40, 26, 38), ...plots(['sunflower'], 400, -40, 580, 100, 34, 24, 38),
   ...plots(['wheat', 'corn'], -806, -470, -652, -40, 68, 58), ...plots(['wheat', 'plowed'], -806, -960, -606, -540, 60, 56, 100), ...plots(['pasture', 'wheat'], -300, -742, -70, -640, 66, 46, 22), ...plots(['plowed', 'wheat'], -806, 40, -520, 330, 70, 56, 40),
 ];
+
+// Lavouras que a corrida invade: as plantas ficam na propria pista, caem ao toque e nao se levantam (render/fazendaLife.js)
+const BANDS = [{ kind: 'flores', from: at(-500, -22), to: at(-500, -296), width: 130 }, { kind: 'girassois', from: LIP + u(208), to: at(300, 62), width: 36, tall: 0.8 }];
 
 const ppl = (a, b, count, outfit, d0, d1, more) => ({ from: at(...a), to: at(...b), count, outfit, d0, d1, ...more });
 const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, brief: true, ...more });
@@ -121,7 +125,7 @@ export default {
   boundary: 'wall', wallStyle: 'none', openLand: true, baseSurface: 0, brakePlan: true, laps: 3,
   points: R.points,
   widths: [
-    { from: at(-270, 75), to: at(-420, 58), hw: 22 }, { from: at(-500, -50), to: at(-500, -280), hw: 12 },
+    { from: at(-270, 75), to: at(-420, 58), hw: 22 }, { from: at(-500, -40), to: at(-500, -285), hw: 19, blend: 30 },
     { from: at(-455, -340), to: at(-330, -340), hw: 8, blend: 30 }, { from: at(-300, -340), to: at(-215, -340), hw: 12, blend: 24 },
     { from: at(-480, -625), to: at(-140, -825), hw: 24, blend: 70 }, { from: at(20, -760), to: at(520, -600), hw: 10 },
     { from: at(770, -520), to: at(985, -520), hw: 8, blend: 30 }, { from: at(1000, -300), to: at(850, -235), hw: 13 },
@@ -130,7 +134,7 @@ export default {
   surfaces: [
     { from: at(-215, 45), to: at(-10, -765), type: 2 }, { from: at(640, -600), to: at(130, 25), type: 2 },
   ],
-  unmarked: [{ from: at(-262, 74), to: at(-440, 40) }, { from: at(-462, -606), to: at(-140, -825) }],
+  unmarked: [{ from: at(-262, 74), to: at(-500, -292) }, { from: LIP + u(170), to: at(420, -46) }, { from: at(-462, -606), to: at(-140, -825) }],
   climbEase: 0.35, botReverse: true, routes: true, luck: true, leap: LEAP,
   landing: { from: LIP, to: at(440, -58), limit: 60 },
   walls: [{ from: at(-428, -340), to: at(-352, -340), style: 'none' }],
@@ -154,7 +158,7 @@ export default {
       { x: 880, z: -700, h: 4.6, plateau: 245, r1: 330 }, // margens altas da represa (agua de cima em render/fazenda.js)
       { x: -300, z: -1000, h: 16, plateau: 60, r1: 220 }, { x: 1180, z: -760, h: 34, plateau: 30, r1: 240 }, { x: 1200, z: -120, h: 26, plateau: 30, r1: 220 }],
   },
-  farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86, high: 0.7 }, fields, only: true, face: [0, 0, 95, 62, -20] },
+  farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86, high: 0.7, trail: 2.3 }, bands: BANDS, fields, only: true, face: [0, 0, 95, 62, -20] },
   boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(682, -600), at(1050, -450), at(400, -20), at(200, 70)],
   boxes: [40, 80, 120, 160, 196].flatMap((d, i) => [[6, 0], [-6, 18]].map(([lat, s]) => ({ at: [LIP + u(d + s), lat], h: airY(d + s) - 1, outer: i % 2 }))),
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),
@@ -177,7 +181,7 @@ export default {
       // cooperativa, estacao, posto
       ppl([300, -600], [420, -600], 22, 'worker', 3, 16, { side: -1 }), ppl([370, -600], [430, -600], 34, 'resident', 3, 12, { side: 1, act: 'cheer' }), ppl([530, -600], [600, -600], 14, 'worker', 3, 12), ppl([700, -600], [770, -530], 12, 'fisher', 2, 8),
       // subida, pouso e girassois
-      ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([500, -85], [400, -30], 34, 'farmer', 0.2, 1.6, { act: 'cheer' }), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
+      ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
     ],
     chickens: [{ from: at(-300, 78), to: at(-420, 56), count: 26 }, { from: at(-438, -340), to: at(-340, -340), count: 24 }, { from: at(-330, -340), to: at(-215, -340), count: 16 }, { from: at(230, 70), to: at(180, 70), count: 10 }],
     extra: [{ sp: 'dog', from: at(20, -760), to: at(262, -760), count: 7, d0: 1, d1: 5, walkR: 3 }, { sp: 'horse', from: at(-290, 76), to: at(-430, 50), count: 9, d0: 8, d1: 30, walkR: 3 }],

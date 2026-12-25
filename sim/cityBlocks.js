@@ -37,6 +37,8 @@ export function cityBlocks(track) {
     const radius = Math.hypot(w, depth) / 2, r = Math.max(w, depth) / 2;
     if (!T.contains(x, z) || T.waterAt(x, z) || onStreet(track, x, z, r + 0.5) || crowded(x, z, radius) || !clear(x, z, r, slack)) return null;
     const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b) => [x + a * c - b * s, z + a * s + b * c];
+    // o contorno inteiro fora da pista e dos desvios (só o centro e o raio deixavam a quina dentro da garagem)
+    for (let a = -1; a <= 1; a += 0.25) for (const [p, q] of [[a, -1], [a, 1], [-1, a], [1, a]]) { const [px, pz] = at((p * w) / 2, (q * depth) / 2); track.nearest(px, pz, -1, near); if (near.dist < track.edgeAt(near.idx) + 0.5 || track.branchAt(px, pz, 2.5)) return null; }
     let lo = Infinity, hi = -Infinity;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const y = ground(...at((a * w) / 2, (b * depth) / 2)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (lo < -0.5 || hi - lo > (kind === 'casa' ? 12 : 5)) return null;
@@ -50,12 +52,28 @@ export function cityBlocks(track) {
   }
 
   const rails = [];
+  const rail = (kind, x, z, y, yaw) => {
+    const o = { kind, x, z, y, yaw };
+    rails.push(o);
+    colliders.push({ x, z, r: 1.3, top: y + 2.6, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
+  };
   for (const r of track.def.rails || []) for (let s = r.from * L; s <= r.to * L; s += 2.4) for (const side of r.side ? [r.side] : [-1, 1]) {
     const p = track.pointAt(s), d = side * (track.edgeAt(p.idx) + 0.6), x = p.x + p.nx * d, z = p.z + p.nz * d, y = track.elevAt(s);
     if (track.branchAt(x, z, 1.5)) continue;
-    const o = { kind: r.kind, x, z, y, yaw: Math.atan2(p.tz, p.tx) };
-    rails.push(o);
-    colliders.push({ x, z, r: 1.3, top: y + 1.4, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
+    rail(r.kind, x, z, y, Math.atan2(p.tz, p.tx));
+  }
+  // mureta onde a beira cai logo ao lado (rampa da garagem, encosta das casas): sem ela o carro despencava do trecho alto
+  const steep = (x, z, nx, nz, y) => y - Math.min(ground(x + nx * 3, z + nz * 3), ground(x + nx * 7, z + nz * 7)) > 2;
+  const lip = track.def.landing;
+  for (let s = 0; s < L; s += 2.4) for (const side of [-1, 1]) {
+    const p = track.pointAt(s), d = side * (track.edgeAt(p.idx) + 0.6), x = p.x + p.nx * d, z = p.z + p.nz * d, y = track.elevAt(s);
+    if ((lip && s >= lip.from * L - 4 && s <= lip.to * L) || track.hardWall(p.idx, d) || !steep(x, z, p.nx * side, p.nz * side, y) || track.branchAt(x, z, 1.5) || rails.some((o) => Math.hypot(o.x - x, o.z - z) < 2)) continue;
+    rail('laje', x, z, y, Math.atan2(p.tz, p.tx));
+  }
+  for (const b of track.branches) if (b.cover === 'casas') for (let l = 0; l <= b.len; l += 2.4) for (const side of [-1, 1]) {
+    const q = track.branchPoint(b, l / b.len, {}), d = side * (b.hw + 1.4), nx = -q.tz * side, nz = q.tx * side, x = q.x - q.tz * d, z = q.z + q.tx * d, y = ground(q.x, q.z);
+    track.nearest(x, z, -1, near);
+    if (near.dist > track.edgeAt(near.idx) + 3 && steep(x, z, nx, nz, y)) rail('laje', x, z, y, Math.atan2(q.tz, q.tx));
   }
 
   // paredes da galeria, da garagem e do túnel: sólidas onde o desenho as mostra (render/rio.js usa os mesmos afastamentos)

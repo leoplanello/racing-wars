@@ -35,9 +35,9 @@ export const CAR = {
   b: 0.92, // CG -> eixo traseiro
   inertia: 0.85, // momento de inercia (massa = 1)
   g: 122, // 1.5.0 (era 99): curva mais fechada e imediata; escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
-  cruise: 48, // 0.9.0: 15% mais rapido (era 42)
+  cruise: 43.2, // 1.6.2: 10% mais lento (era 48)
   reverseSpeed: 16,
-  boostSpeed: 71,
+  boostSpeed: 63.9,
   engineCap: 48, // aceleracao maxima do motor
   boostCap: 100,
   brakeCap: 26,
@@ -46,16 +46,16 @@ export const CAR = {
   steerRef: 41, // a esterco diminui com a velocidade
   steerRate: 60, // velocidade do volante (1/s): resposta rapida
   gripAssist: 1.75, // fracao da aderencia que o auxilio de direcao deixa o volante usar (evita rodar so de esterçar)
-  driftLoss: 0.28, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
+  driftLoss: 0.2, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
   driftSpeed: 34, // velocidade a partir da qual o drift comeca a valer
-  slipDamp: 25, // amortece o giro quando o carro anda de lado: segura o drift sem rodar
+  slipDamp: 40, // amortece o giro quando o carro anda de lado: segura o drift sem rodar
   betaLo: 0.14, // rad: angulo de deslize a partir do qual a traseira comeca a recuperar a aderencia do drift
   betaHi: 0.35, // rad: angulo em que a perda do drift some por completo (limita o drift em ~12-14 graus)
   frontDrive: 0.25, // 4x4: fracao da forca do motor que vai para o eixo dianteiro (o resto, para o traseiro)
   steerCurve: 0.8, // <1 deixa o volante mais sensivel perto do centro (|s|^curve)
   catchupBoost: 0.2, // retardatario perto de sair do quadro ganha ate +20% de velocidade
   alphaSatF: 0.16, // rad: deriva em que o pneu dianteiro satura
-  alphaSatR: 0.11, // traseiro mais "duro": carro estavel (subesterca no limite)
+  alphaSatR: 0.1, // traseiro mais "duro" (menor = desliza menos): carro estavel (subesterca no limite)
   wallE: 0.22,
   carE: 0.45,
   carFriction: 0.05, // atrito tangencial na batida carro x carro (menor = lateral mais escorregadia)
@@ -65,10 +65,11 @@ export const CAR = {
   offroadMax: 36, // distancia alem da borda da estrada em que o carro explode
   maxTilt: 0.35, // rad (~20 graus): o carro vivo nunca passa disso (sem capotagem)
   climbLoss: 2.6, // fracao da forca do motor perdida por unidade de seno da subida (lábio de rampa ~0,35: motor a ~10%)
+  soilHop: 0.4, // 1.6.2: barranco ou terra fora da pista so devolve esta fracao da subida (o pulo segue a inclinacao, mas baixo); rampa de pista nao muda
   crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro balanca e perde velocidade (nunca vira)
   rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes disso
   wreckMass: 0.3, // 1.5.0: a carcaca e ultraleve, sai voando ao toque
-  revHoldT: 0.5, revMax: 6, // re do piloto: segurar por revHoldT s com o carro abaixo de revMax u/s
+  revRamp: 0.15, // s ate o freio do piloto (duas setas) chegar a forca toda: trocar de seta com os dedos cruzados nao da tranco
   revGrace: 3, // s depois do GO em que ninguem anda de re
   hopSpeed: 15, hopVy: 6.2, hopLoss: 0.86, // poste/arvore caidos: acima de hopSpeed pula por cima; abaixo bate e volta
   boostMass: 1.7, // com nitro o carro pesa mais nas batidas: da para empurrar quem esta na frente para fora do quadro
@@ -368,19 +369,24 @@ function verticalStep(car, track, dt, events, px, pz) {
     car.air = car.leap = car.rampJump = true; car.vy = lp.vy;
     if (events) events.push({ type: 'leap', car: car.id, x: car.x, y: car.y, z: car.z });
   }
+  // ao cruzar a borda, um degrau minimo entre a pista e o relevo, medido em um passo de 1/120 s, virava dezenas de u/s para cima:
+  // nesse passo a subida vem da inclinacao do piso. No relevo o carro decola e quica baixo (CAR.soilHop)
+  const out = !track.map && !near.br && Math.abs(near.d) > track.edgeAt(near.idx), cross = !track.map && !near.br && out !== !!car.outWas, soil = out || cross;
+  car.outWas = out;
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
     // pistas de mapa: degraus pequenos para baixo (rampas feitas de pisos 3D empilhados) nao fazem o carro decolar
-    const walled = !!near.br?.wall; // desvio com parede: o carro cola no piso, senao a quebra da rampa o joga por cima do guarda-corpo
+    const walled = !!near.br?.wall && !near.br.soft; // desvio com parede: o carro cola no piso, senao a quebra da rampa o joga por cima do guarda-corpo
     const tol = walled ? 1.2 : track.map ? step * 0.6 : 0.03; // folga: descidas suaves colam no chao em vez de quicar
     if (GP.y < yFree - tol && (car.y - GP.y > tol || (car.vy > 3 && !walled))) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
       car.air = true;
+      if (soil && car.vy > 0) car.vy *= CAR.soilHop;
       car.rampJump = car.vy > 3; // saiu subindo (lábio de rampa): pouso tolerante; queda de plateau continua capotando
       // o pulo depende do embalo com que o carro chegou ao pe da rampa (1.1.1): devagar, pulo baixo
       if (car.rampJump && !track.map && !(car.boost > 0)) car.vy *= Math.sqrt(Math.min(1, Math.max(0.0625, (car.rampIn ?? CAR.cruise) / CAR.cruise)));
     }
     else {
-      car.vy = car.vy * 0.2 + ((GP.y - car.y) / dt) * 0.8;
+      car.vy = car.vy * 0.2 + (cross ? -(GP.nx * car.vx + GP.nz * car.vz) / Math.max(0.2, GP.ny) : (GP.y - car.y) / dt) * 0.8;
       if (track.map) car.vy = Math.max(-30, Math.min(30, car.vy));
       // degrau subido de lado (entrar na rampa pela lateral): o salto do piso nao vira velocidade de decolagem
       else car.vy = Math.min(car.vy, 4 + 0.6 * Math.hypot(car.vx, car.vz));
@@ -405,13 +411,16 @@ function verticalStep(car, track, dt, events, px, pz) {
       const soft = landing && near.s >= landing.from * track.length && near.s <= landing.to * track.length;
       const limit = soft ? landing.limit : CAR.crashSpeed * (boosted ? 1.4 : ramp ? CAR.rampLandTol : 1);
       if (impact < -limit) crashLand(car, impact, events); // 1.1.1: sem a capotagem de bico (pouso torto agora so quica)
-      else if (impact < -6) {
+      else if (impact < -6 && !soil) {
         // quique da suspensao, relativo ao piso: em face de subida o piso ja sobe `groundVy`; sem somar isso o carro
         // re-pousava a cada passo (quicando ate sair da rampa)
         // (na descida tambem: o piso foge para baixo e, sem acompanha-lo, o carro quicava encosta abaixo sem parar)
         car.vy = groundVy - impact * 0.1; // 1.1.1: um quique curto, nao varios
         if (events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: Math.min(1, -impact / 14) });
-      } else { car.air = false; car.vy = Math.min(0, groundVy); } // pouso suave: segue a inclinacao do chao (na descida, desce junto)
+      } else {
+        if (impact < -6 && events) events.push({ type: 'land', car: car.id, x: car.x, z: car.z, strength: Math.min(1, -impact / 14) });
+        car.air = false; car.vy = Math.min(0, groundVy);
+      } // pouso suave: segue a inclinacao do chao (na descida, desce junto)
     }
   }
 }
@@ -487,9 +496,11 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const sIn = Math.sign(car.steerSm) * Math.abs(car.steerSm) ** CAR.steerCurve;
   const noRev = car.noRev > 0; // largada: ninguem anda de re
   if (noRev) { car.rev = 0; car.stuck = 0; }
-  car.revInT = car.revIn && !noRev ? (car.revInT || 0) + dt : 0;
-  if (!car.revIn || noRev) car.revGo = false; else if (car.isBot || (car.revInT >= CAR.revHoldT && Math.abs(u) < CAR.revMax)) car.revGo = true;
-  const delta = car.revGo && car.revPad ? 0 : sIn * dMax * (car.rev > 0 ? -1 : 1); // as duas setas no celular = re em linha reta
+  if (!car.revIn) car.revHold = 0; // segurada desde antes de renascer/largar: so vale depois de soltar
+  const braking = car.revIn && !car.revHold; // as duas setas: freia na hora e, parado, segue de re
+  car.revInT = braking ? (car.revInT || 0) + dt : 0;
+  const revK = braking && !car.isBot ? Math.min(1, car.revInT / CAR.revRamp) : 1; // forca do freio do piloto
+  const delta = (braking && car.revPad ? 1 - revK : 1) * sIn * dMax * (car.rev > 0 ? -1 : 1); // as duas setas no celular = freio e re em linha reta
 
   // controle de cruzeiro -> forca de tracao na roda traseira
   // preso de frente para o muro: engata re por um instante e sai
@@ -500,14 +511,13 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * catchup * (car.throttle ?? 1);
   let cap = CAR.engineCap * catchup;
   if (car.rev > 0) { car.rev -= dt; target = -9; }
-  if (car.revHold) { if (!car.revIn) car.revHold = 0; } // re segurada desde antes de renascer/largar: so vale depois de soltar
-  else if (car.revGo) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
+  if (braking) target = noRev ? 0 : -CAR.reverseSpeed; // vence ate o nitro; na largada so freia
   if (car.onVerge) target *= 0.8;
   if (car.buried > 0) { target *= 0.45; cap *= 0.6; }
   if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
-  fx_drive = Math.max(-CAR.brakeCap, Math.min(cap, fx_drive));
+  fx_drive = Math.max(-CAR.brakeCap * revK, Math.min(cap, fx_drive));
   // limite de tracao: a roda traseira nao passa do atrito disponivel (patina)
   // 4x4: cada eixo recebe sua parte e so passa do atrito dele
   const kF = CAR.frontDrive;
@@ -585,7 +595,7 @@ function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall
 function wallContact(car, track, i, hw, events) {
   const R = CAR.circleR;
   const { x: cx, z: cz } = hullPos(car, i, HP);
-  if (car.near.br?.wall) branchWall(car, track, cx, cz, events);
+  if (car.near.br?.wall && !car.near.br.soft) branchWall(car, track, cx, cz, events);
   const nc = car.nearC[i];
   track.nearest(cx, cz, nc.idx >= 0 ? nc.idx : car.near.idx, nc);
   if (!track.hardWall(nc.idx, nc.d)) return; // terra aberta / zona aberta: da para sair da estrada

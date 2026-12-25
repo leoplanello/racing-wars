@@ -116,7 +116,7 @@ export default {
     { from: at(890, -665), to: at(960, -560), hw: 8.5 }, { from: at(998, -340), to: at(962, 10), hw: 9.5 },
   ],
   climbEase: 0.35, botReverse: true, routes: true, flood: FLOOD,
-  walls: [{ from: at(430, -400), to: at(735, -486) }],
+  walls: [{ from: at(430, -400), to: at(735, -486) }, { from: at(-389, -300), to: at(-384, -325) }, { from: at(967, -60), to: at(967, -44) }], // subida da muralha e cabeceiras das duas pontes
   bridges: [
     { from: at(-446, -62), to: at(-389, -300), overpass: true, surface: 3 }, { from: at(994, -308), to: at(967, -60), overpass: true, surface: 1 },
   ],
@@ -131,6 +131,8 @@ export default {
   ],
   terrain: {
     box: [-960, -1160, 1520, 460], cell: 5, reach: 57, noise: 2.4, level: RIVER,
+    // bocas de desvio na beira do rio (Varanda do mercado e Terraço dos restaurantes): com a rampa de terra o carro cortava a curva por fora da mureta e descia para a água
+    rawEdge: [{ x: -418, z: -360, r: 18 }, { x: -52, z: 14, r: 18 }],
     basins: [{ bed: -9, poly: [[-1000, -58], [1420, -58], [1420, -312], [-1000, -312]] }],
     zones: [{ from: at(450, -400), to: at(760, -486), mode: 'hill', slope: 0.55 }],
     peaks: [

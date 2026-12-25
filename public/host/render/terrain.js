@@ -35,6 +35,7 @@ export const GROUND_COLOR = PAL.moss.clone().lerp(PAL.meadow, 0.45);
 
 export function buildTerrainView(track, { low = false, fast = false } = {}) {
   const T = track.terrain;
+  const nr = track.newNear?.(), open = track.def.id === 'fazenda' ? (x, z) => { track.nearest(x, z, -1, nr); return track.UNMARKED[nr.idx] > 0; } : null; // trecho sem estrada: capim ate as rodas
   const { nx, nz, cell, H, ROAD, CORR } = T;
   const [x0, z0, x1, z1] = T.box;
   let pk = 1;
@@ -63,7 +64,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
       else {
         const rel = Math.max(0, h) / pk;
         // chao baixo: manchas de musgo, pasto, capim seco e cascalho
-        c.copy(PAL.moss).lerp(PAL.meadow, sm(0.35, 0.7, patch)).lerp(PAL.dry, sm(0.55, 0.85, patch2) * 0.7).lerp(PAL.gravel, sm(0.72, 0.95, patch) * 0.45);
+        c.copy(PAL.moss).lerp(PAL.meadow, sm(0.35, 0.7, patch)).lerp(PAL.dry, sm(0.55, 0.85, patch2) * 0.7).lerp(PAL.gravel, sm(0.72, 0.95, patch) * 0.45); if (open) c.lerp(PAL.meadow, 0.38); // Fazenda: pasto de verao, mais verde
         // altitude: floresta -> cascalho -> rocha -> gelo/neve
         c.lerp(PAL.forest, sm(0.02, 0.14, rel) * (1 - sm(0.22, 0.34, rel)) * 0.9);
         c.lerp(PAL.scree, sm(0.18, 0.36, rel));
@@ -89,7 +90,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
         }
       }
       // acostamento: perto da pista o chao puxa para a cor do caminho (a borda da estrada some no terreno)
-      if (verge && RD[k] < 14 && h > -0.25 && rock < 0.8) {
+      if (verge && RD[k] < 14 && h > -0.25 && rock < 0.8 && !(open && open(x, z))) {
         const dv = 1 - sm(1, 11 + wob * 5, RD[k]);
         c.lerp(PAL.dirt, dv * 0.55 * (1 - Math.min(1, SANDD[k] < 60 ? 1 : 0)));
       }

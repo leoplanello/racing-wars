@@ -508,6 +508,9 @@ export class Game {
   }
 
   step(dt) {
+    // 4.0: cena de cinema (main.js): a corrida congela inteira (carros, poderes, perigos, contagens, eliminacao) e so a
+    // destruicao anda; o estado dos carros nao e tocado, entao eles voltam na mesma velocidade
+    if (this.frozen) { this.big.update(dt, this); this.traps.update(dt, this); return; }
     switch (this.state) {
       case 'COUNTDOWN': return this.stepCountdown(dt);
       case 'RACING': return this.mode === 'race' ? this.stepRace(dt) : this.stepRacing(dt);

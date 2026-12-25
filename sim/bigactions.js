@@ -12,11 +12,20 @@
 //   side/d: de que lado fica a estrutura que cai na pista e a que distancia da borda; charges: numero de cargas
 import { startFall, RUBBLE_KILL } from './car.js';
 
+/** 4.0: legenda curta (2 a 3 palavras) de cada acao grande sem `name` proprio na pista. */
+export const BIG_NAMES = {
+  bridge: 'Ponte', overpass: 'Viaduto', footbridge: 'Passarela', building: 'Prédio', highrise: 'Edifício', tower: "Caixa d'água",
+  silo: 'Silo', pylon: 'Torre de transmissão', crane: 'Guindaste', billboard: 'Outdoor gigante', gasstation: 'Posto de gasolina',
+  containers: 'Contêineres', worksite: 'Obra', landslide: 'Deslizamento', dam: 'Barragem', clocktower: 'Torre do relógio',
+  fortress: 'Fortaleza', train: 'Trem', ship: 'Navio', plane: 'Avião', grain: 'Silo de grãos', watertower: "Caixa d'água",
+  derail: 'Trem descarrilado', stampede: 'Estouro da boiada', harvesters: 'Colheitadeiras', haytruck: 'Caminhão de feno',
+  pipe: 'Cano rompido', freight: 'Trem de carga', laje: 'Míssil na favela',
+};
 export const BIG = {
   cost: 3, // pontos de estilo
   reachMin: 25, reachMax: 260, // a estrutura tem que estar a frente, entre estas distancias (ao longo da pista)
-  lead: 0.45, // s ate a 1a carga
-  gap: 0.32, // s entre cargas
+  lead: 0, // s ate a 1a carga (4.0: no toque; tipos com voo, como o missil, tem o proprio lead)
+  gap: 0.05, // s entre cargas (4.0: rajada; a estrutura comeca a cair logo no toque)
   fall: 1.1, // s da ultima carga ate a estrutura cair de vez (padrao; cada tipo tem o seu em KINDS)
   blast: 6.5, // raio de cada carga: quem estiver dentro explode
   slow: 3.4, // s de camera lenta (o host decide a escala)
@@ -53,10 +62,10 @@ export const KINDS = {
   train: { place: 'side', style: 'slide', tall: 9, foot: [40, 8], charges: 3, lead: 1.4, fall: 1.2, d: 14, tilt: 0.3 },
   ship: { place: 'side', style: 'slide', tall: 24, foot: [60, 16], charges: 3, lead: 1.0, fall: 1.8, d: 22, tilt: 0.25 },
   // Fazenda (render/fazendaBig.js). `auto` na definicao = acontecimento sorteado (sim/luck.js), que piloto nenhum aciona
-  plane: { place: 'side', style: 'slide', tall: 6, foot: [12, 8], charges: 1, lead: 1.7, fall: 0.35, d: -10, blast: 9, tilt: 0.1 },
+  plane: { place: 'side', style: 'slide', tall: 6, foot: [12, 8], charges: 1, lead: 1.1, fall: 0.35, d: -10, blast: 9, tilt: 0.1 },
   grain: { place: 'side', style: 'tip', tall: 24, foot: [12, 12], charges: 3, fall: 1.5, d: 13, tilt: 1.1 },
   watertower: { place: 'side', style: 'tip', tall: 30, foot: [9, 9], charges: 4, fall: 1.5, d: 10, tilt: 1.2 },
-  derail: { place: 'side', style: 'slide', tall: 6, foot: [30, 6], charges: 2, lead: 0.9, fall: 1.0, d: 6, tilt: 0.2 },
+  derail: { place: 'side', style: 'slide', tall: 6, foot: [30, 6], charges: 2, lead: 0.5, fall: 1.0, d: 6, tilt: 0.2 },
   stampede: { place: 'side', style: 'slide', tall: 3, foot: [16, 12], charges: 0, lead: 0.6, fall: 1.4, d: 14, tilt: 0 },
   harvesters: { place: 'side', style: 'slide', tall: 6, foot: [16, 8], charges: 0, lead: 0.8, fall: 1.2, d: -10, tilt: 0 },
   haytruck: { place: 'side', style: 'slide', tall: 5, foot: [18, 5], charges: 0, lead: 0.8, fall: 1.4, d: -9, tilt: 0 },
@@ -147,7 +156,7 @@ export function bigSites(track) {
         detour = { x: ent.x, z: ent.z, lx: far.x, lz: far.z, cx: back.x + back.nx * dsd * 6, cz: back.z + back.nz * dsd * 6, cy: track.elevAt(((br.sFrom - 34) % L + L) % L), ...d.view };
       }
       const site = {
-        i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,
+        i, ...d, name: d.name || BIG_NAMES[kind] || 'Demolição', kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,
         bridge, over, far, sFrom, sTo, s, x: cx, z: cz, y: y0, hw: hw + track.verge, nx: pt.nx, nz: pt.nz, tx: pt.tx, tz: pt.tz, side, off, charges, rubble, br,
         detourAt: ent ? [ent.x, ent.z] : null, detour,
       };

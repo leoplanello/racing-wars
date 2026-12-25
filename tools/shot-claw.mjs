@@ -1,5 +1,5 @@
 // node tools/shot-claw.mjs <pista> <alvo: box|critter|car> <saida-prefixo> [segundos,...] -- o carro 0 usa a garra num alvo a frente,
-// leva no teto e arremessa em 1,4 s; fotografa a TV nos tempos pedidos (a partir do disparo)
+// (caixa e bicho vao ao teto e saem em 1,4 s; carro cai atras do dono); fotografa a TV nos tempos pedidos (a partir do disparo)
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -30,6 +30,7 @@ try {
     const fx = Math.cos(a.h), fz = Math.sin(a.h);
     if (what === 'box') g.items.boxes[0] && Object.assign(g.items.boxes[0], { x: a.x + fx * 30, z: a.z + fz * 30, active: true, h: 0 });
     if (what === 'critter') { const at = { x: a.x + fx * 30, z: a.z + fz * 30 }; const real = g.critterAt; g.critterAt = (x, z, r) => (Math.hypot(x - at.x, z - at.z) < 4 ? real(x, z, 40) : null); }
+    if (what === 'car') { const b = g.cars[1]; Object.assign(b, { x: a.x + fx * 28, z: a.z + fz * 28, y: a.y, h: a.h, vx: a.vx, vz: a.vz }); g.track.nearest(b.x, b.z, a.near.idx, b.near); b.prevS = b.near.s; b.progress = a.progress + 28; }
     a.item = 'claw'; a.wantFire = true;
     const t0 = performance.now();
     (async () => { while (performance.now() - t0 < 1400) await frame(); if (a.cargo) a.wantFire = true; })();
@@ -43,7 +44,7 @@ try {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     const file = `${prefix}-${n++}.png`;
     await page.screenshot({ path: file });
-    console.log(file, t, await page.evaluate(() => { const g = window.__rw.game, a = g.cars[0]; return JSON.stringify({ cargo: a.cargo?.kind || null, claws: g.items.claws.length, throws: g.items.throws.length }); }));
+    console.log(file, t, await page.evaluate(() => { const g = window.__rw.game, a = g.cars[0]; return JSON.stringify({ cargo: a.cargo?.kind || null, atras: +((a.x - g.cars[1].x) * Math.cos(a.h) + (a.z - g.cars[1].z) * Math.sin(a.h)).toFixed(1), altura: +(g.cars[1].y - a.y).toFixed(1), preso: g.cars[1].hooked, claws: g.items.claws.length, throws: g.items.throws.length }); }));
   }
 } finally {
   await browser?.close();

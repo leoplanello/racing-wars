@@ -11,6 +11,7 @@ public/tracks/srb2kart/
 roms/
 public/host/legacy.*
 public/pad/legacy.*
+public/pad/phone3d.js
 tmp/
 
 # musicas de partida: o repositorio e publico (tools/musicas.js gera; o deploy copia)

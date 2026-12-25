@@ -2,6 +2,7 @@
 // (sim/scenery.js); o desenho (public/host/render/fazenda.js) le as mesmas listas. Convencao: yaw = rumo da largura `w`;
 // a frente (porta) olha para +z local. Construcao que os carros atravessam (`PASS`) nao tem colisor: a parede e a do desvio.
 import { onStreet } from './streetkit.js';
+import { cropBand } from './farm.js';
 
 const SOLID = { solid: true, immune: true };
 export const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -77,7 +78,7 @@ export function fazendaPlan(track) {
   // arvores: carvalhos soltos no campo, macieiras no pomar, pinheiros na encosta do lago
   const tree = (kind, x, z, s, m = 3) => {
     const y = ground(x, z);
-    if (!T.contains(x, z) || y < 0 || !clear(x, z, m) || onStreet(track, x, z, 2) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 2 && Math.abs(z - f.z) < f.d / 2 + 2)) return;
+    if (!T.contains(x, z) || y < 0 || !clear(x, z, m) || onStreet(track, x, z, 2) || cropBand(track, x, z) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 2 && Math.abs(z - f.z) < f.d / 2 + 2)) return;
     if (buildings.some((b) => Math.hypot(b.x - x, b.z - z) < b.radius + 3) || passes.some(([a, b, c, d]) => x > a - 5 && x < c + 5 && z > b - 5 && z < d + 5) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 4.5 * s)) return;
     const o = { kind, x, z, y, s, seed: hash(x, z) }; trees.push(o);
     if (roadD(x, z) < 60) solid(x, z, kind === 'pinheiro' ? 0.9 : 1, y + 6, o);
@@ -86,14 +87,22 @@ export function fazendaPlan(track) {
   for (let k = 0; k < 900; k++) { // bosque do lado do lago e colinas do fundo
     const x = 900 + hash(k, 1) * 370, z = -720 + hash(k, 2) * 660; if (x < 1075 && z < -440 && z > -580) continue;
     if (x - 900 < (z + 300) * 0.5 && z > -240) continue;
-    tree(hash(k, 3) < 0.8 ? 'pinheiro' : 'carvalho', x, z, 0.75 + hash(k, 4) * 0.55, 7);
+    tree(hash(k, 3) < 0.15 ? 'pinheiro' : 'carvalho', x, z, 0.8 + hash(k, 4) * 0.6, 7);
   }
-  for (let k = 0; k < 1500; k++) { // capoes: a densidade vem de um ruido largo, para formar grupos e clareiras
+  for (let k = 0; k < 2300; k++) { // capoes: a densidade vem de um ruido largo, para formar grupos e clareiras
     const x = -810 + hash(k, 11) * 1700, z = -1070 + hash(k, 12) * 1430, g = Math.sin(x * 0.013 + 1.3) * Math.sin(z * 0.017 - 0.4) + 0.5 * Math.sin(x * 0.031 - z * 0.023);
-    const far = roadD(x, z) > 70; if (g < (far ? 0.25 : 0.72) || (x > 560 && z > -500 && z < 60)) continue;
-    tree(hash(k, 13) < 0.86 ? 'carvalho' : 'pinheiro', x, z, 0.75 + hash(k, 14) * 0.5, 7);
+    const far = roadD(x, z) > 70; if (g < (far ? 0.1 : 0.42) || (x > 560 && z > -500 && z < 60)) continue;
+    tree(hash(k, 13) < 0.96 ? 'carvalho' : 'pinheiro', x, z, 0.75 + hash(k, 14) * 0.5, 7);
   }
-  for (const [x, z, s] of [[-440, 118, 1.25], [-356, 6, 1.2], [-232, 22, 1], [236, 14, 0.95], [180, -26, 1.05], [-90, 44, 1], [-30, -42, 0.95], [66, 44, 0.9], [150, -862, 0.8], [186, -862, 0.8], [150, -828, 0.8], [188, -830, 0.8], [-196, -420, 1.1], [-80, -520, 1.1]]) tree('carvalho', x, z, s, 4);
+  for (const [x, z, s] of [[-440, 122, 2.1], [-352, 14, 1.9], [-300, 128, 1.8], [-232, 34, 1.5], [-486, 118, 1.5], [-392, 150, 1.7], [-250, 118, 1.6], [-150, 34, 1.5], [-120, -46, 1.5], [96, -26, 1.4], [-452, -318, 1.2], [-300, -870, 1.6], [-560, -700, 1.7], [-380, -640, 1.3], [980, -250, 1.4], [660, -640, 1.4], [236, 14, 0.95], [180, -26, 1.05], [-90, 44, 1], [-30, -42, 0.95], [66, 44, 0.9], [150, -862, 0.8], [186, -862, 0.8], [150, -828, 0.8], [188, -830, 0.8], [-196, -420, 1.1], [-80, -520, 1.1]]) tree('carvalho', x, z, s, 4);
+
+  // rua principal e quintais: arvores na calcada, uma a cada 24 u de cada lado, e copas entre as casas
+  for (let s = track.nearest(16, -760, -1, near).s, end = track.nearest(275, -625, -1, near).s, j = 0; s < end; s += 12, j++) {
+    const q = track.pointAt(s), o = (j % 2 ? 1 : -1) * (track.edgeAt(q.idx) + 3.3), x = q.x + q.nx * o, z = q.z + q.nz * o;
+    if (track.branchAt(x, z, 2.5) || onStreet(track, x, z, 2) || passes.some(([a, b, c, d]) => x > a - 3 && x < c + 3 && z > b - 5 && z < d + 5) || track.def.traps.some((t) => { const p = track.pointAt(t.at * L); return Math.hypot(p.x - q.x, p.z - q.z) < 7; })) continue;
+    const t = { kind: 'carvalho', x, z, y: ground(x, z), s: 0.52 + hash(x, z) * 0.1, seed: hash(z, x) }; trees.push(t); solid(x, z, 0.6, t.y + 5, t);
+  }
+  for (let k = 0; k < 420; k++) tree('carvalho', 20 + hash(k, 101) * 540, -960 + hash(k, 102) * 400, 0.55 + hash(k, 103) * 0.45, 4);
 
   // carros e tratores parados junto do meio-fio e nos patios
   const car = (x, z, yaw, kind) => { if (!clear(x, z, 1.6) || buildings.some((b) => Math.hypot(b.x - x, b.z - z) < Math.min(b.w, b.d) / 2 + 1.5)) return; const o = { x, z, y: ground(x, z), yaw, kind, seed: hash(x, z) }; cars.push(o); if (roadD(x, z) < 40) for (const e of [-1.3, 1.3]) solid(x + Math.cos(yaw) * e, z + Math.sin(yaw) * e, 1.2, o.y + 2.2, o); };

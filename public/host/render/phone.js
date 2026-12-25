@@ -39,7 +39,8 @@ const DELAY = 0.075; // s atras do ultimo estado recebido (1,5 pacote)
 const BUF = 6; // pacotes guardados por carro
 const emptyItems = () => ({ boxes: [], claws: [], lasers: [], mines: [], missiles: [], mortars: [], oils: [], shocks: [], trails: [], throws: [] });
 
-export function createPhoneView(canvas) {
+/** `opts.onError(e)`: o desenho quebrou (o pad derruba e tenta de novo, em vez de ficar parado no ultimo quadro). */
+export function createPhoneView(canvas, opts = {}) {
   const sc = createScene(canvas, 'high');
   const actors = new Actors(sc.scene, { shadows: sc.shadows });
   const fx = new FX(sc.scene);
@@ -112,7 +113,7 @@ export function createPhoneView(canvas) {
     }
     if (m.cargo) {
       for (const c of game.cars) c.cargo = null;
-      for (const [id, kind, prop, idx, boom, critter, cid] of m.cargo) { const c = pose.get(id); if (c) c.cargo = { kind, prop, idx, boom: !!boom, critter, id: cid }; }
+      for (const [id, kind, prop, idx, boom, critter] of m.cargo) { const c = pose.get(id); if (c) c.cargo = { kind, prop, idx, boom: !!boom, critter }; }
     }
     // objeto do cenario que a garra pegou: some daqui tambem (na TV some no clawHit)
     const hide = (o) => { if (o && o.kind === 'prop' && o.idx >= 0) { const k = o.prop + ':' + o.idx; if (!hiddenProps.has(k)) { hiddenProps.add(k); world?.hideScenery?.(o.prop, o.idx); } } };
@@ -135,7 +136,7 @@ export function createPhoneView(canvas) {
       if (lastS && t < lastS.t - 0.5) b.length = 0; // rodada nova / relogio voltou
       if (lastS && t <= lastS.t) continue; // repetido ou fora de ordem
       const jump = lastS && Math.hypot(s.x - lastS.x, s.z - lastS.z) > 40; // renasceu / teletransporte: nao desliza ate la
-      if (jump) b.length = 0;
+      if (jump) { b.length = 0; if (id === me) kc.ready = false; } // renasceu longe (corte, reinicio geral): a camera recomeca atras dele, sem voar ate la
       b.push({ t, x: s.x, y: s.y, z: s.z, q: s.q.slice() });
       if (b.length > BUF) b.shift();
       c.has = true;
@@ -244,7 +245,7 @@ export function createPhoneView(canvas) {
   function loop(now) {
     if (!running) return;
     raf = requestAnimationFrame(loop);
-    step(now);
+    try { step(now); } catch (e) { running = false; cancelAnimationFrame(raf); if (opts.onError) opts.onError(e); else throw e; return; }
     frames.push(now);
     if (frames.length > 240) frames.splice(0, 120);
   }

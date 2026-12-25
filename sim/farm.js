@@ -6,8 +6,10 @@ import { onStreet } from './streetkit.js';
 const CROPS = [['corn', 0.3], ['wheat', 0.28], ['sunflower', 0.14], ['plowed', 0.12], ['pasture', 0.16]];
 
 /** (x, z) dentro do milharal que a estrada atravessa (`def.farm.cornfield`: {from, to, width})? */
-export function inCornfield(track, x, z) {
-  const c = track.def.farm?.cornfield;
+export const inCornfield = (track, x, z) => inBand(track, track.def.farm?.cornfield, x, z);
+/** (x, z) numa das outras lavouras que a corrida invade (`def.farm.bands`: flores e girassois)? Devolve a faixa. */
+export const cropBand = (track, x, z) => (track.def.farm?.bands || []).find((b) => inBand(track, b, x, z));
+function inBand(track, c, x, z) {
   if (!c) return false;
   const a = Math.floor(c.from * track.N), b = Math.ceil(c.to * track.N);
   for (let i = a; i <= b; i += 3) if (Math.hypot(x - track.X[i], z - track.Z[i]) < c.width) return true;
@@ -20,6 +22,8 @@ const TALL = { corn: 1, sunflower: 0.7, wheat: 0.5 };
 export function tallCover(track, x, z) {
   if (!track.def?.farm) return 0;
   if (inCornfield(track, x, z)) return 1;
+  const band = cropBand(track, x, z);
+  if (band) return band.tall || 0;
   for (const f of track.fields || []) {
     const k = TALL[f.crop];
     if (k && Math.abs(x - f.x) < f.w / 2 && Math.abs(z - f.z) < f.d / 2) return k;

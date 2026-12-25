@@ -16,7 +16,7 @@ const TIPS = [
   ['missile', 'Míssil', 'Vai reto para a frente. Mire num rival alinhado com você.'],
   ['mine', 'Mina', 'Fica no chão atrás de você. Cuidado para não passar por cima da própria mina.'],
   ['nitro', 'Nitro', 'Um empurrão de velocidade. Use numa reta e o rastro de fogo queima quem vem atrás.'],
-  ['claw', 'Garra', 'Agarra o carro da frente e puxa você para cima dele.'],
+  ['claw', 'Garra', 'Agarra o carro da frente e joga ele para trás de você.'],
   ['oil', 'Óleo', 'Deixa uma poça escorregadia atrás de você.'],
   ['ice', 'Gelo', 'Lança uma bomba de gelo à frente que congela quem estiver lá.'],
   ['laser', 'Laser', 'Raio longo para a frente que derrete quem estiver na linha.'],

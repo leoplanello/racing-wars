@@ -73,7 +73,7 @@ const branches = [
   { from: at(-115, 330), to: at(-395, 330), bow: -40, hw: 7, name: 'desvio do posto pela beira do rio' },
 ];
 const bigActions = [
-  { kind: 'tower', name: 'Caixa d agua da vila', from: at(540, 186), to: at(540, 200), branch: 0, side: -1, d: 10 },
+  { kind: 'tower', name: 'Caixa da vila', from: at(540, 186), to: at(540, 200), branch: 0, side: -1, d: 10 },
   { kind: 'gasstation', name: 'Posto do Rio', from: at(-235, 330), to: at(-265, 330), branch: 1, side: 1, d: 12 },
 ];
 

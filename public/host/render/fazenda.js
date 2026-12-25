@@ -284,8 +284,10 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     });
   }
   const railGeo = join([P(box(0.24, 1.6, 0.24), 0xffffff, 0, 0.7, 0), P(box(2.5, 0.2, 0.1), 0xffffff, 0, 1.3, 0.12), P(box(2.5, 0.2, 0.1), 0xf0f0f0, 0, 0.75, 0.12)]);
-  kit.railGeo = railGeo; kit.softRails = soft; // as brancas quebram (fazendaLife.js)
-  inst(railGeo, V, rails, { cast: false, detail: 380 }); inst(unit, PL, S); inst(unit, PL, bars, { cast: false });
+  // cerca em pe sem o que ninguem ve: base enterrada do mourao e pontas das ripas, encaixadas na peca vizinha (a tabua que voa usa a peca inteira)
+  const railUp = railGeo.clone(), hide = new Set([6, 7, 12, 13, 14, 15, 24, 25, 26, 27]); for (const [k, a] of Object.entries(railGeo.attributes)) railUp.setAttribute(k, new THREE.Float32BufferAttribute(Array.from(a.array).filter((_, i) => !hide.has(Math.floor(i / a.itemSize / 3))), a.itemSize));
+  kit.railUp = railUp; kit.railGeo = railGeo; kit.softRails = soft; // as brancas quebram (fazendaLife.js)
+  inst(railUp, V, rails, { cast: false, detail: 380 }); inst(unit, PL, S); inst(unit, PL, bars, { cast: false });
 
   // ---------------------------------------------------------------- barragem: paredao, vertedouro com comportas e guarda-corpo
   {
@@ -320,7 +322,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     const lp = def.leap, sl = lp.from * L, p = [], q = track.pointAt(sl), e = track.edgeAt(q.idx), yaw = Math.atan2(q.tz, q.tx), Y = track.elevAt(sl - 1), pos = [], uv = [], idx = []; let n = 0;
     for (let s = sl - 46; s <= sl + 0.01; s += 2) { const o = track.pointAt(Math.min(s, sl - 0.6)), y = track.elevAt(Math.min(s, sl - 0.6)); for (const k of [-1, 1]) { pos.push(o.x + o.nx * k * (e + 0.6), y + 0.12, o.z + o.nz * k * (e + 0.6)); uv.push(s / 5, (k * e) / 5); } if (n++) { const a = n * 2 - 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, plank);
-    const rl = []; for (let s = sl - 46; s < sl; s += 2.4) { const o = track.pointAt(s); for (const k of [-1, 1]) rl.push({ x: o.x + o.nx * k * (e + 0.8), z: o.z + o.nz * k * (e + 0.8), y: track.elevAt(s) + 0.1, yaw: Math.atan2(o.tz, o.tx), c: 0xc89a60 }); } inst(railGeo, V, rl, { cast: false });
+    const rl = []; for (let s = sl - 46; s < sl; s += 2.4) { const o = track.pointAt(s); for (const k of [-1, 1]) rl.push({ x: o.x + o.nx * k * (e + 0.8), z: o.z + o.nz * k * (e + 0.8), y: track.elevAt(s) + 0.1, yaw: Math.atan2(o.tz, o.tx), c: 0xc89a60 }); } inst(railUp, V, rl, { cast: false });
     const R = [], qy = (a) => ({ x: q.x + q.nx * a, z: q.z + q.nz * a }); // frente: pilares, travessas e X ate a agua
     for (let d = 0; d <= 18; d += 6) for (let a = -e; a <= e + 0.1; a += e / 3) { const o = qy(a), x = o.x - q.tx * d, z = o.z - q.tz * d, g0 = Math.min(gy(x + q.tx * (d ? 0 : 6), z + q.tz * (d ? 0 : 6)), gy(x, z)); R.push({ x, z, y: g0 - 1, yaw, sx: 0.7, sy: Math.max(0.5, track.elevAt(sl - Math.max(0.6, d)) - g0 + 0.9), sz: 0.7, c: d ? WOODD : WOOD }); }
     for (let y = 4; y < Y; y += 5) R.push({ x: q.x, z: q.z, y: Y - y, yaw, sx: 0.5, sy: 0.6, sz: e * 2 + 1, c: WOOD }); inst(unit, PL, R); inst(unit, PL, [{ x: q.x, z: q.z, y: Y - 0.7, yaw, sx: 1, sy: 0.8, sz: e * 2 + 1.6, c: 0xf2c230 }]);
@@ -372,7 +374,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     for (const [k, geos] of Object.entries(kinds)) { const items = plan.trees.filter((t) => t.kind === k); geos.forEach((g, j) => inst(g, LM, items.filter((t) => Math.floor(t.seed * 997) % geos.length === j).map((t) => ({ ...t, y: t.y - 0.3, yaw: t.seed * 6.28, sx: t.s * (0.9 + frac(t.seed * 7) * 0.25), sy: t.s * (0.9 + frac(t.seed * 13) * 0.3), sz: t.s, c: k === 'pinheiro' ? pick([0x3f6e3a, 0x4a7c40, 0x356234], t.seed) : pick([0x74a038, 0x628f34, 0x82a840, 0x548432], t.seed) })))); }
     inst(trunk, V, plan.trees.map((t) => ({ ...t, y: t.y - 0.3, yaw: t.seed * 6, s: t.s })), { detail: 420 });
     const apple = plan.trees.filter((t) => t.kind === 'macieira').flatMap((t) => Array.from({ length: 14 }, (_, k) => { const a = k * 2.4 + t.seed * 6, r = 3.6 + frac(k * 0.37) * 0.8, y = 5 + frac(k * 0.61 + t.seed) * 4; return { x: t.x + Math.cos(a) * r * t.s, z: t.z + Math.sin(a) * r * t.s, y: t.y + y * t.s, s: 0.24, c: 0xd8281c }; })); inst(new THREE.IcosahedronGeometry(1, 0), PL, apple, { cast: false, detail: 160 });
-    const col = (k) => plan.cars.filter((c) => c.kind === k).map((c) => ({ ...c, c: k === 'pickup' ? pick([0xb8322a, 0x2f6fae, 0xe8e4da, 0x3f7a5c, 0xe0a030, 0x6a7078, 0x8fb8c8], c.seed) : 0xffffff })); { const far = pickup(false); inst(pickup(), paintMat(), col('pickup'), { cast: false, make: () => far }); } inst(pickupShade(), shadeMat(), col('pickup')); // sombra em malha simples: sao 51 paradas inst(tractor(), V, col('trator').filter((c) => c.seed < 0.5)); inst(tractor(0xb8322a), V, col('trator').filter((c) => c.seed >= 0.5)); inst(combine(), V, col('colheitadeira'));
+    const col = (k) => plan.cars.filter((c) => c.kind === k).map((c) => ({ ...c, c: k === 'pickup' ? pick([0xb8322a, 0x2f6fae, 0xe8e4da, 0x3f7a5c, 0xe0a030, 0x6a7078, 0x8fb8c8], c.seed) : 0xffffff })); inst(pickup(), paintMat(), col('pickup'), { cast: false }); inst(pickupShade(), shadeMat(), col('pickup')); // sombra em malha simples: sao 51 paradas inst(tractor(), V, col('trator').filter((c) => c.seed < 0.5)); inst(tractor(0xb8322a), V, col('trator').filter((c) => c.seed >= 0.5)); inst(combine(), V, col('colheitadeira'));
   }
 
   const life = buildFazendaLife(kit);

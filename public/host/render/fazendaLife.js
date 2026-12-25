@@ -106,7 +106,7 @@ export function buildFazendaLife(kit) {
       const o = track.pointAt(s.s), sg = s.detour ? Math.sign((s.detour.lx - o.x) * s.nx + (s.detour.lz - o.z) * s.nz) || 1 : -s.side, d = sg * (s.hw + 4);
       for (let k = -12; k <= 12; k++) { const a = 6 + k * 3, x = o.x + s.tx * a + s.nx * d, z = o.z + s.tz * a + s.nz * d; list.push({ x, z, y: gy(x, z), yaw: Math.atan2(s.tz, s.tx), sx: 1.25, c: WHITE, gap: Math.abs(k) <= 2 }); }
     }
-    const slots = inst(kit.railGeo, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); const f = { ...o, ...slots[i] }; grid.get(k).push(f); if (o.gap) gap.push(f); });
+    const slots = inst(kit.railUp, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); const f = { ...o, ...slots[i] }; grid.get(k).push(f); if (o.gap) gap.push(f); });
   }
 
   {

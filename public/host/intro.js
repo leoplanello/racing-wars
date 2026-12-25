@@ -36,6 +36,23 @@ const routes = {
     ['No curral', .932, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', .937, -60, 7, 48, 18, 1.25, 2.08],
   ],
+  // 4.0: tomadas presas a um ponto fixo do mapa ([x, z] em vez da fracao da volta), longe do que as frentes do Rio e da
+  // Fazenda ainda vao mudar; o drone olha da rua mais perto para o ponto
+  rio: [
+    ['Cristo Redentor', [-462, 35], 0, 62, 64, 4, -1.2, -.5],
+    ['Arcos da Lapa', [880, 452], 0, 10, 62, 12, .75, .3],
+    ['Copacabana', [250, -70], 0, 2, 60, 20, -1.1, -.5],
+  ],
+  europa: [
+    ['Catedral', [-110, -640], 0, 26, 170, 34, -.45, .05],
+    ['Castelo', [592, -828], 0, 20, 110, 30, .6, .1],
+    ['Estação Central', [859, -410], 0, 10, 150, 60, -.5, -.1],
+  ],
+  fazenda: [
+    ['Praça da igreja', [120, -842], 0, 4, 64, 16, -.7, -.2],
+    ['Cooperativa', [406, -674], 0, 12, 80, 20, .6, .1],
+    ['Barragem', [860, -455], 0, 4, 120, 55, -.6, 0],
+  ],
 };
 
 export const SHOT = 3.2;
@@ -61,6 +78,7 @@ export function flight(track, elapsed) {
   const t = Math.min(1, elapsed / SHOT - index);
   const u = t * (.65 + t * (1.05 - .7 * t));
   const [label, at, side, lift, range, height, a, b, subject] = routes[track.def.tour || track.def.id][index] || ['Largada', 0, 0, 1, 54, 42, -.6, 0];
+  if (Array.isArray(at)) return { index, label, subject, t, u, ...fixed(track, at, lift, a + (b - a) * u), radius: range * (1.16 - .32 * u), height: height * (1.25 - .53 * u) };
   const s = (at + (subject === 'plane' ? (t - .5) * .018 : 0)) * track.length;
   const p = track.pointAt(s);
   let x = p.x + side * p.nx, z = p.z + side * p.nz;
@@ -79,6 +97,13 @@ export function flight(track, elapsed) {
   }
   return { index, label, subject, t, u, x, y, z, s, angle: heading + a + (b - a) * u,
     radius: range * (1.16 - .32 * u), height: height * (1.25 - .53 * u) };
+}
+
+/** Tomada num ponto fixo [x, z]: altura do relevo e rumo da rua mais perto para o ponto. */
+function fixed(track, [x, z], lift, turn) {
+  const near = track.nearest(x, z, -1, track.newNear()), ground = track.terrain?.heightAt(x, z);
+  const y = (Number.isFinite(ground) ? ground : track.elevAt(near.s)) + lift;
+  return { x, y, z, s: near.s, angle: Math.atan2(z - near.cz, x - near.cx) + turn };
 }
 
 function distance(p, x, z) { return ((p.homeX ?? p.x) - x) ** 2 + ((p.homeZ ?? p.z) - z) ** 2; }

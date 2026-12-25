@@ -268,7 +268,7 @@ Corrida normal de três voltas, com corte e eliminação; a volta leva uns 2 min
 
 Corrida normal de três voltas ao meio-dia de verão, com corte e eliminação; a volta leva perto de 1 min 45 s. São sete setores: portal e pasto, celeiro e curral, silos e milharal, rua principal e ferrovia, ponte e encosta, salto do açude, girassóis e chegada.
 
-**Desvios fixos.** A boiada fecha o asfalto e a saída é pela cerca do pasto. Uma colheitadeira parada manda todos por dentro do celeiro. O milharal não tem estrada marcada, não tira velocidade, e as trilhas ficam até o fim da partida. O salto do açude dura de 4 a 6 s, com caixas flutuando no caminho; quem chega devagar recebe o impulso mínimo.
+**Desvios fixos.** A boiada fecha o asfalto e a saída é pela cerca do pasto. Uma colheitadeira parada manda todos por dentro do celeiro. O pasto, o campo de flores e o milharal não têm estrada marcada: os carros passam por cima das plantas, que não tiram velocidade, caem ao toque e ficam caídas até o fim da partida. O salto do açude dura de 4 a 6 s, com caixas flutuando no caminho; quem chega devagar recebe o impulso mínimo. O pouso é dentro do campo de girassóis.
 
 **Cinco ações grandes** (3 pontos, permanentes até o fim da partida):
 
@@ -284,4 +284,4 @@ Corrida normal de três voltas ao meio-dia de verão, com corte e eliminação; 
 
 **45 ações pequenas** com nome próprio. Todas deixam passagem.
 
-`node tools/check-fazenda.mjs <pasta> [trechos]` fotografa cada trecho com a câmera da TV. `DOWN=all` ou `DOWN=0,2` derruba as estruturas antes; `RUN=5` fotografa depois de 5 s de corrida.
+`node tools/check-fazenda.mjs <pasta> [trechos]` fotografa cada trecho com a câmera da TV. `DOWN=all` ou `DOWN=0,2` derruba as estruturas antes; `RUN=5` fotografa depois de 5 s de corrida. `cena0` a `cena9` e `jogo0` a `jogo9` mostram cada estrutura do alto e da altura de quem chega (use com `DOWN`).

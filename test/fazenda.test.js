@@ -7,6 +7,7 @@ import { DT, stepCar } from '../sim/car.js';
 import { DOOR } from '../sim/routes.js';
 import { Luck } from '../sim/luck.js';
 import fazenda from '../sim/tracks/fazenda.js';
+import { cropBand } from '../sim/farm.js';
 import { bots, down, drive, place } from './fixtures/europa.js';
 
 const track = buildTrack(fazenda), L = track.length, lp = fazenda.leap;
@@ -168,4 +169,11 @@ test('Fazenda: nenhum predio nem lavoura invade a pista, os desvios ou os atalho
   for (const b of fazendaPlan(t).buildings) check(b, b.w, b.d, b.yaw);
   for (const f of fazenda.farm.fields) check(f, f.w, f.d);
   assert.deepEqual(bad, []);
+});
+
+test('Fazenda: flores e girassois cobrem a propria pista, e o salto pousa dentro dos girassois em qualquer velocidade', () => {
+  const kind = (s) => { const q = track.pointAt(((s % L) + L) % L); return cropBand(track, q.x, q.z)?.kind; };
+  const f = track.nearest(-500, -160, -1, track.newNear()).s; for (const d of [-90, 0, 90]) { assert.equal(kind(f + d), 'flores'); assert.ok(track.UNMARKED[track.pointAt(f + d).idx], 'sem estrada'); }
+  const v = 2 * lp.vy, t = (v + Math.sqrt(v * v + 8 * lp.g * 26)) / (2 * lp.g); // voo do labio ate a margem, 26 u abaixo
+  for (const speed of [lp.speed, lp.cap]) assert.equal(kind(lp.from * L + speed * t), 'girassois', `a ${speed} u/s`);
 });

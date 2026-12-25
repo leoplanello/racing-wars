@@ -59,5 +59,5 @@ export const FAZENDA_OWN = {
     hoist: (l, h) => { const H = h + 4.5; return join([...[-2.5, 2.5].map((x) => P(box(0.5, H, 0.5), DARK, x, H / 2, 0)), P(box(5.8, 0.6, 0.6), DARK, 0, H, 0), P(box(0.5, 0.5, l + 1.5), DARK, 0, H, l / 2 + 0.4)]); },
     awning: (l, h) => join([-3.5, 3.5].flatMap((x) => [P(box(0.35, h + 0.3, 0.35), IRON, x, (h + 0.3) / 2, 0), P(box(0.2, 0.2, l + 2), IRON, x, h + 0.2, l / 2 + 0.9)])),
   },
-  pile: { toolcart: [1.13, 0.41] },
+  pile: { toolcart: [1.13, 0.41], pumpkins: [1.76, 0.85] },
 };

@@ -167,6 +167,9 @@ try {
     return out;
   });
   for (const sp of spots) {
+    // apaga o botao antes (senao a leitura pega a legenda da parada anterior)
+    await host.evaluate(() => { const H = window.__kc; H.mode = 'pack'; window.__rw.game.carById(H.me).bar = 0; });
+    await pad.waitForFunction(() => !document.getElementById('trapbtn').classList.contains('ready'), { timeout: 3000, polling: 50 }).catch(() => {});
     await host.evaluate((a) => { const H = window.__kc; H.act = a; H.mode = 'act'; }, sp);
     const hint = await pad.waitForFunction(() => document.getElementById('trapbtn').classList.contains('ready') && document.getElementById('traphint').textContent, { timeout: 4000, polling: 50 }).then((h) => h.jsonValue()).catch(() => '');
     const words = String(hint).trim().split(/\s+/).filter(Boolean).length;
@@ -203,13 +206,16 @@ try {
   ok(fly > 0, `arremesso em voo chegou ao celular (${fly})`);
   await shot('arremesso');
 
-  // ---- morto: a camera continua atras da caveira
+  // ---- morto: a camera continua escura atras da caveira, mesmo na cena de cinema (a acao grande que matou abre a cena)
+  const site = await host.evaluate((me) => { const g = window.__rw.game, t = g.big.sites.findIndex((t) => t.state === 'ready' && !t.auto && !t.far); if (t >= 0) g.big.arm(g.big.sites[t], g, me); return t; }, id);
+  if (site >= 0) await host.waitForFunction(() => !!window.__rw.cine, { timeout: 5000, polling: 30 }).catch(() => {});
   await host.evaluate((me) => { const g = window.__rw.game; clearInterval(window.__kc.hold); delete g.kill; delete g.explodeCar; const c = g.carById(me); if (c.alive) g.explodeCar(c, 'offroad'); }, id);
   // a TV rapida pode renascer o carro em menos de 1 s: olha assim que a caveira aparece
   await pad.waitForFunction(() => !document.getElementById('skull').hidden && !document.body.classList.contains('offtrack'), { timeout: 3000, polling: 30 }).catch(() => {});
   await sleep(500); // a pelicula escura assenta (transicao de opacidade)
   const dead = await look();
   dead.cenaTV = await host.evaluate(() => !!window.__rw.cine); // a acao grande que matou abre a cena de cinema
+  if (site >= 0 && !dead.cenaTV) console.log('  (a cena de cinema acabou antes da foto do morto)');
   ok(dead.cam && dead.dim > 0.5 && !dead.red && await pad.evaluate(() => !document.getElementById('skull').hidden), 'morto: camera escura atras da caveira ' + JSON.stringify(dead));
   await pad.screenshot({ path: `tmp/kartcam-${track}-morto.png` });
 

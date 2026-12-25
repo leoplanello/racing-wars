@@ -77,6 +77,7 @@ try {
       if (H.mode === 'pack') H.put(c, p.x, p.z, hd);
       else if (H.mode === 'behind') { const q = T.pointAt(((s - 260) % L + L) % L); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
       else if (H.mode === 'off') { let w = T.edgeAt(p.idx) + 16, o = p; if (T.def.id === 'europa') { o = { ...T.pointAt(H.offS ??= T.nearest(-110, -400, -1, T.newNear()).s) }; w = -T.edgeAt(o.idx) - 16; } H.put(c, o.x + o.nx * w, o.z + o.nz * w, Math.atan2(o.tz, o.tx)); } // Europa: no meio da praca (a borda da pista pode ser o rio)
+      else if (H.mode === 'act') { H.put(c, H.act.x, H.act.z, H.act.h); c.progress = H.act.s; c.bar = 3; } // barra cheia antes da acao
       else if (H.mode === 'branch') { const b = T.branches.find((e) => !e.door && (!e.when || e.when([]))) || T.branches[0], q = T.branchPoint(b, 0.5); if (T.terrain && !b.deck) c.y = T.terrain.heightAt(q.x, q.z); H.put(c, q.x, q.z, Math.atan2(q.tz, q.tx)); }
     }, 30);
     // relogio de verdade sobre o ultimo quadro que a TV desenhou (o que ela mostra agora): quando o carro sumiu e quando
@@ -116,6 +117,7 @@ try {
     cam: window.__v3d.shown && !document.getElementById('v3d').hidden,
     dim: Number(getComputedStyle(document.getElementById('v3dim')).opacity),
     red: getComputedStyle(document.body, '::after').borderTopWidth === '12px',
+    cena: !!window.__v3d.view?.mirror && document.body.classList.contains('cine'),
   }));
   const hold = (m) => host.evaluate((m) => { const H = window.__kc; H.goneAt = H.backAt = 0; H.mode = m; }, m);
   const dark = async (mode) => {
@@ -154,6 +156,27 @@ try {
     await shot('branch');
   }
   else console.log('  (pista sem atalho: caso do atalho pulado)');
+  // ---- legenda da acao: barra cheia antes de uma acao grande, uma pequena e um explosivo; o botao mostra o nome curto
+  const spots = await host.evaluate(() => {
+    const g = window.__rw.game, T = g.track, out = [], nr = T.newNear();
+    const at = (s, kind, name) => { const L = T.length, q = T.pointAt((((s - 40) % L) + L) % L); out.push({ kind, name, x: q.x, z: q.z, h: Math.atan2(q.tz, q.tx), s: (((s - 40) % L) + L) % L }); };
+    const big = g.big.sites.find((t) => t.state === 'ready' && !t.far && !t.auto); if (big) at(big.sFrom, 'grande', big.name);
+    const L = T.length, nearBig = (s) => g.big.sites.some((b) => !b.auto && (((b.sFrom - s + 40) % L) + L) % L <= 340); // a grande tem a vez no botao
+    const tr = g.traps.sites?.find((t) => t.state === 'idle' && !g.traps.off(t) && !nearBig(t.s - 40)); if (tr) at(tr.s, 'pequena', tr.name);
+    const p = T.scenery?.pumps?.find((p) => !p.lit && !p.burnt && !p.dead); if (p) { T.nearest(p.x, p.z, -1, nr); at(nr.s, 'explosivo', null); }
+    return out;
+  });
+  for (const sp of spots) {
+    // apaga o botao antes (senao a leitura pega a legenda da parada anterior)
+    await host.evaluate(() => { const H = window.__kc; H.mode = 'pack'; window.__rw.game.carById(H.me).bar = 0; });
+    await pad.waitForFunction(() => !document.getElementById('trapbtn').classList.contains('ready'), { timeout: 3000, polling: 50 }).catch(() => {});
+    await host.evaluate((a) => { const H = window.__kc; H.act = a; H.mode = 'act'; }, sp);
+    const hint = await pad.waitForFunction(() => document.getElementById('trapbtn').classList.contains('ready') && document.getElementById('traphint').textContent, { timeout: 4000, polling: 50 }).then((h) => h.jsonValue()).catch(() => '');
+    const words = String(hint).trim().split(/\s+/).filter(Boolean).length;
+    if (!hint) console.log(`  legenda ${sp.kind}: botao nao acendeu (alvo fora do alcance nesta pista)`);
+    else ok(words >= 1 && words <= 3 && !/^(TOQUE!|DERRUBAR!)$/.test(hint) && (!sp.name || hint === sp.name.split(/\s+/).slice(0, 3).join(' ')), `legenda ${sp.kind}: "${hint}"${sp.name ? ' (' + sp.name + ')' : ''}`);
+  }
+  await host.evaluate(() => { const c = window.__rw.game.carById(window.__kc.me); c.bar = 0; });
   ok((await pad.evaluate(() => window.__off.hid)) === 0, 'a camera nao sumiu nenhuma vez durante a corrida');
   // ---- contexto WebGL perdido (tela bloqueada, troca de app, memoria): volta sozinha com tela nova e mais leve
   await hold('pack'); await sleep(800);
@@ -179,17 +202,20 @@ try {
     await shot('garra-' + name);
   }
   await host.evaluate((me) => { clearInterval(window.__kcCargo); window.__kc.mode = null; const g = window.__rw.game, c = g.carById(me); c.cargo = { kind: 'prop', prop: 'barrel', idx: -1, boom: false, t: 0 }; g.items.throwCargo(c, g); }, id);
-  await sleep(180);
-  const fly = await pad.evaluate(() => window.__v3d.view.mirror.game.items.throws.length);
+  const fly = await pad.waitForFunction(() => window.__v3d.view.mirror.game.items.throws.length, { timeout: 1000, polling: 20 }).then((h) => h.jsonValue()).catch(() => 0);
   ok(fly > 0, `arremesso em voo chegou ao celular (${fly})`);
   await shot('arremesso');
 
-  // ---- morto: a camera continua atras da caveira
+  // ---- morto: a camera continua escura atras da caveira, mesmo na cena de cinema (a acao grande que matou abre a cena)
+  const site = await host.evaluate((me) => { const g = window.__rw.game, t = g.big.sites.findIndex((t) => t.state === 'ready' && !t.auto && !t.far); if (t >= 0) g.big.arm(g.big.sites[t], g, me); return t; }, id);
+  if (site >= 0) await host.waitForFunction(() => !!window.__rw.cine, { timeout: 5000, polling: 30 }).catch(() => {});
   await host.evaluate((me) => { const g = window.__rw.game; clearInterval(window.__kc.hold); delete g.kill; delete g.explodeCar; const c = g.carById(me); if (c.alive) g.explodeCar(c, 'offroad'); }, id);
   // a TV rapida pode renascer o carro em menos de 1 s: olha assim que a caveira aparece
   await pad.waitForFunction(() => !document.getElementById('skull').hidden && !document.body.classList.contains('offtrack'), { timeout: 3000, polling: 30 }).catch(() => {});
   await sleep(500); // a pelicula escura assenta (transicao de opacidade)
   const dead = await look();
+  dead.cenaTV = await host.evaluate(() => !!window.__rw.cine); // a acao grande que matou abre a cena de cinema
+  if (site >= 0 && !dead.cenaTV) console.log('  (a cena de cinema acabou antes da foto do morto)');
   ok(dead.cam && dead.dim > 0.5 && !dead.red && await pad.evaluate(() => !document.getElementById('skull').hidden), 'morto: camera escura atras da caveira ' + JSON.stringify(dead));
   await pad.screenshot({ path: `tmp/kartcam-${track}-morto.png` });
 

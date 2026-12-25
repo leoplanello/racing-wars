@@ -638,7 +638,7 @@ function loadPhone3d() {
 function view3d(m) {
   // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
   document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
-  document.body.classList.toggle('cine', !!m.v3d?.cine);
+  document.body.classList.toggle('cine', !!m.v3d?.cine && m.mode !== 'dead'); // morto fica escuro mesmo na cena de cinema (a acao grande que matou abre a cena)
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
   if (V.retryT) return; // caiu ha pouco: espera a nova tentativa

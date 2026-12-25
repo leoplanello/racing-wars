@@ -540,10 +540,13 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const rMax = bg > 1 ? 0.5 : 0.85;
   const ratio = Math.min(rMax, (Math.abs(fx_drive) * (1 - kF)) / (fmaxR0 * 1.15));
   const ratioF = Math.min(rMax, (Math.abs(fx_drive) * kF) / (fmaxF * 1.15));
-  const fyF = -fmaxF * Math.sqrt(1 - ratioF * ratioF) * Math.tanh(alphaF / CAR.alphaSatF);
+  // atrito para o escorregamento, nao o inverte: sem este teto o giro alternava de sinal a cada passo com o carro devagar
+  const stopF = Math.abs(v + CAR.a * w - u * Math.tan(delta)) / (dt * (1 + (CAR.a * CAR.a) / CAR.inertia));
+  const fyF = -Math.sign(alphaF) * Math.min(stopF, fmaxF * Math.sqrt(1 - ratioF * ratioF) * Math.tanh(Math.abs(alphaF) / CAR.alphaSatF));
   // circulo de atrito do eixo traseiro: quanto mais tracao, menos forca lateral
   const fmaxR = fmaxRd * Math.sqrt(1 - ratio * ratio);
-  const fyR = -fmaxR * Math.tanh(alphaR / CAR.alphaSatR);
+  const stopR = Math.abs(v - CAR.b * w) / (dt * (1 + (CAR.b * CAR.b) / CAR.inertia));
+  const fyR = -Math.sign(alphaR) * Math.min(stopR, fmaxR * Math.tanh(Math.abs(alphaR) / CAR.alphaSatR));
 
   const cd = Math.cos(delta), sd = Math.sin(delta);
   const fxF = fx_drive * kF; // tracao dianteira: esterçada, tambem empurra de lado e gira o carro

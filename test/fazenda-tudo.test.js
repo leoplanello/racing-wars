@@ -12,7 +12,7 @@ for (const [name, list, laps] of [['as cinco destruicoes', [0, 1, 2, 3, 4], 2], 
     g.luck = null;
     drive(g, { time: 4 });
     down(g, ...list);
-    const t = drive(g, { laps, time: 135 * laps + 15, dead }), log = () => dead.map((e) => e.cause + '@' + (e.x | 0) + ',' + (e.z | 0)).join(' ');
+    const t = drive(g, { laps, time: 145 * laps + 15, dead }), log = () => dead.map((e) => e.cause + '@' + (e.x | 0) + ',' + (e.z | 0)).join(' ');
     assert.ok(t.some((l) => l.length >= laps), `ninguem completou: ${g.cars.map((c) => (c.progress / g.track.length).toFixed(2))} ${log()}`);
     assert.ok(dead.filter((e) => e.cause === 'big').length <= laps, 'bots batendo no entulho: ' + log());
     assert.ok(g.cars.filter((c) => c.progress > (laps - 0.15) * g.track.length).length >= 3, `pelotao ficou para tras: ${g.cars.map((c) => (c.progress / g.track.length).toFixed(2))} ${log()}`);

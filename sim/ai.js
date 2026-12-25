@@ -237,7 +237,7 @@ export function think(brain, car, game, dt) {
         onBr = true;
         if (R?.on && track.branchSide(b, car.x, car.z, hit.f, brain.brSide || (brain.brSide = {}))) hit.f = brain.brSide.f;
         if (hit.f > 0.985) brain.br = null; // saiu do outro lado
-        else { const q = track.branchPoint(b, Math.min(1, hit.f + look / b.len)); tx = q.x; tz = q.z; }
+        else { const f = hit.f + look / b.len, q = f > 1 ? track.pointAt(b.sTo + (f - 1) * b.len) : track.branchPoint(b, f); tx = q.x; tz = q.z; } // mira alem da saida: parada no ponto final, ela ficava ao lado do carro e ele rodava
       } else if (lapS2 > b.sFrom - 45 && lapS2 < b.sFrom + (brain.back ? -8 : 8)) {
         brain.back = false; const q = track.branchPoint(b, Math.min(1, 12 / b.len)); tx = q.x; tz = q.z; } // entrada
       else if (lapS2 > b.sFrom + (brain.back ? -9 : 8) && (R?.on ? R.isRoute(b) && lapS2 > b.sFrom - 9 && lapS2 < b.sTo - 30 : game.big?.sites.some((t) => t.br === b && t.state !== 'ready' && lapS2 < t.sFrom))) { // rodou na entrada com a rua fechada: volta para o desvio

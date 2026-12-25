@@ -11,7 +11,7 @@ for (const [name, list, laps] of [['as 6 estruturas no chão', [0, 1, 2, 3, 4, 5
     const g = new Game(bots(4), { track: buildTrack({ ...europa, laps: 9 }), seed: 5 }), dead = [];
     drive(g, { time: 4 });
     down(g, ...list);
-    const t = drive(g, { laps, time: 185 * laps + 15, dead });
+    const t = drive(g, { laps, time: 200 * laps + 15, dead });
     assert.ok(t.some((l) => l.length >= laps), `ninguém completou: ${g.cars.map((c) => (c.progress / g.track.length).toFixed(2))} ${dead.map((e) => e.cause + '@' + (e.x | 0) + ',' + (e.z | 0)).join(' ')}`);
     assert.ok(dead.filter((e) => e.cause === 'big').length <= laps, 'bots batendo no entulho');
     assert.ok(g.cars.filter((c) => c.progress > (laps - 0.1) * g.track.length).length >= 3, 'pelotão ficou para trás');

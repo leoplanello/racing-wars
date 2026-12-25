@@ -144,7 +144,7 @@ function applyState(m) {
       for (const c of $('trapbtn').querySelectorAll('.rf')) { const f = Math.max(0, Math.min(1, b - +c.dataset.k)); c.setAttribute('stroke-dasharray', `${(L * f).toFixed(1)} 999`); c.style.opacity = f > 0.02 ? 1 : 0; }
       $('trapn').textContent = Math.floor(b) + '/3';
     }
-    $('traphint').textContent = m.trap === 'big' ? 'DERRUBAR!' : m.trap ? 'TOQUE!' : 'ESTILO';
+    $('traphint').textContent = m.trap ? (m.act || (m.trap === 'big' ? 'DERRUBAR!' : 'TOQUE!')) : 'ESTILO'; // legenda da acao (Plano 4.0)
     const tk = m.trap === 'tree' ? 'tree' : m.trap === 'big' ? 'bridge' : 'blast'; // o que o botao vai acionar: arvore ou explosivo
     if ($('trapico').dataset.k !== tk) { $('trapico').dataset.k = tk; $('trapico').innerHTML = icon(tk); }
     S.mode = 'drive';
@@ -590,8 +590,28 @@ addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so conce
 // 1.2.3: ligada a corrida toda, escurecida para o olho ficar na TV; clareia e ganha borda vermelha so fora da pista
 // (o host decide: sim/kartshow.js). ?no3d desliga; ?3d liga tambem fora da corrida
 const FORCE3D = /[?&]3d\b/.test(location.search);
-const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0 };
+const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0, fails: 0, retryT: 0, lite: false };
+// Plano 4.0: no celular de verdade a camera caia e so voltava recarregando a pagina (contexto WebGL perdido ao bloquear a tela
+// ou trocar de app, erro de carga, erro no desenho). Agora tenta de novo com tela nova e mais leve, e avisa o servidor do motivo.
+const RETRY_MS = [1500, 4000, 10000, 20000, 40000];
+const LEGACY = typeof __rwSrc !== 'undefined'; // so a versao compativel (tools/legacy.js) define __rwSrc
+const navTag = () => { const u = navigator.userAgent, os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : 'outro', b = u.match(/(CriOS|FxiOS|SamsungBrowser|Firefox|Chrome|Version)\/(\d+)/); return os + ' ' + (b ? (b[1] === 'Version' ? 'Safari' : b[1]) + ' ' + b[2] : '?'); };
+function view3dFail(reason) {
+  V.fails++;
+  send({ t: 'diag', what: 'kart', why: String(reason).slice(0, 160), n: V.fails, legacy: LEGACY, nav: navTag() });
+  console.warn('camera de kart caiu (' + V.fails + '):', reason);
+  view3dOff();
+  if (V.fails > RETRY_MS.length) { V.failed = true; return; } // desiste nesta sessao: o controle continua
+  V.lite = true; // a proxima tentativa ja comeca no degrau mais leve
+  clearTimeout(V.retryT);
+  V.retryT = setTimeout(function again() {
+    if (document.hidden) { V.retryT = setTimeout(again, 1000); return; } // tela apagada: espera voltar
+    V.retryT = 0;
+    if (S.last) view3d(S.last);
+  }, RETRY_MS[V.fails - 1]);
+}
 function view3dOff(reason) {
+  if (reason) { view3dFail(reason); return; }
   if (V.view) {
     try { V.view.dispose(); } catch {}
     // 1.2: o dispose perde o contexto WebGL de proposito; a proxima corrida precisa de um canvas novo (no mesmo pegaria o perdido e falharia)
@@ -602,7 +622,18 @@ function view3dOff(reason) {
   document.body.classList.remove('v3d');
   $('v3d').hidden = true;
   send({ t: 'view3d', on: false });
-  if (reason) { V.failed = true; console.warn('camera de kart desligada:', reason); }
+}
+/** O motor 3D do celular: modulo (versao moderna) ou o pacote classico public/pad/phone3d.js (versao compativel, sem import map). */
+function loadPhone3d() {
+  if (!LEGACY) { const src = '/host/render/phone.js'; return import(src); } // caminho em variavel: o esbuild nao embute
+  if (window.RWPhone3D) return Promise.resolve(window.RWPhone3D);
+  return new Promise((ok, bad) => {
+    const sc = document.createElement('script');
+    sc.src = __rwSrc.replace(/legacy\.js(\?.*)?$/, 'phone3d.js');
+    sc.onload = () => (window.RWPhone3D ? ok(window.RWPhone3D) : bad(new Error('phone3d.js sem RWPhone3D')));
+    sc.onerror = () => { sc.remove(); bad(new Error('phone3d.js nao carregou')); };
+    document.head.appendChild(sc);
+  });
 }
 function view3d(m) {
   // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
@@ -610,17 +641,18 @@ function view3d(m) {
   document.body.classList.toggle('cine', !!m.v3d?.cine);
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
+  if (V.retryT) return; // caiu ha pouco: espera a nova tentativa
   if (!V.view) {
     if (V.loading) return;
     V.loading = true;
-    const src = '/host/render/phone.js'; // caminho em variavel: a versao compativel (legacy.js) nao embute o motor 3D
-    import(src).then((mod) => {
+    loadPhone3d().then((mod) => {
       V.loading = false;
-      if (V.failed) return;
+      if (V.failed || V.retryT) return;
       const cv = $('v3d');
-      cv.addEventListener('webglcontextlost', () => { if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
-      V.view = mod.createPhoneView(cv);
+      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
+      try { V.view = mod.createPhoneView(cv, { onError: (e) => view3dOff('desenho: ' + (e && e.message)) }); } catch (e) { view3dOff('WebGL: ' + (e && e.message)); return; }
       V.scale = 1; V.test = 0;
+      if (V.lite) { V.scale = 0.55; V.view.setScale(0.55); V.view.lighter(); V.view.lighter(); V.steps = 2; }
       view3d(S.last || m); // o ultimo estado (o `m` de quando comecou a carregar pode estar velho)
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;

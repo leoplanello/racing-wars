@@ -327,6 +327,11 @@ export function start(port = 3000, opts = {}) {
         }
       } else if (dev) {
         if (m.t === 'ping') return send(ws, { t: 'pong', ts: m.ts });
+        // Plano 4.0: por que a camera de kart do celular caiu (docker service logs). Sem nome nem IP: sala, numero do celular e o motivo
+        if (m.t === 'diag') {
+          if (!quiet) console.log(JSON.stringify({ camera3d: String(m.what || '').slice(0, 20), sala: room.code, id: dev.id, motivo: String(m.why || '').slice(0, 160), tentativa: Math.min(99, m.n | 0), compat: !!m.legacy, nav: String(m.nav || '').slice(0, 40) }));
+          return;
+        }
         if (m.t === 'profile') {
           // guardado no servidor para sobreviver a reconexao do host; o host recebe a versao validada
           dev.name = String(m.name || '').slice(0, 14);

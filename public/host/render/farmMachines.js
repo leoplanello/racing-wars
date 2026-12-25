@@ -14,11 +14,12 @@ const pipe = (r, l, n = 10) => cyl(r, r, l, n).rotateX(Math.PI / 2), bar = (r, l
 /** Barra reta entre dois pontos. */
 export const rod = (a, b, t, c) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = box(t, t, d.length()); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize())); return P(g, c, (A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); };
 
-/** Roda com pneu de ombro arredondado, aro recuado, cubo e parafusos; `lugs` = garras de trator. */
-export function wheel(x, z, r, w, rim = CHROME, { lugs = 0, y = r, n = 16 } = {}) {
-  const s = Math.sign(z) || 1, tyre = new THREE.LatheGeometry([[0.58 * r, -w / 2], [0.9 * r, -w / 2], [r, -w * 0.3], [r, w * 0.3], [0.9 * r, w / 2], [0.58 * r, w / 2]].map(([a, b]) => new THREE.Vector2(a, b)), n).rotateX(Math.PI / 2);
-  const out = [P(tyre, RUBBER, x, y, z), P(pipe(r * 0.6, w * 0.62, n), rim, x, y, z), P(pipe(r * 0.42, w * 0.7, 10), IRON, x, y, z), P(pipe(r * 0.36, w * 0.74, 10), rim, x, y, z), P(pipe(r * 0.15, w * 0.98, 8), rim, x, y, z)];
-  for (let k = 0; k < 5; k++) out.push(P(box(r * 0.07, r * 0.07, 0.05), BLACK, x + Math.cos(k * 1.257) * r * 0.25, y + Math.sin(k * 1.257) * r * 0.25, z + s * w * 0.38));
+/** Roda com pneu de ombro arredondado, aro recuado, cubo e parafusos, so com as faces que aparecem; `lugs` = garras de trator. */
+export function wheel(x, z, r, w, rim = CHROME, { lugs = 0, y = r, n = 13, fine = true } = {}) {
+  const s = Math.sign(z) || 1, disc = (q, d, m, c, e = s) => P(new THREE.CircleGeometry(q, m).rotateY(e > 0 ? 0 : Math.PI), c, x, y, z + e * d);
+  const tyre = new THREE.LatheGeometry([[0.58 * r, w / 2], [0.9 * r, w / 2], [r, w * 0.28], [r, -w * 0.28], [0.9 * r, -w / 2]].filter((_, k) => fine || k !== 1).map(([a, b]) => new THREE.Vector2(a, -b)), n).rotateX(Math.PI / 2).rotateY(s > 0 ? 0 : Math.PI);
+  const out = [P(tyre, RUBBER, x, y, z), disc(r * 0.6, w * 0.31, n, rim), disc(r * 0.9, w * 0.5, n, RUBBER, -s), disc(r * 0.42, w * 0.35, 9, IRON), disc(r * 0.36, w * 0.37, 9, rim), P(cyl(r * 0.13, r * 0.15, w * 0.14, 6).rotateX(s * Math.PI / 2), rim, x, y, z + s * w * 0.42)].filter((_, k) => fine || (k !== 2 && k !== 5));
+  if (fine) for (let k = 0; k < 5; k++) out.push(P(new THREE.PlaneGeometry(r * 0.08, r * 0.08).rotateY(s > 0 ? 0 : Math.PI), BLACK, x + Math.cos(k * 1.257) * r * 0.25, y + Math.sin(k * 1.257) * r * 0.25, z + s * w * 0.395));
   for (let k = 0; k < lugs; k++) for (const e of two) out.push(P(box(r * 0.16, r * 0.1, w * 0.56).rotateY(e * 0.55).translate(0, r * 1.01, e * w * 0.23).rotateZ(((k + (e > 0 ? 0.5 : 0)) / lugs) * 6.2832), TREAD, x, y, z));
   return out;
 }
@@ -26,25 +27,36 @@ export function wheel(x, z, r, w, rim = CHROME, { lugs = 0, y = r, n = 16 } = {}
 export const wheels = (xs, w, r, t = 0.4, rim = 0xd8c23a) => xs.flatMap((x) => two.flatMap((s) => wheel(x, s * w, r, t, rim)));
 /** Pinta de `c` o que e branco na peca (a lataria), sem mexer no vidro, nos pneus e no cromado. */
 export const painted = (g, c) => { const a = g.getAttribute('color'), k = new THREE.Color(c); for (let i = 0; i < a.count; i++) if (Math.min(a.getX(i), a.getY(i), a.getZ(i)) > 0.97) a.setXYZ(i, k.r, k.g, k.b); return g; };
-const lamp = (x, y, z, r = 0.14, c = LAMP) => [P(bar(r * 1.3, 0.08, 10), CHROME, x, y, z), P(bar(r, 0.12, 10), c, x + 0.02, y, z)];
+const front = (r, n) => new THREE.CircleGeometry(r, n).rotateY(Math.PI / 2), lamp = (x, y, z, r = 0.14, c = LAMP) => [P(new THREE.CylinderGeometry(r * 1.3, r * 1.3, 0.08, 9, 1, true).rotateZ(Math.PI / 2), CHROME, x, y, z), P(front(r * 1.3, 9), CHROME, x + 0.04, y, z), P(front(r, 9), c, x + 0.06, y, z)];
+/** Friso, fresta e vidro rentes a lataria: uma face so, virada para o lado `s` (z) ou para cima. */
+const flat = (w, h, c, x, y, z, s) => P(new THREE.PlaneGeometry(w, h).rotateY(s > 0 ? 0 : Math.PI), c, x, y, z), top = (w, d, c, x, y, z) => P(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), c, x, y, z);
+const pane = (pts, c, z) => P(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(z > 0 ? x : -x, y)))).rotateY(z > 0 ? 0 : Math.PI), c, 0, 0, z);
 
 // ------------------------------------------------------------------ caminhonete: 5,2 x 2
-export const pickup = () => {
+/** `fine` = false: a de longe (mais de 120 u), mesmo contorno e cores, sem as pecas que ali tem menos de 1 pixel. */
+export const pickup = (fine = true) => {
+  const near = (list) => (fine ? list : []);
   const arch = (cx) => arc(cx, 0.48, 0.6, Math.PI, 0, 6).filter(([, y]) => y > 0.5), low = 0.56;
   const side = [[-2.6, low], ...arch(-1.6), [-0.62, low], [-0.62, 1.42], [-2.6, 1.42]], front = [[-0.66, low], ...arch(1.65), [2.5, low], [2.58, 0.8], [2.56, 1.24], [2.36, 1.36], [1.12, 1.46], [-0.66, 1.46]];
   return join([
-    P(ext(front, 1.94, 0.07), 0xffffff), ...two.map((s) => P(ext(side, 0.16, 0.04), 0xffffff, 0, 0, s * 0.89)), P(box(0.12, 0.8, 1.7), 0xffffff, -2.55, 1.02, 0), // cacamba aberta
-    P(box(2, 0.1, 1.66), 0x4a453d, -1.6, 0.86, 0), ...num(5, (k) => P(box(1.9, 0.05, 0.07), 0x6a6356, -1.6, 0.93, -0.6 + k * 0.3)), ...two.map((s) => P(box(0.9, 0.3, 0.2), 0x3a352e, -1.6, 1, s * 0.74)), P(box(0.46, 0.42, 1.5), 0x565c60, -0.92, 1.24, 0), P(box(0.5, 0.05, 1.56), 0x7a8286, -0.92, 1.47, 0), // caixa de ferramentas
-    P(ext([[-0.62, 1.42], [1.08, 1.42], [0.62, 2.16], [0.5, 2.22], [-0.5, 2.22], [-0.6, 2.14]], 1.72, 0.07), 0xffffff), // cabine
+    P(ext(front, 1.94, fine ? 0.07 : 0), 0xffffff), ...two.map((s) => P(ext(side, 0.16, 0), 0xffffff, 0, 0, s * 0.89)), P(box(0.12, 0.8, 1.7), 0xffffff, -2.55, 1.02, 0), // cacamba aberta
+    P(box(2, 0.1, 1.66), 0x4a453d, -1.6, 0.86, 0), ...near(num(5, (k) => top(1.9, 0.07, 0x6a6356, -1.6, 0.93, -0.6 + k * 0.3))), ...two.map((s) => P(box(0.9, 0.3, 0.2), 0x3a352e, -1.6, 1, s * 0.74)), P(box(0.46, 0.42, 1.5), 0x565c60, -0.92, 1.24, 0), P(box(0.5, 0.05, 1.56), 0x7a8286, -0.92, 1.47, 0), // caixa de ferramentas
+    P(ext([[-0.62, 1.42], [1.08, 1.42], [0.62, 2.16], [0.5, 2.22], [-0.5, 2.22], [-0.6, 2.14]], 1.72, fine ? 0.07 : 0), 0xffffff), // cabine
     P(box(0.03, 0.72, 1.46), GLASS, 0.88, 1.8, 0, 0, 0, 0.555), P(box(0.02, 0.2, 1.2), SHINE, 0.76, 2.02, 0, 0, 0, 0.555), P(box(0.03, 0.46, 1.36), GLASS, -0.615, 1.82, 0),
-    ...two.flatMap((s) => [P(ext([[-0.46, 1.52], [0.22, 1.52], [0.22, 2.08], [-0.46, 2.08]], 0.03, 0), GLASS, 0, 0, s * 0.872), P(ext([[0.3, 1.52], [0.84, 1.52], [0.5, 2.08], [0.3, 2.08]], 0.03, 0), GLASS, 0, 0, s * 0.872), P(box(0.02, 0.84, 0.02), 0x3a3c3e, 0.98, 1, s * 0.975), P(box(0.02, 0.84, 0.02), 0x3a3c3e, -0.42, 1, s * 0.975), P(box(0.2, 0.05, 0.05), CHROME, -0.26, 1.32, s * 0.99), P(box(1.36, 0.06, 0.02), CHROME, 0.28, 1.12, s * 0.982), // porta, macaneta e friso
-      P(box(0.16, 0.22, 0.07), IRON, 0.98, 1.66, s * 1.06), P(box(1.5, 0.1, 0.03), DUST, 0.3, 0.64, s * 0.982), P(box(0.05, 0.3, 0.16), TAIL, -2.625, 1.12, s * 0.86), P(box(0.06, 0.34, 0.4), RUBBER, -2.28, 0.44, s * 0.86)]),
-    P(box(0.06, 0.4, 1.2), BLACK, 2.585, 1.03, 0), ...num(3, (k) => P(box(0.05, 0.045, 1.2), CHROME, 2.62, 0.9 + k * 0.13, 0)), P(box(0.05, 0.46, 0.06), CHROME, 2.625, 1.03, 0), ...two.flatMap((s) => lamp(2.58, 1.05, s * 0.75, 0.13)), // grade e farois
-    P(box(0.2, 0.2, 2.02), CHROME, 2.68, 0.64, 0), P(box(0.18, 0.18, 1.96), CHROME, -2.7, 0.62, 0), P(box(0.03, 0.14, 0.42), WHITE, 2.8, 0.64, 0), P(box(0.03, 0.14, 0.42), WHITE, -2.81, 0.64, 0),
-    P(box(1.1, 0.04, 0.5), 0xffffff, 1.75, 1.45, 0, 0, 0, -0.08), P(box(4.6, 0.16, 1.1), BLACK, 0, 0.5, 0), P(bar(0.045, 1.4, 6), IRON, -2, 0.42, 0.6), P(cyl(0.012, 0.012, 0.9, 4), BLACK, 1.02, 1.85, -0.86),
-    ...[-1.6, 1.65].flatMap((x) => two.flatMap((s) => wheel(x, s * 0.86, 0.48, 0.32, CHROME))),
+    ...two.flatMap((s) => [pane([[-0.46, 1.52], [0.22, 1.52], [0.22, 2.08], [-0.46, 2.08]], GLASS, s * 0.887), pane([[0.3, 1.52], [0.84, 1.52], [0.5, 2.08], [0.3, 2.08]], GLASS, s * 0.887), ...near([flat(0.02, 0.84, 0x3a3c3e, 0.98, 1, s * 0.985, s), flat(0.02, 0.84, 0x3a3c3e, -0.42, 1, s * 0.985, s), flat(0.2, 0.05, CHROME, -0.26, 1.32, s * 1.0, s)]), flat(1.36, 0.06, CHROME, 0.28, 1.12, s * 0.992, s), // porta, macaneta e friso
+      P(box(0.16, 0.22, 0.07), IRON, 0.98, 1.66, s * 1.06), flat(1.5, 0.1, DUST, 0.3, 0.64, s * 0.992, s), P(box(0.05, 0.3, 0.16), TAIL, -2.625, 1.12, s * 0.86), P(box(0.06, 0.34, 0.4), RUBBER, -2.28, 0.44, s * 0.86)]),
+    P(box(0.06, 0.4, 1.2), BLACK, 2.585, 1.03, 0), ...num(3, (k) => P(fine ? box(0.05, 0.045, 1.2) : new THREE.PlaneGeometry(1.2, 0.045).rotateY(Math.PI / 2), CHROME, 2.62, 0.9 + k * 0.13, 0)), ...near([P(box(0.05, 0.46, 0.06), CHROME, 2.625, 1.03, 0)]), ...two.flatMap((s) => lamp(2.58, 1.05, s * 0.75, 0.13)), // grade e farois
+    P(box(0.2, 0.2, 2.02), CHROME, 2.68, 0.64, 0), P(box(0.18, 0.18, 1.96), CHROME, -2.7, 0.62, 0), ...near([P(box(0.03, 0.14, 0.42), WHITE, 2.8, 0.64, 0), P(box(0.03, 0.14, 0.42), WHITE, -2.81, 0.64, 0)]),
+    P(box(1.1, 0.04, 0.5), 0xffffff, 1.75, 1.45, 0, 0, 0, -0.08), P(box(4.6, 0.16, 1.1), BLACK, 0, 0.5, 0), ...near([P(cyl(0.012, 0.012, 0.9, 4), BLACK, 1.02, 1.85, -0.86)]),
+    ...[-1.6, 1.65].flatMap((x) => two.flatMap((s) => wheel(x, s * 0.86, 0.48, 0.32, CHROME, { n: 12, fine }))),
   ]);
 };
+
+/** Sombra de peca parada e repetida: o contorno em poucas faces. So o passe de sombra usa; na tela aparece a peca inteira. */
+export const shadeMat = () => new THREE.MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+export const baleShade = () => P(pipe(1.25, 1.8, 12), 0, 0, 1.25, 0);
+export const wagonShade = () => join([P(box(12.8, 3.6, 3.1), 0, 0, 3.1, 0), ...two.map((e) => P(box(3, 1, 2.4), 0, e * 4.4, 0.52, 0))]);
+export const pickupShade = () => join([P(box(5.3, 0.86, 1.94), 0, 0, 0.98, 0), P(box(1.5, 0.8, 1.72), 0, 0.1, 1.82, 0), ...[-1.6, 1.65].map((x) => P(box(0.8, 0.8, 2), 0, x, 0.42, 0))]);
 
 // ------------------------------------------------------------------ trator: roda de tras de 1,25, cabine fechada
 export const tractor = (c = 0x2f7a30, rim = 0xf2c81e) => join([
@@ -102,16 +114,16 @@ export const hayTrailer = () => join([
   ...[-12.6, -14.8].flatMap((x) => [P(pipe(0.18, 3, 8), IRON, x, 1, 0), ...two.flatMap((s) => [...wheel(x, s * 1.62, 1, 0.5, CHROME, { n: 18 }), ...wheel(x, s * 1.02, 1, 0.5, IRON, { n: 14 })])]),
 ]);
 /** Fardo redondo de pe na roda: camadas enroladas nas faces, amarras e palha solta. Raio 1,25, eixo em z. */
-export const roundBale = () => join([P(pipe(1.25, 1.8, 18), 0xffffff, 0, 1.25, 0), ...[1.08, 0.82, 0.56, 0.3].map((r, k) => P(pipe(r, 1.84 + k * 0.03, 14), k % 2 ? 0xf4e6c0 : 0xc8ac74, 0, 1.25, 0)), ...[-0.55, 0, 0.55].map((z) => P(pipe(1.265, 0.05, 18), 0xb49a62, 0, 1.25, z)), ...num(9, (k) => P(box(0.05, 0.03, 0.5), 0xf0dca4, Math.cos(k * 0.7) * 1.27, 1.25 + Math.sin(k * 0.7) * 1.27, (k % 3 - 1) * 0.45, 0, k, 0.7 * k))]);
+export const roundBale = () => join([P(pipe(1.25, 1.8, 18), 0xffffff, 0, 1.25, 0), ...[1.08, 0.82, 0.56, 0.3].flatMap((r, k) => two.map((s) => P(new THREE.CircleGeometry(r, 12).rotateY(s > 0 ? 0 : Math.PI), k % 2 ? 0xf4e6c0 : 0xc8ac74, 0, 1.25, s * (0.92 + k * 0.015)))), ...[-0.55, 0, 0.55].map((z) => P(new THREE.CylinderGeometry(1.265, 1.265, 0.05, 18, 1, true).rotateX(Math.PI / 2), 0xb49a62, 0, 1.25, z)), ...num(5, (k) => P(box(0.05, 0.03, 0.5), 0xf0dca4, Math.cos(k * 1.26) * 1.27, 1.25 + Math.sin(k * 1.26) * 1.27, (k % 3 - 1) * 0.45, 0, k, 1.26 * k))]);
 export const squareBale = () => join([P(box(2.2, 1.05, 1.1), 0xffffff, 0, 0.53, 0), P(box(0.07, 1.08, 1.13), 0xb08a48, -0.5, 0.53, 0), P(box(0.07, 1.08, 1.13), 0xb08a48, 0.5, 0.53, 0), ...num(5, (k) => P(box(0.5, 0.05, 0.05), 0xe8d49c, -0.8 + k * 0.4, 1.06, (k % 3 - 1) * 0.36, 0, k * 1.3, 0.06))]);
 
 /** Carroca de implementos: chassi, laterais de tabua, para-lama, cambao e pneus; centro em x = 0. */
 export const wagon = (c, w = 5, d = 2.4, h = 1) => [P(box(w, 0.16, d), DARK, 0, 1.12, 0), ...two.flatMap((s) => [...num(3, (k) => P(box(w, h / 3 - 0.05, 0.1), c, 0, 1.3 + (k + 0.4) * (h / 3), s * d / 2)), ...num(4, (k) => P(box(0.12, h + 0.3, 0.1), DARK, -w / 2 + 0.2 + k * ((w - 0.4) / 3), 1.25 + h / 2, s * (d / 2 + 0.09))), P(box(w * 0.9, 0.2, 0.16), IRON, 0, 0.94, s * d * 0.3)]), ...two.flatMap((e) => num(3, (k) => P(box(0.1, h / 3 - 0.05, d), c, e * w / 2, 1.3 + (k + 0.4) * (h / 3), 0))), rod([-w / 2, 0.92, 0], [-w / 2 - 1.5, 0.55, 0], 0.14, IRON), P(cyl(0.05, 0.05, 0.6, 6), IRON, -w / 2 - 1.1, 0.35, 0), ...[-w * 0.3, w * 0.3].flatMap((x) => [P(pipe(0.08, d + 0.2, 6), IRON, x, 0.62, 0), ...two.flatMap((s) => wheel(x, s * d * 0.54, 0.62, 0.28, 0xd8b030, { n: 14 }))])];
 
 // ------------------------------------------------------------------ ferrovia
-const bogie = (x, r = 0.5) => [...two.flatMap((s) => [P(ext([[-1.5, 0.45], [-1.1, 0.32], [-0.5, 0.5], [0.5, 0.5], [1.1, 0.32], [1.5, 0.45], [1.4, 0.8], [-1.4, 0.8]], 0.16, 0.03), IRON, x, 0, s * 1.18), P(cyl(0.16, 0.16, 0.4, 8), 0x6a5a4a, x - 0.2, 0.62, s * 1.24), P(cyl(0.16, 0.16, 0.4, 8), 0x6a5a4a, x + 0.2, 0.62, s * 1.24), ...two.flatMap((e) => [P(pipe(r, 0.16, 16), 0x3a3634, x + e * 0.95, r, s * 0.98), P(pipe(r * 1.12, 0.05, 16), 0x8a8a8a, x + e * 0.95, r, s * 0.88), P(pipe(0.13, 0.3, 8), RUST, x + e * 0.95, r, s * 1.24)])]), P(box(0.5, 0.3, 2.3), IRON, x, 0.9, 0)];
+const bogie = (x, r = 0.5) => [...two.flatMap((s) => [P(ext([[-1.5, 0.45], [-1.1, 0.32], [-0.5, 0.5], [0.5, 0.5], [1.1, 0.32], [1.5, 0.45], [1.4, 0.8], [-1.4, 0.8]], 0.16, 0), IRON, x, 0, s * 1.18), P(new THREE.CylinderGeometry(0.16, 0.16, 0.4, 7, 1, true), 0x6a5a4a, x - 0.2, 0.62, s * 1.24), P(new THREE.CylinderGeometry(0.16, 0.16, 0.4, 7, 1, true), 0x6a5a4a, x + 0.2, 0.62, s * 1.24), ...two.flatMap((e) => [P(new THREE.CylinderGeometry(r, r, 0.16, 14, 1, true).rotateX(Math.PI / 2), 0x3a3634, x + e * 0.95, r, s * 0.98), P(new THREE.CircleGeometry(r, 14).rotateY(s > 0 ? 0 : Math.PI), 0x3a3634, x + e * 0.95, r, s * 1.06), P(new THREE.CircleGeometry(r * 1.12, 14).rotateY(s > 0 ? 0 : Math.PI), 0x8a8a8a, x + e * 0.95, r, s * 0.9), P(new THREE.CircleGeometry(r * 1.12, 14).rotateY(s > 0 ? Math.PI : 0), 0x8a8a8a, x + e * 0.95, r, s * 0.89), P(box(0.2, 0.2, 0.3), RUST, x + e * 0.95, r, s * 1.24)])]), P(box(0.5, 0.3, 2.3), IRON, x, 0.9, 0)];
 const coupler = (l) => two.flatMap((e) => [P(box(0.7, 0.22, 0.26), IRON, e * (l / 2 + 0.3), 1, 0), P(box(0.24, 0.36, 0.42), 0x5a4a40, e * (l / 2 + 0.62), 1, 0)]);
-const ladder = (x, z, y0, y1, c = 0xd8d0c8) => [...two.map((e) => P(box(0.05, y1 - y0, 0.05), c, x + e * 0.2, (y0 + y1) / 2, z)), ...num(Math.floor((y1 - y0) / 0.42), (k) => P(box(0.4, 0.05, 0.05), c, x, y0 + 0.25 + k * 0.42, z))];
+const ladder = (x, z, y0, y1, c = 0xd8d0c8) => [...two.map((e) => P(box(0.05, y1 - y0, 0.05), c, x + e * 0.2, (y0 + y1) / 2, z)), ...num(Math.floor((y1 - y0) / 0.42), (k) => two.map((s) => flat(0.4, 0.05, c, x, y0 + 0.25 + k * 0.42, z + s * 0.02, s))).flat()];
 /** Vagao fechado de 13 u: chapas com nervura, porta corredica com trilho, passadico, escadas e truques. */
 export const boxcar = () => join([
   P(box(12.8, 3.3, 2.94), 0xffffff, 0, 3, 0), ...num(15, (k) => P(box(0.12, 3.3, 3.06), 0xdcd4cc, -6.2 + k * 0.886, 3, 0)), ...two.flatMap((s) => [P(box(2.7, 2.95, 0.12), 0xe8e0d6, 0, 2.9, s * 1.56), ...num(4, (k) => P(box(2.6, 0.1, 0.08), 0xc4bab0, 0, 1.75 + k * 0.76, s * 1.64)), P(box(5.4, 0.12, 0.14), IRON, 1.3, 4.44, s * 1.58), P(box(5.4, 0.12, 0.14), IRON, 1.3, 1.4, s * 1.58), P(box(0.1, 0.7, 0.1), IRON, -1.1, 2.8, s * 1.68), P(box(1.7, 0.5, 0.03), WHITE, -4.2, 3.6, s * 1.55), P(box(1.1, 0.16, 0.03), WHITE, -4.4, 3.15, s * 1.55), P(box(12.4, 0.26, 0.03), RUST, 0, 1.5, s * 1.55), ...ladder(6, s * 1.62, 1.2, 4.6), ...ladder(-6, s * 1.62, 1.2, 4.6)]),

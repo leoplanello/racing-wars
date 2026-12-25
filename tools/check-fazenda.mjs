@@ -38,7 +38,7 @@ try {
         g.camera.ready = false; g.frameCamera(true);
       }
       await frames(6);
-      let fps = 0, calls = 0; if (FPS) { const t = performance.now(); await frames(90); fps = Math.round(90000 / (performance.now() - t)); calls = window.__sc.renderer.info.render.calls; }
+      let fps = 0, calls = 0; if (FPS) { const t = performance.now(); await frames(90); fps = Math.round(90000 / (performance.now() - t)); calls = window.__sc.renderer.info.render.calls + "/" + Math.round(window.__sc.renderer.info.render.triangles / 1000) + "k"; }
       const L = g.cars[0], v = g.camera.projectView(L.x, L.y + 0.6, L.z);
       return { fps, calls, f: (near.s / g.track.length).toFixed(3), lider: [v.nx?.toFixed(2), v.ny?.toFixed(2)], fora: g.cars.filter((c) => { const q = g.camera.projectView(c.x, c.y + 0.6, c.z); return !(q.d > 0 && Math.max(Math.abs(q.nx), Math.abs(q.ny)) < 1); }).length };
     }, SPOTS[name], !!process.env.FPS);

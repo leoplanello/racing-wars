@@ -12,7 +12,7 @@ import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, instancer } from '
 import { pulseArrow, routeArrow } from './arrows.js';
 import { tileInstances } from './tiles.js';
 import { buildFazendaLife } from './fazendaLife.js';
-import { boxcar, combine, diesel, hopperCar, painted, paintMat, pickup, squareBale, tractor } from './farmMachines.js';
+import { boxcar, combine, diesel, hopperCar, painted, paintMat, pickup, pickupShade, shadeMat, squareBale, tractor, wagonShade } from './farmMachines.js';
 
 export const UPPER = 2.7; // nivel da agua represada, acima da barragem; so desenho: na simulacao o rio continua no nivel do lago
 export const RED = 0xa8281e, WHITE = 0xf4f0e6, WOOD = 0x9a7048, WOODD = 0x6e4c30, STEEL = 0xb9c0c6, IRON = 0x3a3f45, HAY = 0xdcb24a, STONE = 0x9c948a, BLUE = 0x2f6fae;
@@ -136,7 +136,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
   }
 
   // ---------------------------------------------------------------- silos, elevadores, moinhos e igreja
-  const silo = join([P(cyl(0.5, 0.5, 1, 22).translate(0, 0.5, 0), 0xffffff), ...Array.from({ length: 9 }, (_, k) => P(cyl(0.507, 0.507, 0.012, 22), 0xaab2b8, 0, 0.1 * (k + 1), 0)), ...Array.from({ length: 11 }, (_, k) => P(box(0.018, 1, 0.03), 0xc8ced2, Math.cos(k * 0.571) * 0.503, 0.5, Math.sin(k * 0.571) * 0.503))]);
+  const silo = join([P(cyl(0.5, 0.5, 1, 22).translate(0, 0.5, 0), 0xffffff), ...Array.from({ length: 9 }, (_, k) => P(new THREE.CylinderGeometry(0.507, 0.507, 0.012, 22, 1, true), 0xaab2b8, 0, 0.1 * (k + 1), 0)), ...Array.from({ length: 11 }, (_, k) => P(box(0.018, 1, 0.03), 0xc8ced2, Math.cos(k * 0.571) * 0.503, 0.5, Math.sin(k * 0.571) * 0.503))]);
   inst(silo, METAL, by('silo').map((b) => ({ x: b.x, z: b.z, y: b.y - b.foot, sx: b.w, sy: b.h + b.foot - b.w * 0.24, sz: b.w, c: b.tone === 'red' ? 0xb8382c : 0xdfe5e8 })));
   inst(join([P(new THREE.ConeGeometry(0.53, 0.24, 22).translate(0, 0.12, 0), 0xffffff), P(cyl(0.07, 0.07, 0.06, 10), 0x9aa4aa, 0, 0.25, 0)]), METAL, by('silo').map((b) => ({ x: b.x, z: b.z, y: b.y + b.h - b.w * 0.24, s: b.w, c: b.tone === 'red' ? 0xe8e4da : 0xd4dade })));
   for (const b of by('elevador')) { // torre de esteira: treliça, casa de maquinas e dutos ate os silos vizinhos
@@ -332,7 +332,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     const railY = (z) => { const f = Math.max(0, Math.min(ys.length - 1.001, (z - Z0) / 4)), k = Math.floor(f); return ys[k] + (ys[k + 1] - ys[k]) * (f - k); }; kit.railY = railY; kit.railX = X;
     const bed = [], tie = [], rl = [], bz = (x, z0, z1) => { for (let z = z0; z < z1; z += 4) { const y = railY(z + 2), cross = Math.abs(z + 602) < 18; if (!cross) bed.push({ x, z: z + 2, y: y - 1.6, sx: 5.2, sy: 1.95, sz: 4.1, c: 0x8a8278 }); for (let q = 0.6; q < 4; q += 1.33) if (!cross) tie.push({ x, z: z + q, y: y + 0.32, sx: 3.2, sy: 0.18, sz: 0.42, c: 0x5a4230 }); for (const s of [-1, 1]) rl.push({ x: x + s * 1, z: z + 2, y: y + (cross ? 0.06 : 0.48), sx: 0.16, sy: 0.2, sz: 4.1, c: 0xb0a8a0 }); } };
     bz(X, Z0, Z1); bz(X + 13, -1010, -668); mesh(diesel(0xe2a81e), V, X + 13, railY(-683) + 0.55, -683, Math.PI / 2); inst(unit, PL, bed, { cast: false }); inst(unit, PL, tie, { cast: false, detail: 320 }); inst(unit, PL, rl, { cast: false });
-    const wagons = []; for (let k = 0; k < 9; k++) if (k !== 4) wagons.push({ x: X + 13, z: -712 - k * 15.4, y: railY(-712 - k * 15.4) + 0.6, yaw: Math.PI / 2, c: pick([0xa8482c, 0x7a3a28, 0x4a6a7a, 0xb8862e, 0x5a6a4a], hash(k, 3)) }); inst(boxcar(), V, wagons.filter((_, k) => k % 3)); inst(hopperCar(), V, wagons.filter((_, k) => k % 3 === 0));
+    const wagons = []; for (let k = 0; k < 9; k++) if (k !== 4) wagons.push({ x: X + 13, z: -712 - k * 15.4, y: railY(-712 - k * 15.4) + 0.6, yaw: Math.PI / 2, c: pick([0xa8482c, 0x7a3a28, 0x4a6a7a, 0xb8862e, 0x5a6a4a], hash(k, 3)) }); inst(boxcar(), V, wagons.filter((_, k) => k % 3), { cast: false }); inst(hopperCar(), V, wagons.filter((_, k) => k % 3 === 0), { cast: false }); inst(wagonShade(), shadeMat(), wagons);
     const sig = join([P(cyl(0.16, 0.2, 5, 8), 0xe8e8e4, 0, 2.5, 0), P(box(0.14, 0.4, 3), WHITE, 0, 4.4, 0, 0.78), P(box(0.14, 0.4, 3), WHITE, 0, 4.4, 0, -0.78), P(box(0.3, 0.3, 2.4), 0x25282c, 0, 3.1, 0), ...[-0.95, 0.95].map((z) => P(cyl(0.42, 0.42, 0.3, 12).rotateZ(Math.PI / 2), 0x25282c, 0, 3.1, z)), ...[-0.95, 0.95].map((z) => P(cyl(0.3, 0.3, 0.36, 12).rotateZ(Math.PI / 2), 0xd8281c, 0, 3.1, z)), P(box(1, 1.2, 1), 0xb8bcc0, 0, 0.6, 0)]);
     inst(sig, V, [[-9, 14.6], [9, -14.6]].map(([a, c]) => ({ x: X + a, z: -600 + c, y: gy(X + a, -600 + c), yaw: a < 0 ? Math.PI : 0 })));
     const y = railY(Z1), t = []; for (const s of [-1, 1]) t.push(P(box(3, 9, 4), STONE, s * 4.6, 4, 0), P(box(6, 7, 1.4), STONE, s * 8.6, 2.4, 0.5)); t.push(P(box(13, 2.4, 4), 0xa8a094, 0, 9.4, 0), P(box(6.2, 8, 0.3), 0x0c0c0e, 0, 3.8, 1.6)); mesh(join(t), V, X, y, Z1 + 0.5);
@@ -372,7 +372,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     for (const [k, geos] of Object.entries(kinds)) { const items = plan.trees.filter((t) => t.kind === k); geos.forEach((g, j) => inst(g, LM, items.filter((t) => Math.floor(t.seed * 997) % geos.length === j).map((t) => ({ ...t, y: t.y - 0.3, yaw: t.seed * 6.28, sx: t.s * (0.9 + frac(t.seed * 7) * 0.25), sy: t.s * (0.9 + frac(t.seed * 13) * 0.3), sz: t.s, c: k === 'pinheiro' ? pick([0x3f6e3a, 0x4a7c40, 0x356234], t.seed) : pick([0x74a038, 0x628f34, 0x82a840, 0x548432], t.seed) })))); }
     inst(trunk, V, plan.trees.map((t) => ({ ...t, y: t.y - 0.3, yaw: t.seed * 6, s: t.s })), { detail: 420 });
     const apple = plan.trees.filter((t) => t.kind === 'macieira').flatMap((t) => Array.from({ length: 14 }, (_, k) => { const a = k * 2.4 + t.seed * 6, r = 3.6 + frac(k * 0.37) * 0.8, y = 5 + frac(k * 0.61 + t.seed) * 4; return { x: t.x + Math.cos(a) * r * t.s, z: t.z + Math.sin(a) * r * t.s, y: t.y + y * t.s, s: 0.24, c: 0xd8281c }; })); inst(new THREE.IcosahedronGeometry(1, 0), PL, apple, { cast: false, detail: 160 });
-    const col = (k) => plan.cars.filter((c) => c.kind === k).map((c) => ({ ...c, c: k === 'pickup' ? pick([0xb8322a, 0x2f6fae, 0xe8e4da, 0x3f7a5c, 0xe0a030, 0x6a7078, 0x8fb8c8], c.seed) : 0xffffff })); inst(pickup(), paintMat(), col('pickup')); inst(tractor(), V, col('trator').filter((c) => c.seed < 0.5)); inst(tractor(0xb8322a), V, col('trator').filter((c) => c.seed >= 0.5)); inst(combine(), V, col('colheitadeira'));
+    const col = (k) => plan.cars.filter((c) => c.kind === k).map((c) => ({ ...c, c: k === 'pickup' ? pick([0xb8322a, 0x2f6fae, 0xe8e4da, 0x3f7a5c, 0xe0a030, 0x6a7078, 0x8fb8c8], c.seed) : 0xffffff })); { const far = pickup(false); inst(pickup(), paintMat(), col('pickup'), { cast: false, make: () => far }); } inst(pickupShade(), shadeMat(), col('pickup')); // sombra em malha simples: sao 51 paradas inst(tractor(), V, col('trator').filter((c) => c.seed < 0.5)); inst(tractor(0xb8322a), V, col('trator').filter((c) => c.seed >= 0.5)); inst(combine(), V, col('colheitadeira'));
   }
 
   const life = buildFazendaLife(kit);

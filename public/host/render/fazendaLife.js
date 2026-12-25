@@ -9,7 +9,7 @@ import { animalGeo, animalMaterial, animalMatrix, animalTint, APOSE } from './an
 import { IncidentClock } from './incidents.js';
 import { cropBand } from '/sim/farm.js';
 import { crushField, sunflowerHeadTexture } from './farm.js';
-import { combine, painted, pickup, roundBale, squareBale } from './farmMachines.js';
+import { baleShade, combine, painted, pickup, roundBale, shadeMat, squareBale } from './farmMachines.js';
 
 const WHITE = 0xf4f0e6;
 const FLOWERS = ['#e23b34', '#ffc81e', '#8a4fd0', '#fbf6ee', '#f06aa4']; // vermelho, amarelo, roxo, branco, rosa
@@ -164,7 +164,7 @@ export function buildFazendaLife(kit) {
     for (const f of track.def.farm.fields) if (f.crop === 'plowed' || (f.crop === 'wheat' && hash(f.x, f.z) < 0.35)) for (let k = 0; k < 7; k++) { const x = f.x + (hash(k, f.x) - 0.5) * (f.w - 6), z = f.z + (hash(f.z, k) - 0.5) * (f.d - 6); A.bale.push({ x, z, y: gy(x, z), yaw: hash(x, z) * 3, s: 1.15, c: 0xe0b850 }); }
     for (let k = 0; k < 90; k++) { const x = -455 + hash(k, 71) * 300, z = -440 + hash(k, 72) * 170; if (!free(x, z, 2.2) || x > -345 && x < -205 && z < -354 && z > -430) continue; const y = gy(x, z), v = hash(k, 73), yaw = v * 9; if (v < 0.35) A.bale.push({ x, z, y, yaw, s: 1, c: 0xe0b850 }); else if (v < 0.6) for (let q = 0; q < 5; q++) A.sq.push({ x: x + (q % 3) * 2.3 * Math.cos(yaw) + (q > 2 ? 1.1 * Math.cos(yaw) : 0), z: z + (q % 3) * 2.3 * Math.sin(yaw) + (q > 2 ? 1.1 * Math.sin(yaw) : 0), y: y + (q > 2 ? 1.06 : 0), yaw, c: 0xe2bc58 }); else (v < 0.8 ? A.drum : A.crate).push({ x, z, y, yaw, c: pick([0x2f6fae, 0xb8322a, 0x3f7a5c], frac(v * 31)) }); }
     for (let x = 322, k = 0; x < 386; x += 4.6, k++) for (let q = 0; q < 1 + (hash(x, 3) * 3 | 0); q++) for (const z of [-653.5, -621 + (x - 322) * 0.02]) if (z < -640 || (k % 4 === 0 && x > 345)) { const y = gy(x, z); if (k % 3) A.crate.push({ x, z, y: y + q * 1.35, yaw: hash(q, x) * 0.3, s: 1.35 }); else A.sq.push({ x, z, y: y + 0.3 + q * 0.62, yaw: hash(q, x) * 0.2, s: 1.2, c: 0xe0b850 }); } // patio da cooperativa
-    inst(lamp, FV, A.lamp, { detail: 420 }); inst(bench, FV, A.bench, { detail: 260 }); inst(planter, FV, A.planter, { detail: 260 }); inst(roundBale(), FV, A.bale, { detail: 420 }); inst(squareBale(), FV, A.sq, { detail: 320 });
+    inst(lamp, FV, A.lamp, { detail: 420 }); inst(bench, FV, A.bench, { detail: 260 }); inst(planter, FV, A.planter, { detail: 260 }); inst(roundBale(), FV, A.bale, { detail: 420, cast: false }); inst(baleShade(), shadeMat(), A.bale, { detail: 420 }); inst(squareBale(), FV, A.sq, { detail: 320 });
     inst(join([P(cyl(0.5, 0.5, 1.4, 12), 0xffffff, 0, 0.7, 0), P(cyl(0.53, 0.53, 0.08, 12), 0xd0d0d0, 0, 0.5, 0), P(cyl(0.53, 0.53, 0.08, 12), 0xd0d0d0, 0, 0.95, 0)]), FV, A.drum, { detail: 260 });
     inst(join([P(box(1.3, 1, 1.3), 0xa8784a, 0, 0.5, 0), P(box(1.36, 0.14, 1.36), 0x7a5230, 0, 0.1, 0), P(box(1.36, 0.14, 1.36), 0x7a5230, 0, 0.92, 0)]), FV, A.crate.map((o) => ({ ...o, c: undefined })), { detail: 260 });
     // trilha dupla amarela no asfalto do portal

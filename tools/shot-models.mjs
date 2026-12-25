@@ -19,7 +19,7 @@ try {
     const list = names ? names.split(',') : Object.keys(own), W = 460, H = 300, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
     const sheet = document.createElement('canvas'), cols = 2; sheet.width = W * 2 * cols; sheet.height = H * Math.ceil(list.length / cols); const g2 = sheet.getContext('2d', { willReadFrequently: true }), info = [];
     list.forEach((n, i) => {
-      const near = own[n] ? own[n]() : full(n), far = farShape(near); near.computeBoundingSphere(); const q = near.boundingSphere, px = [];
+      const near = own[n] ? own[n]() : full(n), far = farShape(n === 'pickup' ? M.painted(M.pickup(false), 0xb8322a) : near); near.computeBoundingSphere(); const q = near.boundingSphere, px = [];
       [near, far].forEach((g, k) => {
         const s = new THREE.Scene(); s.background = new THREE.Color(0xa9bccb); s.add(new THREE.HemisphereLight(0xcfe0f0, 0x8a7a5a, 1.6)); const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(q.center.x + 20, 30, q.center.z + 24); sun.target.position.copy(q.center); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -q.radius * 1.5, right: q.radius * 1.5, top: q.radius * 1.5, bottom: -q.radius * 1.5 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
         const floor = new THREE.Mesh(new THREE.CircleGeometry(q.radius * 3, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a8a68 })); floor.receiveShadow = true; near.computeBoundingBox(); floor.position.y = near.boundingBox.min.y; s.add(floor);

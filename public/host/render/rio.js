@@ -49,7 +49,7 @@ export function facadeMat(bay, floor, draw, seed, glow = 0.55) {
   const e = em.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, 512);
   const map = tex(512, 512, (g) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) draw(g, a * S, b * S, S, rng, e); });
   const emissiveMap = new THREE.CanvasTexture(em); emissiveMap.colorSpace = THREE.SRGBColorSpace; emissiveMap.wrapS = emissiveMap.wrapT = THREE.RepeatWrapping;
-  const mat = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.82 });
+  const mat = new THREE.MeshLambertMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: glow });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRoof;').replace('#include <uv_vertex>', `#include <uv_vertex>
       vRoof = step(0.5, abs(normal.y));
@@ -305,7 +305,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const root = new THREE.Group(); root.name = 'rio'; parent.add(root);
   const T = track.terrain, def = track.def, L = track.length, city = cityBlocks(track), rng = makeRng(2016), near = track.newNear();
   const gy = (x, z) => (T.contains(x, z) ? T.heightAt(x, z) : -4);
-  const V = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), V2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+  const V = new THREE.MeshLambertMaterial({ vertexColors: true }), V2 = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const G = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const C = new THREE.Color(), { inst, mesh } = instancer(root, low);
   const free = (x, z, m) => { track.nearest(x, z, -1, near); return near.dist > track.edgeAt(near.idx) + m && !track.branchAt(x, z, m); };
@@ -358,7 +358,7 @@ if (uChar > 0.0) {
 
   // ---------------------------------------------------------------- prédios
   const TONE = { vidro: [0xffffff, 0xdfeef0, 0xf4efe0, 0xd2e2ea], azulejo: [0xffffff, 0xf6e6d0, 0xe4efe6, 0xf3e0d8], tijolo: [0xffffff, 0xf0dcc8, 0xe8c8b4, 0xf6e8d8], galpao: [0xffffff, 0xe8dcc4, 0xcfd8dc, 0xe0d4d0], hotel: [0xf6efe2, 0xf2e2c4, 0xe9efe9, 0xf3dcc8, 0xbfdcd2, 0xefe6da], predio: [0xf4eee4, 0xe2d6c4, 0xcfcac2, 0xf3d9ae, 0xc6d3d6, 0xe6b99c, 0xb9cdbd, 0xf0c9b4], sobrado: [0xf4cf82, 0xf2a98a, 0xa9d3c4, 0xf6efe0, 0xe8b7b0, 0xb9cfe6, 0xf0dca0], barraco: [0xffffff, 0xe8d8c4, 0xd8c0a4, 0xb8d8d8, 0xf0d8a8, 0xe8c0b0, 0xc8d8b0, 0xc8b8a8], casa: [0xd98a62, 0xd07f58, 0xe09a70, 0xc9744e, 0xe2a57e, 0xd98a62, 0xf2c14a, 0x4fb8b0, 0xe8788c, 0x7fa8d8, 0xf0e6d4, 0x9ac46a] };
-  const roofTile = new THREE.MeshStandardMaterial({ roughness: 0.85, map: tex(128, 128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { const q = g.createLinearGradient(x, 0, x + 16, 0); q.addColorStop(0, 'rgba(60,15,5,.45)'); q.addColorStop(0.5, 'rgba(255,220,190,.15)'); q.addColorStop(1, 'rgba(60,15,5,.45)'); g.fillStyle = q; g.fillRect(x, 0, 16, 128); } }) });
+  const roofTile = new THREE.MeshLambertMaterial({ map: tex(128, 128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { const q = g.createLinearGradient(x, 0, x + 16, 0); q.addColorStop(0, 'rgba(60,15,5,.45)'); q.addColorStop(0.5, 'rgba(255,220,190,.15)'); q.addColorStop(1, 'rgba(60,15,5,.45)'); g.fillStyle = q; g.fillRect(x, 0, 16, 128); } }) });
   const slabs = [], roofs = [], hutSlabs = [], hutRoofs = [], huts = [], tanks = [], dishes = [], shops = [], awn = [];
   const by = { hotel: [], predio: [], sobrado: [], casa: [], barraco: [], vidro: [], azulejo: [], tijolo: [], galpao: [] }, zinc = [], metal = [], pools = [], roofTanks = [];
   for (const b of city.buildings) {
@@ -401,16 +401,16 @@ if (uChar > 0.0) {
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
-  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root }); }
-  inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), slabs);
+  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, size: hut ? 170 : 340 }); }
+  inst(unit, new THREE.MeshLambertMaterial(), slabs);
   inst(hipRoof(), roofTile, roofs); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
   inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
   const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
-  inst(unit, swept(new THREE.MeshStandardMaterial({ roughness: 0.85 })), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
+  inst(unit, swept(new THREE.MeshLambertMaterial()), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
   inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
   inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
   inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false });
-  inst(box(5.4, 0.1, 2.3), new THREE.MeshStandardMaterial({ roughness: 0.9 }), awn, { cast: false });
+  inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false });
 
   // ---------------------------------------------------------------- Palace: corpo central, alas, torreões e arcada acesa
   {
@@ -444,7 +444,7 @@ if (uChar > 0.0) {
     for (let k = 0; k < 8; k++) for (const s of [-1, 1]) arch(s * (20.5 + k * bay), 8.4, -8.6, 7.4);
     for (let o = -108; o <= 108; o += bay) arch(o, 7.6, 15, 18.4);
     const g = new THREE.ExtrudeGeometry(shape, { depth: 6, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -3);
-    const lime = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.9, map: tex(256, 256, (q) => { q.fillStyle = '#fbf6ea'; q.fillRect(0, 0, 256, 256); const r = makeRng(4); for (let k = 0; k < 900; k++) { q.fillStyle = `rgba(120,100,70,${r() * 0.06})`; q.fillRect(r() * 256, r() * 256, 6 + r() * 20, 2 + r() * 22); } }) });
+    const lime = new THREE.MeshLambertMaterial({ color: 0xfffaf0, map: tex(256, 256, (q) => { q.fillStyle = '#fbf6ea'; q.fillRect(0, 0, 256, 256); const r = makeRng(4); for (let k = 0; k < 900; k++) { q.fillStyle = `rgba(120,100,70,${r() * 0.06})`; q.fillRect(r() * 256, r() * 256, 6 + r() * 20, 2 + r() * 22); } }) });
     lime.map.repeat.set(0.05, 0.05);
     mesh(g, lime, x, y, z, yaw);
     const trim = []; for (const [h, d] of [[13, 6.8], [H, 7]]) trim.push(P(box(half * 2, 0.7, d), 0xffffff, 0, h, 0)); for (const s of [-1, 1]) trim.push(P(box(half * 2, 1, 0.5), 0xffffff, 0, H + 0.8, s * 3), P(box(half * 2, 0.14, 0.14), 0x5a4a3c, 0, H + 0.45, s * 0.7));
@@ -457,7 +457,7 @@ if (uChar > 0.0) {
   // ---------------------------------------------------------------- Cristo e mirante
   {
     const { x, z } = landmarkAt(track, 'cristo'), base = gy(x, z), K = 1.3, yaw = Math.PI + 0.35, rail = 0xf8f2e4, R = 23.4, parts = [], floor = []; // de frente para quem sobe
-    const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, emissive: 0x4a463e }), statue = mesh(cristoGeometry(low ? 0.32 : 0.22), stone, x, base + 9.4 * K, z, yaw); statue.scale.setScalar(K);
+    const stone = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a463e }), statue = mesh(cristoGeometry(low ? 0.32 : 0.22), stone, x, base + 9.4 * K, z, yaw); statue.scale.setScalar(K);
     for (let k = 0; k < 4; k++) parts.push(P(cyl(9.4 - k * 0.8, 9.4 - k * 0.8, 0.32, 40), k % 2 ? 0xd9d1c0 : 0xe6decd, 0, 0.16 + k * 0.32, 0)); // degraus em volta do pedestal
     parts.push(P(cyl(6.2, 6.6, 0.7, 8).rotateY(Math.PI / 8), 0x3a393f, 0, 1.6, 0), P(cyl(4.6, 5.3, 7.2, 8).rotateY(Math.PI / 8), 0x1d1c20, 0, 5.5, 0), P(cyl(5, 5, 0.7, 8).rotateY(Math.PI / 8), 0x34333a, 0, 9.1, 0), P(box(1.7, 2.6, 0.3), 0x6a4a2c, 0, 3.2, -4.95)); // pedestal de granito preto com a capela, apoiado nos degraus
     mesh(join(parts), stone, x, base, z, yaw).scale.setScalar(K);
@@ -484,16 +484,16 @@ if (uChar > 0.0) {
       for (const x of [118, 200, 312, 394]) { c.fillStyle = 'rgba(28,26,26,.2)'; c.fillRect(x - 13, 0, 26, 768); } // borracha de quem ja saltou
       for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#f4efe4' : '#c8372a'; c.fillRect(k * 32, 0, 32, 26); }
     });
-    mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.88, side: THREE.DoubleSide }));
+    mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
     const beam = [], tip = track.pointAt(sl - h.rise), px = (d, a) => ({ x: tip.x + q.tx * d + q.nx * a, z: tip.z + q.tz * d + q.nz * a, yaw });
     for (let d = h.rise - 3; d <= len + 0.01; d += 2) for (const a of [-e * 0.96, -e / 3, e / 3, e * 0.96]) beam.push({ ...px(d - 1, a), y: up(d - 1) - 1.5, sx: 2.3, sy: 1.5, sz: 0.7, c: 0xa89f90 });
     for (let k = 0; k < 10; k++) beam.push({ ...px(len, -e + (k + 0.5) * (e / 5)), y: up(len) - 0.75, sx: 0.4, sy: 0.85, sz: e / 5, c: k % 2 ? 0xf4efe4 : 0xc8372a });
-    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), beam, { size: 400 });
+    inst(unit, new THREE.MeshLambertMaterial(), beam, { size: 400 });
   }
   {
     const post = join([P(cyl(0.16, 0.22, 1, 6), 0xffffff, -0.8, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0.8, 0.5, 0), P(box(2.5, 0.24, 0.5), 0xffffff, 0, 1.12, 0), P(box(2.5, 0.18, 0.55), 0xffffff, 0, 0.06, 0)]);
     inst(post, V, city.rails.filter((r) => r.kind === 'mirante').map((r) => ({ ...r, c: 0xfbf5e8 })));
-    inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.9 })), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
+    inst(unit, charred(new THREE.MeshLambertMaterial()), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
   }
 
   // ---------------------------------------------------------------- calçadão, praia e mar
@@ -508,7 +508,7 @@ if (uChar > 0.0) {
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-      const m = mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); m.castShadow = false;
+      const m = mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); m.castShadow = false;
     };
     strip(-27, -14, -300, 1160, waves(), 11); strip(14, 23, -300, 1160, waves(), 7);
   }
@@ -528,7 +528,7 @@ if (uChar > 0.0) {
   if (!fast) { // mata: três copas e palmeiras altas misturadas
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra
     for (const t of city.trees) { const o = { x: t.x, z: t.z, y: t.y - 0.4, yaw: t.seed * 6.28, s: t.s, c: C.setHSL(0.25 + frac(t.seed * 37) * 0.1, 0.45 + frac(t.seed * 11) * 0.2, 0.25 + frac(t.seed * 71) * 0.15).getHex() }; if (t.d > 44) back.push(o); else if (frac(t.seed * 7) < 0.13) wild.push({ ...o, s: t.s * 1.05, c: undefined }); else lots[Math.floor(t.seed * 3)].push(o); }
-    const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const leaf = new THREE.MeshLambertMaterial({ vertexColors: true });
     const crowns = (make, list, o) => inst(make(), leaf, list, { size: 130, detail: 420, make, ...o });
     crowns(() => crownModel(40, 4), back, { cast: false });
     lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
@@ -571,7 +571,7 @@ if (uChar > 0.0) {
     } else if (b.cover === 'garagem') {
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) { out.push({ ...sideAt(q, s * (b.hw + 0.9), 0), sx: 5.2, sy: 5, sz: 0.7, c: 0xb9b3a8 }, { ...sideAt(q, s * (b.hw + 0.5), 1), sx: 5.2, sy: 0.5, sz: 0.14, c: k % 2 ? 0xf2b51a : 0x26262a }); if (k % 2) out.push({ ...sideAt(q, s * (b.hw + 0.2), 0), sx: 0.9, sy: 5, sz: 0.9, c: 0xd8d0c2 }); lights.push({ ...sideAt(q, s * (b.hw - 0.6), 4.4), sx: 2.4, sy: 0.12, sz: 0.3 }); } });
       const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 1.5, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
-      const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), roof, { cast: false, to: rg });
+      const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshLambertMaterial(), roof, { cast: false, to: rg });
       // boca de verdade nas duas pontas: pilares, verga listrada e letreiro, fora da rua
       const mouth = []; along(b, 5, (q) => { if (q.out) mouth.push(q); });
       const name = tex(512, 96, (c) => { c.fillStyle = '#1f4f8a'; c.fillRect(0, 0, 512, 96); c.fillStyle = '#ffffff'; c.font = 'bold 66px sans-serif'; c.textAlign = 'center'; c.fillText('GARAGEM', 256, 72); }, false);
@@ -583,13 +583,13 @@ if (uChar > 0.0) {
     } else if (b.cover === 'tunel') {
       const rg = new THREE.Group(), rock = []; root.add(rg);
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 2.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), rock);
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), rock);
       const arch = []; along(b, 5, (q, k) => { if (q.out && k % 5 === 0) /* vaos: a TV ve os carros */ for (let j = 0; j < 5; j++) { const a = (j / 4) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 1.6), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), arch, { to: rg });
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), arch, { to: rg });
     } else if (b.cover === 'escada') { // degraus de azulejo colorido (Escadaria Selarón)
       along(b, 1.3, (q, k) => { if (!q.out) return; out.push({ ...sideAt(q, 0, -0.42), sx: 0.7, sy: 0.55, sz: b.hw * 2, c: pick([0xc9302a, 0xf2c12e, 0x2a8a5a, 0x2f66b4, 0xe8e0d0, 0xc9302a], frac(k * 0.381)) }); if (k % 3 === 0) for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 0.5), -0.3), sx: 4, sy: 1.5, sz: 0.6, c: 0xb8302a }); });
     }
-    inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.8 })), out, { to: g });
+    inst(unit, charred(new THREE.MeshLambertMaterial()), out, { to: g });
     if (glass.length) inst(unit, new THREE.MeshStandardMaterial({ color: 0xbfe4ea, transparent: true, opacity: 0.2, roughness: 0.1, depthWrite: false }), glass, { cast: false, to: g });
     if (lights.length) inst(unit, new THREE.MeshBasicMaterial({ color: 0xffe0a0, toneMapped: false }), lights, { cast: false, to: g });
   }
@@ -629,13 +629,13 @@ if (uChar > 0.0) {
       if (frac(v * 19) < (h < 34 ? 0.4 : 0.09)) fires.push({ x: b.x, z: b.z, y: top + 0.2, s: 5 + v * 8 });
       if (frac(v * 83) < 0.013 && h > 40 && roadD(b) > 36) cols.push(b);
     }
-    inst(unit, swept(charred(new THREE.MeshStandardMaterial({ roughness: 1 })), true), base, { to: ruins });
+    inst(unit, swept(charred(new THREE.MeshLambertMaterial()), true), base, { to: ruins });
     const wreck = (seed) => { const r = makeRng(seed), l = [], c = () => pick([0x8a5a44, 0x6b5a50, 0x9a8a7c, 0x4a3e38], r()); // 1 x 1 x 1: escala da casa
       for (const [ax, z] of [[1, -0.47], [1, 0.47], [0, -0.47], [0, 0.47]]) for (let k = 0; k < 2; k++) { if (r() < 0.15) continue; const h = 0.12 + r() * r() * 0.95, o = -0.25 + k * 0.5, w = 0.3 + r() * 0.2; l.push(P(ax ? box(w, h, 0.05) : box(0.05, h, w), c(), ax ? o : z, h / 2, ax ? z : o)); }
       for (let k = 0; k < 4; k++) l.push(P(box(0.2 + r() * 0.3, 0.14 + r() * 0.16, 0.16 + r() * 0.22), c(), (r() - 0.5) * 0.7, 0.08 + r() * 0.12, (r() - 0.5) * 0.7, r() * 0.7, r() * 3, r() * 0.7));
       for (let k = 0; k < 2; k++) l.push(P(box(0.04, 0.8, 0.04), 0x14100d, (r() - 0.5) * 0.6, 0.35, (r() - 0.5) * 0.6, (r() - 0.5) * 1.6, 0, (r() - 0.5) * 1.6)); // viga carbonizada
       return join(l); };
-    const wm = swept(charred(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), true); wrecks.forEach((l, k) => inst(wreck(300 + k), wm, l, { to: ruins, detail: 420, cast: false }));
+    const wm = swept(charred(new THREE.MeshLambertMaterial({ vertexColors: true })), true); wrecks.forEach((l, k) => inst(wreck(300 + k), wm, l, { to: ruins, detail: 420, cast: false }));
     for (const o of fires.length ? inst(new THREE.PlaneGeometry(1, 1), swept(flame, true), fires, { cast: false, to: ruins }).map((r) => r.mesh) : []) { o.receiveShadow = false; o.userData.noCull = true; }
     // fumaça: cada bolha sobe em ciclo; o cogumelo (matriz = [alvo, tamanho/semente, -, base]) sobe uma vez e se desfaz
     const puff = tex(64, 64, (g) => { const r = makeRng(3); for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = r() * 17, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, 7 + r() * 8); q.addColorStop(0, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); } }, false);
@@ -725,15 +725,15 @@ if (uChar > 0.0) {
       }
       const hill = f0 === m.from, to = hill ? nets : root, post = cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       to.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1a1a })));
-      inst(post, new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 }), poles, { to }); inst(unit, new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 0.95 }), arms, { cast: false, to });
-      if (hill) inst(post, swept(new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: 1 }), true), poles.map((o) => ({ ...o, sy: o.sy * (0.35 + frac(o.x) * 0.6), rx: (frac(o.x * 7) - 0.5) * 0.9, rz: (frac(o.z * 7) - 0.5) * 0.9 })), { to: ruins }); // tortos e queimados
+      inst(post, new THREE.MeshLambertMaterial({ color: 0xa9a49a }), poles, { to }); inst(unit, new THREE.MeshLambertMaterial({ color: 0x6b5a48 }), arms, { cast: false, to });
+      if (hill) inst(post, swept(new THREE.MeshLambertMaterial({ color: 0x2a2522 }), true), poles.map((o) => ({ ...o, sy: o.sy * (0.35 + frac(o.x) * 0.6), rx: (frac(o.x * 7) - 0.5) * 0.9, rz: (frac(o.z * 7) - 0.5) * 0.9 })), { to: ruins }); // tortos e queimados
     }
     for (let s = m.from * L; s < def.baile.from * L; s += 13) {
       const p = track.pointAt(s), v = frac(Math.sin(s) * 437.5);
       const sg = v < 0.5 ? -1 : 1, o = sg * (track.edgeAt(p.idx) + 0.3), x = p.x + p.nx * o, z = p.z + p.nz * o;
       if (!track.branchAt(x, z, 2)) for (let q = 0; q < 4; q++) junk.push({ x: x + Math.sin(s + q * 2) * 0.9, z: z + Math.cos(s * 2 + q) * 0.9, y: gy(x, z) - 0.05, yaw: s + q, rz: (v - 0.5) * 0.6, sx: 0.5 + frac(v * 7 + q * 0.3), sy: 0.25 + frac(v * 3 + q * 0.4) * 0.7, sz: 0.5 + frac(v * 11 + q * 0.2) * 0.7, c: pick([0x7a5a3c, 0x9a9184, 0xa8573a, 0x4a4a4a, 0x2f6f9a, 0xc9b898], frac(v * 19 + q * 0.17)) });
     }
-    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), junk, { cast: false, detail: 220 });
+    inst(unit, new THREE.MeshLambertMaterial(), junk, { cast: false, detail: 220 });
   }
   let state = '', quiet = false; // quiet: acabou de cair algo grande, a cidade para 15 s
   const cell = new Map(), ck = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30); for (const b of city.buildings) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const k = ck(b.x + i * 30, b.z + j * 30); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(b); }

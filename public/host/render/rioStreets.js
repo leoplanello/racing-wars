@@ -39,7 +39,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
     g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(S.pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
     const m = mesh(g, mat); m.castShadow = false; return m;
   };
-  const flat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, ...o });
+  const flat = (o) => new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, ...o });
   const near = track.newNear();
   const busy = (x, z, r) => roads.some((k) => k !== r && Math.abs((k.ew ? z : x) - k.c) < HW + 0.1 && (k.ew ? x : z) > k.a && (k.ew ? x : z) < k.b) || (track.nearest(x, z, -1, near), near.dist < track.edgeAt(near.idx) + 1.2) || !!track.branchAt(x, z, 1.5);
   const way = [sheet(), sheet()], walk = sheet();
@@ -92,10 +92,10 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
       for (let k = 0; k < 4; k++) trees.push(put((r() - 0.5) * p.w * 0.7, (r() - 0.5) * p.d * 0.6, { yaw: r() * 6, s: 0.35 + r() * 0.2, c: 0x6a8a3c }));
     }
   }
-  const matte = new THREE.MeshStandardMaterial({ roughness: 0.92 });
+  const matte = new THREE.MeshLambertMaterial();
   inst(unit, matte, [...stone, ...lawn, ...dirt], { cast: false, size: 400 });
-  inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.9, map: tex(256, 256, (g) => { asphalt(g, 256, 256, 9); g.fillStyle = '#e8e6de'; for (let x = 6; x < 256; x += 15) { g.fillRect(x, 6, 2, 66); g.fillRect(x, 184, 2, 66); } }, false) }), lots, { cast: false, size: 400 });
-  inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.9, map: tex(1024, 96, (g) => { // muro caiado com letreiro pintado e grafite
+  inst(unit, new THREE.MeshLambertMaterial({ map: tex(256, 256, (g) => { asphalt(g, 256, 256, 9); g.fillStyle = '#e8e6de'; for (let x = 6; x < 256; x += 15) { g.fillRect(x, 6, 2, 66); g.fillRect(x, 184, 2, 66); } }, false) }), lots, { cast: false, size: 400 });
+  inst(unit, new THREE.MeshLambertMaterial({ map: tex(1024, 96, (g) => { // muro caiado com letreiro pintado e grafite
     const r = makeRng(12); g.fillStyle = '#e9dfcc'; g.fillRect(0, 0, 1024, 96); g.fillStyle = 'rgba(90,70,50,.25)'; g.fillRect(0, 78, 1024, 18);
     for (let k = 0; k < 9; k++) { g.strokeStyle = `hsl(${r() * 360},65%,${40 + r() * 20}%)`; g.lineWidth = 6 + r() * 6; g.beginPath(); let x = 40 + k * 108; g.moveTo(x, 60); for (let q = 0; q < 5; q++) g.quadraticCurveTo(x + r() * 40, 15 + r() * 20, (x += 16), 40 + r() * 30); g.stroke(); }
   }, false) }), walls, { size: 400 });
@@ -107,7 +107,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
 
   // ---- mobiliário da calçada e fiação
   const of = (k) => street.filter((o) => o.kind === k).map((o) => ({ ...o, y: o.y + 0.2 }));
-  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  const leaf = new THREE.MeshLambertMaterial({ vertexColors: true });
   inst(crown(), leaf, [...trees, ...of('arvore').map((o) => ({ ...o, yaw: o.seed * 6.28, s: 0.42 + o.seed * 0.16, c: pick([0x4f8a38, 0x5f9a40, 0x41762f, 0x7a9a3c], frac(o.seed * 31)) }))], { size: 130, detail: 420 });
   inst(join([P(cyl(0.28, 0.24, 1, 8), 0xe0701e, 0, 0.7, 0), P(cyl(0.3, 0.3, 0.1, 8), 0x33343a, 0, 1.22, 0)]), V, of('lixeira'), { cast: false, size: 400, detail: 160, reach: 160 });
   const poles = of('poste'), wire = [];
@@ -120,7 +120,8 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
 
   // ---- trânsito: cada rua é um circuito fechado (vai por uma mão, faz o retorno e volta pela outra)
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1), at3 = new THREE.Vector3(), C = new THREE.Color(), fleets = [], runs = [];
-  traffic.forEach((r, i) => { const len = r.b - r.a - 12, lap = 2 * len + 2 * Math.PI * 1.9, n = Math.min(4, Math.max(1, Math.round(lap / 130))); for (let k = 0; k < n; k++) runs.push({ r, len, lap, s0: ((k + frac(i * 0.37)) / n) * lap, v: 8 + frac(i * 0.61) * 4, kind: (i + k) % 7 === 3 ? 2 : (i + k) % 4 === 1 ? 1 : 0 }); });
+  const RISE = 3, rise = (r, u) => { const q = Math.min(r.lane.length - 1.001, Math.max(0, (u - r.a) / RISE)), i = Math.floor(q); return r.lane[i] + (r.lane[i + 1] - r.lane[i]) * (q - i); }; // altura da rua guardada: ler o relevo por carro e por quadro pesava
+  traffic.forEach((r, i) => { r.lane = Float32Array.from({ length: Math.ceil((r.b - r.a) / RISE) + 2 }, (_, k) => gy(...at(r, r.a + k * RISE, 0))); const len = r.b - r.a - 12, lap = 2 * len + 2 * Math.PI * 1.9, n = Math.min(4, Math.max(1, Math.round(lap / 130))); for (let k = 0; k < n; k++) runs.push({ r, len, lap, s0: ((k + frac(i * 0.37)) / n) * lap, v: 8 + frac(i * 0.61) * 4, kind: (i + k) % 7 === 3 ? 2 : (i + k) % 4 === 1 ? 1 : 0 }); });
   [car(), taxi(), bus()].forEach((geo, kind) => {
     const list = runs.filter((q) => q.kind === kind); if (!list.length) return;
     const im = new THREE.InstancedMesh(geo, kind ? V : paint, list.length); im.userData.noCull = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;
@@ -135,7 +136,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
           const s = (q.s0 + t * q.v) % q.lap, turn = Math.PI * R; let along, o, yaw; // o = afastamento do eixo; yaw no rumo +along
           if (s < q.len) { along = s; o = R; yaw = 0; } else if (s < q.len + turn) { const a = (s - q.len) / R; along = q.len + Math.sin(a) * R; o = Math.cos(a) * R; yaw = -a; } else if (s < 2 * q.len + turn) { along = 2 * q.len + turn - s; o = -R; yaw = Math.PI; } else { const a = (s - 2 * q.len - turn) / R; along = -Math.sin(a) * R; o = -Math.cos(a) * R; yaw = Math.PI - a; }
           const u = q.r.a + 6 + along, side = q.r.ew ? o : -o, [x, z] = at(q.r, u, side);
-          im.setMatrixAt(i, M.compose(at3.set(x, gy(x, z) + 0.12, z), Q.setFromAxisAngle(UP, -(yaw + (q.r.ew ? 0 : Math.PI / 2))), S1));
+          im.setMatrixAt(i, M.compose(at3.set(x, rise(q.r, u) + 0.12, z), Q.setFromAxisAngle(UP, -(yaw + (q.r.ew ? 0 : Math.PI / 2))), S1));
         });
         im.instanceMatrix.needsUpdate = true;
       }

@@ -621,7 +621,7 @@ if (uChar > 0.0) {
   const ageU = { value: 0 }, flame = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
     vertexShader: '#include <common>\nvarying vec2 vU; varying float vS; void main(){\n#include <begin_vertex>\nvU = uv; vec4 o = instanceMatrix * vec4(0.,0.,0.,1.); vS = fract(o.x * 0.37 + o.z * 0.21); float s = length(instanceMatrix[1].xyz) * step(.001, dot(transformed, transformed)); vec4 p = viewMatrix * modelMatrix * o; p.xy += vec2((uv.x - .5) * s * .7, uv.y * s); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform float t; varying vec2 vU; varying float vS; void main(){ float y = vU.y, w = sin(y * 9. - t * 9. + vS * 40.) * .12 * y + sin(y * 21. - t * 15. + vS * 9.) * .05; float d = abs(vU.x - .5 + w) * 2.; float a = smoothstep(1. - y, .0, d) * smoothstep(1., .35, y + .15 * sin(t * 7. + vS * 30.)); vec3 c = mix(vec3(1., .22, .03), vec3(1., .85, .35), a * (1. - y)); gl_FragColor = vec4(c * a * 1.4, a); }' });
-  // favela depois do míssil: alicerce queimado, paredes quebradas, entulho, focos de fogo, colunas de fumaça e o cogumelo
+  // favela depois do míssil: alicerce queimado, paredes quebradas, entulho, focos de fogo e colunas de fumaça
   const hot = track.branches.find((b) => b.cover === 'casas'), front = huts.map((b) => ({ b, d: Math.hypot(b.x - hub.x, b.z - hub.z) })).sort((a, b) => a.d - b.d);
   {
     const roadD = (b) => { track.nearest(b.x, b.z, -1, near); return near.dist; }, base = [], wrecks = [[], [], []], fires = [], cols = [];
@@ -641,7 +641,7 @@ if (uChar > 0.0) {
       return join(l); };
     const wm = swept(charred(new THREE.MeshLambertMaterial({ vertexColors: true })), true); wrecks.forEach((l, k) => inst(wreck(300 + k), wm, l, { to: ruins, detail: 420, cast: false }));
     for (const o of fires.length ? inst(new THREE.PlaneGeometry(1, 1), swept(flame, true), fires, { cast: false, to: ruins }).map((r) => r.mesh) : []) { o.receiveShadow = false; o.userData.noCull = true; }
-    // fumaça: cada bolha sobe em ciclo; o cogumelo (matriz = [alvo, tamanho/semente, -, base]) sobe uma vez e se desfaz
+    // fumaça dos incêndios: cada bolha sobe em ciclo (o cogumelo da bomba fica em bigactions.js, classe Nuke)
     const puff = tex(64, 64, (g) => { const r = makeRng(3); for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = r() * 17, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, 7 + r() * 8); q.addColorStop(0, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); } }, false);
     const smoke = (list, body, color) => {
       const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: flame.uniforms.t, age: ageU, map: { value: puff } },
@@ -651,10 +651,6 @@ if (uChar > 0.0) {
     };
     const rising = []; for (const b of cols) { const h = 90 + b.seed * 80, z = 30 + frac(b.seed * 7) * 18; for (let k = 0; k < 11; k++) rising.push([z, h, 0, 0, k / 11 + b.seed * 0.1, 0, 0, 0, 0, 0, 1, 0, b.x, b.y + b.base, b.z, 1]); }
     smoke(rising, 'float h = instanceMatrix[0].y; k = fract(t * .07 + instanceMatrix[1].x); s = instanceMatrix[0].x * (.5 + 1.8 * k); o.y += k * h; o.x += k * k * h * .35; a = smoothstep(0., .1, k) * (1. - smoothstep(.5, 1., k)) * .7 * smoothstep(1.5, 5., age);', 'mix(vec3(.85, .3, .06), vec3(.075, .065, .06), smoothstep(0., .14, vK))');
-    const mush = [], r = makeRng(41), hy = hub.y || 0;
-    for (let k = 0; k < 26; k++) mush.push([(r() - 0.5) * 22, (k / 26) * 118, (r() - 0.5) * 22, 0, 26 + r() * 16, r(), 0, 0, 0, 0, 1, 0, hub.x, hy, hub.z, 1]);
-    for (let k = 0; k < 54; k++) { const a = r() * 6.28, q = 24 + r() * 46; mush.push([Math.cos(a) * q, 128 + (r() - 0.35) * 34 * (1.2 - q / 90), Math.sin(a) * q, 0, 44 + r() * 26, r(), 0, 0, 0, 0, 1, 0, hub.x, hy, hub.z, 1]); }
-    smoke(mush, 'float g = 1. - exp(-age * .75); vec3 e = instanceMatrix[0].xyz; o += vec3(e.x, 0., e.z) * (.35 + .65 * g) * (1. + age * .012) + vec3(age * .9, e.y * g + age * .8, 0.); s = instanceMatrix[1].x * (.45 + .75 * g + age * .015); k = clamp((age - instanceMatrix[1].y * 1.4) / 4.5, 0., 1.); a = smoothstep(0., .2, age) * (1. - smoothstep(10., 24., age)) * .85;', 'mix(vec3(1., .5, .12), mix(vec3(.4, .12, .04), vec3(.11, .09, .08), smoothstep(.35, 1., vK)), smoothstep(.0, .4, vK))');
   }
   // céu de fumaça e luz abafada enquanto o pelotão atravessa as ruínas (a cor base volta sozinha na saída)
   const pall = { value: 0 }, dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, uniforms: { k: pall },

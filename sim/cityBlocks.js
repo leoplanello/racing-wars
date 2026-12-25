@@ -37,6 +37,8 @@ export function cityBlocks(track) {
     const radius = Math.hypot(w, depth) / 2, r = Math.max(w, depth) / 2;
     if (!T.contains(x, z) || T.waterAt(x, z) || onStreet(track, x, z, r + 0.5) || crowded(x, z, radius) || !clear(x, z, r, slack)) return null;
     const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b) => [x + a * c - b * s, z + a * s + b * c];
+    // o contorno inteiro fora da pista e dos desvios (só o centro e o raio deixavam a quina dentro da garagem)
+    for (let a = -1; a <= 1; a += 0.25) for (const [p, q] of [[a, -1], [a, 1], [-1, a], [1, a]]) { const [px, pz] = at((p * w) / 2, (q * depth) / 2); track.nearest(px, pz, -1, near); if (near.dist < track.edgeAt(near.idx) + 0.5 || track.branchAt(px, pz, 2.5)) return null; }
     let lo = Infinity, hi = -Infinity;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const y = ground(...at((a * w) / 2, (b * depth) / 2)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (lo < -0.5 || hi - lo > (kind === 'casa' ? 12 : 5)) return null;

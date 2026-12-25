@@ -204,6 +204,20 @@ function fallingModel(kind, H, dir, tan, M, seed, out) {
   return P.build();
 }
 
+// Pes que ficam no chao, um embaixo de cada perna de `fallingModel` ([ao longo da pista, rumo a pista], lado): sem eles o
+// objeto de varias pernas pairava a BREAK do chao, preso so num toco no meio. `wall` = painel que tambem vai ate o chao.
+const quad = (a, b) => [[-a, -b], [a, -b], [-a, b], [a, b]], row = (...a) => a.map((v) => [v, 0]);
+const FEET = {
+  billboard: { at: row(-2.6, 2.6), w: 0.48 }, shopsign: { at: row(-3, 3), w: 0.45 }, tank: { at: quad(1.2, 1.2), w: 0.32 }, scaffold: { at: quad(2.2, 0.7), w: 0.16 },
+  gate: { at: row(-3.6, 3.6), w: 1, mat: 'brick' }, hoarding: { at: [-4, -1.3, 1.3, 4].map((a) => [a, 0.25]), w: 0.25, mat: 'plank', wall: [8.6, 0.25] },
+  spotlight: { at: quad(0.6, 0.6), w: 0.16 }, truss: { at: row(-4.4, -3.6, 3.6, 4.4), w: 0.2 }, railing: { at: row(-4.4, -1.5, 1.5, 4.4), w: 0.3, mat: 'plaster', wall: [9, 0.3] },
+};
+function feetGeo({ at, w, wall }, dir, tan) {
+  const yT = -Math.atan2(tan.z, tan.x), list = at.map(([a, b]) => box(w, BREAK, w).rotateY(yT).translate(tan.x * a + dir.x * b, 0, tan.z * a + dir.z * b));
+  if (wall) list.push(box(wall[0], BREAK, wall[1]).rotateY(yT));
+  return mergeGeometries(list);
+}
+
 const BOOM = new Set(['parkedcar', 'taxi', 'generator', 'pickup']); // explodem, voam e param queimados
 
 /** Liga um cilindro de altura 1 (base em y = 0) entre dois pontos. */
@@ -291,8 +305,9 @@ export function buildTraps(game, parent, hooks = {}) {
     if (gy - gT > 0.4 && !(europe && gy - gT > 9)) { // base de alvenaria do chao ate o nivel da rua
       const p = track.pointAt(t.s), lat = (t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz, sg = Math.sign(lat), e = track.edgeAt(p.idx) - 0.2, w = Math.abs(lat) + 2.2 - e, m = sg * (e + w / 2); // patamar encostado na rua
       let foot = gT; // o canto mais baixo: na beira do barranco a base continua ate o chao
-      for (const o of [sg * e, sg * (e + w)]) for (const a of [-2.6, 2.6]) { const cx = p.x + p.nx * o + p.tx * a, cz = p.z + p.nz * o + p.tz * a; if (track.terrain.contains(cx, cz)) foot = Math.min(foot, track.terrain.heightAt(cx, cz)); }
-      const pl = new THREE.Mesh(box(w, gy - foot + 1, 5.2), europe ? M.plaster : M.patio);
+      const half = Math.max(2.6, ...(FEET[t.kind]?.at || []).map((q) => Math.abs(q[0]) + 0.6)); // cabe o objeto inteiro
+      for (const o of [sg * e, sg * (e + w)]) for (const a of [-half, half]) { const cx = p.x + p.nx * o + p.tx * a, cz = p.z + p.nz * o + p.tz * a; if (track.terrain.contains(cx, cz)) foot = Math.min(foot, track.terrain.heightAt(cx, cz)); }
+      const pl = new THREE.Mesh(box(w, gy - foot + 1, half * 2), europe ? M.plaster : t.kind === 'railing' ? M.concrete : M.patio);
       pl.position.set(p.x + p.nx * m, (gy + foot - 1) / 2 + 0.02, p.z + p.nz * m); pl.rotation.y = -Math.atan2(p.nz, p.nx); pl.castShadow = pl.receiveShadow = true;
       parent.add(pl);
     }
@@ -313,6 +328,8 @@ export function buildTraps(game, parent, hooks = {}) {
     const dir0 = new THREE.Vector3(last0.x - first0.x, 0, last0.z - first0.z).normalize();
     const tan0 = new THREE.Vector3(-dir0.z, 0, dir0.x);
     if (kindT === 'facade') stump.rotation.y = -Math.atan2(tan0.z, tan0.x);
+    const feet = FEET[kindT];
+    if (feet) { stump.geometry = feetGeo(feet, dir0, tan0); stump.material = M[feet.mat || (kindT === 'truss' ? 'galv' : 'steel')]; }
     const info = {};
     if (kindT !== 'tree') pivot.add(fallingModel(kindT, H, dir0, tan0, M, t.id, info));
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.86, H - BREAK, 8), barkMat);

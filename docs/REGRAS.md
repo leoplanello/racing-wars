@@ -225,7 +225,7 @@ Corrida normal de três voltas, com corte e eliminação; a volta leva uns 105 s
 - **Lapa:** sobrados, viaduto e os Arcos com o bonde. Outra fila de carros empurra para a ladeira.
 - **Morro:** beco de terra estreito, íngreme e esburacado, entre barracos de madeira. A escadaria de azulejo corta a última curva.
 - **Baile:** a multidão ocupa a laje e a caminhonete do DJ fica parada no meio da rua (sólida). Dá para passar dos dois lados dela.
-- **Corcovado:** estrada de cimento que sobe até 230 u, com o Cristo no alto. O carro rompe a grade do mirante e voa até a praia. No ar o volante move o carro para os lados. A fileira interna de caixas leva à areia firme; a externa leva à areia fofa se o piloto não corrigir. O pouso não tem armadilhas.
+- **Corcovado:** estrada de cimento que sobe até 230 u, com o Cristo no alto, em cima de um mirante de cimento. No fim há uma rampa: todo carro ganha impulso para cima, do mais lento ao que vem no nitro, e voa até a praia. Quando o primeiro carro chega à beirada, a corrida fica em câmera lenta por cerca de 2 s (não repete para os de trás). No ar o volante move o carro para os lados. A fileira interna de caixas leva à areia firme; a externa leva à areia fofa se o piloto não corrigir. O pouso não tem armadilhas.
 
 As ladeiras pesam um terço do normal no motor (`climbEase`), senão ninguém subiria nessa inclinação.
 

@@ -298,6 +298,12 @@ export function buildTerrain(track) {
     }
   }
 
+  // pátios nivelados (`pads`: { x, z, r, y }): chão plano fora da pista, com 6 u de emenda (piso do mirante do Rio)
+  for (const p of def.pads || []) for (let jz = 0; jz < nz; jz++) for (let jx = 0; jx < nx; jx++) {
+    const c = jz * nx + jx, r = Math.hypot(x0 + jx * cell - p.x, z0 + jz * cell - p.z);
+    if (r < p.r + 6 && !ROAD[c]) H[c] += (p.y - H[c]) * (1 - smooth(p.r, p.r + 6, r));
+  }
+
   // desvios com `grade`: o relevo ao longo deles vira rampa entre as alturas das duas bocas (`dip` afunda o meio: garagem)
   for (const b of track.branches || []) {
     if (!b.grade) continue;
@@ -306,11 +312,11 @@ export function buildTerrain(track) {
     const y0 = track.elevAt(b.sFrom), y1 = track.elevAt(b.sTo), M = b.pts.length - 1;
     b.y = b.pts.map((p, k) => {
       const v = (k / M) * b.len, w = b.len - v;
-      const y = y0 + (y1 - y0) * (k / M) - (b.dip || 0) * smooth(20, 70, Math.min(v, w)), m = Math.min(80, b.len * 0.4);
+      const y = y0 + (y1 - y0) * (k / M) - (b.dip || 0) * smooth(b.dipFrom ?? 20, (b.dipFrom ?? 20) + 50, Math.min(v, w)), m = Math.min(80, b.len * 0.4);
       const a = track.elevAt(b.sFrom + v), c = track.elevAt(b.sTo - w); // nas bocas acompanha a pista
       return y + (a - y) * (1 - smooth(m * 0.3, m, v)) + (c - y) * (1 - smooth(m * 0.3, m, w));
     });
-    if (track.def.routes) { // bocas rasantes: acompanha a pista enquanto as duas larguras se tocam e so entao faz a rampa
+    if (track.def.routes || b.flush) { // bocas rasantes: acompanha a pista enquanto as duas larguras se tocam e so entao faz a rampa
       const nr = track.newNear(), road = b.pts.map((p) => { track.nearest(p.x, p.z, -1, nr); return nr.dist < track.edgeAt(nr.idx) + b.hw + 1 ? track.elevAt(nr.s) : null; });
       let k1 = 0, k2 = M;
       while (k1 < M && road[k1 + 1] !== null) k1++;

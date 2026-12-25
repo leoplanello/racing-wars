@@ -207,7 +207,7 @@ Página dedicada em **`/editor/`** (no Pages: `editor/`). Mostra a pista real em
 ## Olhar para a TV (1.0.0)
 - O jogo se olha na TV. Não há anel nem plaquinha de nome em volta dos carros. O que importa aparece junto do carro: as placas de estilo, a contagem de quem está saindo do quadro ou da pista e o ícone sobre a árvore ou o explosivo que dá para acionar.
 - **Mural** no canto superior direito (`public/host/feed.js`): frases curtas e variadas para cada eliminação (por causa, por batida, vingança, morte no mesmo lugar), manobras grandes, árvores e explosivos acionados, marcos de atropelamento ("aquilo lá já atropelou 20 pessoas"), bichos e cercas, líder que não larga e quem saiu do último para o primeiro. Vale para bots também.
-- **Dicas** na tela de carregamento e no sobrevoo da pista: poderes, estilo, ações, sair da pista e controles.
+- **Dicas** na tela de carregamento da pista: poderes, estilo, ações, sair da pista e controles.
 - O celular vibra quando o piloto pega poder, é atingido, tem ação pronta ou está saindo do quadro (o iPhone não vibra por site).
 - Nenhum emoji no jogo: ícones em SVG (`shared/icons.js`) que cabem dentro dos botões.
 

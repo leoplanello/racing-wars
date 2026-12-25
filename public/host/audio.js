@@ -383,9 +383,21 @@ export class GameAudio {
     return { track, ready: () => (ready ||= bytes.then(decode)) }; // decodifica uma vez so (o ArrayBuffer e consumido)
   }
 
-  /** Deixa a proxima faixa pronta: quando a lista chega e logo depois de cada partida comecar. */
+  /** Deixa a primeira faixa pronta quando a lista chega. As seguintes vem no carregamento de cada partida (prepareTrack): decodificar
+   *  e gravar a emenda durante a introducao travava. */
   preloadNext() {
     if (this.ctx && this.tracks.length && !this.next) this.next = this.loadTrack(this.pickTrack());
+  }
+
+  /** Busca e decodifica ja a faixa que startTrack(file) vai tocar: decodificar com a corrida na tela travava. */
+  async prepareTrack(file = '') {
+    if (!this.ctx || !this.tracks?.length) return;
+    const own = file && this.tracks.find((x) => x.file === file);
+    if (!this.again || (own && this.again.track !== own)) {
+      if (own) this.again = this.loadTrack(own);
+      else { this.again = this.next || this.loadTrack(this.pickTrack()); this.next = null; }
+    }
+    await Promise.race([this.again.ready(), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}); // rede lenta nao segura a corrida
   }
 
   /**
@@ -409,7 +421,6 @@ export class GameAudio {
       if (token !== this.trackToken) return;
       this.track = { meta, buffer };
       this.firstGo = true; // a primeira largada desta faixa cai no tempo forte `go`
-      this.preloadNext(); // a da proxima partida
       this.resumeTrack(); // pausado: espera a volta
     } catch (error) {
       console.warn('musica', next.track.file, error);

@@ -266,8 +266,9 @@ export class SampleVoices {
     if (mix.length > 7) mix.length = 7;
     const gain = .5 / Math.max(1, mix.reduce((sum, v) => sum + v.level, 0) ** .7);
     for (const s of this.states.values()) if (s.voice && !mix.some(v => v.s === s)) this.release(s);
+    let born = false;
     for (const { s, c, d, volume, pan } of mix) {
-      if (!s.voice) this.start(s);
+      if (!s.voice) { if (born) continue; born = true; this.start(s); } // uma voz nova por vez: as sete juntas custavam 7 ms no primeiro quadro
       const v = s.voice, rpm = d.rpm * s.profile.pitch, k = d.change ? .025 : .05;
       // dois loops vizinhos tocam juntos, com volume em potencia constante entre eles
       let i = 0;

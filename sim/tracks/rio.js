@@ -163,6 +163,9 @@ export default {
     { from: at(496, 779), to: at(476, 779), count: 110, outfit: 'dancer', d0: -13, d1: -0.4, act: 'dance', street: true }, { from: at(476, 779), to: at(425, 779), count: 400, outfit: 'dancer', d0: -16, d1: -0.4, act: 'dance', street: true }, // ombro a ombro em volta da caminhonete
     // mirante e chegada
     { from: at(-499, 60), to: at(-497, 0), count: 45, outfit: 'tourist', d0: 1.5, d1: 11, side: 1, act: 'cheer' }, { from: at(60, 610), to: at(-480, 160), count: 26, outfit: 'tourist', d0: 0.6, d1: 3 },
+    // orla e avenida mais cheias; no fim da lista para o sorteio dos outros não mudar
+    { from: at(395, 0), to: at(850, 0), count: 40, outfit: 'resident', d0: 1, d1: 9, side: 1 }, { from: at(395, 0), to: at(850, 0), count: 40, outfit: 'tourist', d0: 1, d1: 13, side: -1 },
+    { from: at(395, 0), to: at(850, 0), count: 40, outfit: 'bather', d0: 14, d1: 40, side: -1 }, { from: at(395, 0), to: at(850, 0), count: 40, outfit: 'resident', d0: 1, d1: 9, side: 1 },
   ] },
   theme: {
     kind: 'rio', sky: ['#2f7fcb', '#8fc6ea', '#efe2cd'], fog: [0xe6dccb, 520, 3400], hemi: [0xdcecff, 0xb89a74, 1.15],

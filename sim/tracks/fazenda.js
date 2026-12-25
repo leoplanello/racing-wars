@@ -86,7 +86,7 @@ const traps = [
   // ponte e encosta
   TR('Cancela de manutenção', 692, -598, 'barrier', 1), TR('Válvula', 752, -530, 'valve', 1), TR('Troncos', 852, -520, 'logs', -1), TR('Prancha articulada', 940, -520, 'tiltbed', 1), TR('Carga de cascalho', 1052, -440, 'rocks', 1), TR('Galhos', 960, -284, 'branches', -1),
   // salto do acude: na subida e no pouso (ninguem precisa desviar no ar)
-  TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1), TR('Caixa de madeira', 560, -110, 'tanktower', -1), TR('Roda de pás', 494, -82, 'paddle', 1),
+  TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1), TR('Caixa-d\'água', 560, -110, 'tanktower', -1), TR('Roda de pás', 494, -82, 'paddle', 1),
   // girassois e chegada
   TR('Carroça de abóboras', 416, -36, 'pumpkins', 1), TR('Pulverizador', 366, 14, 'sprayer', -1), TR('Caixas de sementes', 316, 62, 'seedboxes', 1), TR('Pilha de tábuas', 236, 70, 'pallets', -1), TR('Portão de serviço', 164, 62, 'farmgate', 1), TR('Cata-vento', 112, 10, 'petals', -1), TR('Reboque de pneus', 40, 0, 'tires', 1),
 ];

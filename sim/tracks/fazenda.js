@@ -22,14 +22,15 @@ const AVIAO = 0, SILO = 1, TORRE = 2, VAGOES = 3, PONTE = 4, BOIADA = 5, COLHEDO
 const route = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 7, sync: true, grade: true, route: true, ...more });
 const cut = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 5, sync: true, grade: true, ...more });
 const deck = (y) => ({ deck: true, grade: false, top: y });
+// `soft`: a cerca branca do desvio quebra e deixa passar (sem parede invisivel)
 const DAM = [[740, -455, 40], [985, -455, 40], [1036, -402, 26]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
 const branches = [
-  route('Faixa entre a asa e a fuselagem', [-500, -42], [-500, -146], [[-533, -66, 22], [-533, -122, 22]], { cover: 'aviao', when: (d) => d[AVIAO] }),
+  route('Faixa entre a asa e a fuselagem', [-500, -42], [-500, -146], [[-533, -66, 22], [-533, -122, 22]], { cover: 'aviao', soft: true, when: (d) => d[AVIAO] }),
   route('Entrada pelo milho', [-262, -560], [-335, -807], [[-300, -512, 40], [-460, -500, 50], [-578, -640, 60], [-500, -822, 70]], { cover: 'milho', open: true, when: (d) => d[SILO] }),
   route('Oficina azul', [46, -760], [194, -760], [[82, -727, 30], [158, -727, 30]], { hw: 6, cover: 'oficina', when: (d) => d[TORRE] }),
   route('Rampa dos vagões', [352, -600], [508, -600], [[388, -571, 30], [472, -571, 30]], { ...deck(9), prof: [[0, 0], [16, 0], [52, 8], [64, 8], [64.01, 0]], hw: 6.5, cover: 'vagoes', when: (d) => d[VAGOES] }),
   route('Crista da barragem', [708, -590], [1026, -356], DAM, { ...deck(6), clear: true, ramp: 50, hw: 6, cover: 'barragem', when: (d) => d[PONTE] }),
-  route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', when: (d) => d[COLHEDORAS] }),
+  route('Faixa rente à cerca', [-500, -168], [-500, -270], [[-532, -192, 22], [-532, -246, 22]], { cover: 'colhedoras', soft: true, when: (d) => d[COLHEDORAS] }),
   route('Acostamento dos fardos', [551, -600], [662, -599], [[582, -632, 26], [632, -632, 26]], { cover: 'carreta', when: (d) => d[CARRETA] }),
   route('Pátio da cooperativa', [275, -652], [546, -600], [[320, -641, 30], [508, -641, 36]], { ...deck(9), grade: true, prof: [[0, 0], [124, 0], [170, 9], [188, 9], [234, 0]], hw: 9, cover: 'patio', when: (d) => d[TREM] && !d[VAGOES] }),
   cut('Abertura da boiada', [-222, 58], [-465, 28], [[-290, 122, 50], [-420, 122, 50]], { hw: 8, cover: 'boiada', open: true, when: (d) => d[BOIADA] }),
@@ -39,12 +40,12 @@ const branches = [
   cut('Basculante', [-462, -340], [-205, -342], [[-428, -365, 24], [-236, -365, 24]], { ...deck(9), prof: [[0, 0], [8, 0], [44, 9], [92, 9], [104, 11], [104.01, 0]], hw: 4.5, door: 'Caçamba basculante', cover: 'basculante' }),
   cut('Baia dos fundos', [-430, -340], [-306, -340], [[-398, -314, 26], [-338, -314, 26]], { hw: 4.5, door: 'Divisória da baia', cover: 'baia' }),
   cut('Balança de grãos', [-246, -560], [-468, -716], [[-292, -608, 40], [-400, -690, 40]], { door: 'Cancela da balança', cover: 'balanca', when: (d) => !d[SILO] }),
-  cut('Pomar do moinho', [-190, -828], [-22, -776], [[-120, -782, 50]], { cover: 'pomar' }),
+  cut('Pomar do moinho', [-190, -828], [-22, -776], [[-120, -782, 50]], { cover: 'pomar', soft: true }),
   cut('Fundos da lanchonete', [218, -760], [275, -690], [[238, -722, 22]], { hw: 4.5, door: 'Grade da lanchonete', cover: 'lanchonete', when: (d) => !d[TORRE] }),
   cut('Doca da cooperativa', [275, -664], [336, -600], [[302, -632, 24]], { hw: 4.5, door: 'Prancha da doca', cover: 'doca', when: (d) => !d[VAGOES] && !d[TREM] }),
   cut('Estrada do vertedouro', [708, -590], [1026, -356], DAM, { ...deck(6), ramp: 50, hw: 6, door: 'Cancela do vertedouro', cover: 'barragem', when: (d) => !d[PONTE] }),
   cut('Claro dos pinheiros', [1022, -347], [925, -268], [[970, -316, 40]], { cover: 'pinheiros' }),
-  cut('Caminho do apiário', [462, -68], [268, 70], [[372, -4, 60]], { door: 'Portão do apiário', cover: 'apiario' }),
+  cut('Caminho do apiário', [462, -68], [268, 70], [[372, -4, 60]], { door: 'Portão do apiário', cover: 'apiario', soft: true }),
   cut('Garagem da sede', [218, 70], [62, 0], [[180, 34, 40], [118, 22, 60]], { hw: 4.5, door: 'Porta da garagem', cover: 'garagem' }),
 ];
 

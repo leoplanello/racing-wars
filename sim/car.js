@@ -376,7 +376,7 @@ function verticalStep(car, track, dt, events, px, pz) {
   if (!car.air) {
     const yFree = car.y + car.vy * dt - 0.5 * G * dt * dt;
     // pistas de mapa: degraus pequenos para baixo (rampas feitas de pisos 3D empilhados) nao fazem o carro decolar
-    const walled = !!near.br?.wall; // desvio com parede: o carro cola no piso, senao a quebra da rampa o joga por cima do guarda-corpo
+    const walled = !!near.br?.wall && !near.br.soft; // desvio com parede: o carro cola no piso, senao a quebra da rampa o joga por cima do guarda-corpo
     const tol = walled ? 1.2 : track.map ? step * 0.6 : 0.03; // folga: descidas suaves colam no chao em vez de quicar
     if (GP.y < yFree - tol && (car.y - GP.y > tol || (car.vy > 3 && !walled))) { // o chao fugiu: voo balistico com a velocidade da rampa (subindo rapido decola do labio mesmo que o passo caia bem no topo)
       car.air = true;
@@ -595,7 +595,7 @@ function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall
 function wallContact(car, track, i, hw, events) {
   const R = CAR.circleR;
   const { x: cx, z: cz } = hullPos(car, i, HP);
-  if (car.near.br?.wall) branchWall(car, track, cx, cz, events);
+  if (car.near.br?.wall && !car.near.br.soft) branchWall(car, track, cx, cz, events);
   const nc = car.nearC[i];
   track.nearest(cx, cz, nc.idx >= 0 ? nc.idx : car.near.idx, nc);
   if (!track.hardWall(nc.idx, nc.d)) return; // terra aberta / zona aberta: da para sair da estrada

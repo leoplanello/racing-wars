@@ -586,6 +586,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
   }
   // ---- pasto: cerca de madeira em volta, vacas e alguns fardos
   const decoBales = [];
+  const fence = { list: [], slots: [] }; // cerca do pasto: world.js a quebra quando um carro passa (slots: mourao e duas reguas por trecho)
   {
     const pf = fields.filter((f) => f.crop === 'pasture');
     const posts = [], rails = [];
@@ -598,6 +599,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
           const xa = ax + ((bx - ax) * k) / n, za = az + ((bz - az) * k) / n, xb = ax + ((bx - ax) * (k + 1)) / n, zb = az + ((bz - az) * (k + 1)) / n;
           const ya = gy(xa, za), yb = gy(xb, zb), seg = Math.hypot(xb - xa, zb - za);
           posts.push(matrix(xa, ya + 0.75, za, yaw, 1));
+          fence.list.push({ x: (xa + xb) / 2, z: (za + zb) / 2, y: (ya + yb) / 2 });
           for (const h of [0.6, 1.25]) {
             const mt = matrix((xa + xb) / 2, (ya + yb) / 2 + h, (za + zb) / 2, yaw, 1);
             mt.multiply(new THREE.Matrix4().makeRotationZ(Math.atan2(yb - ya, seg))).multiply(new THREE.Matrix4().makeScale(seg + 0.1, 1, 1));
@@ -612,7 +614,8 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
     posts.forEach((m, i) => pi.setMatrixAt(i, m)); rails.forEach((m, i) => ri.setMatrixAt(i, m));
     pi.count = posts.length; ri.count = rails.length;
     pi.castShadow = ri.castShadow = !low;
-    tileInstances(group, pi, 160, null, 0, 260); tileInstances(group, ri, 160, null, 0, 260);
+    tileInstances(group, pi, 160, (i, mesh, slot) => { fence.slots[i * 3] = { mesh, slot }; }, 0, 260);
+    tileInstances(group, ri, 160, (i, mesh, slot) => { fence.slots[(i >> 1) * 3 + 1 + (i & 1)] = { mesh, slot }; }, 0, 260);
     // vacas
     const cows = [[], []];
     for (const f of pf) {
@@ -695,6 +698,7 @@ export function buildFarm(track, parent, { low = false, propsView = null } = {})
 
   const corn = cornfield(track, group, { low, rng, gy });
   return {
+    fence,
     group,
     /** Algum carro dentro do milharal (a musica de orgao toca). */
     get occupied() { return corn?.occupied || false; },

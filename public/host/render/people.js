@@ -135,13 +135,13 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
     if (shoes === 'boot') {
       add(cyl(0.095, 0.098, 0.24).translate(0, 0.17, lz), 0x4a3020, 0, sg, 1, lz);
       add(ball(0.12, 6, 3).scale(1.5, 0.62, 0.86).translate(0.07, 0.08, lz), 0x4a3020, 0, sg, 1, lz);
-      if (!lite) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.06, 0.022, lz), 0x2a1c12, 0, sg, 1, lz);
+      if (lite < 2) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.06, 0.022, lz), 0x2a1c12, 0, sg, 1, lz);
     } else if (shoes === 'flip' || shoes === 'bare') {
       add(ball(0.1, 5, 3).scale(1.55, 0.5, 0.8).translate(0.06, 0.06, lz), ...skinT, sg, 1, lz);
       if (shoes === 'flip') add(new THREE.BoxGeometry(0.32, 0.03, 0.15).translate(0.06, 0.015, lz), sg > 0 ? 0x2f80ed : 0xffd23a, 0, sg, 1, lz);
     } else {
       add(ball(0.12, 6, 3).scale(1.5, 0.66, 0.84).translate(0.065, 0.09, lz), 0x2b2320, 0, sg, 1, lz);
-      if (!lite) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.065, 0.022, lz), 0xeceae4, 0, sg, 1, lz);
+      if (lite < 2) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.065, 0.022, lz), 0xeceae4, 0, sg, 1, lz);
     }
     // ---- braco: ombro + braco (seg 0) e antebraco + mao (seg 1, gira no cotovelo). Sem rig: erguidos (cavaleiro, atirador)
     const az = sg * armZ;

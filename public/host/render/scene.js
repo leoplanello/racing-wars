@@ -89,6 +89,8 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
   THREE.ShaderChunk.shadowmask_pars_fragment = THREE.ShaderChunk.shadowmask_pars_fragment.replace('vDirectionalShadowCoord[ i ]', 'vDirectionalShadowCoord[ 0 ]');
   THREE.ShaderChunk.shadowmap_vertex = THREE.ShaderChunk.shadowmap_vertex.replace('i < NUM_DIR_LIGHT_SHADOWS', 'i < 1');
 }
+// O ACES escurece e desbota: as cores voltam a ficar vivas depois dele (ceu e nevoa saem sem tone mapping e nao mudam)
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(/(color = ACESOutputMat \* color;)/, '$1\n\tcolor = mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 1.06 );');
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n\tvarying float vFogDepth;\n\tvarying float vFogH;\n#endif';
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z;\n\tvFogH = ( mvPosition.xyz * mat3( viewMatrix ) ).y;\n#endif';
 THREE.ShaderChunk.fog_pars_fragment = THREE.ShaderChunk.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogH;');
@@ -102,6 +104,15 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif`;
 
+// Acabamento por tipo de mapa: exposicao, luz do ceu (clareia a sombra), quanto o sol esquenta e forca dos raios de sol na nevoa
+const LOOK = {
+  farm: { exp: 1.28, sky: 1.15, warm: 0.4, rays: 0.04 },
+  mountain: { exp: 1.12, sky: 1.15, warm: 0.3, rays: 0.05 },
+  desert: { exp: 1.08, sky: 1.05, warm: 0.15, rays: 0.03 },
+  coast: { exp: 1.06, sky: 1.05, warm: 0.2, rays: 0.025 },
+  snow: { exp: 1.06, sky: 0.9, warm: 0.5, rays: 0.02 },
+  rio: { exp: 1.12, sky: 1.15, warm: 0.3, rays: 0.02 },
+};
 const COOL_SKY = new THREE.Color(0x9ab8ff), WARM_SUN = new THREE.Color(0xffc98a), SUN_EL = (35 * Math.PI) / 180;
 
 // um material de profundidade por tipo de malha e por lado: com um so para todas, o Three troca o lado dele no meio do quadro e o
@@ -147,6 +158,18 @@ export function splitSharedMaterials(root) {
     }
   }
   return clones;
+}
+
+/** Feixe de luz: claro no meio e apagado nas quatro bordas. */
+function rayTexture() {
+  const cv = document.createElement('canvas'); cv.width = 32; cv.height = 64;
+  const g = cv.getContext('2d'), im = g.createImageData(32, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) {
+    const v = 255 * Math.sin(((x + 0.5) / 32) * Math.PI) ** 2 * Math.sin(((y + 0.5) / 64) * Math.PI), o = (y * 32 + x) * 4;
+    im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  return new THREE.CanvasTexture(cv);
 }
 
 /** Reflexo dos carros: ceu, horizonte claro, chao e dois paineis de luz, em cubemap de 1 vez so (nada por quadro). */
@@ -245,6 +268,30 @@ export function createScene(canvas, quality = 'high') {
     };
     farSun.shadow.autoUpdate = false;
     scene.add(farSun, farSun.target);
+  }
+  // Raios de sol: feixes inclinados na direcao do sol, em pontos fixos do mundo, que somam um pouco de luz e somem perto e longe da camera
+  const RAY_CELL = 55, RAY_R = 6, rays = farSun ? new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rayTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }), (2 * RAY_R + 1) ** 2) : null;
+  if (rays) { rays.frustumCulled = false; rays.power = 0; rays.count = 0; rays.setColorAt(0, new THREE.Color(0)); scene.add(rays); }
+  const rayM = new THREE.Matrix4(), rayX = new THREE.Vector3(), rayZ = new THREE.Vector3(), rayP = new THREE.Vector3(), rayC = new THREE.Color();
+  function placeRays(groundY) {
+    let n = 0;
+    if (rays.power) {
+      const eye = camera.position, i0 = Math.round(eye.x / RAY_CELL), j0 = Math.round(eye.z / RAY_CELL);
+      lz.copy(sunOff).normalize();
+      for (let i = i0 - RAY_R; i <= i0 + RAY_R; i++) for (let j = j0 - RAY_R; j <= j0 + RAY_R; j++) {
+        const h = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5) % 1, h2 = (h * 97.3) % 1;
+        if (h > 0.45) continue;
+        rayP.set((i + h2 - 0.5) * RAY_CELL, groundY, (j + h * 2 - 0.5) * RAY_CELL);
+        const d = Math.hypot(rayP.x - eye.x, rayP.z - eye.z), k = THREE.MathUtils.smoothstep(d, 60, 120) * (1 - THREE.MathUtils.smoothstep(d, 220, 300));
+        if (k <= 0) continue;
+        rayP.addScaledVector(lz, 30); // o pe fica enterrado: a profundidade apara no chao
+        rayX.crossVectors(lz, rayZ.subVectors(eye, rayP)).normalize(); rayZ.crossVectors(rayX, lz);
+        rayM.makeBasis(rayX, lz, rayZ).setPosition(rayP); rayM.scale(rayZ.set(6 + 12 * h2, 90, 1));
+        rays.setMatrixAt(n, rayM); rays.setColorAt(n++, rayC.copy(sun.color).multiplyScalar(rays.power * k));
+      }
+      rays.instanceMatrix.needsUpdate = rays.instanceColor.needsUpdate = true;
+    }
+    rays.count = n;
   }
   /** Desenha uma vez a sombra de todo o cenario parado de `root` (antes do Culler esconder as malhas originais). */
   // shortcut: o que cai na partida mantem a sombra antiga fora dos 70 u do pelotao; redesenhar aqui quando isso incomodar
@@ -350,6 +397,7 @@ export function createScene(canvas, quality = 'high') {
     const scm = sun.shadow.camera, ext0 = capture ? 120 : 70;
     if (shadows && scm.right !== ext0) { scm.left = -ext0; scm.right = ext0; scm.top = ext0; scm.bottom = -ext0; scm.updateProjectionMatrix(); }
     aimSun(cam.ax, cam.ay, cam.az, ext0);
+    if (rays) placeRays(cam.ay);
   }
   // Prende o centro da sombra a grade de texels do mapa no plano da luz: sem isso a borda da sombra treme quando a camera anda.
   const lx = new THREE.Vector3(), ly = new THREE.Vector3(), lz = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -398,16 +446,17 @@ export function createScene(canvas, quality = 'high') {
     const s = theme.sun || [0xfff1d0, 2.6, -45, 90, 30];
     // Luz com direcao (1.2.1): sol mais baixo (35 graus, mesmo rumo do tema) e mais quente, ceu mais frio e mais fraco,
     // para cada objeto ter um lado claro e um lado escuro e sombras longas. A gravacao do video fica com a luz do tema.
-    const look = !capture;
+    const look = !capture, tune = LOOK[theme.kind] || { exp: 1, sky: 0.8, warm: 0.5, rays: 0 };
     hemi.color.set(h[0]); hemi.groundColor.set(h[1]); hemi.intensity = h[2];
     sun.color.set(s[0]); sun.intensity = s[1]; sunOff.x = s[2]; sunOff.y = s[3]; sunOff.z = s[4];
     if (look) {
-      hemi.color.lerp(COOL_SKY, 0.4); hemi.intensity *= 0.8;
-      sun.color.lerp(WARM_SUN, 0.5); sun.intensity *= 1.25;
+      hemi.color.lerp(COOL_SKY, 0.4); hemi.intensity *= tune.sky;
+      sun.color.lerp(WARM_SUN, tune.warm); sun.intensity *= 1.25;
       const len = Math.hypot(sunOff.x, sunOff.y, sunOff.z), flat = Math.hypot(sunOff.x, sunOff.z) || 1, el = SUN_EL;
       sunOff.x *= (len * Math.cos(el)) / flat; sunOff.z *= (len * Math.cos(el)) / flat; sunOff.y = len * Math.sin(el);
     }
-    renderer.toneMappingExposure = theme.exposure ?? 1.05;
+    renderer.toneMappingExposure = (theme.exposure ?? 1.05) * (look ? tune.exp : 1);
+    if (rays) rays.power = theme.night ? 0 : tune.rays;
     // Geleira: a neve estourava em branco e a pista sumia. Exposicao mais baixa e a luz do ceu (o que ilumina a sombra)
     // bem azul: a neve ganha relevo, com sombra azulada e o lado do sol claro
     if (look && theme.kind === 'snow') { renderer.toneMappingExposure *= 0.85; hemi.color.set(0x7fa6ff); }

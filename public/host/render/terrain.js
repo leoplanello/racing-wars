@@ -175,6 +175,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
           '}'].join(NL) : '',
       ].join(NL));
   };
+  tmat.customProgramCacheKey = () => 'chao-' + (eur ? 'europa' : track.def.id === 'fazenda' ? 'fazenda' : ''); // o texto de onBeforeCompile e igual em todas as pistas
   const mesh = new THREE.Mesh(g, tmat);
   mesh.receiveShadow = true;
   mesh.castShadow = !low;

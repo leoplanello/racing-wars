@@ -17,7 +17,7 @@ export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 let lite = 0;
 /** O mesmo modelo para longe (nivel 1) ou muito longe (2): as mesmas pecas, com menos lados e sem as tampas dos cilindros compridos. */
 const farOf = (make, level) => { lite = level; try { return make(); } finally { lite = 0; } };
-export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, lite > 1 ? 4 : 5) : n, 1, lite && h > 3 * Math.max(a, b));
+export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, lite > 1 ? 4 : 5) : n, 1, lite > 0 && h > 3 * Math.max(a, b)); // o Three so fecha as tampas com `false` exato (0 deixava aberto)
 /** Tufo, flor, fruta: 20 faces de perto; de longe, 8 faces com o mesmo volume. */
 export const blob = (r) => (lite > 1 || (lite && r < 0.5) ? new THREE.OctahedronGeometry(r * 1.18, 0) : new THREE.IcosahedronGeometry(r, 0));
 export const P = (g, hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
@@ -417,25 +417,44 @@ if (uChar > 0.0) {
 
   // ---------------------------------------------------------------- Cristo e mirante
   {
-    const { x, z, y } = landmarkAt(track, 'cristo'), base = Math.max(y, gy(x, z)) + 0.4, K = 1.3, yaw = Math.PI + 0.35, wall = 0xe9dfca, rail = 0xf8f2e4, parts = []; // de frente para quem sobe
-    const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, emissive: 0x4a463e }), statue = mesh(cristoGeometry(low ? 0.32 : 0.22), stone, x, base + 8.6 * K, z, yaw); statue.scale.setScalar(K);
-    parts.push(P(cyl(4.6, 5.3, 7.4, 8).rotateY(Math.PI / 8), 0x1d1c20, 0, 4.7, 0), P(cyl(5, 5, 0.7, 8).rotateY(Math.PI / 8), 0x34333a, 0, 8.3, 0), P(cyl(6.4, 6.8, 1, 8).rotateY(Math.PI / 8), 0x3a393f, 0, 0.9, 0), P(box(1.7, 2.6, 0.3), 0x6a4a2c, 0, 2.4, -4.9)); // pedestal de granito preto com a capela
-    const deck = (cx, cy, cz, r, h) => { // terraço redondo de cimento com balaustrada branca
-      parts.push(P(cyl(r, r * 1.02, h, 40), wall, cx, cy - h / 2, cz), P(new THREE.TorusGeometry(r - 0.4, 0.24, 6, 48).rotateX(Math.PI / 2), rail, cx, cy + 1.35, cz), P(new THREE.TorusGeometry(r - 0.4, 0.2, 6, 48).rotateX(Math.PI / 2), rail, cx, cy + 0.12, cz));
-      const n = Math.round(r * 3.4); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; parts.push(P(cyl(0.13, 0.2, 1.2, 6), rail, cx + Math.cos(a) * (r - 0.4), cy + 0.7, cz + Math.sin(a) * (r - 0.4))); }
-    };
-    deck(0, 0.4, 0, 15.5, 12); deck(16, -5, -11, 8.5, 14);
-    for (let k = 0; k < 12; k++) parts.push(P(box(1.1, 0.5, 4.4).rotateY(0.6), wall, 11.2 + k * 0.42, 0.1 - k * 0.42, -7.6 - k * 0.3)); // escada entre os dois terraços
+    const { x, z } = landmarkAt(track, 'cristo'), base = gy(x, z), K = 1.3, yaw = Math.PI + 0.35, rail = 0xf8f2e4, R = 23.4, parts = [], floor = []; // de frente para quem sobe
+    const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, emissive: 0x4a463e }), statue = mesh(cristoGeometry(low ? 0.32 : 0.22), stone, x, base + 9.4 * K, z, yaw); statue.scale.setScalar(K);
+    for (let k = 0; k < 4; k++) parts.push(P(cyl(9.4 - k * 0.8, 9.4 - k * 0.8, 0.32, 40), k % 2 ? 0xd9d1c0 : 0xe6decd, 0, 0.16 + k * 0.32, 0)); // degraus em volta do pedestal
+    parts.push(P(cyl(6.2, 6.6, 0.7, 8).rotateY(Math.PI / 8), 0x3a393f, 0, 1.6, 0), P(cyl(4.6, 5.3, 7.2, 8).rotateY(Math.PI / 8), 0x1d1c20, 0, 5.5, 0), P(cyl(5, 5, 0.7, 8).rotateY(Math.PI / 8), 0x34333a, 0, 9.1, 0), P(box(1.7, 2.6, 0.3), 0x6a4a2c, 0, 3.2, -4.95)); // pedestal de granito preto com a capela, apoiado nos degraus
     mesh(join(parts), stone, x, base, z, yaw).scale.setScalar(K);
+    // piso do mirante: disco de cimento assentado no patio nivelado (`pads` em sim/tracks/rio.js), saia de pedra que entra no morro e balaustrada do lado do vale
+    floor.push(P(cyl(R, R, 0.5, 64), 0xd6cebd, 0, -0.19, 0), P(cyl(R + 0.3, R + 1.6, 9, 48), 0x8d8173, 0, -4.7, 0), P(cyl(R - 5, R - 5, 0.04, 64), 0xc4bba9, 0, 0.08, 0), P(cyl(R - 5.6, R - 5.6, 0.04, 64), 0xd6cebd, 0, 0.1, 0));
+    for (let k = 0, n = 150; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, c = Math.cos(a) * (R - 0.4), q = Math.sin(a) * (R - 0.4); track.nearest(x + c, z + q, -1, near);
+      if (near.dist < track.edgeAt(near.idx) + 5) continue; // aberto para a estrada
+      floor.push(P(cyl(0.16, 0.24, 1.3, 6), rail, c, 0.7, q)); for (const [h, w] of [[1.4, 0.5], [0.16, 0.55]]) floor.push(P(box(w, 0.24, 1.02).rotateY(-a), rail, c, h, q));
+    }
+    mesh(join(floor), stone, x, base, z);
   }
-  const lip = [];
+  // rampa do salto: laje de cimento em balanco, com setas pintadas, vigas embaixo e testeira listrada
+  if (def.leap) {
+    const sl = def.leap.from * L, h = def.hills[0], q = track.pointAt(sl - 1), e = track.edgeAt(q.idx), yaw = Math.atan2(q.tz, q.tx), OUT = 5, pos = [], uv = [], idx = [], y0 = track.elevAt(sl - h.rise - 2), len = h.rise + OUT;
+    const up = (d) => y0 + h.height * (d / h.rise) ** 2; // mesma curva da colina, prolongada alem do labio
+    for (let k = 0; k <= 22; k++) { const d = (k / 22) * len, o = track.pointAt(sl - h.rise), f = d; for (const g of [-1, 1]) { pos.push(o.x + q.tx * f + q.nx * g * e, up(d) + 0.1, o.z + q.tz * f + q.nz * g * e); uv.push(g > 0 ? 1 : 0, d / len); } if (k) { const a = k * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const map = tex(512, 768, (c) => {
+      const r = makeRng(41); c.fillStyle = '#c9c1b0'; c.fillRect(0, 0, 512, 768);
+      for (let k = 0; k < 2600; k++) { c.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,52,44'},.08)`; c.fillRect(r() * 512, r() * 768, 2 + r() * 5, 2 + r() * 5); }
+      c.fillStyle = 'rgba(70,64,56,.7)'; for (let y = 96; y < 768; y += 96) c.fillRect(0, y, 512, 3);
+      c.strokeStyle = 'rgba(244,190,40,.92)'; c.lineWidth = 34; for (const y of [250, 420, 590]) { c.beginPath(); c.moveTo(120, y + 90); c.lineTo(256, y); c.lineTo(392, y + 90); c.stroke(); }
+      for (const x of [118, 200, 312, 394]) { c.fillStyle = 'rgba(28,26,26,.2)'; c.fillRect(x - 13, 0, 26, 768); } // borracha de quem ja saltou
+      for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#f4efe4' : '#c8372a'; c.fillRect(k * 32, 0, 32, 26); }
+    });
+    mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.88, side: THREE.DoubleSide }));
+    const beam = [], tip = track.pointAt(sl - h.rise), px = (d, a) => ({ x: tip.x + q.tx * d + q.nx * a, z: tip.z + q.tz * d + q.nz * a, yaw });
+    for (let d = h.rise - 3; d <= len + 0.01; d += 2) for (const a of [-e * 0.96, -e / 3, e / 3, e * 0.96]) beam.push({ ...px(d - 1, a), y: up(d - 1) - 1.5, sx: 2.3, sy: 1.5, sz: 0.7, c: 0xa89f90 });
+    for (let k = 0; k < 10; k++) beam.push({ ...px(len, -e + (k + 0.5) * (e / 5)), y: up(len) - 0.75, sx: 0.4, sy: 0.85, sz: e / 5, c: k % 2 ? 0xf4efe4 : 0xc8372a });
+    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), beam, { size: 400 });
+  }
   {
     const post = join([P(cyl(0.16, 0.22, 1, 6), 0xffffff, -0.8, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0.8, 0.5, 0), P(box(2.5, 0.24, 0.5), 0xffffff, 0, 1.12, 0), P(box(2.5, 0.18, 0.55), 0xffffff, 0, 0.06, 0)]);
     inst(post, V, city.rails.filter((r) => r.kind === 'mirante').map((r) => ({ ...r, c: 0xfbf5e8 })));
     inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.9 })), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
-    // a grade da frente do mirante, no lábio do salto: quem passa a rompe (world.js guarda a quebra)
-    const p = track.pointAt(def.landing.from * L), y = track.elevAt(def.landing.from * L), hw = track.edgeAt(p.idx);
-    for (let d = -hw + 1.2; d < hw; d += 2.5) lip.push({ x: p.x + p.nx * d, z: p.z + p.nz * d, y, yaw: Math.atan2(p.nz, p.nx) });
   }
 
   // ---------------------------------------------------------------- calçadão, praia e mar
@@ -476,7 +495,7 @@ if (uChar > 0.0) {
     lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
   }
 
-  // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, ilhas, veleiros e submarino
+  // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, veleiros e submarino
   const rockHill = (x, z, r, h, pow, granite, seed) => {
     const g = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), pos = g.getAttribute('position'), n = pos.count, c = new Float32Array(n * 3), a = new THREE.Color(0x3a6a32), b = new THREE.Color(0x9a7a6c), k = new THREE.Color();
     for (let i = 0; i < n; i++) {
@@ -489,7 +508,7 @@ if (uChar > 0.0) {
     const m = mesh(g, V, x, -3, z); m.castShadow = false; return m;
   };
   rockHill(1420, -330, 120, 215, 0.42, 1, 1); rockHill(1180, -330, 105, 92, 0.5, 0.75, 2); rockHill(1310, -230, 130, 42, 0.6, 0.1, 3);
-  for (const [x, z, r, h, s] of [[1750, -40, 260, 150, 4], [1650, 420, 300, 210, 5], [1450, 900, 330, 240, 6], [700, 1420, 420, 260, 7], [-100, 1450, 380, 250, 8], [-900, 1150, 380, 260, 9], [-1300, 500, 330, 210, 10], [-1350, -120, 260, 130, 11], [760, -900, 190, 60, 12], [240, -1050, 230, 80, 13], [-380, -980, 180, 55, 14]]) rockHill(x, z, r, h, 0.62, 0.35, s);
+  for (const [x, z, r, h, s] of [[1750, -40, 260, 150, 4], [1650, 420, 300, 210, 5], [1450, 900, 330, 240, 6], [700, 1420, 420, 260, 7], [-100, 1450, 380, 250, 8], [-900, 1150, 380, 260, 9], [-1300, 500, 330, 210, 10], [-1350, -120, 260, 130, 11]]) rockHill(x, z, r, h, 0.62, 0.35, s);
   const A = new THREE.Vector3(1180, 92, -330), B = new THREE.Vector3(1420, 212, -330), cable = [];
   for (let k = 0; k < 24; k++) for (const q of [k, k + 1]) { const t = q / 24, v = A.clone().lerp(B, t); cable.push(v.x, v.y - Math.sin(Math.PI * t) * 14, v.z); }
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3)); root.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x33302e })));
@@ -514,6 +533,14 @@ if (uChar > 0.0) {
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) { out.push({ ...sideAt(q, s * (b.hw + 0.9), 0), sx: 5.2, sy: 5, sz: 0.7, c: 0xb9b3a8 }, { ...sideAt(q, s * (b.hw + 0.5), 1), sx: 5.2, sy: 0.5, sz: 0.14, c: k % 2 ? 0xf2b51a : 0x26262a }); if (k % 2) out.push({ ...sideAt(q, s * (b.hw + 0.2), 0), sx: 0.9, sy: 5, sz: 0.9, c: 0xd8d0c2 }); lights.push({ ...sideAt(q, s * (b.hw - 0.6), 4.4), sx: 2.4, sy: 0.12, sz: 0.3 }); } });
       const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 1.5, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
       const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), roof, { cast: false, to: rg });
+      // boca de verdade nas duas pontas: pilares, verga listrada e letreiro, fora da rua
+      const mouth = []; along(b, 5, (q) => { if (q.out) mouth.push(q); });
+      const name = tex(512, 96, (c) => { c.fillStyle = '#1f4f8a'; c.fillRect(0, 0, 512, 96); c.fillStyle = '#ffffff'; c.font = 'bold 66px sans-serif'; c.textAlign = 'center'; c.fillText('GARAGEM', 256, 72); }, false);
+      for (const [q, f] of [[mouth[0], -1], [mouth.at(-1), 1]]) {
+        for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 1.3), -1), sx: 1.8, sy: 7.4, sz: 1.8, c: 0xd8d0c2 });
+        for (let k = 0; k < 10; k++) out.push({ ...sideAt(q, -b.hw - 1.8 + (k + 0.5) * (b.hw + 1.8) / 5, 5.4), sx: 1.3, sy: 0.7, sz: (b.hw + 1.8) / 5, c: k % 2 ? 0xf2b51a : 0x26262a });
+        const m = mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshStandardMaterial({ map: name, side: THREE.DoubleSide }), q.x + q.tx * f * 0.8, q.y + 7, q.z + q.tz * f * 0.8, q.yaw + (f < 0 ? Math.PI / 2 : -Math.PI / 2), g); m.castShadow = false;
+      }
     } else if (b.cover === 'tunel') {
       const rg = new THREE.Group(), rock = []; root.add(rg);
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 2.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
@@ -675,7 +702,7 @@ if (uChar > 0.0) {
   const sites = fast ? [] : buildSites(track).map((s) => [s.bx, s.bz, 5]).concat(bigSites(track).map((s) => [s.x, s.z, 45]), def.blocks.map((b) => [b.at[0], b.at[1], 12]));
   const life = fast ? null : buildRioLife(track, root, { low, blocked: (x, z) => inside(x, z) || !!track.branchAt(x, z, 2) || T.waterAt(x, z) || (ruins.visible && inFavela(x, z)) || sites.some((s) => Math.hypot(s[0] - x, s[1] - z) < s[2]) });
   return {
-    charred, life, lip, lipGeo: join([P(box(2.4, 0.16, 0.2), 0xf6f0e2, 0, 1.2, 0), P(box(2.4, 0.12, 0.16), 0xf6f0e2, 0, 0.62, 0), ...[-1.1, -0.37, 0.37, 1.1].map((a) => P(box(0.14, 1.2, 0.14), 0xf6f0e2, a, 0.6, 0))]), mat: V,
+    charred, life,
     /** Palmeira ou poste quebrado por um carro (índice em scenery.props); sem índice, tudo volta. */
     hideProp(idx) { for (const o of slots.get(idx) || []) { o.mesh.setMatrixAt(o.slot, ZERO_M); o.mesh.instanceMatrix.needsUpdate = true; } },
     restoreProps() { for (const l of slots.values()) for (const o of l) { o.mesh.setMatrixAt(o.slot, o.m); o.mesh.instanceMatrix.needsUpdate = true; } },

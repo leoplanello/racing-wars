@@ -736,7 +736,17 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     const hole = new THREE.Path();
     hole.moveTo(tx0 + 1, -(tz0 + 1));
     if (eu) for (const [x, z] of [[tx0 + 1, -312], [cx - R + 1, -312], [cx - R + 1, -58], [tx0 + 1, -58]]) hole.lineTo(x, -z); // o rio segue ate o horizonte
-    hole.lineTo(tx0 + 1, -(tz1 - 1)); hole.lineTo(tx1 - 1, -(tz1 - 1)); hole.lineTo(tx1 - 1, -(tz0 + 1)); hole.closePath();
+    if (rio) { // o oceano segue ate o horizonte, na frente e dos dois lados da caixa do terreno
+      const sh = track.def.terrain.ocean.shore, zl = sh[0][1], zr = sh.at(-1)[1], x0 = cx - R + 1, x1 = cx + R - 1, z0 = cz - R + 1;
+      hole.curves.length = 0; hole.moveTo(tx0 + 1, -zl);
+      for (const [x, z] of [[x0, zl], [x0, z0], [x1, z0], [x1, zr], [tx1 - 1, zr]]) hole.lineTo(x, -z);
+      hole.lineTo(tx1 - 1, -(tz1 - 1)); hole.lineTo(tx0 + 1, -(tz1 - 1)); hole.closePath();
+      const sea = new THREE.Shape([[x0, z0], [x1, z0], [x1, zr], [tx1, zr], [tx1, tz0], [tx0, tz0], [tx0, zl], [x0, zl]].map(([x, z]) => new THREE.Vector2(x, -z)));
+      const far = new THREE.Mesh(new THREE.ShapeGeometry(sea).rotateX(-Math.PI / 2), rio.sea = makeWaterMaterial({ depth: false, flat: 14 }));
+      far.position.y = -1.1; far.renderOrder = 2; group.add(far);
+    } else {
+      hole.lineTo(tx0 + 1, -(tz1 - 1)); hole.lineTo(tx1 - 1, -(tz1 - 1)); hole.lineTo(tx1 - 1, -(tz0 + 1)); hole.closePath();
+    }
     shape.holes.push(hole);
     const gg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
     const uv = gg.getAttribute('uv'), gp = gg.getAttribute('position');
@@ -1098,12 +1108,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     }
   }
 
-  if (rio) { // grade do mirante: rompe no salto
-    group.add((meshes.wlip = instanced(rio.lipGeo, rio.mat, rio.lip.map((r) => matrix(r.x, r.y, r.z, r.yaw, 1, 1, 1)))));
-    rio.lip.forEach((r, i) => breakables.push({ x: r.x, z: r.z, y: r.y, kind: 'wood', broken: false, parts: [['wlip', i]] }));
-  }
   const fenceSlots = {};
-  for (const tag of ['wposts', 'wrailsA', 'wrailsB', 'wlip']) {
+  for (const tag of ['wposts', 'wrailsA', 'wrailsB']) {
     const source = meshes[tag];
     if (!source) continue;
     const slots = fenceSlots[tag] = [];
@@ -1194,6 +1200,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
       if (terrainView?.waterMat) terrainView.waterMat.userData.uTime.value = t;
       if (terrainView?.lavaMat?.userData.uTime) terrainView.lavaMat.userData.uTime.value = t;
       riverMat.userData.uTime.value = t;
+      if (rio?.sea) rio.sea.userData.uTime.value = t;
       details?.update(t, cars);
       for (const f of foams) { // ondas rolando para a areia: a espuma anda em direcao a estrada e pulsa
         const sp = f.name === 'near' ? 0.16 : 0.07;

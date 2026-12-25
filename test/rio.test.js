@@ -1,3 +1,4 @@
+import { LeapSlow } from '../public/host/render/leapslow.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeCar, placeCar, stepCar, DT } from '../sim/car.js';
@@ -59,7 +60,7 @@ test('Rio: controle lateral no ar e pouso na areia sem capotar', () => {
     car.state = 'run'; car.vx = speed; car.locked = false;
     for (let i = 0; i < 900 && car.y > 0.01; i++) { if (car.air) car.steer = 0.45; stepCar(car, t, DT, events); }
     assert.equal(car.state, 'run', 'a ' + speed);
-    assert.ok(car.near.d > 2 && car.near.d < 16, `a ${speed}: d ${car.near.d}`);
+    assert.ok(car.near.d > 2 && car.near.d < t.HW[car.near.idx], `a ${speed}: d ${car.near.d}`);
     assert.equal(t.surfaceAt(car.near.idx), 8, `a ${speed}: fora da areia, x ${car.x.toFixed(0)}`);
     assert.ok(events.some((e) => e.type === 'land'));
   }
@@ -72,4 +73,38 @@ test('Rio: cidade igual pela semente e nada sólido na rua nem nos desvios', () 
   for (const c of city.colliders) { t.nearest(c.x, c.z, -1, n); if (n.dist - c.r < t.hwAt(n.idx) || t.branchAt(c.x, c.z, c.r - 1)) bad.push(`${c.kind} ${c.x.toFixed(0)},${c.z.toFixed(0)}`); }
   assert.deepEqual(bad, []);
   assert.ok(bigSites(t).every((s) => s.br && s.gate.length > 2), 'ação grande sem desvio fechado por portão');
+});
+
+test('Rio: nenhum prédio na pista nem nos desvios e boca de desvio sem degrau', () => {
+  const t = buildTrack(rio), { buildings } = cityBlocks(t), bad = new Set(), g1 = {}, g2 = {}, L = t.length;
+  const check = (nome, x, z) => { for (const b of buildings) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > b.radius || Math.abs(dz) > b.radius) continue; const c = Math.cos(b.yaw), s = Math.sin(b.yaw); if (Math.abs(dx * c + dz * s) < b.w / 2 && Math.abs(dz * c - dx * s) < b.depth / 2) bad.add(`${nome}: ${b.kind} ${b.x.toFixed(0)},${b.z.toFixed(0)}`); } };
+  for (let s = 0; s < L; s += 3) { const p = t.pointAt(s), e = t.edgeAt(p.idx); for (const k of [-1, -0.6, 0, 0.6, 1]) check('pista', p.x + p.nx * e * k, p.z + p.nz * e * k); }
+  for (const b of t.branches) for (let l = 0; l < b.len; l += 1.5) {
+    const p = { ...t.branchPoint(b, l / b.len, {}) }, q = { ...t.branchPoint(b, Math.min(1, (l + 1.5) / b.len), {}) };
+    for (const k of [-1, -0.6, 0, 0.6, 1]) check(b.name, p.x - p.tz * b.hw * k, p.z + p.tx * b.hw * k);
+    for (const o of [-5, 0, 5]) { const y = t.groundAt(p.x - p.tz * o, p.z + p.tx * o, -1, g1).y, y2 = t.groundAt(q.x - q.tz * o, q.z + q.tx * o, -1, g2).y; if (Math.abs(y2 - y) > 1.4) bad.add(`${b.name}: degrau de ${(y2 - y).toFixed(1)} em ${l}`); }
+  }
+  assert.deepEqual([...bad], []);
+});
+
+test('Rio: a rampa do Corcovado lança todos para cima, do lento ao nitro, até a areia', () => {
+  const t = buildTrack(rio), lip = t.elevAt(rio.leap.from * t.length - 1);
+  for (const speed of [15, 43, 62]) {
+    const car = makeCar(0), events = []; let top = 0, down = null;
+    placeCar(car, t, rio.leap.from * t.length - 40, 0); car.state = 'run'; car.locked = false; car.vx = speed;
+    for (let i = 0; i < 1600 && !down; i++) { stepCar(car, t, DT, events); top = Math.max(top, car.y); if (events.some((e) => e.type === 'land')) down = { x: car.x, d: car.near.d }; }
+    assert.ok(top > lip + 4, `a ${speed}: subiu só ${(top - lip).toFixed(1)}`);
+    assert.ok(down && down.x > -240 && down.x < -170 && Math.abs(down.d) < 16, `a ${speed}: pouso ${JSON.stringify(down)}`);
+  }
+});
+
+test('Rio: câmera lenta curta quando o primeiro carro chega ao lábio, sem repetir para os de trás', () => {
+  const t = buildTrack(rio), lip = rio.leap.from * t.length, slow = new LeapSlow(), car = (s) => ({ alive: true, speed: 40, near: { s } });
+  const game = { track: t, state: 'RACING', cars: [car(lip - 200)] }, run = (sec) => { let real = 0; for (let i = 0; i < sec * 60; i++) if (slow.rate(game, 1 / 60) < 0.9) real += 1 / 60; return real; };
+  assert.equal(run(1), 0);
+  game.cars[0].near.s = lip - 3;
+  const first = run(6);
+  assert.ok(first > 1 && first < 2.3, String(first));
+  game.cars.push(car(lip - 3)); assert.equal(run(5), 0);
+  assert.equal(new LeapSlow().rate({ ...game, track: { def: {} } }, 1 / 60), 1);
 });

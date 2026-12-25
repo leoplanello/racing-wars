@@ -7,6 +7,7 @@ import { bounce } from './render/collide.js';
 import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
+import { LeapSlow } from './render/leapslow.js';
 import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
@@ -1354,7 +1355,7 @@ function tick(dt, now, runAi = true) {
       g.debug.noCut = gd.noCut || isLab;
       for (const c of g.cars) c.god = dbg.on && dbg.god && S.kinds.get(c.id) !== 'bot';
       debugActions(g);
-      const TS = dbg.timeScale * cineSlow(); // camera lenta da acao grande
+      const TS = dbg.timeScale * cineSlow() * leapSlow.rate(g, dt); // camera lenta da acao grande e do salto do Rio
       g.update(dt * TS);
       if (g.state === 'COUNTDOWN' && TS > 0) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
@@ -1433,6 +1434,7 @@ ${rt}`);
 
 // ------------------------------------------------------------ acao grande: camera lenta e cena (render/cine.js)
 /** Escala de tempo da simulacao: lenta durante a demolicao, volta ao normal enquanto a cena mostra o desvio. */
+const leapSlow = new LeapSlow();
 function cineSlow() {
   const c = S.cine;
   if (!c) return 1;

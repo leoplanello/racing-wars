@@ -17,16 +17,18 @@ const at = R.at;
 const near = (x, z) => R.points.reduce((b, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(R.points[b][0] - x, R.points[b][1] - z) ? i : b), 0);
 const LIP = at(-416, -46), TOP = 230; // o lábio do salto e a altura do mirante
 const u = (d) => d / R.length;
+// Rampa do mirante: mesma subida para todos (`vy`), só o impulso que faltar e câmera lenta na TV quando o pelotão chega ao lábio.
+const EDGE = at(-423, -46), RISE = 4.5, LEAP = { from: EDGE, to: EDGE + u(8), speed: 38, cap: 42, vy: 16, g: 24, slow: 0.32, ahead: 9 };
 
 const shore = [[-1100, -260], [-760, -170], [-600, -112], [-470, -100], [-200, -98], [0, -96], [200, -112], [400, -104], [640, -108], [860, -122], [1000, -170], [1500, -420]];
 
 const branches = [
   { name: 'Galeria do Palace', from: at(470, 0), to: at(772, 0), via: [[532, 68, 40], [706, 68, 40]], hw: 7.5, cover: 'galeria' },
-  { name: 'Garagem subterrânea', from: at(880, 92), to: at(880, 428), via: [[880, 150], [880, 370]], hw: 7.5, dip: 5, cover: 'garagem' },
+  { name: 'Garagem subterrânea', from: at(880, 92), to: at(880, 428), via: [[880, 150], [880, 370]], hw: 7.5, dip: 5, dipFrom: 62, cover: 'garagem' },
   { name: 'Casas em chamas', from: at(775, 528), to: at(112, 624), via: [[640, 503, 70], [440, 482, 70], [300, 520, 70], [205, 592, 50]], hw: 7.5, cover: 'casas' },
-  { name: 'Túnel de manutenção', from: at(78, 615), to: at(-120, 372), via: [[24, 580, 45], [34, 428, 60]], hw: 7, cover: 'tunel' },
+  { name: 'Túnel de manutenção', from: at(78, 615), to: at(-120, 372), via: [[24, 580, 45], [34, 428, 60]], hw: 7, flush: true, cover: 'tunel' },
 ].map((b) => ({ ...b, grade: true, sync: true, gate: true, botChance: 0 }));
-branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[640, 699, 32], [640, 753, 32]], hw: 6.5, grade: true, sync: true, botChance: 0.55, cover: 'escada' });
+branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[640, 699, 32], [640, 753, 32]], hw: 6.5, grade: true, flush: true, sync: true, botChance: 0.55, cover: 'escada' });
 
 // Ruas que continuam depois de cada curva, com o motivo do desvio atravessado nelas.
 const streets = [
@@ -67,8 +69,8 @@ const traps = [
 
 const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, ...more });
 // Altura do voo, do lábio ao pouso, para pendurar as duas fileiras de caixas na trajetória.
-const airY = (d) => TOP - 13 * (d / 48) ** 2;
-const boxes = [40, 80, 118, 152, 178].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
+const airY = (d) => { const t = (d + 7) / 40; return TOP + RISE + LEAP.vy * t - (LEAP.g / 2) * t * t; };
+const boxes = [30, 76, 118, 158, 188].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
 
 export default {
   id: 'rio', name: 'Rio de Janeiro', scale: 1, halfWidth: 12, verge: 2,
@@ -87,7 +89,7 @@ export default {
   climbEase: 0.35, botReverse: true, // ladeiras de verdade: o motor sente um terço da subida
   // areia fofa: castiga quem pousa na trajetória da fileira externa sem corrigir, e a beira da praia no desvio do ônibus
   sandPatches: [
-    ...[186, 200, 214].map((d) => ({ at: LIP + u(d), d: -12, r: 6 })),
+    ...[200, 214, 228].map((d) => ({ at: LIP + u(d), d: -12, r: 6 })),
     { at: at(215, -46), d: -11, r: 6 }, { at: at(262, -46), d: 10, r: 5 }, { at: at(310, -46), d: -10, r: 6 },
   ],
   bridges: [{ from: at(805, 212), to: at(805, 318), surface: 0 }],
@@ -99,16 +101,19 @@ export default {
   ],
   terrain: {
     box: [-1000, -560, 1240, 1200], cell: 5, reach: 57, noise: 2.4,
+    pads: [{ x: -461.5, z: 34.9, r: 25, y: 228.6 }], // piso do mirante
     ocean: { shore, polygon: [...shore, [1500, -900], [-1100, -900]] },
     zones: [{ from: at(880, 20), to: LIP, mode: 'hill', slope: 0.55 }, { from: at(-190, 350), to: LIP, mode: 'cut' }],
     peaks: [
       { x: 880, z: 290, h: 6, plateau: 210, r1: 285 }, // platô da Lapa: a garagem cabe embaixo da rua
       { x: 470, z: 740, h: 104, plateau: 70, r1: 300 }, { x: 250, z: 690, h: 116, plateau: 70, r1: 300 }, { x: 690, z: 735, h: 100, plateau: 35, r1: 235 }, { x: 540, z: 660, h: 74, plateau: 45, r1: 220 }, { x: 420, z: 890, h: 170, plateau: 20, r1: 230 }, // morro
       { x: 0, z: 500, h: 170, plateau: 90, r1: 340 }, { x: -330, z: 420, h: 250, plateau: 30, r1: 330 }, // Corcovado
+      { x: -461, z: 35, h: 228.4, plateau: 24, r1: 100, power: 0.7 }, // o morro embaixo do Cristo
       { x: -550, z: 90, h: 226, plateau: 46, r1: 175, power: 0.8 }, { x: -690, z: 420, h: 250, r1: 330 }, { x: 60, z: 980, h: 210, r1: 330 }, { x: 900, z: 1000, h: 180, r1: 330 },
     ],
   },
   music: '05.mp3', // Floral Fury (Cuphead)
+  leap: LEAP, hills: [{ from: EDGE, to: EDGE, height: RISE, rise: 28, fall: 0, add: true }], // o salto do Corcovado
   landing: { from: LIP, to: at(-160, -46), limit: 118 },
   streets, blocks, traps, branches,
   signs: [{ at: [94, 18], dir: [1, 0], arrow: 'L' }, { at: [842, -18], dir: [1, 0], arrow: 'R' }, { at: [897, 470], dir: [0, 1], arrow: 'R' }],
@@ -137,7 +142,7 @@ export default {
   ],
   // muretas sólidas: parapeito da laje e balaustrada do mirante (a da frente, no lábio, é a que o carro rompe)
   rails: [
-    { kind: 'laje', from: at(570, 778), to: at(262, 780), side: 0 }, { kind: 'mirante', from: at(-499, 60), to: LIP - u(2), side: 0 },
+    { kind: 'laje', from: at(570, 778), to: at(262, 780), side: 0 }, { kind: 'mirante', from: at(-499, 60), to: EDGE, side: 0 },
     { kind: 'laje', from: at(790, 526), to: at(596, 778), side: 0 }, { kind: 'mirante', from: at(-372, 278), to: at(-499, 58), side: -1 }, { kind: 'mirante', from: at(-120, 372) + u(12), to: at(-372, 278), side: 1 }, // muros do beco e guarda-corpo da serra
   ],
   baile: { from: at(590, 778), to: at(262, 780), action: 3, ruin: [95, 890, 412, 950] }, // ruin: [x0, x1, z0, z1] da favela que o míssil arrasa

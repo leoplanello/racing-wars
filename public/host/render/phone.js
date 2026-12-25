@@ -112,7 +112,7 @@ export function createPhoneView(canvas) {
     }
     if (m.cargo) {
       for (const c of game.cars) c.cargo = null;
-      for (const [id, kind, prop, idx, boom, critter, cid] of m.cargo) { const c = pose.get(id); if (c) c.cargo = { kind, prop, idx, boom: !!boom, critter, id: cid }; }
+      for (const [id, kind, prop, idx, boom, critter] of m.cargo) { const c = pose.get(id); if (c) c.cargo = { kind, prop, idx, boom: !!boom, critter }; }
     }
     // objeto do cenario que a garra pegou: some daqui tambem (na TV some no clawHit)
     const hide = (o) => { if (o && o.kind === 'prop' && o.idx >= 0) { const k = o.prop + ':' + o.idx; if (!hiddenProps.has(k)) { hiddenProps.add(k); world?.hideScenery?.(o.prop, o.idx); } } };

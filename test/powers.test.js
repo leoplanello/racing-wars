@@ -73,32 +73,18 @@ test('laser: sem ninguem na linha nao troca nada', () => {
   assert.ok(game.events.some((e) => e.type === 'laser' && e.hit === -1));
 });
 
-test('garra (1.1.2): prende o carro a frente, leva no teto e o segundo toque arremessa para a frente', () => {
-  const s = straightAt();
-  const game = setup([s, s + 40, s + 75]);
-  const [a, b, c] = game.cars;
-  a.item = 'claw';
-  game.items.use(a, game);
-  for (let i = 0; i < 240 && !a.cargo; i++) game.items.update(DT, game);
-  assert.equal(a.cargo?.kind, 'car', 'alvo no teto');
-  assert.ok(b.hooked && b.y > a.y + 2, 'alvo em cima do dono');
-  game.useAction(a);
-  assert.equal(a.cargo, null);
-  assert.equal(b.hooked, false, 'solto no arremesso');
-  const fwd = b.vx * Math.cos(a.h) + b.vz * Math.sin(a.h);
-  assert.ok(fwd > CLAW.throwSpeed * 0.8 && b.vy > 0, 'voa para a frente e para cima');
-  assert.ok(game.events.some((e) => e.type === 'clawThrow' && e.what === 'car'));
-});
-
-test('garra (1.1.2): carro no teto sai sozinho em poucos segundos', () => {
+test('garra: puxa o carro da frente e larga no chao, atras do dono, sem levar no teto', () => {
   const s = straightAt();
   const game = setup([s, s + 40]);
   const [a, b] = game.cars;
-  a.isBot = false; a.item = 'claw';
+  a.item = 'claw';
   game.items.use(a, game);
-  let t = 0;
-  for (; t < 10 && (b.hooked || !a.cargo) && t < 10; t += DT) { game.items.update(DT, game); if (!b.hooked && !a.cargo && t > 1) break; }
-  assert.ok(!b.hooked && t < CLAW.autoCar + 1.5, `soltou em ${t.toFixed(1)} s`);
+  for (let i = 0; i < 240 && !game.events.some((e) => e.type === 'clawDrop'); i++) game.items.update(DT, game);
+  assert.equal(a.cargo, null, 'nada no teto');
+  assert.equal(b.hooked, false, 'solto ao chegar');
+  const back = (a.x - b.x) * Math.cos(a.h) + (a.z - b.z) * Math.sin(a.h);
+  assert.ok(back > CLAW.behind - 1 && Math.abs(b.y - a.y) < 1, `no chao, ${back.toFixed(1)} u atras`);
+  assert.ok(b.progress < a.progress, 'perdeu a posicao');
 });
 
 test('garra (1.1.2): pega caixa, objeto e bicho; o arremesso acerta o rival a frente e a caixa vira poder no chao', () => {
@@ -187,13 +173,13 @@ test('garra com a corrida andando: o alvo passa por cima do dono sem dar tranco 
     const [a, b, c] = game.cars;
     a.isBot = false; a.item = 'claw'; a.wantFire = true;
     let hooked = false;
-    for (let i = 0; i < 240 && !a.cargo; i++) {
+    for (let i = 0; i < 240 && !game.events.some((e) => e.type === 'clawDrop'); i++) {
       let worst = 0;
       const own = jolt(a, () => { worst = jolt(c, () => game.step(DT)); });
       hooked ||= b.hooked;
       if (b.hooked) assert.ok(own < 5 && worst < 5, `gap ${gap}: tranco de ${own.toFixed(1)} no dono e ${worst.toFixed(1)} no terceiro`);
     }
-    assert.ok(hooked && a.cargo, `gap ${gap}: prendeu e levou ao teto`);
+    assert.ok(hooked && !b.hooked && b.progress < a.progress, `gap ${gap}: prendeu e largou atras`);
     assert.ok(a.vx * Math.cos(a.h) + a.vz * Math.sin(a.h) > 25, 'dono segue para a frente');
   }
 });

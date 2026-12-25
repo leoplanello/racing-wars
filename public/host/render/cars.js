@@ -418,8 +418,8 @@ export class Actors {
     const now = this.cargoNow;
     now.length = 0;
     for (const k of game.items.claws) if (k.cargo) now.push({ ...k.cargo, x: k.x, y: k.y - 1.1, z: k.z, yaw: k.h, spin: 0 });
-    for (const c of game.cars) if (c.cargo && c.cargo.kind !== 'car') now.push({ ...c.cargo, x: c.x, y: c.y + 2.7, z: c.z, yaw: c.h, spin: 0 });
-    for (const p of game.items.throws || []) if (p.kind !== 'car') now.push({ ...p, yaw: Math.atan2(p.vz, p.vx), spin: p.loot ? 0 : p.age * 9 });
+    for (const c of game.cars) if (c.cargo) now.push({ ...c.cargo, x: c.x, y: c.y + 2.7, z: c.z, yaw: c.h, spin: 0 });
+    for (const p of game.items.throws || []) now.push({ ...p, yaw: Math.atan2(p.vz, p.vx), spin: p.loot ? 0 : p.age * 9 });
     const shown = now.filter((o) => o.kind !== 'critter');
     sync(this.cargoViews, shown, () => {
       const g = new THREE.Group();

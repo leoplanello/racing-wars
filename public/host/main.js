@@ -451,8 +451,8 @@ function worldSnap(g, full) {
   add('traps', JSON.stringify((g.traps?.sites || []).map((t) => [t.state, Math.round(t.t * 100) / 100])));
   add('scn', JSON.stringify(deadScenery(g.track.scenery))); // cenario destruido na partida: o celular apaga o mesmo (e quem entra depois tambem)
   // 1.2: garra (o que vai no teto) e arremessos em voo; sem `t`/`age` que mudam todo passo (o diff so manda o que mudou)
-  add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0, c.cargo.id ?? -1])));
-  add('throws', JSON.stringify((g.items.throws || []).filter((p) => p.kind !== 'car').map((p) => (p.loot
+  add('cargo', JSON.stringify(g.cars.filter((c) => c.cargo).map((c) => [c.id, c.cargo.kind, c.cargo.prop ?? 0, c.cargo.idx ?? -1, c.cargo.boom ? 1 : 0, c.cargo.critter ?? 0])));
+  add('throws', JSON.stringify((g.items.throws || []).map((p) => (p.loot
     ? { kind: p.kind, loot: 1, x: p.x, y: p.y, z: p.z }
     : { kind: p.kind, prop: p.prop, idx: p.idx, boom: p.boom ? 1 : 0, critter: p.critter, x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, age: p.age })), snapRep));
   parts.push(`"lb":${Math.round(g.hazards?.lapBest || 0)}`);

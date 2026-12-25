@@ -109,7 +109,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   };
   // `lite` (1 de longe, 2 de muito longe): as mesmas pecas, medidas e cores com menos lados
   const cyl = (top, bottom, h, seg = 7, cap = false) => new THREE.CylinderGeometry(top, bottom, h, lite > 1 ? (seg > 7 ? 4 : 3) : lite ? (seg > 7 ? 6 : 4) : seg, 1, !cap);
-  const ball = (r, w = 8, h = 6) => (lite ? new THREE.SphereGeometry(r * 1.04, lite > 1 ? 4 : r > 0.15 ? 6 : 4, r > 0.15 ? (lite > 1 ? 3 : 4) : 2) : new THREE.SphereGeometry(r, w, h));
+  const ball = (r, w = 8, h = 6) => (lite ? new THREE.SphereGeometry(r * 1.04, lite > 1 ? 4 : r > 0.15 ? 6 : 4, r > 0.15 ? 3 : 2) : new THREE.SphereGeometry(r, w, h));
   const dome = (r, w = 10) => (lite ? new THREE.SphereGeometry(r * 1.04, lite > 1 ? 4 : 6, 2, 0, TAU, 0, Math.PI / 2) : new THREE.SphereGeometry(r, w, 4, 0, TAU, 0, Math.PI / 2));
   const bare = top === 'bare';
   const skirt = woman && st.skirt && legs !== 'trunks';
@@ -152,7 +152,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
       add(cyl(0.074, 0.068, SHOULDER - 0.17 - ELBOW).translate(0, (SHOULDER - 0.17 + ELBOW) / 2, az), ...skinT, sg * 2, 0, az);
     } else add(cyl(0.085 * coat, 0.072 * coat, SHOULDER - ELBOW).translate(0, (SHOULDER + ELBOW) / 2, az), ...(sleeve === 'long' ? shirtT : skinT), sg * 2, 0, az);
     const foreT = sleeve === 'long' ? shirtT : skinT;
-    add(ball(0.07 * coat, 5, 3).translate(0, ELBOW, az), ...foreT, sg * 2, 1, az);
+    if (!lite) add(ball(0.07 * coat, 5, 3).translate(0, ELBOW, az), ...foreT, sg * 2, 1, az);
     add(cyl(0.068 * coat, 0.054, ELBOW - 0.95).translate(0, (ELBOW + 0.95) / 2, az), ...foreT, sg * 2, 1, az);
     add(ball(0.07, 5, 4).scale(0.85, 1.2, 0.68).translate(0.015, 0.89, az), ...skinT, sg * 2, 1, az);
     // ---- rosto (de cada lado): orelha, olho branco com pupila, sobrancelha
@@ -164,7 +164,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   // ---- quadril (seg 0) e saia
   if (skirt) add(cyl(0.2, 0.33, 0.42, 10).scale(0.86, 1, 1).translate(0, HIP - 0.1, 0), ...pantsT, 0, 0);
   else add(cyl(0.205, 0.2, 0.24, 9).scale(0.8, 1, 1.12).translate(0, HIP + 0.02, 0), ...pantsT, 0, 0);
-  if (!bare || woman) add(cyl(0.21, 0.21, 0.05, 9).scale(0.8, 1, woman ? 0.98 : 1.12).translate(0, HIP + 0.12, 0), legs === 'trunks' ? pants : 0x2a211b, 0, 0, 0);
+  if ((!bare || woman) && lite < 2) add(cyl(0.21, 0.21, 0.05, 9).scale(0.8, 1, woman ? 0.98 : 1.12).translate(0, HIP + 0.12, 0), legs === 'trunks' ? pants : 0x2a211b, 0, 0, 0);
   // ---- tronco (seg 1: inclina, torce e balanca com o quadril parado)
   const chest = woman ? 0.25 : 0.29, waist = woman ? 0.19 : 0.215;
   add(cyl(chest * coat, waist * coat, 0.48, 10).scale(0.72, 1, 1).translate(0, 1.3, 0), ...torsoT, 0, 1); // desce ate dentro do cinto: sem fresta
@@ -234,7 +234,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   }
   if (ex.has('belt')) add(new THREE.BoxGeometry(0.1, 0.14, 0.08).translate(0.02, HIP + 0.02, 0.24), 0x1d1712, 0, 0, 0); // coldre
   if (ex.has('badge')) add(new THREE.BoxGeometry(0.03, 0.07, 0.06).translate(0.205, 1.43, 0.1), 0xe8c64a, 0, 0, 1);
-  if (ex.has('chain')) add(new THREE.TorusGeometry(0.13, 0.016, 4, 12).rotateX(Math.PI / 2).rotateZ(-0.35).translate(0.06, 1.55, 0), 0xe8c64a, 0, 0, 1);
+  if (ex.has('chain') && lite < 2) add(new THREE.TorusGeometry(0.13, 0.016, 3, lite ? 5 : 12).rotateX(Math.PI / 2).rotateZ(-0.35).translate(0.06, 1.55, 0), 0xe8c64a, 0, 0, 1);
   if (ex.has('camera')) add(new THREE.BoxGeometry(0.1, 0.1, 0.16).translate(0.23, 1.3, 0.04), 0x1d1f24, 0, 0, 1);
   const body = mergeGeometries(parts);
   return rig ? mergeVertices(body) : body; // indexada: ~1/4 dos vertices; a sem `rig` ainda e juntada a outras pecas
@@ -381,7 +381,7 @@ material.onBeforeRender = (renderer, scene, camera) => {
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
-const LODS = [45, 120]; // u: onde comeca cada versao de longe (~46 e ~17 px de altura em 1080p); quem troca e o recorte (cull.js)
+const LODS = [38, 90]; // u: onde comeca cada versao de longe (~55 e ~23 px de altura em 1080p); quem troca e o recorte (cull.js)
 const CROWD = 4; // multiplica as zonas com crowd: true (vila, praia, feira, pedagio); fora delas fica pouca gente e ninguem atravessa
 const CROSS = 0.3; // fracao extra que atravessa a pista
 const FLEE = 9, FLEE_MAX = 4; // foge de carro a menos de 9 u, ate 4 u de casa (a grade de critters.js e de 16 u)

@@ -4,7 +4,10 @@
 // Uso: guarde a posicao antes de mover (px, py, pz), mova, e chame bounce(); se bater, volta e ricocheteia.
 
 const REST = 0.35; // fracao da velocidade que volta no ricochete
+const CELL = 8; // u: a peca guarda so os objetos ao alcance da celula em que esta (na favela a busca devolve centenas)
 const STEP = 1.4; // chao que sobe mais que isso de uma vez conta como parede
+
+const tmp = [];
 
 /**
  * o: { x, y, z, vx, vz, _ti? } ja movido. (px, py, pz): onde estava antes. ground(x, z) = altura do chao.
@@ -41,8 +44,13 @@ export function bounce(track, o, px, py, pz, ground, radius = 0.3) {
   }
   // 3) cenario solido (arvores, pedras, casas, postes)
   if (!nx && !nz && track.scenery?.query) {
-    const list = track.scenery.query(o.x, o.z, 2, o._q || (o._q = []));
-    for (const c of list) {
+    const i = Math.floor(o.x / CELL), j = Math.floor(o.z / CELL);
+    if (o._qi !== i || o._qj !== j || o._qs !== track.scenery || --o._qn < 0) { // refaz a cada 30 usos: um objeto quebrado pode ter voltado
+      const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
+      o._qi = i; o._qj = j; o._qs = track.scenery; o._qn = 30;
+      o._q = track.scenery.query(o.x, o.z, 2, tmp).filter((c) => Math.hypot(c.x - x, c.z - z) < c.r + radius + CELL * 0.71);
+    }
+    for (const c of o._q) {
       if (c.dead || (c.top !== undefined && o.y > c.top)) continue;
       const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), r = c.r + radius;
       if (d >= r) continue;

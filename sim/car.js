@@ -46,16 +46,16 @@ export const CAR = {
   steerRef: 41, // a esterco diminui com a velocidade
   steerRate: 60, // velocidade do volante (1/s): resposta rapida
   gripAssist: 1.75, // fracao da aderencia que o auxilio de direcao deixa o volante usar (evita rodar so de esterçar)
-  driftLoss: 0.28, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
+  driftLoss: 0.2, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
   driftSpeed: 34, // velocidade a partir da qual o drift comeca a valer
-  slipDamp: 25, // amortece o giro quando o carro anda de lado: segura o drift sem rodar
+  slipDamp: 40, // amortece o giro quando o carro anda de lado: segura o drift sem rodar
   betaLo: 0.14, // rad: angulo de deslize a partir do qual a traseira comeca a recuperar a aderencia do drift
   betaHi: 0.35, // rad: angulo em que a perda do drift some por completo (limita o drift em ~12-14 graus)
   frontDrive: 0.25, // 4x4: fracao da forca do motor que vai para o eixo dianteiro (o resto, para o traseiro)
   steerCurve: 0.8, // <1 deixa o volante mais sensivel perto do centro (|s|^curve)
   catchupBoost: 0.2, // retardatario perto de sair do quadro ganha ate +20% de velocidade
   alphaSatF: 0.16, // rad: deriva em que o pneu dianteiro satura
-  alphaSatR: 0.11, // traseiro mais "duro": carro estavel (subesterca no limite)
+  alphaSatR: 0.1, // traseiro mais "duro" (menor = desliza menos): carro estavel (subesterca no limite)
   wallE: 0.22,
   carE: 0.45,
   carFriction: 0.05, // atrito tangencial na batida carro x carro (menor = lateral mais escorregadia)

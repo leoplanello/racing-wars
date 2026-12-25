@@ -4,8 +4,8 @@ import { CAR, HULL, hullPos, impulseCar, hitCar } from './car.js';
 import { orient } from './body.js';
 
 // parametros gerais dos poderes (editaveis no F4). speedScale multiplica a velocidade de missil, onda whomp e morteiro
-// caixas de rampa: medido com carro a ~42 u/s nas 4 rampas da Farm Jump (labio 3,4 u): apice do voo ~23 u depois do labio, a ~7,3 u do chao
-export const RAMP_BOX = { near: 15, ahead: 23, h: 7.2 };
+// caixas de rampa: medido com carro a ~37 u/s no labio das 4 rampas da Farm Jump (3,4 u): apice do voo ~18 u depois do labio, a ~6,4 u do chao
+export const RAMP_BOX = { near: 15, ahead: 18, h: 6.4 };
 export const POWER = { boxRadius: 2.3, boxRespawn: 6, mineRadius: 1.0, mineTouch: 0.4, mineReachY: 2.2, speedScale: 1 };
 export const MISSILE = { speed: 90, life: 4, hit: 1.6, blast: 3.2 };
 /** 1.1.2: raio unico de todas as explosoes (missil, mina, barril, posto, dinamite): quem esta dentro explode. */

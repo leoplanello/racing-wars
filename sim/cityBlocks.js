@@ -53,7 +53,7 @@ export function cityBlocks(track) {
   const rail = (kind, x, z, y, yaw) => {
     const o = { kind, x, z, y, yaw };
     rails.push(o);
-    colliders.push({ x, z, r: 1.3, top: y + 1.4, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
+    colliders.push({ x, z, r: 1.3, top: y + 2.6, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
   };
   for (const r of track.def.rails || []) for (let s = r.from * L; s <= r.to * L; s += 2.4) for (const side of r.side ? [r.side] : [-1, 1]) {
     const p = track.pointAt(s), d = side * (track.edgeAt(p.idx) + 0.6), x = p.x + p.nx * d, z = p.z + p.nz * d, y = track.elevAt(s);

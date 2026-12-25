@@ -1613,9 +1613,9 @@ function ambient(g, dt) {
     if (c.boost > 0) fx.fire(c.x - fx0 * 2.6, c.z - fz0 * 2.6, fx0, fz0, c.y);
     const onGround = c.state === 'run' && !c.air;
     // marcas dos pneus de tras quando derrapa, roda ou arranca de nitro
-    const mark = onGround && c.state === 'run' && (c.slip > 5 || c.oil > 0 || c.boost > 0) && !(c.freeze > 0);
+    const mark = onGround && c.state === 'run' && (c.slip > 2.7 || c.oil > 0 || c.boost > 0) && !(c.freeze > 0);
     for (const sd of [1, -1]) fx.skid(c.id * 2 + (sd > 0), mark, c.x - fx0 * 1.15 - fz0 * sd * 0.98, c.y, c.z - fz0 * 1.15 + fx0 * sd * 0.98);
-    if (onGround && c.slip > 4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
+    if (onGround && c.slip > 2.4 && Math.random() < dt * 40) fx.smoke(c.x - fx0 * 1.5, c.z - fz0 * 1.5, 0.6, c.y);
     if (onGround && c.speed > 8 && (c.onVerge || c.surf === 2 || c.surf === 8 || c.surf === 10) && Math.random() < dt * 30) {
       const dsK = g.track.theme?.kind === 'desert', vK = g.track.theme?.kind === 'volcano';
       const col = c.surf === 8 ? (dsK ? [0.78, 0.44, 0.25] : [0.88, 0.78, 0.56]) : c.surf === 10 ? (vK ? [0.28, 0.26, 0.30] : [0.76, 0.52, 0.36]) : vK ? [0.24, 0.22, 0.26] : dsK ? [0.74, 0.44, 0.26] : undefined;

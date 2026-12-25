@@ -1354,9 +1354,10 @@ function tick(dt, now, runAi = true) {
       g.debug.noCut = gd.noCut || isLab;
       for (const c of g.cars) c.god = dbg.on && dbg.god && S.kinds.get(c.id) !== 'bot';
       debugActions(g);
-      const TS = dbg.timeScale * cineSlow(); // camera lenta da acao grande
+      const TS = dbg.timeScale * cineSlow(); // camera lenta da acao grande (so a destruicao anda: a corrida fica congelada)
+      g.frozen = !!S.cine; // 4.0: carros totalmente parados na cena inteira, inclusive na parte do desvio
       g.update(dt * TS);
-      if (g.state === 'COUNTDOWN' && TS > 0) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
+      if (g.state === 'COUNTDOWN' && TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }

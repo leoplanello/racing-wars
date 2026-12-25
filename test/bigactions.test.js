@@ -212,3 +212,19 @@ test('2.0: ponte no chao: atravessar pela pista em qualquer faixa da largura e q
     assert.ok(fell && !crossed, `d=${d.toFixed(1)}: caiu=${fell} atravessou=${crossed}`);
   }
 });
+
+test('4.0: cena congelada: carros, tempo e contagem parados, a estrutura segue caindo e todos voltam na mesma velocidade', () => {
+  const g = mk(3);
+  run(g, 6);
+  const t = g.big.sites.find((s) => s.kind === 'building');
+  const before = g.cars.map((c) => [c.x, c.z, c.vx, c.vz, c.h]), time = g.time;
+  g.big.arm(t, g, -1);
+  g.frozen = true;
+  run(g, t.dur + 1);
+  g.frozen = false;
+  assert.equal(t.state, 'down', 'a destruicao andou');
+  assert.equal(g.time, time, 'o relogio da corrida parou');
+  g.cars.forEach((c, i) => assert.deepEqual([c.x, c.z, c.vx, c.vz, c.h], before[i], 'carro ' + i + ' parado e com a mesma velocidade'));
+  run(g, 0.5);
+  assert.ok(g.cars.some((c, i) => Math.hypot(c.x - before[i][0], c.z - before[i][1]) > 3), 'voltaram a andar');
+});

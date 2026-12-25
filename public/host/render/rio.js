@@ -159,7 +159,7 @@ export function shopMat(SHOP = SHOPS, key = 'rio-shop', wall = '#d8cdbb') {
     for (let i = 0; i < 14; i++) { g.fillStyle = `hsl(${(i * 67 + k * 40) % 360},55%,50%)`; g.fillRect(x + 18 + (i % 7) * 20, y + 150 + Math.floor(i / 7) * 46, 15, 34); }
     g.fillStyle = '#f7f2e6'; for (const q of [12, 86, 160]) g.fillRect(x + q, y + 88, 4, 164);
   }));
-  const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.7 });
+  const m = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.28 });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     #ifdef USE_INSTANCING
       float shopK = floor(fract(instanceMatrix[3].x * 0.371 + instanceMatrix[3].z * 0.173) * 8.0);
@@ -404,13 +404,13 @@ if (uChar > 0.0) {
   for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, size: hut ? 170 : 340, order: -3 }); }
   inst(unit, new THREE.MeshLambertMaterial(), slabs, { order: -3 });
   inst(hipRoof(), roofTile, roofs, { order: -3 }); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
-  inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
+  inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400, order: -3 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
   const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
   inst(unit, swept(new THREE.MeshLambertMaterial()), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
   inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
   inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
-  inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false });
-  inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false });
+  inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false, size: 400, reach: 450, order: -3.5 });
+  inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false, size: 400, reach: 450, order: -3.5 });
 
   // ---------------------------------------------------------------- Palace: corpo central, alas, torreões e arcada acesa
   {

@@ -51,13 +51,16 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
   if (walk.idx.length) lay(walk, flat({ map: sidewalkTexture() }), -1.5);
   // jardim da encosta da Lapa: relva colada no relevo, que some aos poucos no cimento (alfa por vértice)
   {
-    const { x0, z0, step, nx, w } = city.green, nz = w.length / nx, S = sheet(), col = [], r = makeRng(41), W = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 0 : w[j * nx + i]);
+    const { x0, z0, step, nx, w } = city.green, nz = w.length / nx, S = sheet(), col = [], full = [], r = makeRng(41), W = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 0 : w[j * nx + i]);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = x0 + i * step, z = z0 + j * step, k = 0.75 + r() * 0.35; S.pos.push(x, gy(x, z) + 0.12, z); S.uv.push(x / 9, z / 9);
       col.push(0.3 * k, 0.46 * k, 0.17 * k, W(i, j) * Math.min(1, (W(i - 1, j) + W(i + 1, j) + W(i, j - 1) + W(i, j + 1)) / 3));
-      if (i && j && W(i, j) + W(i - 1, j) + W(i, j - 1) + W(i - 1, j - 1)) { const d = j * nx + i, c = d - 1, b = d - nx, a = b - 1; S.idx.push(a, c, b, b, c, d); }
+      if (i && j && W(i, j) + W(i - 1, j) + W(i, j - 1) + W(i - 1, j - 1)) { const d = j * nx + i, c = d - 1, b = d - nx, a = b - 1; ([a, b, c, d].every((q) => col[q * 4 + 3] >= 1) ? full : S.idx).push(a, c, b, b, c, d); }
     }
-    if (S.idx.length) { const m = lay(S, flat({ vertexColors: true, transparent: true, depthWrite: false })); m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); m.geometry.computeVertexNormals(); }
+    if (S.idx.length) { const m = lay(S, flat({ vertexColors: true, transparent: true, depthWrite: false })); m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); m.geometry.computeVertexNormals();
+      // miolo todo verde: opaco e antes do chão; só a borda precisa de transparência
+      const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, m.geometry.getAttribute(k)); g.setAttribute('color', new THREE.Float32BufferAttribute(col.filter((_, i) => i % 4 < 3), 3)); g.setIndex(full);
+      const core = mesh(g, flat({ vertexColors: true })); core.castShadow = false; core.renderOrder = -1.4; }
   }
   // ---- esquinas: miolo sem faixa e travessias de pedestre
   const cores = [], bars = [];

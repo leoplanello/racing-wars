@@ -775,6 +775,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     if (snow) terrainView.decor = SNOW.snowTerrain(terrainView, track, { low, fast }); // neve, gelo e vegetacao propria
     if (desert) { terrainView.decor = DESERT.desertTerrain(terrainView, track, { low, fast }); track.terrainMat = terrainView.mesh.material; track.terrainMesh = terrainView.mesh; } // arenito; a capa do tunel usa o mesmo material
     if (volcano) terrainView.decor = VOLCANO.volcanoTerrain(terrainView, track, { low, fast }); // basalto e lago de lava
+    terrainView.mesh.material.userData.last = 1; // desenhado depois dos outros opacos (scene.js)
     tileGround(group, terrainView.mesh);
     if (terrainView.water) group.add(terrainView.water);
     if (terrainView.lava) group.add(terrainView.lava);

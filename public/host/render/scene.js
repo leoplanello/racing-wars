@@ -150,7 +150,8 @@ export function createScene(canvas, quality = 'high') {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   // ordem padrao do Three, com a distancia do setor (Culler) no lugar da origem da malha, que no mundo e quase sempre 0
-  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.materialVariant - b.materialVariant
+  // O relevo (material com userData.last) sai por ultimo entre os opacos: a placa nao pinta o chao que casas, plantas e estrada cobrem
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material.userData.last || 0) - (b.material.userData.last || 0) || a.material.id - b.material.id || a.materialVariant - b.materialVariant
     || (a.object.near ?? 0) - (b.object.near ?? 0) || a.z - b.z || a.id - b.id);
   const shadows = quality !== 'low';
   if (shadows) {

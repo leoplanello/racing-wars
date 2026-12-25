@@ -69,12 +69,15 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 
 const COOL_SKY = new THREE.Color(0x9ab8ff), WARM_SUN = new THREE.Color(0xffc98a), SUN_EL = (35 * Math.PI) / 180;
 
-const DEPTH = { I: new THREE.MeshDepthMaterial(), C: new THREE.MeshDepthMaterial() };
+// um material de profundidade por tipo de malha e por lado: com um so para todas, o Three troca o lado dele no meio do quadro e o
+// shader da variante so compilava por acaso, no meio da corrida (~80 ms)
+const DEPTH = {}, depthFor = (k) => (DEPTH[k] ||= new THREE.MeshDepthMaterial());
 const ownDepth = (m) => Array.isArray(m) || !m || (m.alphaTest > 0 && (m.map || m.alphaMap)) || (m.displacementMap && m.displacementScale !== 0) || m.alphaToCoverage || m.clippingPlanes?.length;
-if (!Object.getOwnPropertyDescriptor(THREE.InstancedMesh.prototype, 'customDepthMaterial')) {
-  Object.defineProperty(THREE.InstancedMesh.prototype, 'customDepthMaterial', {
+if (!Object.getOwnPropertyDescriptor(THREE.Mesh.prototype, 'customDepthMaterial')) {
+  Object.defineProperty(THREE.Mesh.prototype, 'customDepthMaterial', {
     configurable: true,
-    get() { return this._depth !== undefined ? this._depth : this.morphTexture || ownDepth(this.material) ? undefined : this.instanceColor ? DEPTH.C : DEPTH.I; },
+    get() { return this._depth !== undefined ? this._depth : this.isSkinnedMesh || this.isBatchedMesh || this.morphTexture || this.geometry?.morphAttributes.position || ownDepth(this.material) ? undefined
+      : depthFor((this.isInstancedMesh ? (this.instanceColor ? 'C' : 'I') : 'M') + (this.material.shadowSide ?? this.material.side)); },
     set(v) { this._depth = v; }, // o construtor do Object3D grava undefined aqui: fica no automatico
   });
 }

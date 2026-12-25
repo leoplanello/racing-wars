@@ -430,7 +430,7 @@ export class FX {
     const ground = this.ground; this.ground = null;
     this.flash(0, 0); this.explosion(0, 0); this.frost(0, 0); this.splash(0, 0);
     this.beam(0, 1, 0, 5, 1, 5); this.beam(0, 1, 0, 5, 1, 5, 0.1, true); this.warp(0, 0); this.clang(0, 0);
-    this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0);
+    this.scorch(0, 0); this.smoke(0, 0); this.sparks(0, 0); this.shockRing(0, 0, 7);
     this.barrelBlast(0, 0); this.wireSparks(0, 0, 1); this.bricks(0, 0, 1, 1, 0, 2); this.chunk({ disc: true, x: 0, y: 1, z: 0, sx: 1, sy: 1, sz: 1, color: 0xffffff });
     // sombra de malha avulsa com recorte (cerca, tela): so nasce quando algo cai
     this.cut = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ map: this.burstMat.map, alphaTest: 0.5 }));

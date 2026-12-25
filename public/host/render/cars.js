@@ -226,9 +226,16 @@ export class Actors {
       truck.group.traverse(sleepHidden);
       this.cars.set(c.id, { truck, blob, cube, beam, holes, bounce: Math.random() * 6 });
     }
-    const warm = new THREE.Mesh(this.oilGeo, this.oilMat); // escondida: so para o shader do oleo compilar na carga (warmShaders)
-    warm.visible = false;
-    this.root.add(warm);
+    // escondidas: so para os shaders do oleo, do laser, da onda magnetica, do gelo e das sombras de 2 lados compilarem na carga (warmShaders)
+    const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+    this.warmMats ||= [this.oilMat, new THREE.MeshBasicMaterial({ ...add, toneMapped: false }), new THREE.MeshBasicMaterial({ ...add, side: THREE.DoubleSide }),
+      new THREE.LineBasicMaterial(add), std(0xffffff, { side: THREE.DoubleSide }), std(0xffffff, { flatShading: true }), std(0xffffff, { transparent: true, side: THREE.DoubleSide })];
+    for (const mat of this.warmMats) {
+      const warm = new (mat.isLineBasicMaterial ? THREE.LineSegments : THREE.Mesh)(this.oilGeo, mat);
+      warm.visible = false;
+      warm.castShadow = !mat.transparent;
+      this.root.add(warm);
+    }
     if (game.cars.length >= 3) this.batchFleet(game.cars.length);
     for (const b of game.items.boxes) {
       const g = new THREE.Group();

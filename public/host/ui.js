@@ -117,7 +117,7 @@ export class UI {
 
   tourCut(shot) {
     const caption = this.screen.querySelector('.tour-caption');
-    caption.querySelector('.tour-count').textContent = '0' + (shot.index + 1) + ' / 04';
+    caption.querySelector('.tour-count').textContent = `0${shot.index + 1} / 0${shot.count}`;
     caption.querySelector('.tour-place').textContent = shot.label;
     caption.classList.toggle('alt', shot.index % 2 === 1);
   }

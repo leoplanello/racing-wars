@@ -383,6 +383,17 @@ export class GameAudio {
    * setMusic(false); no milharal ela fica muda por baixo da cornfield.mp3). 1.2: loop em compassos inteiros com a
    * emenda gravada no buffer, e a entrada sincronizada para o tempo forte `go` cair no VAI (syncGo).
    */
+  /** Busca e decodifica ja a faixa que startTrack(file) vai tocar: decodificar com a corrida na tela travava. */
+  async prepareTrack(file = '') {
+    if (!this.ctx || !this.tracks?.length) return;
+    const own = file && this.tracks.find((x) => x.file === file);
+    if (!this.again || (own && this.again.track !== own)) {
+      if (own) this.again = this.loadTrack(own);
+      else { this.again = this.next || this.loadTrack(this.pickTrack()); this.next = null; }
+    }
+    await Promise.race([this.again.ready(), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}); // rede lenta nao segura a corrida
+  }
+
   async startTrack(file = '') {
     if (!this.ctx || !this.tracks?.length) return;
     // 1.2: a faixa ja vem pre-carregada (preloadNext); buscar e decodificar na hora levava ~2,5 s com o jogo carregando

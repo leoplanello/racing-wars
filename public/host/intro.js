@@ -26,23 +26,20 @@ const routes = {
     ['Cavalos selvagens', .15, 0, 2, 28, 9, 1.48, .72, 'horse'],
     ['Rua principal', .985, 0, 3, 45, 15, -.62, .23],
   ],
-  city: [
-    ['Avenida da largada', .09, 0, 2, 46, 9, -.05, .12],
-    ['Dentro da balada', .30, 0, 1.6, 34, 7, -.1, .15],
-    ['Trânsito', .62, 0, 1.5, 22, 5, -.12, .12, 'traffic'],
-  ],
   farm: [
     ['Voo sobre os girassóis', .31, 0, 14, 22, 8, .92, .15, 'plane'], // 2.0: fracoes da rota nova (sim/tracks/farm.js)
     ['No curral', .932, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', .937, -60, 7, 48, 18, 1.25, 2.08],
   ],
-  // 4.0: tomadas presas a um ponto fixo do mapa ([x, z] em vez da fracao da volta), longe do que as frentes do Rio e da
-  // Fazenda ainda vao mudar; o drone olha da rua mais perto para o ponto
+  // tomada por quadros-chave: camera e alvo andam de [x, y, z] ate [x, y, z] (alturas do mundo). Na ordem da volta.
   rio: [
-    ['Cristo Redentor', [-462, 35], 0, 62, 64, 4, -1.2, -.5],
-    ['Arcos da Lapa', [880, 452], 0, 10, 62, 12, .75, .3],
-    ['Copacabana', [250, -70], 0, 2, 60, 20, -1.1, -.5],
+    { label: 'Copacabana', cam: [[250, 16, -72], [430, 24, -80]], look: [[420, 4, -8], [640, 14, 12]] },
+    { label: 'Arcos da Lapa', cam: [[880, 13, 300], [880, 36, 392]], look: [[880, 20, 452], [880, 18, 480]] },
+    { label: 'Favela', cam: [[850, 60, 590], [770, 118, 610]], look: [[680, 66, 690], [560, 104, 770]] },
+    { label: 'Baile na laje', cam: [[395, 152, 690], [480, 142, 700]], look: [[470, 116, 779], [500, 114, 779]] },
+    { label: 'Cristo Redentor', cam: [[-390, 256, -20], [-560, 300, 130]], look: [[-462, 258, 35], [-380, 235, -20]] },
   ],
+  // tomadas presas a um ponto fixo do mapa ([x, z] em vez da fracao da volta); o drone olha da rua mais perto para o ponto
   europa: [
     ['Catedral', [-110, -640], 0, 26, 170, 34, -.45, .05],
     ['Castelo', [592, -828], 0, 20, 110, 30, .6, .1],
@@ -55,8 +52,6 @@ const routes = {
   ],
 };
 
-export const SHOT = 3.2;
-export const DURATION = SHOT * 4;
 // V1: a Ponte e a Farm Jump antigas tem outro tracado (tomadas da 1.2.1); as demais reaproveitam as da V2
 Object.assign(routes, {
   'test-v1': [
@@ -72,13 +67,27 @@ Object.assign(routes, {
   'mountain-v1': routes.mountain, 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': routes.desert,
 });
 export const hasTour = id => !!routes[id];
+export const SHOT = 3.2;
+const START = ['Largada', 0, 0, 1, 54, 42, -.6, 0]; // a ultima tomada de toda pista desce ate a camera da corrida
+for (const id in routes) if (routes[id].at(-1) !== START) routes[id] = [...routes[id], START];
+export const SHOTS = routes;
+const idOf = track => track.def.tour || track.def.id;
+export const shots = track => routes[idOf(track)] || [START];
+export const duration = track => SHOT * shots(track).length;
+export const shotTimes = id => routes[id].map((_, i) => [i * SHOT, SHOT]);
+const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
 
 export function flight(track, elapsed) {
-  const index = Math.min(3, Math.floor(elapsed / SHOT));
+  const list = shots(track), count = list.length, index = Math.min(count - 1, Math.floor(elapsed / SHOT)), last = index === count - 1;
   const t = Math.min(1, elapsed / SHOT - index);
   const u = t * (.65 + t * (1.05 - .7 * t));
-  const [label, at, side, lift, range, height, a, b, subject] = routes[track.def.tour || track.def.id][index] || ['Largada', 0, 0, 1, 54, 42, -.6, 0];
-  if (Array.isArray(at)) return { index, label, subject, t, u, ...fixed(track, at, lift, a + (b - a) * u), radius: range * (1.16 - .32 * u), height: height * (1.25 - .53 * u) };
+  const def = list[index];
+  if (def.cam) {
+    const eye = mix(...def.cam, u), [x, y, z] = mix(...def.look, u);
+    return { index, count, last, label: def.label, t, u, x, y, z, eye, fov: def.fov };
+  }
+  const [label, at, side, lift, range, height, a, b, subject] = def;
+  if (Array.isArray(at)) return { index, count, last, label, subject, t, u, ...fixed(track, at, lift, a + (b - a) * u), radius: range * (1.16 - .32 * u), height: height * (1.25 - .53 * u) };
   const s = (at + (subject === 'plane' ? (t - .5) * .018 : 0)) * track.length;
   const p = track.pointAt(s);
   let x = p.x + side * p.nx, z = p.z + side * p.nz;
@@ -95,7 +104,7 @@ export function flight(track, elapsed) {
       heading = Math.atan2(z - near.cz, x - near.cx);
     }
   }
-  return { index, label, subject, t, u, x, y, z, s, angle: heading + a + (b - a) * u,
+  return { index, count, last, label, subject, t, u, x, y, z, s, angle: heading + a + (b - a) * u,
     radius: range * (1.16 - .32 * u), height: height * (1.25 - .53 * u) };
 }
 
@@ -109,7 +118,7 @@ function fixed(track, [x, z], lift, turn) {
 function distance(p, x, z) { return ((p.homeX ?? p.x) - x) ** 2 + ((p.homeZ ?? p.z) - z) ** 2; }
 
 export function frameTour(sc, game, shot) {
-  const { camera, sun } = sc;
+  const { camera } = sc;
   const { track } = game;
   const { angle, radius, height, u, subject } = shot;
   let { x, y, z } = shot;
@@ -117,9 +126,9 @@ export function frameTour(sc, game, shot) {
   const actor = pack?.units[Math.floor(pack.units.length / 2)];
   if (actor) { x = actor.x; y = actor.y + (subject === 'horse' ? 2 : 1); z = actor.z; }
   if (subject === 'plane' && track.tourPlane) ({ x, y, z } = track.tourPlane);
-  let cx = x - Math.cos(angle) * radius, cz = z - Math.sin(angle) * radius, cy = y + height;
+  let [cx, cy, cz] = shot.eye || [x - Math.cos(angle) * radius, y + height, z - Math.sin(angle) * radius];
   // Levanta a câmera em encostas, sem atravessar o terreno entre o drone e o alvo.
-  for (let i = 1; i <= 8; i++) {
+  if (!shot.eye) for (let i = 1; i <= 8; i++) {
     const k = i / 8;
     const ground = track.terrain?.heightAt(x + (cx - x) * k, z + (cz - z) * k);
     if (Number.isFinite(ground)) cy = Math.max(cy, y + (ground + 2 * k - y) / k);
@@ -127,19 +136,16 @@ export function frameTour(sc, game, shot) {
   const aim = game.camera;
   sc.frame(aim);
   // A última tomada se alinha com a câmera de jogo, sem alterar a simulação.
-  const end = shot.index === 3 ? u * u * (3 - 2 * u) : 0;
+  const end = shot.last ? u * u * (3 - 2 * u) : 0;
   const dest = camera.position;
   cx += (dest.x - cx) * end; cy += (dest.y - cy) * end; cz += (dest.z - cz) * end;
   const q = camera.quaternion.clone();
   camera.position.set(cx, cy, cz);
   camera.lookAt(x, y, z);
   camera.quaternion.slerp(q, end);
-  camera.fov += (48 - camera.fov) * (1 - end);
+  camera.fov += ((shot.fov || 48) - camera.fov) * (1 - end);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  sun.position.x += (x - aim.ax) * (1 - end);
-  sun.position.y += (y - aim.ay) * (1 - end);
-  sun.position.z += (z - aim.az) * (1 - end);
-  sun.target.position.set(x + (aim.ax - x) * end, y + (aim.ay - y) * end, z + (aim.az - z) * end);
-  sun.target.updateMatrixWorld();
+  // pelo mesmo caminho da corrida (preso a grade da sombra): movida direto, a borda das sombras tremia
+  sc.aimSun(x + (aim.ax - x) * end, y + (aim.ay - y) * end, z + (aim.az - z) * end);
 }

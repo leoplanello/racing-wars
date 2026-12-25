@@ -171,8 +171,9 @@ export function shopMat(SHOP = SHOPS, key = 'rio-shop', wall = '#d8cdbb') {
 
 // ------------------------------------------------------------------ modelos (cor por vértice; branco = recebe a cor da instância)
 const wheels = (xs, z, r = 0.38) => xs.flatMap((x) => [-z, z].map((q) => P(lite ? box(r * 1.8, 0.3, r * 1.8) : cyl(r, r, 0.3, 10), 0x17171a, x, r, q, Math.PI / 2)));
-export const carModel = () => join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
-  ...wheels([-1.35, 1.35], 0.86), P(box(0.05, 0.2, 1.5), 0xfff2c8, 2.16, 0.82, 0), P(box(0.05, 0.18, 1.5), 0xb3231a, -2.16, 0.82, 0)]);
+const carFar = () => join([P(box(4.3, 0.9, 1.85), 0xffffff, 0, 0.67, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0)]);
+export const carModel = () => (lite ? carFar() : join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
+  ...wheels([-1.35, 1.35], 0.86), P(box(0.05, 0.2, 1.5), 0xfff2c8, 2.16, 0.82, 0), P(box(0.05, 0.18, 1.5), 0xb3231a, -2.16, 0.82, 0)]));
 export const taxiModel = () => join([carModel(), P(box(4.32, 0.18, 1.88), 0x24509c, 0, 0.82, 0), P(box(0.5, 0.22, 0.9), 0xfff4d0, -0.2, 1.84, 0)]);
 export const busModel = () => join([P(box(11.5, 2.5, 2.6), 0x2a69b8, 0, 1.9, 0), P(box(11.52, 0.4, 2.62), 0xf2f2ee, 0, 1.15, 0), P(box(11.2, 0.95, 2.64), 0x21323f, 0, 2.35, 0), P(box(0.05, 1.2, 2.3), 0x21323f, 5.77, 2.2, 0), P(box(0.06, 0.32, 1.7), 0xffb02e, 5.78, 2.98, 0), P(box(10, 0.15, 2.2), 0xe8e8e2, 0, 3.2, 0), ...wheels([-3.7, 3.7], 1.15, 0.55)]);
 function palmModel() {
@@ -279,7 +280,7 @@ const shapeOf = (geo, down) => { const k = down ? 'a' : 'b', s = shapes.get(geo)
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, detail = 0, size = detail ? 170 : 400, reach = 0, to = root, make = null, order = 0 } = {}) => { // `order` negativo: desenha antes do chão, que assim não gasta placa atrás do objeto
+  const inst = (geo, mat, items, { cast = true, detail = 0, size = detail ? 170 : 400, reach = 0, to = root, make = null } = {}) => {
     if (!items.length) return [];
     // versoes de longe quando o lote pesa (cada uma e mais uma chamada de desenho); `make` monta o modelo com menos lados
     const tris = (geo.index || geo.attributes.position).count / 3, load = tris * items.length;
@@ -291,7 +292,7 @@ export function instancer(root, low) {
       if (o.c !== undefined) im.setColorAt(i, C.set(o.c));
     });
     im.castShadow = cast && !low; im.receiveShadow = true;
-    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; mesh.renderOrder = order; if (reach) mesh.userData.reach = reach; }, 0, detail, far);
+    tileInstances(to, im, size, (id, mesh, slot) => { out[id] = { mesh, slot }; if (reach) mesh.userData.reach = reach; }, 0, detail, far);
     return out;
   };
   const mesh = (geo, mat, x = 0, y = 0, z = 0, yaw = 0, to = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = -yaw; m.castShadow = !low; m.receiveShadow = true; to.add(m); return m; };
@@ -401,17 +402,16 @@ if (uChar > 0.0) {
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
-  // os baixos, colados na rota, saem primeiro: escondem as torres de trás
-  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, order: hut || kind === 'sobrado' ? -3.4 : -3 }); }
-  inst(unit, new THREE.MeshLambertMaterial(), slabs, { order: -3 });
-  inst(hipRoof(), roofTile, roofs, { order: -3.3 }); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
-  inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400, order: -3 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
+  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root }); }
+  inst(unit, new THREE.MeshLambertMaterial(), slabs);
+  inst(hipRoof(), roofTile, roofs); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
+  inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
   const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
   inst(unit, swept(new THREE.MeshLambertMaterial()), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
   inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
   inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
-  inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false, size: 400, reach: 450, order: -3.5 });
-  inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false, size: 400, reach: 450, order: -3.5 });
+  inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false, size: 400, reach: 450 });
+  inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false, size: 400, reach: 450 });
 
   // ---------------------------------------------------------------- Palace: corpo central, alas, torreões e arcada acesa
   {
@@ -525,8 +525,8 @@ if (uChar > 0.0) {
   keep(palms, inst(palmModel(), V2, palms)); keep(lamps, inst(lampModel(), V, lamps, { cast: false })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, ...o })); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
   {
-    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), car = carModel(), taxi = taxiModel();
-    for (const far of [false, true]) { const o = { reach: 600, cast: !far }; inst(car, paint, parked.filter((c) => c.far === far), { ...o, make: carModel }); inst(taxi, V, taxis.filter((c) => c.far === far), { ...o, make: taxiModel }); }
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), car = [carModel(), farOf(carModel, 1)], taxi = [taxiModel(), farOf(taxiModel, 1)]; // rua afastada: só o modelo simples
+    for (const far of [false, true]) { const o = { reach: 450, cast: !far }; inst(car[+far], paint, parked.filter((c) => c.far === far), { ...o, make: carModel }); inst(taxi[+far], V, taxis.filter((c) => c.far === far), { ...o, make: taxiModel }); }
   }
 
   if (!fast) { // mata: três copas e palmeiras altas misturadas

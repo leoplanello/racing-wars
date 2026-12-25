@@ -34,10 +34,10 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
       const a = base + k * W + j, b = a + 1, c = a + W, d = c + 1; if ((cols[W - 1][0] > cols[0][0]) === r.ew) S.idx.push(a, b, c, b, d, c); else S.idx.push(a, c, b, b, c, d); // face para cima
     }
   };
-  const lay = (S, mat, order = 0) => { // as faixas entram antes do chão, da mais alta para a mais baixa
+  const lay = (S, mat) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(S.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(S.uv, 2)); g.setIndex(S.idx);
     g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(S.pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const m = mesh(g, mat); m.castShadow = false; m.renderOrder = order; m.userData.noCull = true; return m; // inteira, em 1 chamada: em pedaços eram 34
+    const m = mesh(g, mat); m.castShadow = false; m.userData.noCull = true; return m; // inteira, em 1 chamada: em pedaços eram 34
   };
   const flat = (o) => new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, ...o });
   const near = track.newNear();
@@ -47,8 +47,8 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
     ribbon(way[r.ew ? 0 : 1], r, [[-HW, 0.1, 0], [0, 0.12, 0.5], [HW, 0.1, 1]].map(([o, h, u]) => [o, h + (r.ew ? 0 : 0.03), u]), 12);
     for (const s of [-1, 1]) ribbon(walk, r, [[s * HW, 0.02, 0], [s * HW, 0.24, 0.03], [s * (HW + 3.2), 0.22, 1], [s * (HW + 3.2), -0.3, 1.1]], 3.2, busy);
   }
-  const road = roadTexture(); way.forEach((S, k) => S.idx.length && lay(S, flat({ map: road, polygonOffsetFactor: -1 - k }), k ? -1.7 : -1.6));
-  if (walk.idx.length) lay(walk, flat({ map: sidewalkTexture() }), -1.5);
+  const road = roadTexture(); way.forEach((S, k) => S.idx.length && lay(S, flat({ map: road, polygonOffsetFactor: -1 - k })));
+  if (walk.idx.length) lay(walk, flat({ map: sidewalkTexture() }));
   // jardim da encosta da Lapa: relva colada no relevo, que some aos poucos no cimento (alfa por vértice)
   {
     const { x0, z0, step, nx, w } = city.green, nz = w.length / nx, S = sheet(), col = [], full = [], r = makeRng(41), W = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 0 : w[j * nx + i]);
@@ -58,9 +58,9 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
       if (i && j && W(i, j) + W(i - 1, j) + W(i, j - 1) + W(i - 1, j - 1)) { const d = j * nx + i, c = d - 1, b = d - nx, a = b - 1; ([a, b, c, d].every((q) => col[q * 4 + 3] >= 1) ? full : S.idx).push(a, c, b, b, c, d); }
     }
     if (S.idx.length) { const m = lay(S, flat({ vertexColors: true, transparent: true, depthWrite: false })); m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); m.geometry.computeVertexNormals();
-      // miolo todo verde: opaco e antes do chão; só a borda precisa de transparência
+      // miolo todo verde: opaco; só a borda precisa de transparência
       const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, m.geometry.getAttribute(k)); g.setAttribute('color', new THREE.Float32BufferAttribute(col.filter((_, i) => i % 4 < 3), 3)); g.setIndex(full);
-      const core = mesh(g, flat({ vertexColors: true })); core.castShadow = false; core.renderOrder = -1.4; }
+      const core = mesh(g, flat({ vertexColors: true })); core.castShadow = false; }
   }
   // ---- esquinas: miolo sem faixa e travessias de pedestre
   const cores = [], bars = [];
@@ -73,8 +73,8 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
     }
   }
   const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  inst(quad, flat({ map: tex(128, 128, (g) => asphalt(g, 128, 128, 7), false), polygonOffsetFactor: -3 }), cores, { cast: false, size: 400, order: -1.8 });
-  inst(quad, flat({ map: zebra(), polygonOffsetFactor: -4 }), bars, { cast: false, size: 400, reach: 600, order: -1.9 });
+  inst(quad, flat({ map: tex(128, 128, (g) => asphalt(g, 128, 128, 7), false), polygonOffsetFactor: -3 }), cores, { cast: false, size: 400 });
+  inst(quad, flat({ map: zebra(), polygonOffsetFactor: -4 }), bars, { cast: false, size: 400, reach: 600 });
 
   // ---- praças, estacionamentos e terrenos murados
   const unit = box(1, 1, 1).translate(0, 0.5, 0), stone = [], lawn = [], lots = [], dirt = [], walls = [], trees = [], benches = [], parked = [], fountains = [], play = [];
@@ -103,7 +103,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
     for (let k = 0; k < 9; k++) { g.strokeStyle = `hsl(${r() * 360},65%,${40 + r() * 20}%)`; g.lineWidth = 6 + r() * 6; g.beginPath(); let x = 40 + k * 108; g.moveTo(x, 60); for (let q = 0; q < 5; q++) g.quadraticCurveTo(x + r() * 40, 15 + r() * 20, (x += 16), 40 + r() * 30); g.stroke(); }
   }, false) }), walls, { size: 400 });
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 });
-  inst(car(), paint, parked, { cast: false, size: 400, reach: 450, make: car });
+  inst(farOf(car, 1), paint, parked, { cast: false, size: 400, reach: 450, make: car });
   inst(join([P(box(1.9, 0.12, 0.55), 0x7a5434, 0, 0.5, 0), P(box(1.9, 0.5, 0.1), 0x7a5434, 0, 0.85, 0.27), P(box(0.12, 0.5, 0.5), 0x33343a, -0.75, 0.25, 0), P(box(0.12, 0.5, 0.5), 0x33343a, 0.75, 0.25, 0)]), V, benches, { cast: false, size: 400, detail: 200, reach: 200 });
   inst(join([P(cyl(3.4, 3.6, 0.7, 20), 0xe6dece, 0, 0.35, 0), P(cyl(3, 3, 0.1, 20), 0x4aa8c0, 0, 0.7, 0), P(cyl(0.4, 0.6, 2.2, 10), 0xe6dece, 0, 1.4, 0), P(cyl(1.4, 0.5, 0.4, 14), 0xe6dece, 0, 2.5, 0), P(cyl(1.1, 1.1, 0.06, 14), 0x7fd0de, 0, 2.72, 0)]), V, fountains, { size: 400, reach: 600 });
   inst(join([...[0, 1, 2, 3, 4, 5].map((k) => P(cyl(0.14, 0.14, 3.2, 6), 0xf4efe2, Math.cos(k * 1.047) * 3, 2.2, Math.sin(k * 1.047) * 3)), P(cyl(3.6, 3.8, 0.7, 6), 0xd8c8a8, 0, 0.35, 0), P(cyl(0.3, 4.2, 1.7, 6), 0xb04a34, 0, 4.6, 0)]), V, play, { size: 400, reach: 600 }); // coreto

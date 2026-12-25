@@ -178,7 +178,7 @@ Object.assign(def, {
     { from: 0.4283, to: 0.4664, bow: 1, hw: 8, name: 'Estrada da Pedreira' },
   ],
   bigActions: [
-    { kind: 'pylon', name: 'Torre de alta tensao', from: 0.276, to: 0.279, branch: 0, side: -1, d: 10 },
+    { kind: 'pylon', name: 'Torre de alta-tensão', from: 0.276, to: 0.279, branch: 0, side: -1, d: 10 },
     { kind: 'crane', name: 'Guindaste da pedreira', from: 0.445, to: 0.449, branch: 1, side: -1, d: 9 },
   ],
 });

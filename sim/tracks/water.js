@@ -213,7 +213,7 @@ Object.assign(def, {
     { from: 0.8797, to: 0.9485, bow: 1, hw: 8, botChance: 0, name: 'desvio do posto pela rua do mangue' },
   ],
   bigActions: [
-    { kind: 'containers', name: 'Pilha de conteineres do porto', from: 0.742, to: 0.747, branch: 0, side: -1, d: 10 },
+    { kind: 'containers', name: 'Contêineres do porto', from: 0.742, to: 0.747, branch: 0, side: -1, d: 10 },
     { kind: 'gasstation', name: 'Posto da orla', from: 0.928, to: 0.933, branch: 1, side: -1, d: 13 },
   ],
 });

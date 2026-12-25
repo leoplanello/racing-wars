@@ -91,6 +91,102 @@ const FAZENDA_KINDS = {
   pumpkins: { cover: 0.55, r: 0.8, scatter: 10, trunk: 1.8 }, seedboxes: { cover: 0.5, r: 0.9, scatter: 8, trunk: 1.2 }, petals: { cover: 0.5, r: 0.8, trunk: 0.7 },
 };
 const kindOf = (k) => TRAP_KINDS[k] || FAZENDA_KINDS[k];
+/** 4.0: legenda curta (2 a 3 palavras) de cada acao pequena: mural, TV e celular (`site.name`). */
+export const BOMB_NAMES = { pump: 'Bomba de gasolina', dynamite: 'Dinamite', fuelbarrel: 'Barril explosivo' };
+export const TRAP_NAMES = {
+  tree: 'Árvore caindo',
+  pole: 'Poste com fios',
+  billboard: 'Outdoor',
+  tank: "Caixa d'água",
+  scaffold: 'Andaime',
+  facade: 'Fachada',
+  tires: 'Pilha de pneus',
+  crane: 'Contêiner solto',
+  gas: 'Botijões de gás',
+  rooftank: "Caixa d'água",
+  shopsign: 'Letreiro',
+  lamppost: 'Poste de luz',
+  newsstand: 'Banca de jornal',
+  stall: 'Barraca de feira',
+  parkedcar: 'Carro-bomba',
+  palm: 'Coqueiro',
+  beachtent: 'Barraca de praia',
+  kiosk: 'Quiosque',
+  taxi: 'Táxi-bomba',
+  marquee: 'Marquise',
+  crates: 'Caixotes',
+  gate: 'Portão',
+  cart: 'Carrinho',
+  hoarding: 'Tapume',
+  speakers: 'Caixas de som',
+  spotlight: 'Holofote',
+  truss: 'Treliça do palco',
+  generator: 'Gerador',
+  rocks: 'Pedras',
+  pickup: 'Caminhonete-bomba',
+  pine: 'Pinheiro',
+  railing: 'Grade',
+  awning: 'Toldo',
+  luggage: 'Malas',
+  hydrant: 'Hidrante',
+  taxigate: 'Cancela',
+  van: 'Van',
+  cartload: 'Carroça',
+  tourpanel: 'Painel turístico',
+  cargonet: 'Rede de carga',
+  hump: 'Lombada',
+  shutter: 'Porta de aço',
+  coldroom: 'Câmara fria',
+  flowercart: 'Carrinho de flores',
+  pallets: 'Paletes',
+  jets: 'Chafariz',
+  tables: 'Mesas',
+  bell: 'Sino',
+  fabric: 'Tecidos',
+  workshopdoor: 'Porta da oficina',
+  toolcart: 'Ferramentas',
+  woodcart: 'Carroça de lenha',
+  mixer: 'Betoneira',
+  jib: 'Lança',
+  opengate: 'Portão',
+  vinefence: 'Cerca da vinha',
+  servicecar: 'Carro de serviço',
+  banner: 'Faixa',
+  ashlar: 'Blocos de pedra',
+  casks: 'Barris de vinho',
+  sprinkler: 'Irrigador',
+  grapes: 'Uvas',
+  press: 'Prensa',
+  board: 'Placa',
+  lockers: 'Armários',
+  steam: 'Vapor',
+  cleaning: 'Carrinho de limpeza',
+  gangway: 'Passarela',
+  hose: 'Mangueira',
+  terminalgate: 'Portão do terminal',
+  door: 'Porta',
+  haybale: 'Fardo de feno',
+  tireswing: 'Balanço de pneu',
+  stakes: 'Estacas',
+  haystack: 'Monte de feno',
+  feedsacks: 'Sacos de ração',
+  hoist: 'Talha',
+  compressor: 'Compressor',
+  trough: 'Bebedouro',
+  hopper: 'Tremonha',
+  conveyor: 'Esteira',
+  graincart: 'Carreta de grãos',
+  wagondoor: 'Porta do vagão',
+  pricesign: 'Placa de preço',
+  valve: 'Válvula',
+  logs: 'Toras',
+  branches: 'Galhos',
+  pump: 'Bomba',
+  winch: 'Guincho',
+  pumpkins: 'Abóboras',
+  seedboxes: 'Caixas de sementes',
+  petals: 'Pétalas',
+};
 /** Sequencia por pista (um tipo por lugar, em ordem; as pistas tem 2 a 8 lugares); pista sem lista: arvores. */
 const KINDS_BY_TRACK = {
   test: ['pole', 'crane', 'lamppost', 'tires', 'billboard', 'facade', 'gas', 'stall'],
@@ -188,7 +284,7 @@ export class Traps {
   detonate(p, game, by) {
     if (!this.track.scenery.ignite(p, TRAP.bombFuse)) return false;
     p.by = by;
-    game.events.push({ type: 'bombArm', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z, by });
+    game.events.push({ type: 'bombArm', idx: p.idx, kind: p.type, name: BOMB_NAMES[p.type] || 'Explosivo', x: p.x, y: p.y, z: p.z, by });
     return true;
   }
 
@@ -210,8 +306,8 @@ export class Traps {
     }
     // 4.0: cai no toque (o desenho comeca a queda ja); a colisao e a morte valem quando chega ao chao (TRAP.land)
     t.state = 'down'; t.t = 0; t.by = by; t.hit = false;
-    game.events.push({ type: 'trapWarn', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by });
-    game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by });
+    game.events.push({ type: 'trapWarn', id: t.id, kind: t.kind, name: t.name, x: t.bx, z: t.bz, by });
+    game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, name: t.name, x: t.bx, z: t.bz, by });
   }
 
   /** O objeto chegou ao chao: passa a bater, arrebenta o que esta no caminho e mata quem esta embaixo. */
@@ -359,7 +455,7 @@ function makeSite(track, s, side, id, kind = 'tree') {
   const trunk = { x: bx, z: bz, r: K.trunk ?? 1.0, y, active: true, trap: true }; // em pe: base solida
   const mid = p.x + p.nx * (d0 + d1) / 2, miz = p.z + p.nz * (d0 + d1) / 2;
   const fx = p.x + p.nx * side * (edge + 0.45), fz = p.z + p.nz * side * (edge + 0.45); // cerca da beira (render/world.js)
-  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, soft: K.soft, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
+  return { id, kind, name: TRAP_NAMES[kind] || TRAP_NAMES.tree, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, soft: K.soft, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {

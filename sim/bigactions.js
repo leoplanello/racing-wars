@@ -12,6 +12,15 @@
 //   side/d: de que lado fica a estrutura que cai na pista e a que distancia da borda; charges: numero de cargas
 import { startFall, RUBBLE_KILL } from './car.js';
 
+/** 4.0: legenda curta (2 a 3 palavras) de cada acao grande sem `name` proprio na pista. */
+export const BIG_NAMES = {
+  bridge: 'Ponte', overpass: 'Viaduto', footbridge: 'Passarela', building: 'Prédio', highrise: 'Edifício', tower: "Caixa d'água",
+  silo: 'Silo', pylon: 'Torre de transmissão', crane: 'Guindaste', billboard: 'Outdoor gigante', gasstation: 'Posto de gasolina',
+  containers: 'Contêineres', worksite: 'Obra', landslide: 'Deslizamento', dam: 'Barragem', clocktower: 'Torre do relógio',
+  fortress: 'Fortaleza', train: 'Trem', ship: 'Navio', plane: 'Avião', grain: 'Silo de grãos', watertower: "Caixa d'água",
+  derail: 'Trem descarrilado', stampede: 'Estouro da boiada', harvesters: 'Colheitadeiras', haytruck: 'Caminhão de feno',
+  pipe: 'Cano rompido', freight: 'Trem de carga', laje: 'Míssil na favela',
+};
 export const BIG = {
   cost: 3, // pontos de estilo
   reachMin: 25, reachMax: 260, // a estrutura tem que estar a frente, entre estas distancias (ao longo da pista)
@@ -147,7 +156,7 @@ export function bigSites(track) {
         detour = { x: ent.x, z: ent.z, lx: far.x, lz: far.z, cx: back.x + back.nx * dsd * 6, cz: back.z + back.nz * dsd * 6, cy: track.elevAt(((br.sFrom - 34) % L + L) % L), ...d.view };
       }
       const site = {
-        i, ...d, kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,
+        i, ...d, name: d.name || BIG_NAMES[kind] || 'Demolição', kind, place: K.place, style: K.style, tall: K.tall, foot: K.foot || null, tilt: K.tilt, fall: d.fall ?? K.fall, lead: d.lead ?? K.lead, blast: K.blast ?? BIG.blast,
         bridge, over, far, sFrom, sTo, s, x: cx, z: cz, y: y0, hw: hw + track.verge, nx: pt.nx, nz: pt.nz, tx: pt.tx, tz: pt.tz, side, off, charges, rubble, br,
         detourAt: ent ? [ent.x, ent.z] : null, detour,
       };

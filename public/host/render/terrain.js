@@ -163,6 +163,7 @@ export function buildTerrainView(track, { low = false, fast = false } = {}) {
           '  rockD.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.94 + 0.12 * ph ) + dia * 0.12, vec3( 0.62, 0.6, 0.62 ), frame ), ( 1.0 - smoothstep( 0.1, 0.4, pw ) ) * clamp( vRock - 1.0, 0.0, 1.0 ) );',
           '}'].join(NL) : '',
         'diffuseColor *= mix( grassD, rockD, min( vRock, 1.0 ) ) * macro;',
+        track.def.id === 'fazenda' ? 'float lush = smoothstep( 0.3, 0.7, texture2D( map, vMapUv * 0.37 ).r ), blade = texture2D( grassMap, vMapUv * 7.0 ).g; diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.8, 0.92, 0.66 ), vec3( 1.22, 1.12, 0.86 ), lush ) * ( 0.55 + 0.75 * blade ), 1.0 - min( vRock, 1.0 ) );' : '', // pasto: manchas e capim fino
         eur ? [ // paredoes: textura projetada de lado (de cima ela estica) e camadas de rocha com sulco entre elas
           'float wallK = smoothstep( 0.45, 0.85, vRock ) * ( 1.0 - smoothstep( 1.0, 1.05, vRock ) ) * ( 1.0 - smoothstep( 0.86, 0.95, vUp ) );',
           'if ( wallK > 0.0 ) {',

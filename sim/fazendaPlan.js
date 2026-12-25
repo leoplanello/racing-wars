@@ -23,6 +23,7 @@ export const LANDMARKS = [
   ['igreja', 78, -842, 16, 30, 12, EAST], ['coreto', 168, -846, 11, 11, 6, 0], ['escola', 246, -850, 34, 16, 9, SOUTH], ['lanchonete', 214, -722, 20, 14, 5.5, NORTH],
   // cooperativa e ferrovia
   ['cooperativa', 345, -673, 56, 25, 12, SOUTH], ['cooperativa', 487, -676, 60, 25, 12, SOUTH], ['silo', 398, -674, 14, 14, 25, 0], ['silo', 414, -674, 14, 14, 25, 0], ['elevador', 406, -688, 8, 8, 33, 0],
+  ['doca', 374, -622, 48, 13, 7, SOUTH], ['tribunal', 562, -760, 54, 35, 22, WEST],
   ['estacao', 396, -540, 40, 11, 6, NORTH], ['galpao', 492, -540, 36, 14, 7, NORTH], ['posto', 560, -556, 22, 12, 6, NORTH],
   // lago
   ['barracao', 586, 18, 16, 11, 6, EAST], ['barracao', 1008, -190, 18, 12, 6, WEST], ['cabana', 1118, -300, 14, 10, 6, WEST], ['casabomba', 716, -470, 10, 8, 5, EAST],

@@ -13,7 +13,7 @@ const gantry = (h, w, c = IRON) => [P(box(0.5, h, 0.5), c, -w / 2, h / 2, 0), P(
 const leafy = (c = 0x5f8f38) => [0, 1, 2, 3, 4].map((k) => P(ico(1 + (k % 2) * 0.35), k % 2 ? c : 0x4a7a2c, (k % 3 - 1) * 0.8, 0.7 + (k % 2) * 0.4, (k - 2) * 1.1));
 
 export const FAZENDA_MODEL = Object.assign(MODEL, {
-  haybale: () => ({ mode: 'slide', roll: true, body: join([roundBale().scale(1.35, 1.35, 1.35)]) }),
+  haybale: () => ({ mode: 'slide', roll: true, body: join([dyed(roundBale(), 0xe2bc58).scale(1.35, 1.35, 1.35)]) }),
   tireswing: () => ({ mode: 'scatter', base: post(7, [P(box(0.3, 0.3, 5), DARK, 0, 6.8, 2), P(cyl(0.05, 0.05, 4, 5), 0xd8c8a0, 0, 4.8, 3.6)]), piece: new THREE.TorusGeometry(0.62, 0.28, 8, 14), pal: [0x232427, 0x2c2d31] }),
   stakes: () => ({ mode: 'scatter', piece: join([P(cyl(0.09, 0.12, 2.6, 6), 0xc89a60, 0, 0, 0), P(ico(0.45), 0xffffff, 0, 1, 0), P(ico(0.4), 0x5a9a38, 0.1, 0.4, 0)]), pal: [0xe85048, 0xffc81e, 0x9a5fe0, 0xf06aa4] }),
   haystack: () => ({ mode: 'scatter', piece: join([squareBale().translate(0, -0.5, 0)]), pal: [0xe2bc58, 0xd2a844] }),

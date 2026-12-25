@@ -746,7 +746,7 @@ function cornfield(track, group, { low, rng, gy }) {
   mat.map.anisotropy = 1;
   const tint = new THREE.Color();
   return crushField(group, stalks, {
-    geo, mat, low, gy, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 6 }),
+    geo, mat, low, gy, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 7, still: true }),
     color: (st) => { const band = Math.sin(st.x * 0.18 + Math.sin(st.z * 0.12) * 2 + st.z * 0.06); return tint.setHSL(0.11 + rng() * 0.13, 0.5, 0.56 + rng() * 0.18 + band * 0.15); },
     zone: (c) => { const f = c.near.idx / N; return f >= cf.from - 0.004 && f <= cf.to + 0.004 && Math.abs(c.near.d) <= cf.width; },
   });
@@ -756,7 +756,7 @@ function cornfield(track, group, { low, rng, gy }) {
  * Plantas instanciadas { x, y, z, yaw, h, s } que cada carro derruba ao tocar e que ficam no chao (milho, flores, girassois).
  * `half`/`back`: meia largura do rastro e quanto ele alcanca atras do carro; `zone(c)`: o carro esta na lavoura?
  */
-export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK }) {
+export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK, still = false }) {
   const im = new THREE.InstancedMesh(geo, mat, stalks.length);
   const tint = new THREE.Color();
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -836,7 +836,7 @@ export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone
             if (st.state === 2) continue;
             const dx = st.x - c.x, dz = st.z - c.z;
             const along = dx * hx + dz * hz, lateral = Math.abs(dx * hz - dz * hx);
-            if (st.state || sp < 0.4 || along < -back || along > reach || lateral > half) continue;
+            if (st.state || (sp < 0.4 && !still) || along < -back || along > reach || lateral > half) continue;
             st.state = 1; st.t0 = t; st.dx = sp > 1 ? c.vx / sp : hx; st.dz = sp > 1 ? c.vz / sp : hz;
             st.fallTo = 1.37 + Math.random() * 0.08;
             falling.add(i); touched.push(i);

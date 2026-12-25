@@ -23,7 +23,7 @@ const route = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), 
 const cut = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 5, sync: true, grade: true, ...more });
 const deck = (y) => ({ deck: true, grade: false, top: y });
 // `soft`: a cerca branca do desvio quebra e deixa passar (sem parede invisivel)
-const DAM = [[740, -455, 40], [985, -455, 40], [1036, -402, 26]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
+const DAM = [[738, -436, 18], [796, -470, 50], [860, -480, 80], [924, -470, 50], [985, -440, 40], [1036, -402, 26]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
 const branches = [
   route('Faixa entre a asa e a fuselagem', [-500, -42], [-500, -146], [[-533, -66, 22], [-533, -122, 22]], { cover: 'aviao', open: true, when: (d) => d[AVIAO] }),
   route('Entrada pelo milho', [-262, -560], [-335, -807], [[-300, -512, 40], [-460, -500, 50], [-578, -640, 60], [-500, -822, 70]], { cover: 'milho', open: true, when: (d) => d[SILO] }),
@@ -128,7 +128,7 @@ export default {
     { from: at(-270, 75), to: at(-420, 58), hw: 22 }, { from: at(-500, -40), to: at(-500, -285), hw: 19, blend: 30 },
     { from: at(-455, -340), to: at(-330, -340), hw: 8, blend: 30 }, { from: at(-300, -340), to: at(-215, -340), hw: 12, blend: 24 },
     { from: at(-480, -625), to: at(-140, -825), hw: 24, blend: 70 }, { from: at(20, -760), to: at(520, -600), hw: 10 },
-    { from: at(770, -520), to: at(985, -520), hw: 8, blend: 30 }, { from: at(1000, -300), to: at(850, -235), hw: 13 },
+    { from: at(770, -520), to: at(985, -520), hw: 8, blend: 30 }, { from: at(1000, -300), to: at(850, -235), hw: 10 },
     { from: LIP + u(GAP - 30), to: at(440, -58), hw: 22, blend: 40 }, { from: at(330, 50), to: at(230, 70), hw: 17 },
   ],
   surfaces: [

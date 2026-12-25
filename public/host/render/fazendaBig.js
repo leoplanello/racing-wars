@@ -136,10 +136,10 @@ const tint = (c) => { const m = V.clone(); m.color.set(c); return m; };
 const SCENE = {
   // 1: o motor em chamas enterrado no meio da pista, uma asa de cada lado; os carros passam entre a fuselagem e a asa solta
   plane(S, s) {
-    const G = planeParts(), K = 1.75, td = s.dur, f = S.free, c = S.at(-46, -f * 46), end = S.at(0, 0, 2.9), nose = Math.atan2(-s.tz + s.nz * f * 0.45, -s.tx + s.nx * f * 0.45);
+    const G = planeParts(), K = 1.75, td = s.dur, f = S.free, c = S.at(-46, -f * 46), end = S.at(0, 0, 2.9), nose = Math.atan2(-s.tz + s.nz * f * 1.1, -s.tx + s.nx * f * 1.1);
     for (const g of [G.body, G.tail]) g.scale(K, K, K); const wings = [-1, 1].map((k) => G.wing(k).scale(K, K, K));
     const fus = { rz: -0.2, rx: 0.12, yaw: nose }, tl = { x: end.x - Math.cos(nose) * 9.9, z: end.z - Math.sin(nose) * 9.9, y: end.y + 2.6 };
-    const parts = [[G.body, 0, 0, 0, end, fus], [wings[0], 1, 0.6, -1, S.at(5, -f * (s.hw - 3), 1.5), { rx: 0.1, rz: 0.12, yaw: S.yaw + 0.5 }], [wings[1], 1, 0.6, 1, S.at(-9, f * (s.hw + 22), 1.4), { rx: -0.1, rz: -0.14, yaw: S.yaw + 1 }], [G.tail, -10.1, 0.7, 0, tl, fus]].map(([g, x, y, z, to, q]) => ({ off: [x, y, z], p: S.part(g, M, [[0, { ...to, ...q }]]) }));
+    const parts = [[G.body, 0, 0, 0, end, fus], [wings[0], 1, 0.6, -1, S.at(5, -f * (s.hw - 3), 1.5), { rx: 0.1, rz: 0.12, yaw: S.yaw + 0.5 }], [wings[1], 1, 0.6, 1, S.at(-9, f * (s.hw + 22), 1.4), { rx: -0.1, rz: -0.14, yaw: S.yaw + 1 }], [G.tail, -10.1, 0.7, 0, tl, fus]].map(([g, x, y, z, to, q]) => ({ off: [x, y, z], p: S.part(g, V, [[0, { ...to, ...q }]]) }));
     let from = null;
     const pose = (x, y, z, yaw, pitch, roll) => { E.set(roll, -yaw, pitch, 'YXZ'); Q.setFromEuler(E); for (const { off, p } of parts) { P3.set(...off).applyQuaternion(Q); p.m.position.set(x + P3.x, y + P3.y, z + P3.z); p.m.quaternion.copy(Q); p.m.visible = true; } };
     const orbit = (k) => { const a = k * 0.42; return [c.x + Math.cos(a) * 95, S.road + 40 + Math.sin(k * 0.7) * 4, c.z + Math.sin(a) * 95, a + Math.PI / 2, 0, 0.42]; };
@@ -156,7 +156,7 @@ const SCENE = {
   },
   // 2: o silo deita rasgado, a chapa aberta para quem chega, e o grao desce num monte so por cima da pista
   grain(S, s) {
-    const R = 5.8, H = 21, td = s.dur, foot = { x: s.x, z: s.z, y: S.ground(s.x, s.z) }, sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), piv = { x: s.x + s.nx * sg * R, z: s.z + s.nz * sg * R, y: foot.y + 2 };
+    const R = 7.4, H = 22, td = s.dur, foot = { x: s.x, z: s.z, y: S.ground(s.x, s.z) }, sg = -s.side, yaw = Math.atan2(s.nz * sg, s.nx * sg), piv = { x: s.x + s.nx * sg * R, z: s.z + s.nz * sg * R, y: foot.y + 2 };
     const z = Math.sign(-Math.sin(yaw) * -s.tx + Math.cos(yaw) * -s.tz) || 1, wall = 0xdfe5e8, rib = 0xa8b0b6; // z local que olha para quem chega
     const deco = [P(new THREE.ConeGeometry(R * 1.06, 3.4, 24), 0xc8d0d6, -R, H + 1.7, 0), P(cyl(0.9, 0.9, 0.9, 10), 0x9aa4aa, -R, H + 3.4, 0), ...Array.from({ length: 12 }, (_, k) => P(box(0.9, 0.1, 0.1), IRON, 0.12, 1 + k * 1.6, 0)), P(box(0.1, H, 0.08), IRON, 0.14, H / 2, -0.45), P(box(0.1, H, 0.08), IRON, 0.14, H / 2, 0.45)];
     const whole = join([P(cyl(R, R, H, 24), wall, -R, H / 2, 0), ...Array.from({ length: 20 }, (_, k) => P(cyl(R * 1.012, R * 1.012, 0.14, 24), rib, -R, 0.6 + k * 1.05, 0)), ...deco]);
@@ -209,10 +209,10 @@ const SCENE = {
       const q = T.pointAt(s.sFrom + i * len), y = T.elevAt(s.sFrom + i * len), p = [], hw = s.hw; trussPanel(null, q, y, hw + 0.4, 0, (sx, sy, sz, a, h, b, c, rz = 0) => p.push(P(box(sx, sy, sz), c, a - len / 2, h, b, 0, 0, rz)));
       for (let k = 0; k < 8; k++) p.push(P(box(0.94, 0.34, hw * 2 + 0.8), k % 3 ? wood : 0x96693f, -3.5 + k, -0.14, 0)); p.push(P(box(len, 0.4, 0.5), DARK, 0, -0.6, -hw * 0.6), P(box(len, 0.4, 0.5), DARK, 0, -0.6, hw * 0.6));
       const x = q.x + (q.tx * len) / 2, z = q.z + (q.tz * len) / 2, d = Math.abs(i - 5), t0 = td - 0.55 + d * 0.13, sg = i < 5 ? -1 : 1, yaw = Math.atan2(q.tz, q.tx), edge = i === 0 || i === n - 1, h = hash(i, 7);
-      S.part(join(p), V, [[t0 - 0.75, { x, y, z, yaw }], [t0, { x, y: y - (edge ? 0 : 1.6 - d * 0.25), z, yaw, rz: edge ? 0 : sg * 0.12 }, 'in'], edge ? [t0 + 0.7, { x: x + sg * -0.4, y: y - 3.4, z, yaw, rz: sg * 0.72, rx: (h - 0.5) * 0.12 }, 'in'] : [t0 + 0.95, { x: x + (h - 0.5) * 3, y: UPPER + 0.25 - h * 0.7, z: z + (h - 0.5) * 8, yaw: yaw + (h - 0.5) * 0.7, rz: (h - 0.5) * 0.5, rx: (hash(i, 9) - 0.5) * 0.6 }, 'in']]);
+      S.part(join(p), V, [[t0 - 0.75, { x, y, z, yaw }], [t0, { x, y: y - (edge ? 0 : 1.6 - d * 0.25), z, yaw, rz: edge ? 0 : sg * 0.12 }, 'in'], edge ? [t0 + 0.7, { x: x + sg * -0.4, y: y - 3.4, z, yaw, rz: sg * 0.72, rx: (h - 0.5) * 0.12 }, 'in'] : [t0 + 0.95, { x: x + (h - 0.5) * 3, y: UPPER + (d > 3 ? 0.9 : -13), z: z + (h - 0.5) * 8, yaw: yaw + (h - 0.5) * 0.7, rz: d > 3 ? sg * 0.42 : (h - 0.5) * 0.5, rx: (hash(i, 9) - 0.5) * 0.4 }, 'in']]);
       if (!edge) S.on(t0 + 0.7, (fx) => { EFX.splash(fx, x, z, 1.5, UPPER); EFX.splash(fx, x, z + (i % 2 ? 7 : -7), 1, UPPER); });
     }
-    S.part(join(Array.from({ length: 46 }, (_, k) => { const q = S.at((hash(k, 21) - 0.5) * 84, (hash(k, 22) - 0.5) * 40); return P(box(2 + hash(k, 23) * 4, 0.24, 0.5), k % 3 ? wood : 0x7a5636, q.x, UPPER + 0.08, q.z, (hash(k, 24) - 0.5) * 0.3, hash(k, 25) * 6, (hash(k, 26) - 0.5) * 0.2); })), V, [[0, { x: 0, y: 0, z: 0, yaw: 0 }]], { from: td + 0.3 });
+    S.part(join(Array.from({ length: 46 }, (_, k) => { const q = S.at((hash(k, 21) - 0.5) * 84, (hash(k, 22) - 0.5) * 40); return P(box(2 + hash(k, 23) * 4, 0.24, 0.5), k % 3 ? wood : 0x7a5636, q.x, UPPER + 0.08, q.z, (hash(k, 24) - 0.5) * 0.3, hash(k, 25) * 6, (hash(k, 26) - 0.5) * 0.12); })), V, [[0, { x: 0, y: 0, z: 0, yaw: 0 }]], { from: td + 0.3 });
     S.burns.push({ ...S.at(-45, 5, 1), smoke: 0.7, dark: 0.5 }, { ...S.at(45, -5, 1), smoke: 0.7, dark: 0.5 });
   },
   // 6: a boiada sai da estrada, arrebenta a cerca branca e some pasto adentro pela mesma abertura do desvio

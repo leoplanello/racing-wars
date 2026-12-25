@@ -32,6 +32,7 @@ try {
     await page.keyboard.press('Enter'); // gesto de verdade: sem ele nao ha som, e a decodificacao da musica ficaria fora da medida
     console.log('som:', await page.waitForFunction(() => window.__audio?.ctx && window.__audio.tracks.length, { timeout: 15000 }).then(() => 'ligado', () => 'DESLIGADO'));
     await page.waitForFunction(() => window.__sc); // o motor 3D carrega em segundo plano no menu
+    await page.evaluate(() => { const sc = window.__sc; while (sc.adjustResolution(1)); sc.adjustResolution = () => false; }); // qualidade travada no maximo: o ajuste automatico cederia sombra e esconderia a lentidao
     for (const again of process.env.RESTART ? [0, 1] : [0]) {
     const load = again ? { ms: 0, gl: {} } : await page.evaluate(async (INTRO) => { for (let c = 0; c < 8; c++) window.__rw.bots.set(c, { color: c }); const t = performance.now(); if (!INTRO) await window.__start(); return { ms: Math.round(performance.now() - t), js: Math.round(window.__L.js), gl: Object.fromEntries(Object.entries(window.__L.gl).map(([k, v]) => [k, `${v[0]}x ${Math.round(v[1])}ms ${(v[2] / 1e6).toFixed(0)}MB`])) }; }, !!process.env.INTRO);
     console.log(`== ${track}: menu ${menu} ms, abrir a pista ${load.ms} ms ${JSON.stringify(load.gl)}`);

@@ -111,7 +111,6 @@ export class UI {
       <div class="tour-caption"><strong>${esc(name)}</strong>
       <div><span class="tour-count"></span><span class="tour-place"></span></div></div>
       <button class="tour-skip" data-nav="ok">Pular ${icon('next')}</button>
-      <div class="ld-tip tour-tip">${this.tipHtml || ''}</div>
     </div>`;
   }
 
@@ -131,8 +130,7 @@ export class UI {
     const i = pool[Math.floor(Math.random() * pool.length)];
     this.tipSeen.push(i); if (this.tipSeen.length > TIPS.length - 3) this.tipSeen.shift();
     const [ic, title, text] = TIPS[i];
-    this.tipHtml = `<span class="tip-ic">${icon(ic)}</span><div><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
-    el.innerHTML = this.tipHtml; // a mesma dica continua no sobrevoo da pista
+    el.innerHTML = `<span class="tip-ic">${icon(ic)}</span><div><b>${esc(title)}</b><p>${esc(text)}</p></div>`;
   }
 
   /** Esconde o loader inicial (index.html) ou exibe com mensagem customizada. */

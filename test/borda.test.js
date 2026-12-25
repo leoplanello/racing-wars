@@ -81,8 +81,7 @@ test('trechos altos: empurrado para os dois lados, o carro fica em cima (Rio, Eu
   }
 });
 
-test('saltos a 43,2 u/s: todas as rampas, o acude e o Cristo sao vencidos, com as caixas do Rio na trajetoria', () => {
-  assert.equal(CAR.cruise, 43.2); assert.equal(CAR.boostSpeed, 63.9);
+test('saltos na velocidade de cruzeiro: todas as rampas, o acude e o Cristo sao vencidos, com as caixas do Rio na trajetoria', () => {
   for (const id in defs) {
     const t = track(id), d = defs[id], L = t.length;
     const spots = [...(d.hills || []).filter((h) => h.fall === 0).map((h) => [h.from * L, h.to * L]), ...(d.leap ? [[d.leap.from * L, d.leap.to * L]] : []), ...(id === 'rio' ? [[d.landing.from * L, d.landing.from * L + 210]] : [])];
@@ -101,11 +100,11 @@ test('saltos a 43,2 u/s: todas as rampas, o acude e o Cristo sao vencidos, com a
   }
 });
 
-test('deslize a 43,2 u/s: no maximo 6 graus (eram 13), curva igual, e derrapar com o volante cheio ainda da estilo', async () => {
+test('deslize no cruzeiro: no maximo 6 graus (eram 13), curva igual, e derrapar com o volante cheio ainda da estilo', async () => {
   const { STYLE } = await import('../sim/style.js');
   const t = buildTrack({ ...defs['test-v1'], bridges: [], hills: [], baseSurface: 0 });
   t.hwAt = () => 1e6; t.hardWall = () => false; t.surfaceAt = () => 0; // patio sem fim
-  for (const [steer, maxDeg, max90, nitro] of [[1, 6, 0.6], [0.5, 3, 0.8], [1, 6, 0.55, true]]) { // nitro: eram 13 graus
+  for (const [steer, maxDeg, max90, nitro] of [[1, 6, 0.8], [0.5, 3, 1.1], [1, 6, 0.75, true]]) { // nitro: eram 13 graus
     const c = makeCar(0); placeCar(c, t, 100, 0); c.locked = false; c.state = 'run';
     for (let i = 0; i < 360; i++) { if (nitro) c.boost = 1; stepCar(c, t, DT, []); }
     const h0 = c.h; let deg = 0, t90 = 9, style = 0; c.steer = steer;

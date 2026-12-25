@@ -20,10 +20,8 @@ export const WRECKS = { max: 16, wheels: 64, tail: 90, clearAhead: 34 };
 const CLW = { pen: 0, nx: 0, nz: 0 };
 const HPW = { x: 0, z: 0 };
 
-/** Rampa do retardatario: a partir de `from` (ny na tela) comeca a acelerar, ate o maximo em `to`. */
-// u atras do lider em que a ajuda comeca e chega ao maximo (1.2.5: era a altura na tela, e o ultimo agora fica sempre na base; os valores
-// repetem a ajuda media que a 1.2.4 dava em cada distancia, medida em 4 pistas)
-export const CATCHUP = { from: 32, to: 78 };
+/** Pelotao junto: distancia ao meio do pelotao (u, pela rota oficial) em que o ajuste de aceleracao comeca e chega ao maximo; `rate` = 1/s. */
+export const CATCHUP = { from: 6, to: 40, rate: 1.5 };
 
 export const SHORTCUT_STOP = 5; // s parado no atalho ate perder a protecao
 export const RULES = {
@@ -1040,13 +1038,15 @@ export class Game {
     this.events.push({ type: 'matchEnd', winner: this.winner, reason: 'race', results: this.results, points: Object.fromEntries(this.points) });
   }
 
-  /** Retardatario longe do lider ganha velocidade ate voltar para perto do pelotao. */
+  /** `car.catchup`, de -1 (muito na frente do meio do pelotao) a 1 (muito atras); muda aos poucos. Igual para jogadores e bots. */
   updateCatchup(dt) {
-    const lead = this.leaderId(), front = this.carById(lead)?.progress ?? 0;
+    const on = (c) => c.alive && c.state === 'run' && !c.finished, at = (c) => c.routeP ?? c.progress;
+    const p = this.cars.filter(on).map(at).sort((a, b) => a - b), n = p.length;
+    const mid = n ? (p[(n - 1) >> 1] + p[n >> 1]) / 2 : 0; // mediana: um carro perdido la atras nao puxa o meio
     for (const c of this.cars) {
-      let want = 0;
-      if (c.alive && c.state === 'run' && c.id !== lead) want = Math.max(0, Math.min(1, (front - c.progress - CATCHUP.from) / (CATCHUP.to - CATCHUP.from)));
-      c.catchup += (want - c.catchup) * Math.min(1, 5 * dt);
+      const d = on(c) ? mid - at(c) : 0;
+      const want = Math.sign(d) * Math.max(0, Math.min(1, (Math.abs(d) - CATCHUP.from) / (CATCHUP.to - CATCHUP.from)));
+      c.catchup += (want - c.catchup) * Math.min(1, CATCHUP.rate * dt);
     }
   }
 

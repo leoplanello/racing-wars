@@ -35,25 +35,29 @@ export const CAR = {
   b: 0.92, // CG -> eixo traseiro
   inertia: 0.85, // momento de inercia (massa = 1)
   g: 122, // 1.5.0 (era 99): curva mais fechada e imediata; escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
-  cruise: 43.2, // 1.6.2: 10% mais lento (era 48)
+  cruise: 40.2, // 7% abaixo da 1.6.2 (43,2), que ja tinha tirado 10% de 48
   reverseSpeed: 16,
-  boostSpeed: 63.9,
+  boostSpeed: 59.4,
   engineCap: 48, // aceleracao maxima do motor
   boostCap: 100,
   brakeCap: 26,
   kp: 6, // ganho do controle de cruzeiro
   steerMax: 0.68, // rad no volante, em baixa velocidade
   steerRef: 41, // a esterco diminui com a velocidade
-  steerRate: 60, // velocidade do volante (1/s): resposta rapida
+  steerIn: 4.2, // 1/s: rapidez com que o volante enche enquanto a seta fica apertada; toque curto = correcao pequena, segurar = curva fechada
+  steerSlow: 55, // u/s: em velocidade alta o volante enche mais devagar (dividido por 1 + (v / steerSlow)^2)
+  steerOut: 20, // 1/s: soltou (ou trocou de lado), o volante volta ao centro na hora
   gripAssist: 1.75, // fracao da aderencia que o auxilio de direcao deixa o volante usar (evita rodar so de esterçar)
   driftLoss: 0.2, // drift leve: fracao da aderencia traseira perdida em curva forte e rapida
-  driftSpeed: 34, // velocidade a partir da qual o drift comeca a valer
+  driftSpeed: 30, // velocidade a partir da qual o drift comeca a valer
   slipDamp: 40, // amortece o giro quando o carro anda de lado: segura o drift sem rodar
   betaLo: 0.14, // rad: angulo de deslize a partir do qual a traseira comeca a recuperar a aderencia do drift
   betaHi: 0.35, // rad: angulo em que a perda do drift some por completo (limita o drift em ~12-14 graus)
   frontDrive: 0.25, // 4x4: fracao da forca do motor que vai para o eixo dianteiro (o resto, para o traseiro)
-  steerCurve: 0.8, // <1 deixa o volante mais sensivel perto do centro (|s|^curve)
-  catchupBoost: 0.2, // retardatario perto de sair do quadro ganha ate +20% de velocidade
+  steerCurve: 1, // <1 deixa o volante mais sensivel perto do centro (|s|^curve)
+  // pelotao junto (car.catchup, sim/game.js): longe do meio do pelotao, quem esta atras acelera mais e quem esta na frente, menos
+  packAccel: 0.35, packAccelLead: 0.25, // fracao da aceleracao
+  packSpeed: 0.14, packSpeedLead: 0.03, // fracao da velocidade final
   alphaSatF: 0.16, // rad: deriva em que o pneu dianteiro satura
   alphaSatR: 0.1, // traseiro mais "duro" (menor = desliza menos): carro estavel (subesterca no limite)
   wallE: 0.22,
@@ -336,7 +340,7 @@ function airStep(car, dt, track) {
     const lp = track.def.leap, f = car.vx * n.tx + car.vz * n.tz, k = f < lp.speed ? lp.speed - f : (Math.min(f, lp.cap) - f) * (1 - Math.exp(-3 * dt));
     car.vx += n.tx * k; car.vz += n.tz * k;
   }
-  car.steerSm += Math.max(-CAR.steerRate * dt, Math.min(CAR.steerRate * dt, car.steer - car.steerSm));
+  turnWheel(car, dt);
   car.w *= Math.exp(-0.6 * dt);
   car.h += car.w * dt;
   car.drive = 0;
@@ -461,6 +465,13 @@ function cliffContact(car, track, i, events) {
   staticImpulse(car, CL.nx, CL.nz, cx, cz, R, CAR.wallE, 0.3, events, 'wall');
 }
 
+/** Volante: enche aos poucos enquanto a seta segue apertada e volta ao centro logo que ela e solta ou trocada. */
+function turnWheel(car, dt) {
+  const s = car.steerSm, back = s !== 0 && car.steer * s <= 0, goal = back ? 0 : car.steer; // para o outro lado, passa antes pelo centro
+  const rate = Math.abs(goal) < Math.abs(s) ? CAR.steerOut : CAR.steerIn / (1 + (car.speed / CAR.steerSlow) ** 2);
+  car.steerSm += Math.max(-rate * dt, Math.min(rate * dt, goal - s));
+}
+
 /** Dinamica do carro rodando: motor no eixo traseiro, esterco no dianteiro. */
 function driveStep(car, surf, dt, boost, ease = 1) {
   const fx = Math.cos(car.h), fz = Math.sin(car.h);
@@ -486,8 +497,8 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const counter = car.steerSm * v > 0 && Math.abs(car.steerSm) > 0.25 ? Math.min(1, Math.abs(v) / 2) : 0;
   const fmaxRd = fmaxR0 * (1 - CAR.driftLoss * car.drift * (1 - recover) * (1 - counter) * (car.boost > 0 ? 0.4 : 1));
 
-  // volante suavizado; menos esterco em alta velocidade
-  car.steerSm += Math.max(-CAR.steerRate * dt, Math.min(CAR.steerRate * dt, car.steer - car.steerSm));
+  // menos esterco em alta velocidade
+  turnWheel(car, dt);
   // o angulo do volante e limitado pela aderencia (auxilio de direcao): evita rodar so de esterçar
   const us = Math.max(Math.abs(u), 3);
   const gripCap = (CAR.gripAssist * mu * CAR.g * CAR.wheelbase * bg) / (us * us);
@@ -507,9 +518,10 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   if (car.frontPrev || Math.abs(u) > 3) car.stuck = Math.abs(u) > 3 ? 0 : car.stuck + dt;
   else car.stuck = Math.max(0, car.stuck - 2 * dt);
   if (car.stuck > 0.45 && car.rev <= 0) { car.rev = 0.9; car.stuck = 0; }
-  const catchup = 1 + CAR.catchupBoost * car.catchup;
-  let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * catchup * (car.throttle ?? 1);
-  let cap = CAR.engineCap * catchup;
+  const pk = car.catchup, pull = 1 + pk * (pk > 0 ? CAR.packAccel : CAR.packAccelLead), pace = 1 + pk * (pk > 0 ? CAR.packSpeed : CAR.packSpeedLead);
+  const thr = car.throttle ?? 1;
+  let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * (pk < 0 ? Math.min(pace, thr) : pace * thr); // bot que ja alivia o ritmo na frente (sim/ai.js, `rubber`) nao soma os dois
+  let cap = CAR.engineCap;
   if (car.rev > 0) { car.rev -= dt; target = -9; }
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (braking) target = noRev ? 0 : -CAR.reverseSpeed; // vence ate o nitro; na largada so freia
@@ -518,6 +530,7 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
   fx_drive = Math.max(-CAR.brakeCap * revK, Math.min(cap, fx_drive));
+  if (fx_drive > 0 && !(car.boost > 0)) fx_drive *= pull;
   // limite de tracao: a roda traseira nao passa do atrito disponivel (patina)
   // 4x4: cada eixo recebe sua parte e so passa do atrito dele
   const kF = CAR.frontDrive;

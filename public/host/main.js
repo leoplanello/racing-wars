@@ -12,7 +12,7 @@ import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
-import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
+import { lateInput, COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
@@ -295,6 +295,7 @@ const net = new HostNet({
   onConnect: (m) => {
     let d = S.devices.get(m.id);
     if (!d) { d = { id: m.id, name: '', connected: true, steer: 0, fireHeld: false, fireQueued: false, away: false, rev: false, rtt: 0, sent: '' }; S.devices.set(m.id, d); }
+    d.seq = undefined; // o celular que recarrega recomeca a contagem
     d.connected = true; d.name = m.name || d.name; d.paint = cleanPaint(m.paint); d.body = cleanBody(m.body); d.avatar = cleanAvatar(m.avatar ?? d.avatar); d.sent = '';
     if (S.bots.has(m.id)) { S.bots.delete(m.id); addBot(); }
     if (S.kbd === m.id) { S.kbd = null; const c = freeColor(); if (c >= 0) S.kbd = c; }
@@ -312,6 +313,9 @@ const net = new HostNet({
   onInput: (r) => {
     const d = S.devices.get(r.id);
     if (!d) return;
+    if (lateInput(r.seq, d.seq)) return;
+    d.seq = r.seq;
+    if (r.steer && r.steer !== d.steer) d.tap = r.steer; // toque mais curto que um quadro da tela tambem conta
     d.steer = r.steer;
     const fire = !!(r.buttons & BTN_FIRE);
     if (fire && !d.fireHeld) d.fireQueued = true;
@@ -1345,12 +1349,12 @@ function tick(dt, now, runAi = true) {
           }
           if (kind === 'kbd') kbd.takeFire(); else { const d = S.devices.get(c.id); if (d) d.fireQueued = false; }
         } else if (kind === 'kbd') {
-          g.setInput(c.id, kbd.steer, kbd.takeFire(), kbd.rev, kbd.takeTrap());
+          g.setInput(c.id, kbd.takeSteer(), kbd.takeFire(), kbd.rev, kbd.takeTrap(), true);
         } else {
           const d = S.devices.get(c.id);
           if (d) {
-            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued, true);
-            d.trapQueued = false;
+            g.setInput(c.id, d.connected && !d.away ? d.steer || d.tap || 0 : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued, true);
+            d.trapQueued = false; d.tap = 0;
             d.fireQueued = false;
           }
         }

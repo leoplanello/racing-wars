@@ -69,8 +69,8 @@ const traps = [
 
 const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, ...more });
 // Altura do voo, do lábio ao pouso, para pendurar as duas fileiras de caixas na trajetória.
-const airY = (d) => { const t = (d + 7) / 40; return TOP + RISE + LEAP.vy * t - (LEAP.g / 2) * t * t; };
-const boxes = [30, 76, 118, 158, 188].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
+const airY = (d) => { const t = (d + 8) / 37.8; return TOP + RISE + LEAP.vy * t - (LEAP.g / 2) * t * t; };
+const boxes = [28, 72, 112, 150, 179].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
 
 export default {
   id: 'rio', name: 'Rio de Janeiro', scale: 1, halfWidth: 12, verge: 2,

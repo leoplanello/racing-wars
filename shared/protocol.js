@@ -70,6 +70,9 @@ export function decodeHostInput(bytes, out = { id: 0, steer: 0, buttons: 0, seq:
   return out;
 }
 
+/** Pacote mais velho que o ultimo recebido? O canal direto nao garante a ordem: atrasado, ele "apertaria" de novo a seta ja solta. */
+export const lateInput = (seq, last) => last !== undefined && ((seq - last) & 255) > 200;
+
 /** Foto de perfil vinda do celular: emoji curto ou data URL de imagem pequena; qualquer outra coisa vira ''. */
 const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 export const AVATAR_MAX = 12000;

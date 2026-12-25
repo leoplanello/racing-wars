@@ -215,7 +215,7 @@ function readTouches() {
   S.held = { L, R };
   S.rev = L && R; // freia na hora e, parado, da re (sim/car.js); no comeco vale a ultima seta tocada, para a troca rapida nao perder a curva
   if (L && !S.wasL) S.last = -1; if (R && !S.wasR) S.last = 1; S.wasL = L; S.wasR = R;
-  // direcao direta: a suavizacao fica so na simulacao (CAR.steerRate); rampa aqui so atrasava
+  // direcao direta: a suavizacao fica so na simulacao (CAR.steerIn); rampa aqui so atrasava
   S.steer = S.rev ? S.last : (R ? 1 : 0) - (L ? 1 : 0);
   S.fire = A;
   $('btnL').classList.toggle('pressed', L);

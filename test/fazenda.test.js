@@ -13,12 +13,12 @@ import { bots, down, drive, place } from './fixtures/europa.js';
 const track = buildTrack(fazenda), L = track.length, lp = fazenda.leap;
 const game = (n, seed = 5) => { const g = new Game(bots(n), { track, cup: 'super', seed }); g.luck = null; return g; };
 
-test('Fazenda: a volta limpa dura de 90 a 120 s e ninguem cai no salto', () => {
+test('Fazenda: a volta limpa dura de 90 a 130 s e ninguem cai no salto', () => {
   const g = game(4), dead = [];
   const laps = drive(g, { time: 300, laps: 2, dead }), t = laps.find((l) => l.length >= 2);
   assert.ok(t, 'nenhum bot completou duas voltas');
   const lap = t[1] - t[0];
-  assert.ok(lap >= 90 && lap <= 120, `volta de ${lap.toFixed(1)} s`);
+  assert.ok(lap >= 90 && lap <= 130, `volta de ${lap.toFixed(1)} s`);
   assert.deepEqual(dead.filter((d) => d.cause === 'fall').map((d) => d.car), [], 'alguem caiu na agua');
 });
 

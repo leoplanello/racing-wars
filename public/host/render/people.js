@@ -381,6 +381,7 @@ material.onBeforeRender = (renderer, scene, camera) => {
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+const AWARE = 30; // u: alem disso a pessoa nao reage a carro nenhum
 const LODS = [38, 90]; // u: onde comeca cada versao de longe (~55 e ~23 px de altura em 1080p); quem troca e o recorte (cull.js)
 const CROWD = 4; // multiplica as zonas com crowd: true (vila, praia, feira, pedagio); fora delas fica pouca gente e ninguem atravessa
 const CROSS = 0.3; // fracao extra que atravessa a pista
@@ -546,11 +547,14 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     put(r, 0, Q3.slerpQuaternions(r.q0, Q2, u)); // Q3: slerpQuaternions copia q0 por cima da saida antes de girar
   }
 
+  let ax0, ax1, az0, az1;
   /** So mexe em quem esta perto do pelotao (caixa bx/bz de critters.js, com folga para quem atravessa). */
   function update(time, dt, cars, bx0, bx1, bz0, bz1) {
     uTime.value = time;
     const anyCar = !!cars?.some((c) => c.alive), now = performance.now();
     eyes.length = 0;
+    ax0 = az0 = Infinity; ax1 = az1 = -Infinity; // caixa dos carros vivos com a folga do maior raio que `live` testa
+    if (anyCar) for (const c of cars) if (c.alive) { ax0 = Math.min(ax0, c.x - AWARE); ax1 = Math.max(ax1, c.x + AWARE); az0 = Math.min(az0, c.z - AWARE); az1 = Math.max(az1, c.z + AWARE); }
     for (const s of seen) if (now - s.t < 200) eyes.push(s);
     for (const r of all) {
       if (r.state === 'absent' || r.state === 'dead') continue;
@@ -582,7 +586,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       return;
     }
     let near = 1e9, ncx = 0, ncz = 0;
-    if (anyCar) for (const c of cars) if (c.alive) { const d = (c.x - r.x) ** 2 + (c.z - r.z) ** 2; if (d < near) { near = d; ncx = c.x; ncz = c.z; } }
+    if (r.x > ax0 && r.x < ax1 && r.z > az0 && r.z < az1) for (const c of cars) if (c.alive) { const d = (c.x - r.x) ** 2 + (c.z - r.z) ** 2; if (d < near) { near = d; ncx = c.x; ncz = c.z; } }
     if (r.pts) { // atravessa a pista de um lado ao outro
       if (r.wait > 0) { r.wait -= dt; anim(r, ACT.idle); return; }
       const scared = near < 26 * 26 && !r.brave; // o corajoso continua no passo dele
@@ -623,7 +627,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       return;
     }
     if (r.yawNow !== r.ry) put(r, r.ry);
-    const act = r.act === 'dance' ? ACT.dance : r.act === 'idle' ? ACT.idle : r.act === 'cheer' || near < 30 * 30 ? ACT.cheer : ACT.idle;
+    const act = r.act === 'dance' ? ACT.dance : r.act === 'idle' ? ACT.idle : r.act === 'cheer' || near < AWARE * AWARE ? ACT.cheer : ACT.idle;
     anim(r, act);
   }
   const yawTo = (r) => { const a = r.pts[0], b = r.pts[8]; return Math.atan2(-(b.z - a.z) * r.dir, (b.x - a.x) * r.dir); };

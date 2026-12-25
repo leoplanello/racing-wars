@@ -194,7 +194,7 @@ function showMode(kind, m) {
 
 // ------------------------------------------------------------------ toque
 // Layout: faixa de cima = ACAO (item); embaixo, metade esquerda = seta ESQUERDA, direita = seta DIREITA.
-// As duas setas juntas = RE em linha reta. Zonas grandes, por posicao (da para jogar sem olhar).
+// As duas setas juntas = FREIO e, parado, RE em linha reta. Zonas grandes, por posicao (da para jogar sem olhar).
 const touches = new Map(); // id -> 'L' | 'R' | 'A'
 let lastFire = false;
 
@@ -213,7 +213,7 @@ function readTouches() {
   S.trap = T;
   $('trapbtn').classList.toggle('pressed', T);
   S.held = { L, R };
-  S.rev = L && R; // re so depois de segurar as duas com o carro quase parado (sim/car.js); ate la vale a ultima seta tocada
+  S.rev = L && R; // freia na hora e, parado, da re (sim/car.js); no comeco vale a ultima seta tocada, para a troca rapida nao perder a curva
   if (L && !S.wasL) S.last = -1; if (R && !S.wasR) S.last = 1; S.wasL = L; S.wasR = R;
   // direcao direta: a suavizacao fica so na simulacao (CAR.steerRate); rampa aqui so atrasava
   S.steer = S.rev ? S.last : (R ? 1 : 0) - (L ? 1 : 0);

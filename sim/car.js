@@ -68,7 +68,7 @@ export const CAR = {
   crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro balanca e perde velocidade (nunca vira)
   rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes disso
   wreckMass: 0.3, // 1.5.0: a carcaca e ultraleve, sai voando ao toque
-  revHoldT: 0.5, revMax: 6, // re do piloto: segurar por revHoldT s com o carro abaixo de revMax u/s
+  revRamp: 0.15, // s ate o freio do piloto (duas setas) chegar a forca toda: trocar de seta com os dedos cruzados nao da tranco
   revGrace: 3, // s depois do GO em que ninguem anda de re
   hopSpeed: 15, hopVy: 6.2, hopLoss: 0.86, // poste/arvore caidos: acima de hopSpeed pula por cima; abaixo bate e volta
   boostMass: 1.7, // com nitro o carro pesa mais nas batidas: da para empurrar quem esta na frente para fora do quadro
@@ -487,9 +487,11 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const sIn = Math.sign(car.steerSm) * Math.abs(car.steerSm) ** CAR.steerCurve;
   const noRev = car.noRev > 0; // largada: ninguem anda de re
   if (noRev) { car.rev = 0; car.stuck = 0; }
-  car.revInT = car.revIn && !noRev ? (car.revInT || 0) + dt : 0;
-  if (!car.revIn || noRev) car.revGo = false; else if (car.isBot || (car.revInT >= CAR.revHoldT && Math.abs(u) < CAR.revMax)) car.revGo = true;
-  const delta = car.revGo && car.revPad ? 0 : sIn * dMax * (car.rev > 0 ? -1 : 1); // as duas setas no celular = re em linha reta
+  if (!car.revIn) car.revHold = 0; // segurada desde antes de renascer/largar: so vale depois de soltar
+  const braking = car.revIn && !car.revHold; // as duas setas: freia na hora e, parado, segue de re
+  car.revInT = braking ? (car.revInT || 0) + dt : 0;
+  const revK = braking && !car.isBot ? Math.min(1, car.revInT / CAR.revRamp) : 1; // forca do freio do piloto
+  const delta = (braking && car.revPad ? 1 - revK : 1) * sIn * dMax * (car.rev > 0 ? -1 : 1); // as duas setas no celular = freio e re em linha reta
 
   // controle de cruzeiro -> forca de tracao na roda traseira
   // preso de frente para o muro: engata re por um instante e sai
@@ -500,14 +502,13 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * catchup * (car.throttle ?? 1);
   let cap = CAR.engineCap * catchup;
   if (car.rev > 0) { car.rev -= dt; target = -9; }
-  if (car.revHold) { if (!car.revIn) car.revHold = 0; } // re segurada desde antes de renascer/largar: so vale depois de soltar
-  else if (car.revGo) target = -CAR.reverseSpeed; // jogador segurou as duas setas
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
+  if (braking) target = noRev ? 0 : -CAR.reverseSpeed; // vence ate o nitro; na largada so freia
   if (car.onVerge) target *= 0.8;
   if (car.buried > 0) { target *= 0.45; cap *= 0.6; }
   if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
-  fx_drive = Math.max(-CAR.brakeCap, Math.min(cap, fx_drive));
+  fx_drive = Math.max(-CAR.brakeCap * revK, Math.min(cap, fx_drive));
   // limite de tracao: a roda traseira nao passa do atrito disponivel (patina)
   // 4x4: cada eixo recebe sua parte e so passa do atrito dele
   const kF = CAR.frontDrive;

@@ -170,7 +170,7 @@ export function shopMat(SHOP = SHOPS, key = 'rio-shop', wall = '#d8cdbb') {
 }
 
 // ------------------------------------------------------------------ modelos (cor por vértice; branco = recebe a cor da instância)
-const wheels = (xs, z, r = 0.38) => xs.flatMap((x) => [-z, z].map((q) => P(cyl(r, r, 0.3, 10), 0x17171a, x, r, q, Math.PI / 2)));
+const wheels = (xs, z, r = 0.38) => xs.flatMap((x) => [-z, z].map((q) => P(lite ? box(r * 1.8, 0.3, r * 1.8) : cyl(r, r, 0.3, 10), 0x17171a, x, r, q, Math.PI / 2)));
 export const carModel = () => join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
   ...wheels([-1.35, 1.35], 0.86), P(box(0.05, 0.2, 1.5), 0xfff2c8, 2.16, 0.82, 0), P(box(0.05, 0.18, 1.5), 0xb3231a, -2.16, 0.82, 0)]);
 export const taxiModel = () => join([carModel(), P(box(4.32, 0.18, 1.88), 0x24509c, 0, 0.82, 0), P(box(0.5, 0.22, 0.9), 0xfff4d0, -0.2, 1.84, 0)]);
@@ -401,9 +401,10 @@ if (uChar > 0.0) {
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
-  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, order: -3 }); }
+  // os baixos, colados na rota, saem primeiro: escondem as torres de trás
+  for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root, order: hut || kind === 'sobrado' ? -3.4 : -3 }); }
   inst(unit, new THREE.MeshLambertMaterial(), slabs, { order: -3 });
-  inst(hipRoof(), roofTile, roofs, { order: -3 }); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
+  inst(hipRoof(), roofTile, roofs, { order: -3.3 }); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
   inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400, order: -3 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
   const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
   inst(unit, swept(new THREE.MeshLambertMaterial()), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });

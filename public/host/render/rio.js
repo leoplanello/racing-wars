@@ -532,10 +532,10 @@ if (uChar > 0.0) {
   if (!fast) { // mata: três copas e palmeiras altas misturadas
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra
     for (const t of city.trees) { const o = { x: t.x, z: t.z, y: t.y - 0.4, yaw: t.seed * 6.28, s: t.s, c: C.setHSL(0.25 + frac(t.seed * 37) * 0.1, 0.45 + frac(t.seed * 11) * 0.2, 0.25 + frac(t.seed * 71) * 0.15).getHex() }; if (t.d > 44) back.push(o); else if (frac(t.seed * 7) < 0.13) wild.push({ ...o, s: t.s * 1.05, c: undefined }); else lots[Math.floor(t.seed * 3)].push(o); }
-    const leaf = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const leaf = charred(new THREE.MeshLambertMaterial({ vertexColors: true })); // a mata dentro da favela queima com o míssil
     const crowns = (make, list, o) => inst(make(), leaf, list, { size: 130, detail: 420, make, ...o });
     crowns(() => crownModel(40, 4), back, { cast: false });
-    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420, make: palmModel });
+    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), charred(V2.clone()), wild, { size: 130, detail: 420, make: palmModel });
   }
 
   // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, veleiros e submarino

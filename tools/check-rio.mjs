@@ -24,7 +24,7 @@ try {
   await page.waitForFunction(() => window.__rw.game?.time > 0.1, { timeout: 90000 });
   console.log('pista aberta em', ((Date.now() - t0) / 1000).toFixed(1), 's');
   if (process.env.DOWN) await page.evaluate(() => { const g = window.__rw.game; for (const s of g.big.sites) g.big.arm(s, g); });
-  if (process.env.DOWN) { await page.waitForFunction(() => window.__rw.game.big.sites.every((s) => s.state === 'down'), { timeout: 60000 }); await page.evaluate(() => { window.__rw.cine = null; }); }
+  if (process.env.DOWN) { await page.waitForFunction(() => window.__rw.game.big.sites.every((s) => s.state === 'down'), { timeout: 60000 }); await page.evaluate(async () => { const t = performance.now(); while (performance.now() - t < 14000) { window.__rw.cine = null; await new Promise(requestAnimationFrame); } }); } // espera a onda do míssil passar
   for (const name of names) {
     const out = await page.evaluate(async (p) => {
       const { placeCar } = await import('/sim/car.js'), g = window.__rw.game, near = g.track.newNear();

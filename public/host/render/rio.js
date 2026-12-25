@@ -17,7 +17,7 @@ export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 let lite = 0;
 /** O mesmo modelo para longe (nivel 1) ou muito longe (2): as mesmas pecas, com menos lados e sem as tampas dos cilindros compridos. */
 const farOf = (make, level) => { lite = level; try { return make(); } finally { lite = 0; } };
-export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, lite > 1 ? 4 : 5) : n, 1, lite && h > 3 * Math.max(a, b));
+export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, lite > 1 ? 4 : 5) : n, 1, lite > 0 && h > 3 * Math.max(a, b)); // o Three so fecha as tampas com `false` exato
 /** Tufo, flor, fruta: 20 faces de perto; de longe, 8 faces com o mesmo volume. */
 export const blob = (r) => (lite > 1 || (lite && r < 0.5) ? new THREE.OctahedronGeometry(r * 1.18, 0) : new THREE.IcosahedronGeometry(r, 0));
 export const P = (g, hex, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {

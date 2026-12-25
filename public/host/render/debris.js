@@ -57,7 +57,7 @@ export class Debris {
    */
   fence(x, z, dx, dz, speed, ground = 0, kind = 'wood') {
     const sp = Math.min(30, Math.max(6, speed));
-    const palette = kind === 'iron' ? [0x2b2f36, 0x3a3f48] : kind === 'rustic' ? [0x9a7650, 0x7d5c3c, 0xb08a66] : [0xf6f3ea, 0xe4dfd0, 0xcfc6ae];
+    const palette = kind === 'iron' ? [0x2b2f36, 0x3a3f48] : kind === 'hay' ? [0xe2bc58, 0xd2a844, 0xc89a3c] : kind === 'rustic' ? [0x9a7650, 0x7d5c3c, 0xb08a66] : [0xf6f3ea, 0xe4dfd0, 0xcfc6ae];
     const n = kind === 'iron' ? 4 : 7;
     for (let i = 0; i < n; i++) {
       const long = Math.random() < 0.55;

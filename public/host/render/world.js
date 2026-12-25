@@ -361,6 +361,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   // atalhos (track.branches): faixa de terra sobre o chao, um pouco abaixo do asfalto (nos cruzamentos o asfalto aparece por cima)
   for (const b of track.branches || []) {
     if ((eu || faz) && b.deck) continue; // tabuleiro proprio em europa.js
+    if (faz && b.open) continue; // Fazenda: desvio por dentro da lavoura, sem estrada
     const pos = [], uv = [], idx = [], P = b.pts, ter = track.terrain, across = blend ? 8 : 1; // Rio: segue o relevo da ladeira na largura
     let v = 0;
     for (let k = 0; k < P.length; k++) {
@@ -1396,7 +1397,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     tufts.forEach(([x, z], i) => {
       const s = 0.8 + rng() * 1.1;
       im.setMatrixAt(i, matrix(x, gy(x, z), z, rng() * 6.28, s, s * (0.8 + rng() * 0.6), s));
-      tint.setHSL(0.27 + rng() * 0.08, 0.55, 0.62 + rng() * 0.3);
+      tint.setHSL(0.27 + rng() * 0.08, 0.55, 0.62 + rng() * 0.3); if (track.def.id === 'fazenda') tint.multiplyScalar(1.9);
       im.setColorAt(i, tint);
     });
     decor.add(im);

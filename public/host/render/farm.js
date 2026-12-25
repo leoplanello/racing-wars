@@ -714,7 +714,7 @@ const CELL = 7, HALF_W = 1.45, BACK = 2.2, FRONT = 2.3, FALL_T = 0.06, PARTS = 7
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3();
 
-/** Pes de milho (instancias) na faixa `def.farm.cornfield`, inclusive sobre a pista; cada carro derruba os pes que toca. */
+/** Pes de milho (instancias) na faixa `def.farm.cornfield`, inclusive sobre a pista. */
 function cornfield(track, group, { low, rng, gy }) {
   const cf = track.def.farm?.cornfield;
   if (!cf) return null;
@@ -740,6 +740,19 @@ function cornfield(track, group, { low, rng, gy }) {
   // Folhas recortadas e sobrepostas: filtragem trilinear evita o custo
   // de oito amostras anisotropicas por camada.
   mat.map.anisotropy = 1;
+  const tint = new THREE.Color();
+  return crushField(group, stalks, {
+    geo, mat, low, gy, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 6 }),
+    color: (st) => { const band = Math.sin(st.x * 0.18 + Math.sin(st.z * 0.12) * 2 + st.z * 0.06); return tint.setHSL(0.11 + rng() * 0.13, 0.5, 0.56 + rng() * 0.18 + band * 0.15); },
+    zone: (c) => { const f = c.near.idx / N; return f >= cf.from - 0.004 && f <= cf.to + 0.004 && Math.abs(c.near.d) <= cf.width; },
+  });
+}
+
+/**
+ * Plantas instanciadas { x, y, z, yaw, h, s } que cada carro derruba ao tocar e que ficam no chao (milho, flores, girassois).
+ * `half`/`back`: meia largura do rastro e quanto ele alcanca atras do carro; `zone(c)`: o carro esta na lavoura?
+ */
+export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK }) {
   const im = new THREE.InstancedMesh(geo, mat, stalks.length);
   const tint = new THREE.Color();
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -755,9 +768,7 @@ function cornfield(track, group, { low, rng, gy }) {
   stalks.forEach((st, i) => {
     st.mesh = im; st.slot = i;
     place(st, 0);
-    const band = Math.sin(st.x * 0.18 + Math.sin(st.z * 0.12) * 2 + st.z * 0.06);
-    tint.setHSL(0.11 + rng() * 0.13, 0.5, 0.56 + rng() * 0.18 + band * 0.15);
-    im.setColorAt(i, tint);
+    im.setColorAt(i, color(st));
   });
   // A planta inclinada pode ultrapassar o limite do setor em ate 6 unidades.
   tileInstances(group, im, 48, (i, mesh, slot) => {
@@ -774,7 +785,7 @@ function cornfield(track, group, { low, rng, gy }) {
   const pim = new THREE.InstancedMesh(pg, std({ side: THREE.DoubleSide, roughness: 1 }), PARTS);
   pim.frustumCulled = false;
   const parts = Array.from({ length: PARTS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0 }));
-  for (let i = 0; i < PARTS; i++) { pim.setMatrixAt(i, ZERO); pim.setColorAt(i, tint.setHex(i % 3 ? 0x6f9530 : 0xd9b85c)); }
+  for (let i = 0; i < PARTS; i++) { pim.setMatrixAt(i, ZERO); pim.setColorAt(i, tint.set(bits[i % bits.length])); }
   group.add(pim);
   let pNext = 0, livePart = 0;
   const spawn = (st, sp) => {
@@ -782,7 +793,7 @@ function cornfield(track, group, { low, rng, gy }) {
       const pp = parts[pNext]; pNext = (pNext + 1) % PARTS;
       if (pp.life <= 0) livePart++;
       pp.life = 0.9 + Math.random() * 0.7;
-      pp.x = st.x + (Math.random() - 0.5); pp.y = st.y + 1 + Math.random() * 2.5; pp.z = st.z + (Math.random() - 0.5);
+      pp.x = st.x + (Math.random() - 0.5); pp.y = st.y + (0.25 + Math.random() * 0.5) * st.h; pp.z = st.z + (Math.random() - 0.5);
       const k = 0.25 + Math.random() * 0.35;
       pp.vx = st.dx * sp * k + (Math.random() - 0.5) * 4; pp.vz = st.dz * sp * k + (Math.random() - 0.5) * 4; pp.vy = 2 + Math.random() * 4;
       pp.r = Math.random() * 6; pp.w = (Math.random() - 0.5) * 14;
@@ -805,8 +816,7 @@ function cornfield(track, group, { low, rng, gy }) {
       view.occupied = false;
       for (const c of cars) {
         if (!c.alive || !c.near) continue;
-        const f = c.near.idx / N;
-        if (f < cf.from - 0.004 || f > cf.to + 0.004 || Math.abs(c.near.d) > cf.width) continue;
+        if (!zone(c)) continue;
         view.occupied = true;
         const sp = Math.hypot(c.vx || 0, c.vz || 0);
         if ((c.y || 0) > gy(c.x, c.z) + 2.6) continue; // no ar por cima do milho
@@ -822,7 +832,7 @@ function cornfield(track, group, { low, rng, gy }) {
             if (st.state === 2) continue;
             const dx = st.x - c.x, dz = st.z - c.z;
             const along = dx * hx + dz * hz, lateral = Math.abs(dx * hz - dz * hx);
-            if (st.state || sp < 0.4 || along < -BACK || along > reach || lateral > HALF_W) continue;
+            if (st.state || sp < 0.4 || along < -back || along > reach || lateral > half) continue;
             st.state = 1; st.t0 = t; st.dx = sp > 1 ? c.vx / sp : hx; st.dz = sp > 1 ? c.vz / sp : hz;
             st.fallTo = 1.37 + Math.random() * 0.08;
             falling.add(i); touched.push(i);

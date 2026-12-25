@@ -1,5 +1,5 @@
 // node tools/check-fazenda.mjs <pasta> [trechos,...|aereo] -- põe o pelotão em cada trecho da Fazenda e fotografa com a câmera da TV.
-// DOWN=0,2,4 derruba essas estruturas antes (DOWN=all: todas); FPS=1 mede em cada trecho. Sai com erro se alguém ficar fora do quadro.
+// cena0..9 e jogo0..9 = cada estrutura (com DOWN). DOWN=0,2,4 derruba essas estruturas antes (DOWN=all: todas); FPS=1 mede em cada trecho. Sai com erro se alguém ficar fora do quadro.
 import { start } from '../server/app.js';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
@@ -43,6 +43,8 @@ try {
       return { fps, calls, f: (near.s / g.track.length).toFixed(3), lider: [v.nx?.toFixed(2), v.ny?.toFixed(2)], fora: g.cars.filter((c) => { const q = g.camera.projectView(c.x, c.y + 0.6, c.z); return !(q.d > 0 && Math.max(Math.abs(q.nx), Math.abs(q.ny)) < 1); }).length };
     }, SPOTS[name], !!process.env.FPS);
     if (process.env.RUN) await page.evaluate(async (d) => { const g = window.__rw.game, t = g.time; if (g.state !== 'RACING') await new Promise((ok) => setTimeout(ok, 4000)); for (const c of g.cars) c.locked = false; while (g.time < t + d) await new Promise(requestAnimationFrame); }, Number(process.env.RUN)); // RUN=4: fotografa depois de 4 s de corrida
+    const cena = /^(cena|jogo)(\d)$/.exec(name); // cena3 = estrutura 3 vista do alto, jogo3 = da altura de quem chega (usar com DOWN)
+    if (cena) AIR[name] = await page.evaluate((i, low) => { const g = window.__rw.game, s = g.big.sites[i], q = g.track.pointAt(s.s), y = g.track.elevAt(s.s), f = s.detour ? Math.sign((s.detour.lx - q.x) * s.nx + (s.detour.lz - q.z) * s.nz) || 1 : -s.side, p = (a, d) => [q.x + s.tx * a + s.nx * d, q.z + s.tz * a + s.nz * d], [x, z] = low ? p(-34, f * 9) : p(-46, f * 30), [lx, lz] = p(low ? 6 : 0, 0); return [x, y + (low ? 9 : 34), z, lx, y + 2, lz]; }, Number(cena[2]), cena[1] === 'jogo');
     if (AIR[name]) await page.evaluate(([x, y, z, lx, ly, lz]) => { const { renderer, scene, camera, THREE } = window.__sc, c = new THREE.PerspectiveCamera(50, camera.aspect, 1, 4000); c.layers.mask = camera.layers.mask; c.position.set(x, y, z); c.lookAt(lx, ly, lz); c.updateMatrixWorld(true); window.__sc.culler?.update([c], null); renderer.render(scene, c); window.__shot = renderer.domElement.toDataURL('image/png'); }, AIR[name]);
     const file = join(dir, name + '.png');
     if (AIR[name]) writeFileSync(file, Buffer.from((await page.evaluate(() => window.__shot)).split(',')[1], 'base64'));

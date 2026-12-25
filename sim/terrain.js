@@ -308,6 +308,7 @@ export function buildTerrain(track) {
     if (i < 0 || ROAD[k] || RD[k] >= flat + EDGE_RAMP) continue;
     const dx = x0 + (k % nx) * cell - X[i], dz = z0 + Math.floor(k / nx) * cell - Z[i], sg = dx * NX[i] + dz * NZ[i] >= 0 ? 1 : -1;
     if (SOLID[i] & (sg > 0 ? 2 : 1) || CH[i] === 2 || CH[i] === sg) continue;
+    if (def.rawEdge?.some((p) => Math.hypot(X[i] + dx - p.x, Z[i] + dz - p.z) < p.r)) continue; // relevo sem rampa: boca de desvio ao lado da agua
     if (Math.abs(dx * NZ[i] - dz * NX[i]) > track.ds * 2) continue; // alem da cabeceira de uma ponte: o vao fica aberto
     H[k] = ELEV[i] + (H[k] - ELEV[i]) * smooth(flat, flat + EDGE_RAMP, RD[k]);
   }

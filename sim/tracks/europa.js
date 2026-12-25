@@ -131,6 +131,7 @@ export default {
   ],
   terrain: {
     box: [-960, -1160, 1520, 460], cell: 5, reach: 57, noise: 2.4, level: RIVER,
+    rawEdge: [{ x: -418, z: -360, r: 18 }], // boca da Varanda do mercado: com a rampa de terra o carro cortava a curva e descia para o rio
     basins: [{ bed: -9, poly: [[-1000, -58], [1420, -58], [1420, -312], [-1000, -312]] }],
     zones: [{ from: at(450, -400), to: at(760, -486), mode: 'hill', slope: 0.55 }],
     peaks: [

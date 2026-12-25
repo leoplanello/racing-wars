@@ -108,7 +108,7 @@ test('montanha: o terreno e uma montanha com pico e a estrada fica em cima dele'
   const i = Math.floor(((w.from + w.to) / 2) * track.N), e = track.edgeAt(i);
   const at = (d) => T.heightAt(track.X[i] + track.NX[i] * d, track.Z[i] + track.NZ[i] * d);
   assert.ok(at(-(e + 20)) > track.ELEV[i] + 3, 'montanha a esquerda');
-  assert.ok(at(e + 12) < track.ELEV[i] - 8, 'queda a direita');
+  assert.ok(at(e + 20) < track.ELEV[i] - 8, 'queda a direita'); // 1.6.2: a rampa de terra da borda ocupa os primeiros ~18 u
 });
 
 test('montanha: quem cai da volta de cima pousa no terreno (nunca abaixo dele) e e eliminado', () => {

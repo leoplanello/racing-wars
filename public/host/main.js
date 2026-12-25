@@ -12,6 +12,7 @@ import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
+import { BOMB_NAMES } from '/sim/traps.js';
 import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
@@ -395,8 +396,8 @@ function syncPhone(d) {
 }
 /** Legenda da acao que o botao dispara agora (2 a 3 palavras): `short` da frente de acoes; sem ele, o nome do lugar. */
 function actName(g, c) {
-  const t = g.big.canTrigger(c) ? g.big.siteAhead(c) : g.traps.canTrigger(c) ? g.traps.targetAhead(c)?.t : null;
-  const n = t && (t.short || t.name);
+  const a = !g.big.canTrigger(c) && g.traps.canTrigger(c) ? g.traps.targetAhead(c) : null;
+  const n = g.big.canTrigger(c) ? g.big.siteAhead(c)?.name : a?.t ? a.t.name : a?.p ? BOMB_NAMES[a.p.type] || 'Explosivo' : '';
   return n ? String(n).split(/\s+/).slice(0, 3).join(' ') : '';
 }
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }

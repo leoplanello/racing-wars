@@ -73,8 +73,8 @@ export const CAR = {
   revGrace: 3, // s depois do GO em que ninguem anda de re
   hopSpeed: 15, hopVy: 6.2, hopLoss: 0.86, // poste/arvore caidos: acima de hopSpeed pula por cima; abaixo bate e volta
   boostMass: 1.7, // com nitro o carro pesa mais nas batidas: da para empurrar quem esta na frente para fora do quadro
-  boostGrip: 1.6, // com nitro: aderencia lateral e de tracao multiplicada (carro firme, sem escorregar)
-  boostSteer: 1.5, // com nitro: o esterco cai bem menos com a velocidade
+  boostGrip: 2, // com nitro: aderencia lateral e de tracao multiplicada (carro firme, sem escorregar)
+  boostSteer: 0.9, // com nitro: alcance do esterco em velocidade (acima de 1 o volante passa da aderencia e o carro desliza 13 graus)
   iceKeep: 0.85, // carro congelado desacelera ate esta fracao da velocidade normal (cruise) e mantem
   iceDecel: 1.2, // quao rapido (1/s) ele chega nessa velocidade
   oilGrip: 0.3, // aderencia com oleo nos pneus

@@ -626,16 +626,6 @@ export function stopSignTexture() {
 }
 
 // ---------------------------------------------------------------- detalhes de cenario
-/** Placa de curva (chevron): fundo amarelo, borda preta e duas setas apontando para a direita. */
-export function chevronTexture() {
-  const [c, g] = canvas(128, 128);
-  g.fillStyle = '#111'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#ffd23a'; g.fillRect(6, 6, 116, 116);
-  g.strokeStyle = '#111'; g.lineWidth = 15; g.lineJoin = 'miter'; g.lineCap = 'butt';
-  for (const x of [28, 62]) { g.beginPath(); g.moveTo(x, 24); g.lineTo(x + 34, 64); g.lineTo(x, 104); g.stroke(); }
-  return toTex(c, { repeat: false });
-}
-
 /** Filetes de agua caindo (tileavel na vertical): listras claras e finas sobre azul transparente. */
 export function streakTexture() {
   const rng = makeRng(5);

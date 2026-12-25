@@ -105,11 +105,12 @@ test('deslize a 43,2 u/s: no maximo 6 graus (eram 13), curva igual, e derrapar c
   const { STYLE } = await import('../sim/style.js');
   const t = buildTrack({ ...defs['test-v1'], bridges: [], hills: [], baseSurface: 0 });
   t.hwAt = () => 1e6; t.hardWall = () => false; t.surfaceAt = () => 0; // patio sem fim
-  for (const [steer, maxDeg, max90] of [[1, 6, 0.6], [0.5, 3, 0.8]]) {
+  for (const [steer, maxDeg, max90, nitro] of [[1, 6, 0.6], [0.5, 3, 0.8], [1, 6, 0.55, true]]) { // nitro: eram 13 graus
     const c = makeCar(0); placeCar(c, t, 100, 0); c.locked = false; c.state = 'run';
-    for (let i = 0; i < 360; i++) stepCar(c, t, DT, []);
+    for (let i = 0; i < 360; i++) { if (nitro) c.boost = 1; stepCar(c, t, DT, []); }
     const h0 = c.h; let deg = 0, t90 = 9, style = 0; c.steer = steer;
     for (let i = 0; i < 240; i++) {
+      if (nitro) c.boost = 1;
       stepCar(c, t, DT, []);
       const u = c.vx * Math.cos(c.h) + c.vz * Math.sin(c.h);
       deg = Math.max(deg, Math.atan2(c.slip, u) * 57.3);

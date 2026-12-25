@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
+import { arrowBoard } from './streetkit.js';
+import { onStreet } from '/sim/streetkit.js';
 import { buildSnowDetails } from './snow.js';
 import { buildRiverWildlife, buildExtraBiomeDetails } from './wildlife.js';
 
@@ -315,7 +317,8 @@ export function buildDetails(track, { low = false } = {}) {
     }
   }
 
-  // ======================================================================== CURVAS FECHADAS: chevrons nas duas pistas
+  // ======================================================================== CURVAS FECHADAS: placas de seta por fora da curva (quebram: world.js)
+  const signs = [];
   {
     const k = 6, curv = new Float32Array(N), turn = new Float32Array(N);
     for (let i = 0; i < N; i++) {
@@ -325,7 +328,6 @@ export function buildDetails(track, { low = false } = {}) {
       turn[i] = TXs[i] * TZs[j] - TZs[i] * TXs[j]; // = T'.N
     }
     const thr = track.theme?.kind === 'volcano' ? 1 / 160 : 1 / 70;
-    const boards = [], posts = [];
     let i = 0;
     while (i < N) {
       if (curv[i] < thr || BRIDGE[i]) { i++; continue; }
@@ -338,28 +340,20 @@ export function buildDetails(track, { low = false } = {}) {
         // N = (-tz, tx) fica a direita de quem olha de frente para a placa; a curva vira para N quando T'.N = tx*tz' - tz*tx' > 0
         const toN = turn[kk] > 0 ? 1 : -1;
         const out = -toN; // lado de fora da curva
-        const off = out * (EDGE(kk) + 1.5);
+        const off = out * (EDGE(kk) + 2.2);
         const x = X[kk] + NX[kk] * off, z = Z[kk] + NZ[kk] * off;
         const gz = gy(x, z);
         if (gz < ELEV[kk] - 1.5) continue; // beira de precipicio ou aterro alto: sem chao para a placa (ficava flutuando)
-        const top = ELEV[kk] + 2.3, base = Math.min(gz, ELEV[kk] - 0.2), hgt = top - base;
-        const yawFace = Math.atan2(-TXs[kk], -TZs[kk]); // normal da placa = -T
-        boards.push({ x, y: ELEV[kk] + 1.5, z, yaw: yawFace, flip: toN });
-        posts.push(mat4(x, base + hgt / 2, z, 0, 0.1, hgt, 0.1));
+        if (track.branchAt(x, z, 2.5) || onStreet(track, x, z, 1.5) || blocked(x, z, 1.5) || (track.def.signs || []).some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 14)) continue; // boca de desvio, objeto solido ou placa grande
+        signs.push({ x, z, y: gz, yaw: Math.atan2(-TXs[kk], -TZs[kk]), dir: toN }); // frente da placa = -T
       }
       i = j;
     }
-    if (boards.length) {
-      const bg = new THREE.PlaneGeometry(1.55, 1.55);
-      const bm = new THREE.MeshStandardMaterial({ map: TX.chevronTexture(), roughness: 0.6, side: THREE.DoubleSide });
-      const im = new THREE.InstancedMesh(bg, bm, boards.length);
-      boards.forEach((b, idx) => {
-        E.set(0, b.yaw, 0, 'YXZ'); Q.setFromEuler(E);
-        im.setMatrixAt(idx, M4.compose(P.set(b.x, b.y, b.z), Q, S.set(b.flip, 1, 1)));
-      });
-      im.frustumCulled = false; im.castShadow = true;
-      add(im);
-      add(inst(new THREE.CylinderGeometry(0.5, 0.5, 1, 5), new THREE.MeshStandardMaterial({ color: 0x8a8d95, roughness: 0.6, metalness: 0.4 }), posts));
+    // o mesmo modelo das placas grandes (streetkit.js), menor
+    for (const dir of [1, -1]) {
+      const own = signs.filter((s) => s.dir === dir);
+      const im = add(inst(arrowBoard(0, 0, dir, { w: 2.6, h: 1.6, y: 1.1 }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true }), own.map((s) => mat4(s.x, s.y - 0.05, s.z, -s.yaw)), null, !low));
+      own.forEach((s, slot) => { s.mesh = im; s.slot = slot; });
     }
   }
 
@@ -726,7 +720,7 @@ export function buildDetails(track, { low = false } = {}) {
   const rippleT = new WeakMap();
   let last = -1;
   return {
-    group,
+    group, signs,
     update(t, cars = []) {
       const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, t - last));
       last = t;

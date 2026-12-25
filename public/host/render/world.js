@@ -991,7 +991,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
   if (!fast) buildStructures(track, decor, { low });
   const propsView = !fast && track.scenery?.props?.length ? new PropsView(track, decor, { low }) : null;
   const farmView = !fast && (theme.kind === 'farm' || track.def.lab) ? buildFarm(track, decor, { low, propsView }) : null; // lavouras e terreiro (render/farm.js)
-  if (!fast && track.def.streets) buildStreetKit(track, decor, { low }); // 2.0: ruas, bloqueios, setas, cercas e postes
+  const kit = !fast && track.def.streets ? buildStreetKit(track, decor, { low }) : null; // 2.0: ruas, bloqueios, setas, cercas e postes
   if (!fast && !city && !town) {
   // montanhas rochosas laranja ao fundo
   {
@@ -1122,6 +1122,8 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     fenceSlots.pasto = farmView.fence.slots;
     farmView.fence.list.forEach((f, k) => breakables.push({ ...f, kind: 'rustic', broken: false, parts: [0, 1, 2].map((j) => ['pasto', k * 3 + j]) }));
   }
+  fenceSlots.placa = [...(kit?.signs || []), ...(details?.signs || [])]; // placas de curva, grandes e pequenas
+  fenceSlots.placa.forEach((s, k) => breakables.push({ x: s.x, z: s.z, y: s.y, kind: 'iron', broken: false, parts: [['placa', k]] }));
   function hideFence(tag, id) {
     const part = fenceSlots[tag]?.[id];
     const mesh = part?.mesh || meshes[tag];

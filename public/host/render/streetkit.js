@@ -340,16 +340,17 @@ function blockParts(b, rng) {
   return out;
 }
 
-/** Modelos das construcoes miudas (def.decor): frente em +z local (para a rua). */
-function decorGeo(kind) {
+/** Modelos das construcoes miudas (def.decor): frente em +z local (para a rua). `lite`: a versao de longe, com cilindros de menos lados e sem as nervuras do zinco. */
+function decorGeo(kind, lite = false) {
+  const sides = (n) => (lite ? Math.ceil(n / 2) : n);
   const wood = 0x8a6a46, dark = 0x5e4630;
   if (kind === 'shed') { // galpao aberto: esteios, telhado de zinco caido para tras, parede do fundo, fardos e lenha dentro
     const parts = [];
     for (const x of [-5, 0, 5]) for (const z of [-3, 3]) parts.push(P(box(0.35, z > 0 ? 4.2 : 3.4, 0.35), dark, x, z > 0 ? 2.1 : 1.7, z));
     parts.push(P(box(11.6, 0.18, 7.8), 0x8f979e, 0, 3.85, 0, -0.11, 0, 0)); // zinco
-    for (let k = 0; k < 10; k++) parts.push(P(box(0.08, 0.06, 7.8), 0x737b82, -5.4 + k * 1.2, 3.95, 0, -0.11, 0, 0));
+    for (let k = 0; k < 10 && !lite; k++) parts.push(P(box(0.08, 0.06, 7.8), 0x737b82, -5.4 + k * 1.2, 3.95, 0, -0.11, 0, 0));
     parts.push(P(box(10.4, 3.2, 0.2), 0x9a7650, 0, 1.6, -3.1)); // parede do fundo
-    parts.push(P(cyl(0.9, 0.9, 1.4, 12), 0xd6b25a, -2.5, 0.9, -1, 0, 0, Math.PI / 2), P(cyl(0.9, 0.9, 1.4, 12), 0xd6b25a, -2.5, 2.5, -1.2, 0, 0, Math.PI / 2));
+    parts.push(P(cyl(0.9, 0.9, 1.4, sides(12)), 0xd6b25a, -2.5, 0.9, -1, 0, 0, Math.PI / 2), P(cyl(0.9, 0.9, 1.4, sides(12)), 0xd6b25a, -2.5, 2.5, -1.2, 0, 0, Math.PI / 2));
     parts.push(P(box(2.6, 1.1, 1.6), 0x3a6fb0, 2.6, 0.55, -1.2)); // caixa de ferramentas / maquina
     return mergeGeometries(parts);
   }
@@ -367,12 +368,12 @@ function decorGeo(kind) {
     const parts = [];
     for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) parts.push(P(box(0.3, 6, 0.3), dark, x, 3, z));
     for (const y of [1.8, 4.0]) { parts.push(P(box(3.4, 0.16, 0.16), wood, 0, y, 1.6), P(box(3.4, 0.16, 0.16), wood, 0, y, -1.6), P(box(0.16, 0.16, 3.4), wood, 1.6, y, 0), P(box(0.16, 0.16, 3.4), wood, -1.6, y, 0)); }
-    parts.push(P(box(4.2, 0.3, 4.2), wood, 0, 6.1, 0), P(cyl(1.9, 1.7, 2.6, 14), 0x2f6fb5, 0, 7.55, 0), P(cyl(1.95, 1.95, 0.3, 14), 0x2a5f9c, 0, 8.9, 0));
+    parts.push(P(box(4.2, 0.3, 4.2), wood, 0, 6.1, 0), P(cyl(1.9, 1.7, 2.6, sides(14)), 0x2f6fb5, 0, 7.55, 0), P(cyl(1.95, 1.95, 0.3, sides(14)), 0x2a5f9c, 0, 8.9, 0));
     return mergeGeometries(parts);
   }
   // pilha de lenha
   const parts = [];
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 6 - r; k++) parts.push(P(cyl(0.3, 0.3, 1.6, 7), k % 2 ? 0x7a5634 : 0x8c6440, -1.5 + k * 0.62 + r * 0.31, 0.3 + r * 0.52, 0, Math.PI / 2, 0, 0));
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 6 - r; k++) parts.push(P(cyl(0.3, 0.3, 1.6, sides(7)), k % 2 ? 0x7a5634 : 0x8c6440, -1.5 + k * 0.62 + r * 0.31, 0.3 + r * 0.52, 0, Math.PI / 2, 0, 0));
   parts.push(P(box(0.14, 1.8, 0.14), dark, -2, 0.9, 0), P(box(0.14, 1.8, 0.14), dark, 2, 0.9, 0));
   return mergeGeometries(parts);
 }
@@ -581,6 +582,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     const vmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
     for (const [kind, list] of Object.entries(by)) {
       const im = new THREE.InstancedMesh(decorGeo(kind), vmat, list.length);
+      if (list.length >= 20 && kind !== 'shack') im.userData.farGeos = [[decorGeo(kind, true), 200]]; // poucas pecas: a chamada a mais custaria mais que os triangulos; o casebre e so caixas
       list.forEach((o, i) => {
         const [w, d] = [6, 6], y = Math.min(gy(o.x, o.z), gy(o.x + w / 2, o.z + d / 2), gy(o.x - w / 2, o.z - d / 2)) - 0.1;
         e.set(0, -o.yaw + Math.PI / 2, 0); q.setFromEuler(e); // frente (+z local) para a rua

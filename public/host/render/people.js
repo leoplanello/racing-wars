@@ -93,7 +93,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   const parts = [];
   // limb: 0 corpo, +-1 pernas, +-2 bracos; seg: 0 coxa/braco/quadril, 1 canela/antebraco/tronco; tone: 1 camisa, 2 calca, 3 pele, 4 cabelo
   const add = (geo, hex, tone = 0, limb = 0, seg = 0, pz = 0) => {
-    if (lite) { geo.computeBoundingSphere(); if (geo.boundingSphere.radius < 0.078) return; } // olho, boca, orelha: menos de um pixel de longe
+    if (lite) { geo.computeBoundingSphere(); if (geo.boundingSphere.radius < (lite > 1 ? 0.085 : 0.078)) return; } // olho, boca, orelha: menos de um pixel de longe
     const g = colored(geo, hex);
     if (!rig && limb) { // pose fixa: a mesma conta do shader, feita uma vez na geometria
       const arm = Math.abs(limb) === 2, [sw, ab, bd] = arm ? fixed.arm : fixed.leg, root = arm ? SHOULDER : HIP, joint = arm ? ELBOW : KNEE;
@@ -107,10 +107,10 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
     }
     parts.push(g);
   };
-  // `lite` (de longe): as mesmas pecas, medidas e cores com menos lados
-  const cyl = (top, bottom, h, seg = 7, cap = false) => new THREE.CylinderGeometry(top, bottom, h, lite ? (seg > 7 ? 6 : 4) : seg, 1, !cap);
-  const ball = (r, w = 8, h = 6) => (lite ? new THREE.SphereGeometry(r * 1.04, r > 0.15 ? 6 : 4, r > 0.15 ? 4 : 2) : new THREE.SphereGeometry(r, w, h));
-  const dome = (r, w = 10) => (lite ? new THREE.SphereGeometry(r * 1.04, 6, 2, 0, TAU, 0, Math.PI / 2) : new THREE.SphereGeometry(r, w, 4, 0, TAU, 0, Math.PI / 2));
+  // `lite` (1 de longe, 2 de muito longe): as mesmas pecas, medidas e cores com menos lados
+  const cyl = (top, bottom, h, seg = 7, cap = false) => new THREE.CylinderGeometry(top, bottom, h, lite > 1 ? (seg > 7 ? 4 : 3) : lite ? (seg > 7 ? 6 : 4) : seg, 1, !cap);
+  const ball = (r, w = 8, h = 6) => (lite ? new THREE.SphereGeometry(r * 1.04, lite > 1 ? 4 : r > 0.15 ? 6 : 4, r > 0.15 ? 3 : 2) : new THREE.SphereGeometry(r, w, h));
+  const dome = (r, w = 10) => (lite ? new THREE.SphereGeometry(r * 1.04, lite > 1 ? 4 : 6, 2, 0, TAU, 0, Math.PI / 2) : new THREE.SphereGeometry(r, w, 4, 0, TAU, 0, Math.PI / 2));
   const bare = top === 'bare';
   const skirt = woman && st.skirt && legs !== 'trunks';
   const skinT = [skin, 3], shirtT = [shirt, 1], pantsT = [pants, 2];
@@ -135,13 +135,13 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
     if (shoes === 'boot') {
       add(cyl(0.095, 0.098, 0.24).translate(0, 0.17, lz), 0x4a3020, 0, sg, 1, lz);
       add(ball(0.12, 6, 3).scale(1.5, 0.62, 0.86).translate(0.07, 0.08, lz), 0x4a3020, 0, sg, 1, lz);
-      if (!lite) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.06, 0.022, lz), 0x2a1c12, 0, sg, 1, lz);
+      if (lite < 2) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.06, 0.022, lz), 0x2a1c12, 0, sg, 1, lz);
     } else if (shoes === 'flip' || shoes === 'bare') {
       add(ball(0.1, 5, 3).scale(1.55, 0.5, 0.8).translate(0.06, 0.06, lz), ...skinT, sg, 1, lz);
       if (shoes === 'flip') add(new THREE.BoxGeometry(0.32, 0.03, 0.15).translate(0.06, 0.015, lz), sg > 0 ? 0x2f80ed : 0xffd23a, 0, sg, 1, lz);
     } else {
       add(ball(0.12, 6, 3).scale(1.5, 0.66, 0.84).translate(0.065, 0.09, lz), 0x2b2320, 0, sg, 1, lz);
-      if (!lite) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.065, 0.022, lz), 0xeceae4, 0, sg, 1, lz);
+      if (lite < 2) add(new THREE.BoxGeometry(0.34, 0.045, 0.18).translate(0.065, 0.022, lz), 0xeceae4, 0, sg, 1, lz);
     }
     // ---- braco: ombro + braco (seg 0) e antebraco + mao (seg 1, gira no cotovelo). Sem rig: erguidos (cavaleiro, atirador)
     const az = sg * armZ;
@@ -152,7 +152,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
       add(cyl(0.074, 0.068, SHOULDER - 0.17 - ELBOW).translate(0, (SHOULDER - 0.17 + ELBOW) / 2, az), ...skinT, sg * 2, 0, az);
     } else add(cyl(0.085 * coat, 0.072 * coat, SHOULDER - ELBOW).translate(0, (SHOULDER + ELBOW) / 2, az), ...(sleeve === 'long' ? shirtT : skinT), sg * 2, 0, az);
     const foreT = sleeve === 'long' ? shirtT : skinT;
-    add(ball(0.07 * coat, 5, 3).translate(0, ELBOW, az), ...foreT, sg * 2, 1, az);
+    if (!lite) add(ball(0.07 * coat, 5, 3).translate(0, ELBOW, az), ...foreT, sg * 2, 1, az);
     add(cyl(0.068 * coat, 0.054, ELBOW - 0.95).translate(0, (ELBOW + 0.95) / 2, az), ...foreT, sg * 2, 1, az);
     add(ball(0.07, 5, 4).scale(0.85, 1.2, 0.68).translate(0.015, 0.89, az), ...skinT, sg * 2, 1, az);
     // ---- rosto (de cada lado): orelha, olho branco com pupila, sobrancelha
@@ -164,7 +164,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   // ---- quadril (seg 0) e saia
   if (skirt) add(cyl(0.2, 0.33, 0.42, 10).scale(0.86, 1, 1).translate(0, HIP - 0.1, 0), ...pantsT, 0, 0);
   else add(cyl(0.205, 0.2, 0.24, 9).scale(0.8, 1, 1.12).translate(0, HIP + 0.02, 0), ...pantsT, 0, 0);
-  if (!bare || woman) add(cyl(0.21, 0.21, 0.05, 9).scale(0.8, 1, woman ? 0.98 : 1.12).translate(0, HIP + 0.12, 0), legs === 'trunks' ? pants : 0x2a211b, 0, 0, 0);
+  if ((!bare || woman) && lite < 2) add(cyl(0.21, 0.21, 0.05, 9).scale(0.8, 1, woman ? 0.98 : 1.12).translate(0, HIP + 0.12, 0), legs === 'trunks' ? pants : 0x2a211b, 0, 0, 0);
   // ---- tronco (seg 1: inclina, torce e balanca com o quadril parado)
   const chest = woman ? 0.25 : 0.29, waist = woman ? 0.19 : 0.215;
   add(cyl(chest * coat, waist * coat, 0.48, 10).scale(0.72, 1, 1).translate(0, 1.3, 0), ...torsoT, 0, 1); // desce ate dentro do cinto: sem fresta
@@ -234,7 +234,7 @@ export function personGeo(shirt, pants, hatC, hat, skin, { rig = false, woman = 
   }
   if (ex.has('belt')) add(new THREE.BoxGeometry(0.1, 0.14, 0.08).translate(0.02, HIP + 0.02, 0.24), 0x1d1712, 0, 0, 0); // coldre
   if (ex.has('badge')) add(new THREE.BoxGeometry(0.03, 0.07, 0.06).translate(0.205, 1.43, 0.1), 0xe8c64a, 0, 0, 1);
-  if (ex.has('chain')) add(new THREE.TorusGeometry(0.13, 0.016, 4, 12).rotateX(Math.PI / 2).rotateZ(-0.35).translate(0.06, 1.55, 0), 0xe8c64a, 0, 0, 1);
+  if (ex.has('chain') && lite < 2) add(new THREE.TorusGeometry(0.13, 0.016, 3, lite ? 5 : 12).rotateX(Math.PI / 2).rotateZ(-0.35).translate(0.06, 1.55, 0), 0xe8c64a, 0, 0, 1);
   if (ex.has('camera')) add(new THREE.BoxGeometry(0.1, 0.1, 0.16).translate(0.23, 1.3, 0.04), 0x1d1f24, 0, 0, 1);
   const body = mergeGeometries(parts);
   return rig ? mergeVertices(body) : body; // indexada: ~1/4 dos vertices; a sem `rig` ainda e juntada a outras pecas
@@ -381,6 +381,8 @@ material.onBeforeRender = (renderer, scene, camera) => {
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+const AWARE = 30; // u: alem disso a pessoa nao reage a carro nenhum
+const LODS = [38, 90]; // u: onde comeca cada versao de longe (~55 e ~23 px de altura em 1080p); quem troca e o recorte (cull.js)
 const CROWD = 4; // multiplica as zonas com crowd: true (vila, praia, feira, pedagio); fora delas fica pouca gente e ninguem atravessa
 const CROSS = 0.3; // fracao extra que atravessa a pista
 const FLEE = 9, FLEE_MAX = 4; // foge de carro a menos de 9 u, ate 4 u de casa (a grade de critters.js e de 16 u)
@@ -407,7 +409,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     r.person = true; r.outfit = name; r.lot = lot; r.tz = !!z.test;
     r.act = z.act ?? STYLE[name].act;
     r.brave = rng() < 0.35; // nao foge: fica torcendo (e as vezes e atropelado)
-    r.sa = r.sb = ACT.idle; r.w = 1; r.ph0 = r.ph; r.ph = 0; r.far = false; r.yawNow = r.ry; r.settle = 1;
+    r.sa = r.sb = ACT.idle; r.w = 1; r.ph0 = r.ph; r.ph = 0; r.yawNow = r.ry; r.settle = 1;
     lot.items.push(r);
     all.push(r);
     (targets[z.outfit] ||= []).push(r);
@@ -444,22 +446,21 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     }
   }
   const lots = [...byKey.values()];
+  let simple = null;
   const tint = new THREE.Color();
-  let hasFar = false;
   const eyes = [];
-  const FAR2 = (low ? 50 : 75) ** 2, NEAR2 = (low ? 42 : 65) ** 2;
 
-  /** Matriz na malha em uso (perto ou longe), em pe virada para `yaw` ou com a rotacao `q`. */
+  /** Matriz em pe virada para `yaw` ou com a rotacao `q`. */
   function put(r, yaw, q = null) {
     if (q) Q.copy(q); else { Q.setFromAxisAngle(UP, yaw); r.yawNow = yaw; }
     M4.compose(P.set(r.x, r.y, r.z), Q, SC.set(r.s, r.s, r.s));
-    if (r.far) { r.lot.far.setMatrixAt(r.idx, M4); r.lot.fdirty = true; } else { r.sp.im.setMatrixAt(r.idx, M4); r.sp.dirty = true; }
+    r.sp.im.setMatrixAt(r.idx, M4); r.sp.dirty = true;
   }
-  /** Estado de animacao e fase em instanceColor (so da malha em uso). */
+  /** Estado de animacao e fase em instanceColor. */
   function paint(r) {
-    const a = (r.far ? r.lot.far : r.lot.im).instanceColor.array, k = r.idx * 3;
+    const a = r.lot.im.instanceColor.array, k = r.idx * 3;
     a[k] = r.pk; a[k + 1] = r.sa + 16 * r.sb + 256 * Math.round(r.w * 255); a[k + 2] = r.ph;
-    if (r.far) r.lot.fcolor = true; else r.lot.cdirty = true;
+    r.lot.cdirty = true;
   }
 
   for (const lot of lots) {
@@ -471,7 +472,9 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     im.castShadow = !low;
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3);
     im.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    lot.liteGeo = () => personGeo(shirt, pants, hatC, hat, SKINS[0], { ...look, lite: true });
+    // de longe: o mesmo corpo com menos lados, no mesmo lugar; e a sombra de todas as roupas sai de um corpo so
+    im.userData.farGeos = LODS.map((d, i) => [personGeo(shirt, pants, hatC, hat, SKINS[0], { ...look, lite: i + 1 }), low ? d * 0.7 : d]);
+    if (!low && !globalThis.__fullShadow) im.userData.shadowGeo = (simple ||= farGeo());
     const set = OUTFITS[name], jit = STYLE[name].uniform ? 0.25 : 1;
     for (const r of items) {
       tint.setHex(set[Math.floor(rng() * set.length)][0]).offsetHSL((rng() - 0.5) * 0.12 * jit, (rng() - 0.5) * 0.15 * jit, (rng() - 0.5) * 0.12 * jit);
@@ -481,36 +484,12 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       put(r, r.ry);
     }
   }
-  // longe: cada roupa tem a sua versao simples, com o mesmo formato e cores (comeca escondida; a troca acontece em update)
-  if (all.length) {
-    const simple = farGeo(); // so para a sombra: uma malha para todas as roupas (cull.js)
-    for (const lot of lots) {
-      const n = lot.items.length, far = lot.far = new THREE.InstancedMesh(lot.liteGeo(), material, n);
-      far.frustumCulled = false;
-      far.castShadow = !low;
-      far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-      far.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      for (let i = 0; i < n; i++) far.setMatrixAt(i, HIDE);
-      if (!low && !globalThis.__fullShadow) lot.im.userData.shadowGeo = far.userData.shadowGeo = simple;
-      lot.im.parent?.add(far); // grupo do mundo (nos testes a malha fica solta)
-    }
-    hasFar = true;
-  }
-
   /** Troca de estado: suave (mistura em ~0,2 s) ou na hora (tombo, garra, volta a ficar de pe). */
   function anim(r, st, now = false) {
     if (r.sb === st) return;
     r.sa = now ? st : r.w >= 0.5 ? r.sb : r.sa;
     r.sb = st; r.w = now ? 1 : 0;
     r.cd = true;
-  }
-  function lod(r, toFar) {
-    if (r.far === toFar || !hasFar) return;
-    if (toFar) { r.sp.im.setMatrixAt(r.idx, HIDE); r.sp.dirty = true; } else { r.lot.far.setMatrixAt(r.idx, HIDE); r.lot.fdirty = true; }
-    r.far = toFar;
-    put(r, r.yawNow);
-    paint(r);
   }
   /** Anda ate (x, z) no passo `sp` u/s; devolve true quando chegou. A fase do passo acompanha o chao percorrido. */
   function stepTo(r, x, z, sp, dt, st) {
@@ -535,7 +514,6 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   /** Atropelada ou jogada: voa girando, quica e termina deitada (de costas ou de brucos), girando suave ate o chao. */
   function fly(r, dt, time) {
     if (!r.flying) { r.flying = true; r.landed = false; r.ph = time; anim(r, ACT.fly, true); }
-    pickLod(r);
     r.t += dt;
     r.vy -= 36 * dt;
     const px = r.x, py = r.y, pz = r.z;
@@ -569,24 +547,24 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     put(r, 0, Q3.slerpQuaternions(r.q0, Q2, u)); // Q3: slerpQuaternions copia q0 por cima da saida antes de girar
   }
 
+  let ax0, ax1, az0, az1;
   /** So mexe em quem esta perto do pelotao (caixa bx/bz de critters.js, com folga para quem atravessa). */
   function update(time, dt, cars, bx0, bx1, bz0, bz1) {
     uTime.value = time;
     const anyCar = !!cars?.some((c) => c.alive), now = performance.now();
     eyes.length = 0;
+    ax0 = az0 = Infinity; ax1 = az1 = -Infinity; // caixa dos carros vivos com a folga do maior raio que `live` testa
+    if (anyCar) for (const c of cars) if (c.alive) { ax0 = Math.min(ax0, c.x - AWARE); ax1 = Math.max(ax1, c.x + AWARE); az0 = Math.min(az0, c.z - AWARE); az1 = Math.max(az1, c.z + AWARE); }
     for (const s of seen) if (now - s.t < 200) eyes.push(s);
     for (const r of all) {
       if (r.state === 'absent' || r.state === 'dead') continue;
       if (r.demo) demoStep(r, time, dt);
       else if (r.state === 'held') { // na garra: critters.hold() escreve a matriz
-        if (r.far) lod(r, false);
         r.flying = false; r.landed = false;
         anim(r, ACT.held, true);
       } else if (r.state === 'fly') fly(r, dt, time);
       else if (r.state === 'down') {
-        const was = r.far;
-        pickLod(r);
-        if (r.settle < 1 || r.far !== was) pose3(r, dt); // trocou de malha: escreve de novo a pose deitada
+        if (r.settle < 1) pose3(r, dt);
         // levanta em casa so quando ninguem esta olhando, nem para o corpo nem para a casa
         if ((r.t += dt) > 25 && !onScreen(r.x, r.y, r.z) && !onScreen(r.pts ? r.pts[0].x : r.homeX, r.y, r.pts ? r.pts[0].z : r.homeZ)) revive(r);
       } else live(r, time, dt, cars, anyCar, bx0, bx1, bz0, bz1);
@@ -595,8 +573,6 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     }
     for (const lot of lots) {
       if (lot.cdirty) { lot.cdirty = false; lot.im.instanceColor.needsUpdate = true; }
-      if (lot.fdirty) { lot.fdirty = false; lot.far.instanceMatrix.needsUpdate = true; }
-      if (lot.fcolor) { lot.fcolor = false; lot.far.instanceColor.needsUpdate = true; }
     }
   }
 
@@ -604,21 +580,13 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   const onScreen = (x, y, z) => { BODY.center.set(x, y + 1, z); return eyes.some((e) => e.fr.intersectsSphere(BODY)); };
   /** Ponto do passeio em volta de casa. */
   function stroll(r) { const a = (r.wt || 0) * r.walkSp * 0.6 + r.ph0; r.x = r.homeX + Math.cos(a) * r.walkR; r.z = r.homeZ + Math.sin(a * 1.3) * r.walkR * 0.7; }
-  /** Malha de perto ou de longe, pela distancia ate a camera mais proxima. */
-  function pickLod(r) {
-    let lodD = 0; // sem camera conhecida: tudo de perto
-    for (let i = 0; i < eyes.length; i++) { const e = eyes[i], d = (e.x - r.x) ** 2 + (e.y - r.y) ** 2 + (e.z - r.z) ** 2; lodD = i ? Math.min(lodD, d) : d; }
-    if (!r.far && lodD > FAR2) lod(r, true);
-    else if (r.far && lodD < NEAR2) lod(r, false);
-  }
   function live(r, time, dt, cars, anyCar, bx0, bx1, bz0, bz1) {
-    pickLod(r);
     if (r.homeX < bx0 - 90 || r.homeX > bx1 + 90 || r.homeZ < bz0 - 90 || r.homeZ > bz1 + 90) {
       anim(r, !r.pts && !r.walkR && (r.act === 'dance' || r.act === 'cheer') ? (r.act === 'dance' ? ACT.dance : ACT.cheer) : ACT.idle, true); // ninguem congela no meio do passo; baile e torcida seguem no shader
       return;
     }
     let near = 1e9, ncx = 0, ncz = 0;
-    if (anyCar) for (const c of cars) if (c.alive) { const d = (c.x - r.x) ** 2 + (c.z - r.z) ** 2; if (d < near) { near = d; ncx = c.x; ncz = c.z; } }
+    if (r.x > ax0 && r.x < ax1 && r.z > az0 && r.z < az1) for (const c of cars) if (c.alive) { const d = (c.x - r.x) ** 2 + (c.z - r.z) ** 2; if (d < near) { near = d; ncx = c.x; ncz = c.z; } }
     if (r.pts) { // atravessa a pista de um lado ao outro
       if (r.wait > 0) { r.wait -= dt; anim(r, ACT.idle); return; }
       const scared = near < 26 * 26 && !r.brave; // o corajoso continua no passo dele
@@ -659,7 +627,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       return;
     }
     if (r.yawNow !== r.ry) put(r, r.ry);
-    const act = r.act === 'dance' ? ACT.dance : r.act === 'idle' ? ACT.idle : r.act === 'cheer' || near < 30 * 30 ? ACT.cheer : ACT.idle;
+    const act = r.act === 'dance' ? ACT.dance : r.act === 'idle' ? ACT.idle : r.act === 'cheer' || near < AWARE * AWARE ? ACT.cheer : ACT.idle;
     anim(r, act);
   }
   const yawTo = (r) => { const a = r.pts[0], b = r.pts[8]; return Math.atan2(-(b.z - a.z) * r.dir, (b.x - a.x) * r.dir); };
@@ -672,7 +640,6 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
   function demoStep(r, time, dt) {
     const st = ACT[r.demo];
     if (st === undefined) { r.demo = null; return; }
-    lod(r, false);
     r.x = r.homeX; r.z = r.homeZ; r.y = floorAt(r, r.x, r.z);
     const sp = { walk: 1.7, run: 5, panic: 7 }[r.demo];
     if (sp) { r.ph = (r.ph + (dt * sp * STRIDE[st]) / r.s) % TAU; r.cd = true; }
@@ -693,11 +660,10 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       if (!down) { if (r.shirt !== undefined) r.pk = r.shirt; revive(r); put(r,r.ry); paint(r); continue; }
       if (q && r.sd2 === undefined) r.sd2 = Math.sin(r.homeX * 91.7 + r.homeZ * 37.3) * 0.5 + 0.5;
       if (r.sd2 < 0.35) { // corpo carbonizado onde estava
-        lod(r, true); r.state = 'dead'; r.shirt ??= r.pk; r.pk = 0x1c1816 + Math.floor(r.sd2 * 9);
+        r.state = 'dead'; r.shirt ??= r.pk; r.pk = 0x1c1816 + Math.floor(r.sd2 * 9);
         r.x = r.homeX; r.z = r.homeZ; r.y = floorAt(r, r.x, r.z) + 0.25; r.sa = r.sb = ACT.down; r.w = 1; r.ph = -100;
         paint(r); put(r, 0, Q2.setFromEuler(E.set(0, r.ry + r.sd2 * 9, Math.PI / 2))); continue;
       }
-      lod(r,false);
       r.state = 'absent';
       r.sp.im.setMatrixAt(r.idx,HIDE);
       r.sp.dirty = true;

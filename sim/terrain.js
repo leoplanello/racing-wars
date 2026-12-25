@@ -62,6 +62,7 @@ const inPoly = (x, z, pts) => {
 };
 
 export const WATER_LEVEL = -1;
+const EDGE_RAMP = 14; // u: largura da rampa de terra entre a borda da pista e o relevo
 
 export function buildTerrain(track) {
   const def = track.def.terrain;
@@ -73,6 +74,7 @@ export function buildTerrain(track) {
   const ROAD = new Uint8Array(nx * nz); // celula sobre a pista (deck)
   const CORR = new Uint8Array(nx * nz); // celula a menos de edge+12 de qualquer pista (inclui pontes): sem vegetacao
   const RD = new Float32Array(nx * nz).fill(255); // distancia ate a borda da pista mais proxima (so ate `reach`)
+  const NEAR = new Int32Array(nx * nz).fill(-1); // amostra da pista a que a celula pertence (rampa de terra na borda)
   const SANDD = new Float32Array(nx * nz).fill(255); // distancia ate a borda de uma pista de areia (praia)
   const SD = new Float32Array(nx * nz).fill(-999); // distancia com sinal ate a margem do mar (+ dentro do mar)
   const { N, X, Z, NX, NZ, ELEV, BRIDGE, HW, SOLID, CH, CHG, CHW, CHWATER } = track;
@@ -165,7 +167,7 @@ export function buildTerrain(track) {
           if (d < reach) {
             const sg = (x - X[bi]) * NX[bi] + (z - Z[bi]) * NZ[bi] >= 0 ? 1 : -1;
             const a = Math.max(0, d - (HW[bi] + track.verge)), deck = ELEV[bi];
-            RD[kk] = a;
+            RD[kk] = a; NEAR[kk] = bi;
             let hr;
             if (a <= 0) { hr = deck; ROAD[kk] = 1; }
             else if (MODE[bi] === 1) hr = Math.max(base, Math.max(0, deck - SLOPE[bi] * a));
@@ -296,6 +298,18 @@ export function buildTerrain(track) {
       }
       H[k] = wsum ? sum / wsum : h0;
     }
+  }
+
+  // rampa de terra na borda da pista: o relevo fica na altura do piso ate uma diagonal de celula (o degrau vinha da interpolacao
+  // entre a celula da pista e a primeira de fora) e dai desce ou sobe suave. Paredao e precipicio continuam como estao.
+  const flat = cell * 1.45;
+  for (let k = 0; k < H.length; k++) {
+    const i = NEAR[k];
+    if (i < 0 || ROAD[k] || RD[k] >= flat + EDGE_RAMP) continue;
+    const dx = x0 + (k % nx) * cell - X[i], dz = z0 + Math.floor(k / nx) * cell - Z[i], sg = dx * NX[i] + dz * NZ[i] >= 0 ? 1 : -1;
+    if (SOLID[i] & (sg > 0 ? 2 : 1) || CH[i] === 2 || CH[i] === sg) continue;
+    if (Math.abs(dx * NZ[i] - dz * NX[i]) > track.ds * 2) continue; // alem da cabeceira de uma ponte: o vao fica aberto
+    H[k] = ELEV[i] + (H[k] - ELEV[i]) * smooth(flat, flat + EDGE_RAMP, RD[k]);
   }
 
   // pátios nivelados (`pads`: { x, z, r, y }): chão plano fora da pista, com 6 u de emenda (piso do mirante do Rio)

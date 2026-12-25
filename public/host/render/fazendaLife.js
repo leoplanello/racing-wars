@@ -97,6 +97,7 @@ export function buildFazendaLife(kit) {
     for (let x = -338; x < -232; x += 26) { pen(x, -386, x + 25, -360, 0xb08a5c); pen(x, -424, x + 25, -388, 0xb08a5c); } for (let x = -300; x < -150; x += 30) pen(x, -322, x + 29, -294, 0xb08a5c); // curral
     line(-250, -625, -120, -760, 0xb08a5c); line(-20, -742, -178, -742, WHITE); line(-20, -778, -20, -742, WHITE); // pomar
     for (const b of plan.buildings) if (b.kind === 'casa' && b.seed > 0.3) { const q = b.w / 2 + 3, r = b.d / 2 + 6, at = (a, c) => { const o = kit.loc(b, a, c); return [o.x, o.z]; }; for (const [a, c] of [[[-q, r], [-2, r]], [[2, r], [q, r]], [[q, r], [q, -r + 3]], [[-q, r], [-q, -r + 3]]]) line(...at(...a), ...at(...c), WHITE, 2.4); }
+    list.push(...kit.softRails); // cerca branca dos desvios
     const slots = inst(kit.railGeo, FV, list, { cast: false, size: 120, detail: 380 }); list.forEach((o, i) => { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push({ ...o, ...slots[i] }); });
   }
 

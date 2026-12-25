@@ -1118,6 +1118,10 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     source.removeFromParent();
     delete meshes[tag];
   }
+  if (farmView) {
+    fenceSlots.pasto = farmView.fence.slots;
+    farmView.fence.list.forEach((f, k) => breakables.push({ ...f, kind: 'rustic', broken: false, parts: [0, 1, 2].map((j) => ['pasto', k * 3 + j]) }));
+  }
   function hideFence(tag, id) {
     const part = fenceSlots[tag]?.[id];
     const mesh = part?.mesh || meshes[tag];

@@ -85,6 +85,8 @@ export function europaCity(track) {
   const sc = at(470, -700);
   wall('muralha', at(430, -400), sc, 1.6); wall('muralha', sc, at(800, -693), 1.6); wall('mureta', at(800, -693), at(735, -486), 1.2);
 
+  wall('mureta', at(-389, -300), at(-384, -325), 1.4); wall('mureta', at(967, -60), at(967, -44), 1.4); // cabeceiras das pontes
+
   // -------------------------------------------------------------- quarteirões
   // primeira fileira colada nas ruas (a da corrida e as laterais)
   for (let i = 0; i < L; i += 4) {

@@ -254,7 +254,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return mesh(f, m);
   };
   const yardM = new THREE.MeshStandardMaterial({ map: gravelTexture(), color: 0xc8b490, roughness: 1, side: THREE.DoubleSide });
-  const S = [], rails = [], bars = [], conc = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), redM = new THREE.MeshStandardMaterial({ color: 0xb02c20, roughness: 0.55, side: THREE.DoubleSide });
+  const S = [], rails = [], soft = [], bars = [], conc = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.9, side: THREE.DoubleSide }), redM = new THREE.MeshStandardMaterial({ color: 0xb02c20, roughness: 0.55, side: THREE.DoubleSide });
   for (const b of track.branches) {
     if (b.deck) {
       const dam = b.cover === 'barragem', twin = track.branches.find((o) => o.cover === b.cover) !== b; if (twin) continue; // os dois finais da barragem sao o mesmo tabuleiro
@@ -270,18 +270,19 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
       });
       if (b.cover === 'basculante') { // carreta vermelha de caçamba inclinada: a rampa ate o segundo andar
         const j1 = b.pts.findIndex((p, k) => b.y[k] > 10.4); for (const s of [-1, 1]) for (let k = 2; k < j1; k += 1) { const p = b.pts[k], q = b.pts[k + 1], l = Math.hypot(q.x - p.x, q.z - p.z), nx = -(q.z - p.z) / l, nz = (q.x - p.x) / l; if (b.y[k] - gy(p.x, p.z) > 1) S.push({ x: (p.x + q.x) / 2 + nx * s * (b.hw + 1.3), z: (p.z + q.z) / 2 + nz * s * (b.hw + 1.3), y: b.y[k] - 0.8, yaw: Math.atan2(q.z - p.z, q.x - p.x), sx: l + 0.5, sy: 2.6, sz: 0.3, c: 0xb8322a }); } const m = ribbon(b, redM, 0.9, Math.max(2, out), j1 + 1); m.position.y = 0.05; }
-      if (b.cover === 'vagoes' || b.cover === 'patio') along(b, 2.4, (q) => { if ((!b.lip || q.j < b.lip) && q.y - q.g > 1 && q.w) for (const s of [-1, 1]) rails.push({ ...side(q, s * (b.hw + 1.1), 0.05), c: b.cover === 'patio' ? 0xf4f0e6 : 0xb08a5c }); });
+      if (b.cover === 'vagoes' || b.cover === 'patio') along(b, 2.4, (q) => { if ((!b.lip || q.j < b.lip) && q.y - q.g > 1 && q.w) for (const s of [-1, 1]) rails.push({ ...side(q, s * (b.hw + 1.1), 0.05), c: b.cover === 'patio' ? 0x8a8f96 : 0xb08a5c }); });
       if (b.cover === 'patio') along(b, 11, (q) => { if (q.y - q.g > 3) for (const s of [-1, 1]) bars.push({ ...side(q, s * (b.hw + 0.3)), y: q.g + (q.y - q.g) * 0.5, sx: Math.hypot(11, q.y - q.g), sy: 0.3, sz: 0.3, rz: s * Math.atan2(q.y - q.g - 1, 11), c: WOODD }); });
       continue;
     }
     if (b.open) continue; // campo aberto
     along(b, 2.4, (q) => { // cerca de madeira onde ha parede
       if (q.d < 1.5 || ['estufa', 'garagem', 'oficina'].includes(b.cover) && Object.values(PASS).some(([a, c, d, e]) => q.x > a - 1 && q.x < d + 1 && q.z > c - 1 && q.z < e + 1)) return;
-      for (const s of [-1, 1]) if (q.w & (s > 0 ? 2 : 1)) { const o = side(q, s * (b.hw + 1.2)); if (roadD(o.x, o.z) > 0.6) rails.push({ ...o, y: gy(o.x, o.z), c: ['pomar', 'apiario', 'colhedoras', 'aviao'].includes(b.cover) ? WHITE : 0xb08a5c }); }
+      for (const s of [-1, 1]) if (q.w & (s > 0 ? 2 : 1)) { const o = side(q, s * (b.hw + 1.2)); if (roadD(o.x, o.z) > 0.6) (b.soft ? soft : rails).push({ ...o, y: gy(o.x, o.z), c: b.soft ? WHITE : 0xb08a5c }); }
     });
   }
   const railGeo = join([P(box(0.24, 1.6, 0.24), 0xffffff, 0, 0.7, 0), P(box(2.5, 0.2, 0.1), 0xffffff, 0, 1.3, 0.12), P(box(2.5, 0.2, 0.1), 0xf0f0f0, 0, 0.75, 0.12)]);
-  kit.railGeo = railGeo; inst(railGeo, V, rails, { cast: false, detail: 380 }); inst(unit, PL, S); inst(unit, PL, bars, { cast: false });
+  kit.railGeo = railGeo; kit.softRails = soft; // as brancas quebram (fazendaLife.js)
+  inst(railGeo, V, rails, { cast: false, detail: 380 }); inst(unit, PL, S); inst(unit, PL, bars, { cast: false });
 
   // ---------------------------------------------------------------- barragem: paredao, vertedouro com comportas e guarda-corpo
   {

@@ -111,7 +111,7 @@ const LOOK = {
   desert: { exp: 1.08, sky: 1.05, warm: 0.15, rays: 0.03 },
   coast: { exp: 1.06, sky: 1.05, warm: 0.2, rays: 0.025 },
   snow: { exp: 1.06, sky: 0.9, warm: 0.5, rays: 0.02 },
-  rio: { exp: 1.12, sky: 1.15, warm: 0.3, rays: 0.02 },
+  rio: { exp: 1.12, sky: 1.15, warm: 0.3, rays: 0 }, // sem raios: no alto do Cristo eles flutuavam sobre o mar
 };
 const COOL_SKY = new THREE.Color(0x9ab8ff), WARM_SUN = new THREE.Color(0xffc98a), SUN_EL = (35 * Math.PI) / 180;
 

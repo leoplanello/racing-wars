@@ -61,7 +61,7 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
   }
   const quad = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   inst(quad, flat({ map: tex(128, 128, (g) => asphalt(g, 128, 128, 7), false), polygonOffsetFactor: -3 }), cores, { cast: false, size: 400 });
-  inst(quad, flat({ map: zebra(), polygonOffsetFactor: -4 }), bars, { cast: false, size: 400 });
+  inst(quad, flat({ map: zebra(), polygonOffsetFactor: -4 }), bars, { cast: false, size: 400, reach: 600 });
 
   // ---- praças, estacionamentos e terrenos murados
   const unit = box(1, 1, 1).translate(0, 0.5, 0), stone = [], lawn = [], lots = [], dirt = [], walls = [], trees = [], benches = [], parked = [], fountains = [], play = [];
@@ -90,18 +90,18 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
     for (let k = 0; k < 9; k++) { g.strokeStyle = `hsl(${r() * 360},65%,${40 + r() * 20}%)`; g.lineWidth = 6 + r() * 6; g.beginPath(); let x = 40 + k * 108; g.moveTo(x, 60); for (let q = 0; q < 5; q++) g.quadraticCurveTo(x + r() * 40, 15 + r() * 20, (x += 16), 40 + r() * 30); g.stroke(); }
   }, false) }), walls, { size: 400 });
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 });
-  inst(car(), paint, parked);
-  inst(join([P(box(1.9, 0.12, 0.55), 0x7a5434, 0, 0.5, 0), P(box(1.9, 0.5, 0.1), 0x7a5434, 0, 0.85, 0.27), P(box(0.12, 0.5, 0.5), 0x33343a, -0.75, 0.25, 0), P(box(0.12, 0.5, 0.5), 0x33343a, 0.75, 0.25, 0)]), V, benches, { detail: 200 });
-  inst(join([P(cyl(3.4, 3.6, 0.7, 20), 0xe6dece, 0, 0.35, 0), P(cyl(3, 3, 0.1, 20), 0x4aa8c0, 0, 0.7, 0), P(cyl(0.4, 0.6, 2.2, 10), 0xe6dece, 0, 1.4, 0), P(cyl(1.4, 0.5, 0.4, 14), 0xe6dece, 0, 2.5, 0), P(cyl(1.1, 1.1, 0.06, 14), 0x7fd0de, 0, 2.72, 0)]), V, fountains);
-  inst(join([...[0, 1, 2, 3, 4, 5].map((k) => P(cyl(0.14, 0.14, 3.2, 6), 0xf4efe2, Math.cos(k * 1.047) * 3, 2.2, Math.sin(k * 1.047) * 3)), P(cyl(3.6, 3.8, 0.7, 6), 0xd8c8a8, 0, 0.35, 0), P(cyl(0.3, 4.2, 1.7, 6), 0xb04a34, 0, 4.6, 0)]), V, play); // coreto
+  inst(car(), paint, parked, { size: 400, reach: 450 });
+  inst(join([P(box(1.9, 0.12, 0.55), 0x7a5434, 0, 0.5, 0), P(box(1.9, 0.5, 0.1), 0x7a5434, 0, 0.85, 0.27), P(box(0.12, 0.5, 0.5), 0x33343a, -0.75, 0.25, 0), P(box(0.12, 0.5, 0.5), 0x33343a, 0.75, 0.25, 0)]), V, benches, { cast: false, size: 400, detail: 200, reach: 200 });
+  inst(join([P(cyl(3.4, 3.6, 0.7, 20), 0xe6dece, 0, 0.35, 0), P(cyl(3, 3, 0.1, 20), 0x4aa8c0, 0, 0.7, 0), P(cyl(0.4, 0.6, 2.2, 10), 0xe6dece, 0, 1.4, 0), P(cyl(1.4, 0.5, 0.4, 14), 0xe6dece, 0, 2.5, 0), P(cyl(1.1, 1.1, 0.06, 14), 0x7fd0de, 0, 2.72, 0)]), V, fountains, { size: 400, reach: 600 });
+  inst(join([...[0, 1, 2, 3, 4, 5].map((k) => P(cyl(0.14, 0.14, 3.2, 6), 0xf4efe2, Math.cos(k * 1.047) * 3, 2.2, Math.sin(k * 1.047) * 3)), P(cyl(3.6, 3.8, 0.7, 6), 0xd8c8a8, 0, 0.35, 0), P(cyl(0.3, 4.2, 1.7, 6), 0xb04a34, 0, 4.6, 0)]), V, play, { size: 400, reach: 600 }); // coreto
 
   // ---- mobiliário da calçada e fiação
   const of = (k) => street.filter((o) => o.kind === k).map((o) => ({ ...o, y: o.y + 0.2 }));
   const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   inst(crown(), leaf, [...trees, ...of('arvore').map((o) => ({ ...o, yaw: o.seed * 6.28, s: 0.42 + o.seed * 0.16, c: pick([0x4f8a38, 0x5f9a40, 0x41762f, 0x7a9a3c], frac(o.seed * 31)) }))], { size: 130, detail: 420 });
-  inst(join([P(cyl(0.28, 0.24, 1, 8), 0xe0701e, 0, 0.7, 0), P(cyl(0.3, 0.3, 0.1, 8), 0x33343a, 0, 1.22, 0)]), V, of('lixeira'), { cast: false, detail: 160 });
+  inst(join([P(cyl(0.28, 0.24, 1, 8), 0xe0701e, 0, 0.7, 0), P(cyl(0.3, 0.3, 0.1, 8), 0x33343a, 0, 1.22, 0)]), V, of('lixeira'), { cast: false, size: 400, detail: 160, reach: 160 });
   const poles = of('poste'), wire = [];
-  inst(join([P(cyl(0.14, 0.2, 9, 6), 0xa8a49b, 0, 4.5, 0), P(box(0.16, 0.16, 2.4), 0x6a5038, 0, 8.4, 0), P(box(0.14, 0.14, 2.6), 0x8a8e92, 0, 7, 1.2), P(box(0.4, 0.2, 0.9), 0xf0ead8, 0, 6.95, 2.5), P(cyl(0.3, 0.3, 0.9, 8), 0x7d838c, 0.4, 7.2, -0.3)]), V, poles, { detail: 420, cast: false });
+  inst(join([P(cyl(0.14, 0.2, 9, 6), 0xa8a49b, 0, 4.5, 0), P(box(0.16, 0.16, 2.4), 0x6a5038, 0, 8.4, 0), P(box(0.14, 0.14, 2.6), 0x8a8e92, 0, 7, 1.2), P(box(0.4, 0.2, 0.9), 0xf0ead8, 0, 6.95, 2.5), P(cyl(0.3, 0.3, 0.9, 8), 0x7d838c, 0.4, 7.2, -0.3)]), V, poles, { size: 400, detail: 420, reach: 500, cast: false });
   for (let i = 1; i < poles.length; i++) {
     const a = poles[i - 1], b = poles[i]; if (a.run !== b.run || Math.hypot(a.x - b.x, a.z - b.z) > 62) continue;
     for (const o of [-1, 0, 1]) { const dx = a.run.ew ? 0 : -o, dz = a.run.ew ? o : 0, pt = (t) => [a.x + (b.x - a.x) * t + dx, a.y + (b.y - a.y) * t + 8.5 - 3.2 * t * (1 - t), a.z + (b.z - a.z) * t + dz]; for (let k = 0; k < 4; k++) wire.push(...pt(k / 4), ...pt((k + 1) / 4)); }

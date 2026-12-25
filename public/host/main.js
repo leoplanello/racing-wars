@@ -8,7 +8,7 @@ import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
 import { LeapSlow } from './render/leapslow.js';
-import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
+import { cineDetour, cineGround, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
@@ -1151,6 +1151,7 @@ function handleEvents(events) {
         S.game.camera.shake = Math.max(S.game.camera.shake, e.last ? 3 : 1.8);
         break;
       case 'bigCollapse':
+        if (g.big.sites[e.i]?.launch) { audio.boom('nuke'); S.game.camera.shake = Math.max(S.game.camera.shake, 6); break; } // 4.0: bomba da laje
         audio.boom('collapse');
         audio.hit(e.kind === 'bridge' ? 'wood' : 'metal', 1);
         S.game.camera.shake = Math.max(S.game.camera.shake, 3.5);
@@ -1309,6 +1310,7 @@ function frame(now) {
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   if (S.phase === 'loading') return;
+  sc.fullDetail = S.phase === 'intro' || !!S.cine; // 4.0: introducao e cena de acao grande no modelo de perto (gancho da rw-desempenho; fora delas desliga)
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
@@ -1472,7 +1474,7 @@ function cineCamera(g) {
   const site = g.big.sites[c.i];
   const est = c.real + cineLeft(site, c.simT) + Math.max(0, cineDetour(site) - c.realD); // duracao total prevista
   const w = cineWeight(c.real, est);
-  cinePose(site, c.simT, c.realD, cineV);
+  cinePose(site, c.simT, c.realD, cineV); cineGround(cineV, g.track.terrain?.contains ? (x, z) => (g.track.terrain.contains(x, z) ? g.track.terrain.heightAt(x, z) : null) : null);
   const cam = sc.camera;
   camLook ||= cam.position.clone(); camDir ||= cam.position.clone();
   cam.getWorldDirection(camDir);

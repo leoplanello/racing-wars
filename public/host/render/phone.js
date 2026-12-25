@@ -27,7 +27,7 @@ import fazenda from '/sim/tracks/fazenda.js';
 import { Routes } from '/sim/routes.js';
 import { BigView } from './bigactions.js';
 import { bigSites } from '/sim/bigactions.js';
-import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './cine.js';
+import { cineDetour, cineGround, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './cine.js';
 import lab from '/sim/tracks/lab.js';
 import { V1 } from '/sim/tracks/v1.js';
 
@@ -198,7 +198,7 @@ export function createPhoneView(canvas, opts = {}) {
           else {
             const est = cine.real + cineLeft(site, st?.t ?? 0) + Math.max(0, cineDetour(site) - cine.realD);
             const w = cineWeight(cine.real, est);
-            cinePose(site, st?.t ?? 0, cine.realD, cineV);
+            cinePose(site, st?.t ?? 0, cine.realD, cineV); cineGround(cineV, track.terrain?.contains ? (x, z) => (track.terrain.contains(x, z) ? track.terrain.heightAt(x, z) : null) : null);
             cam = { x: cam.x + (cineV.x - cam.x) * w, y: cam.y + (cineV.y - cam.y) * w, z: cam.z + (cineV.z - cam.z) * w };
             const lx = cineV.lx - cam.x, ly = cineV.ly - cam.y, lz = cineV.lz - cam.z, l = Math.hypot(lx, ly, lz) || 1;
             fwd.x += (lx / l - fwd.x) * w; fwd.y += (ly / l - fwd.y) * w; fwd.z += (lz / l - fwd.z) * w;

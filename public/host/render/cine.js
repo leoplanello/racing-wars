@@ -104,7 +104,7 @@ export function cinePose(site, simT, realD, out = {}) {
   }
   if (site.view?.hit) { // enquadramento proprio da queda (Rio: a favela inteira sendo varrida), recuando devagar
     const v = site.view.hit, nuke = site.launch ? smooth(td, cineSimDur(site), simT) : 0, b = 1 + 0.12 * u + 1.9 * nuke; // missil: recua para caber o cogumelo inteiro (~600 u de altura, render/bigactions.js NK)
-    [lx, ly, lz] = v.slice(3); ly += nuke * 270; x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b - nuke * 260; z = lz + (v[2] - lz) * b; // de baixo para cima
+    [lx, ly, lz] = v.slice(3); x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b - nuke * 200; z = lz + (v[2] - lz) * b; ly += nuke * 270; // recua pelo alvo original (acima dos predios) e so a mira sobe
   }
   if (site.launch && simT < td) { // item 19: o submarino emerge, a escotilha abre, o missil sobe apagado, acende e cruza a orla
     const [sx, sz] = site.launch;

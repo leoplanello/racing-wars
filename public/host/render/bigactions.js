@@ -1082,7 +1082,7 @@ const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 130, fade: 40 };
 class Nuke {
   constructor(group, s) {
     const geo = new THREE.IcosahedronGeometry(1, 2);
-    this.fire = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 1, depthWrite: false, fog: false }), NK.fire);
+    this.fire = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }), NK.fire); // opaco: a bola cobre a tela e transparente em camadas custava 80 ms por quadro em 1080p
     // fumaca macia; cor da instancia acima de 1 vira brilho proprio (brasa por dentro do chapeu), o resto e a cor iluminada
     const sm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, fog: false });
     sm.onBeforeCompile = (sh) => {
@@ -1153,7 +1153,6 @@ class Nuke {
       this.fire.setMatrixAt(i, m);
       this.fire.setColorAt(i, tmpC.setRGB(1, 0.75 + ball * 0.25, 0.35 + ball * 0.6));
     }
-    this.fire.material.opacity = Math.min(1, heat * 1.6);
     // anel de condensacao: entre 0,6 e 4 s, sobe pela coluna abrindo e some
     const c = (tau - 0.6) / 3.4;
     for (let j = 0; j < 2; j++) {

@@ -3,7 +3,7 @@
 const routes = {
   test: [
     ['Ponte velha', .99, 0, 1, 94, 42, -1.25, -.55], // 2.0: fracoes da vila nova (sim/tracks/testcircuit.js)
-    ['Feira na praça', [224, -288], 0, 3, 46, 14, -.35, .2],
+    ['Feira da vila', [210, -297], 0, 2, 50, 15, -.35, -.1],
     ['Acampamento', [474, -34], 0, 2, 50, 15, -.5, .15],
   ],
   mountain: [
@@ -64,7 +64,8 @@ Object.assign(routes, {
     ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', .598, -40, 7, 48, 18, 1.25, 2.08],
   ],
-  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': routes.desert,
+  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice.map((r) => (r.at(-1) === 'penguin' ? [r[0], .09, 0, 1, 17, 5, -.85, -.55, 'penguin'] : r)), // a cerca da V1 tapa o resto do arco
+  'desert-v1': routes.desert,
 });
 export const hasTour = id => !!routes[id];
 export const SHOT = 3.2;

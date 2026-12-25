@@ -1,4 +1,4 @@
-// node tools/check-load.mjs [pista,...]  -- abre cada pista no Chrome, larga com 6 bots e acusa erro de pagina ou de shader.
+// node tools/check-load.mjs [pista,...]  -- abre cada pista no Chrome, larga com 6 bots e acusa erro de pagina, de shader ou desenho recusado pela placa.
 // Os testes de `npm test` nao abrem a tela: rodar isto depois de mexer (ou juntar branches) no render. Sai com erro se algo falhar.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +13,7 @@ try {
   for (const id of ids) {
     const page = await browser.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push((e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
-    page.on('console', (m) => { if (/Shader Error|is not defined/.test(m.text())) errors.push(m.text().slice(0, 1500)); });
+    page.on('console', (m) => { if (/Shader Error|is not defined|GL_INVALID/.test(m.text())) errors.push(m.text().slice(0, 1500)); });
     const t0 = Date.now();
     let open = false;
     try {

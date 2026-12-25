@@ -292,7 +292,7 @@ export function createScene(canvas, quality = 'high') {
       }
       rays.instanceMatrix.needsUpdate = rays.instanceColor.needsUpdate = true;
     }
-    rays.count = n;
+    rays.count = n; rays.visible = n > 0;
   }
   /** Desenha uma vez a sombra de todo o cenario parado de `root` (antes do Culler esconder as malhas originais). */
   // shortcut: o que cai na partida mantem a sombra antiga fora dos 70 u do pelotao; redesenhar aqui quando isso incomodar

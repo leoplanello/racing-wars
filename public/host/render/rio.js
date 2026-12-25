@@ -186,7 +186,7 @@ function palmModel() {
       parts.push(P(g, col, 1.25, 11, 0));
     }
   }
-  for (let k = 0; k < 4; k++) parts.push(P(new THREE.IcosahedronGeometry(0.28, 0), 0x6b4a24, 1.25 + Math.cos(k * 1.6) * 0.35, 10.7, Math.sin(k * 1.6) * 0.35));
+  for (let k = 0; k < 4; k++) parts.push(P(blob(0.28), 0x6b4a24, 1.25 + Math.cos(k * 1.6) * 0.35, 10.7, Math.sin(k * 1.6) * 0.35));
   return join(parts);
 }
 const gores = (odd) => [0, 2, 4, 6].map((k) => P(new THREE.ConeGeometry(1.9, 0.8, 2, 1, true, ((k + odd) / 8) * Math.PI * 2, Math.PI / 4), 0xffffff, 0, 2.7, 0));
@@ -201,7 +201,7 @@ const tentModel = () => join([...[[-2.2, -1.8], [2.2, -1.8], [-2.2, 1.8], [2.2, 
 const kioskModel = () => join([P(box(5, 0.25, 4), 0xb8a78c, 0, 0.12, 0), P(box(3.4, 2.5, 2.4), 0xffffff, 0, 1.45, 0), P(box(3.42, 0.9, 1.8), 0x3a2a22, 0, 1.75, 0), P(box(5.4, 0.22, 4.4), 0xf6efe0, 0, 2.95, 0), P(box(4.2, 0.5, 0.2), 0xffffff, 0, 3.3, -1.6),
   ...[-2, 2].flatMap((x) => [P(cyl(0.5, 0.5, 0.08, 10), 0xf0e8d8, x * 1.7, 0.85, -1), P(cyl(0.06, 0.06, 0.8, 5), 0x777777, x * 1.7, 0.42, -1)])]);
 const lampModel = () => join([P(cyl(0.12, 0.2, 7.6, 7), 0x4a4640, 0, 3.8, 0), P(cyl(0.34, 0.42, 0.7, 8), 0x4a4640, 0, 0.35, 0), P(box(1.9, 0.12, 0.12), 0x4a4640, 0, 7.4, 0)]);
-const lampGlow = () => join([-0.9, 0.9].map((x) => P(new THREE.SphereGeometry(0.42, 8, 6), 0xffd58a, x, 7.05, 0)));
+const lampGlow = () => join([-0.9, 0.9].map((x) => P(lite ? new THREE.OctahedronGeometry(0.5, 0) : new THREE.SphereGeometry(0.42, 8, 6), 0xffd58a, x, 7.05, 0)));
 const tankModel = () => join([P(cyl(0.85, 0.7, 1.35, 12), 0x2f74c4, 0, 0.95, 0), P(cyl(0.9, 0.9, 0.16, 12), 0x3f86d8, 0, 1.68, 0), P(box(1.7, 0.28, 1.7), 0x9b9287, 0, 0.14, 0)]);
 const dishModel = () => join([P(cyl(0.04, 0.04, 1.2, 4), 0x9a9a9a, 0, 0.6, 0), P(new THREE.ConeGeometry(0.62, 0.3, 10, 1, true), 0xd8d8d4, 0.1, 1.3, 0, 0, 0, 2.2)]);
 export const hipRoof = () => { // telhado de quatro águas, 1 x 1 x 1
@@ -409,7 +409,7 @@ if (uChar > 0.0) {
   const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
   inst(unit, swept(new THREE.MeshLambertMaterial()), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
   inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
-  inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
+  inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela, make: tankModel }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
   inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false, size: 400, reach: 450 });
   inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false, size: 400, reach: 450 });
 
@@ -522,7 +522,7 @@ if (uChar > 0.0) {
     if (rng() < 0.05) tents.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.6 }); else umb.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.8 - 0.4, rz: (rng() - 0.5) * 0.12, s: 0.95 + rng() * 0.2, c: pick([0xe23c2e, 0x2560c4, 0xf4b72a, 0xe23c2e, 0x1f9a5c, 0xff7a3a], rng()) });
   }
   for (const c of city.cars) (c.seed > 0.72 ? taxis : parked).push({ ...c, c: c.seed > 0.72 ? 0xffc928 : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0xa8231d, 0x27508c, 0xe8e2d4, 0x5c646c], frac(c.seed * 9173.7)) });
-  keep(palms, inst(palmModel(), V2, palms)); keep(lamps, inst(lampModel(), V, lamps, { cast: false })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, ...o })); } // na favela a luz apaga com o míssil
+  keep(palms, inst(palmModel(), V2, palms, { make: palmModel })); keep(lamps, inst(lampModel(), V, lamps, { cast: false, make: lampModel })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, make: lampGlow, ...o })); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
   {
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), car = [carModel(), farOf(carModel, 1)], taxi = [taxiModel(), farOf(taxiModel, 1)]; // rua afastada: só o modelo simples
@@ -535,7 +535,7 @@ if (uChar > 0.0) {
     const leaf = new THREE.MeshLambertMaterial({ vertexColors: true });
     const crowns = (make, list, o) => inst(make(), leaf, list, { size: 130, detail: 420, make, ...o });
     crowns(() => crownModel(40, 4), back, { cast: false });
-    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
+    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420, make: palmModel });
   }
 
   // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, veleiros e submarino

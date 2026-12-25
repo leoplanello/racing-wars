@@ -31,6 +31,7 @@ celulares (/pad) --WebSocket--> servidor Node <--WebSocket-- host (/ , tela prin
 - `luck: true` + `auto` em `bigActions`: acontecimentos sorteados (`sim/luck.js`); `pass: s` libera a rua depois desse tempo, `free: true` não derruba a pista (só atrapalha), `view.hit` fixa a câmera da cena.
 - `leap: {...}`: salto com impulso mínimo garantido; `landing` limita a velocidade no pouso.
 - desvio com `deck: true` + `prof`: tabuleiro com perfil próprio que acaba em lábio seco; com `grade: true` o relevo se alinha às bocas e o perfil vale até o fim.
+- `farm.bands: [{ kind, from, to, width, tall }]`: lavoura que cobre a própria pista (`cropBand` em `sim/farm.js`); as plantas caem com `crushField` (`render/farm.js`) e `tall` sobe a câmera. `farm.cornfield.trail` alarga a trilha. Desvio com `open: true` não ganha estrada desenhada.
 - `farm.high` (altura do milho, 1 = Farm Jump) e `farm.face` (direção para onde os girassóis olham).
 
 ## Logo (exceção a "sem assets binários")

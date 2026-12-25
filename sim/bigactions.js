@@ -62,10 +62,10 @@ export const KINDS = {
   train: { place: 'side', style: 'slide', tall: 9, foot: [40, 8], charges: 3, lead: 1.4, fall: 1.2, d: 14, tilt: 0.3 },
   ship: { place: 'side', style: 'slide', tall: 24, foot: [60, 16], charges: 3, lead: 1.0, fall: 1.8, d: 22, tilt: 0.25 },
   // Fazenda (render/fazendaBig.js). `auto` na definicao = acontecimento sorteado (sim/luck.js), que piloto nenhum aciona
-  plane: { place: 'side', style: 'slide', tall: 6, foot: [12, 8], charges: 1, lead: 1.7, fall: 0.35, d: -10, blast: 9, tilt: 0.1 },
+  plane: { place: 'side', style: 'slide', tall: 6, foot: [12, 8], charges: 1, lead: 1.1, fall: 0.35, d: -10, blast: 9, tilt: 0.1 },
   grain: { place: 'side', style: 'tip', tall: 24, foot: [12, 12], charges: 3, fall: 1.5, d: 13, tilt: 1.1 },
   watertower: { place: 'side', style: 'tip', tall: 30, foot: [9, 9], charges: 4, fall: 1.5, d: 10, tilt: 1.2 },
-  derail: { place: 'side', style: 'slide', tall: 6, foot: [30, 6], charges: 2, lead: 0.9, fall: 1.0, d: 6, tilt: 0.2 },
+  derail: { place: 'side', style: 'slide', tall: 6, foot: [30, 6], charges: 2, lead: 0.5, fall: 1.0, d: 6, tilt: 0.2 },
   stampede: { place: 'side', style: 'slide', tall: 3, foot: [16, 12], charges: 0, lead: 0.6, fall: 1.4, d: 14, tilt: 0 },
   harvesters: { place: 'side', style: 'slide', tall: 6, foot: [16, 8], charges: 0, lead: 0.8, fall: 1.2, d: -10, tilt: 0 },
   haytruck: { place: 'side', style: 'slide', tall: 5, foot: [18, 5], charges: 0, lead: 0.8, fall: 1.4, d: -9, tilt: 0 },

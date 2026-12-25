@@ -4,7 +4,7 @@ import { fazendaPlan } from './fazendaPlan.js';
 // Cenario solido determinístico: arvores, pedras e casas viram colisores circulares.
 // Usado pela simulacao (colisao) e pelo render (posicoes), entao os dois sempre concordam.
 import { makeRng } from './rng.js';
-import { farmFields, inCornfield, flowerSquares, inFlowerSquare } from './farm.js';
+import { farmFields, inCornfield, cropBand, flowerSquares, inFlowerSquare } from './farm.js';
 import { onStreet } from './streetkit.js';
 
 const CELL = 24;
@@ -133,7 +133,7 @@ export function buildScenery(track, seed = 99) {
   const onBranch = (x, z, m) => track.branches?.length > 0 && !!track.branchAt(x, z, m);
   // lavouras da fazenda: sem arvores nem pedras dentro (o render planta as lavouras)
   const fields = track.def.farm ? (track.fields ||= farmFields(track, dist)) : [];
-  const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 4 && Math.abs(z - f.z) < f.d / 2 + 4) || inCornfield(track, x, z) || inFlowerSquare(track, x, z, 5);
+  const inField = (x, z) => fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 4 && Math.abs(z - f.z) < f.d / 2 + 4) || inCornfield(track, x, z) || !!cropBand(track, x, z) || inFlowerSquare(track, x, z, 5);
   const spots = (n, minD, maxD = Infinity) => {
     const out = [];
     let guard = n * 60;

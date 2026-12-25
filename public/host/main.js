@@ -1362,7 +1362,7 @@ function tick(dt, now, runAi = true) {
       g.debug.noCut = gd.noCut || isLab;
       for (const c of g.cars) c.god = dbg.on && dbg.god && S.kinds.get(c.id) !== 'bot';
       debugActions(g);
-      const TS = dbg.timeScale * cineSlow() * leapSlow.rate(g, dt); // camera lenta da acao grande e do salto do Rio (na acao, so a destruicao anda: a corrida fica congelada)
+      const TS = dbg.timeScale * cineSlow() * (S.cine ? 1 : leapSlow.rate(g, dt)); // camera lenta da acao grande e do salto do Rio (na acao, so a destruicao anda: a corrida fica congelada)
       g.frozen = !!S.cine; // 4.0: carros totalmente parados na cena inteira, inclusive na parte do desvio
       g.update(dt * TS);
       if (g.state === 'COUNTDOWN' && TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI

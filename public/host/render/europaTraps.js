@@ -68,7 +68,7 @@ const white = (g) => { if (!g.getAttribute('color')) g.setAttribute('color', new
 const puddleGeo = (() => { const p = [], i = [], n = 26; p.push(0, 0, 0); for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, r = 1 + 0.13 * Math.sin(a * 3 + 1) + 0.09 * Math.sin(a * 7); p.push(Math.cos(a) * r, 0, Math.sin(a) * r); i.push(0, 1 + ((k + 1) % n), 1 + k); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(i); g.computeVertexNormals(); return g; })();
 
 /** Uma ação pequena da Europa; devolve um item de traps.js com `update` próprio. `api` = { parent, groundY, hooks, fxOf }. */
-export function europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf }) {
+export function europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf, own }) {
   const g = new THREE.Group(), def = t.kind === 'door' ? null : MODEL[t.kind](), it = { t, icon, gy, prev: 'idle', pivot: { position: { y: gy } }, special: 'europa' };
   parent.add(g); icon.position.set(t.bx, gy + 6, t.bz); icon.userData.h0 = def?.mode === 'drop' ? 4 : 6;
   if (!def) { it.update = () => {}; return it; }
@@ -76,9 +76,9 @@ export function europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf }) {
   let dx = mx - t.bx, dz = mz - t.bz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const yaw = Math.atan2(dx, dz), my = groundY(mx, mz), far = Math.max(...C.map((c) => Math.hypot(c.x - t.bx, c.z - t.bz)));
   const put = (geo, x, y, z, mat = V, ry = yaw) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.order = 'YXZ'; m.rotation.y = ry; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-  if (def.base) put(def.base, t.bx, gy, t.bz);
+  const base = own?.rig[t.kind]?.(l, my + def.h - gy) || def.base, [low, step] = own?.pile[t.kind] || [def.base ? 1.3 : 0.6, 0.85]; if (base) put(base, t.bx, gy, t.bz);
   let body = null; const pile = [], puddles = [], home = new THREE.Vector3(t.bx, gy, t.bz), to = new THREE.Vector3(mx, my, mz);
-  if (def.mode === 'scatter') C.forEach((c, i) => { const m = put(white(def.piece), 0, 0, 0, paint(def.pal[i % def.pal.length])), a = (i % 3) - 1, q = Math.floor(i / 3); m.userData.h = new THREE.Vector3(t.bx + dz * a * 1.25, gy + (def.base ? 1.3 : 0.6) + q * 0.85, t.bz - dx * a * 1.25); m.userData.to = new THREE.Vector3(c.x, groundY(c.x, c.z) + 0.5, c.z); m.position.copy(m.userData.h); pile.push(m); });
+  if (def.mode === 'scatter') C.forEach((c, i) => { const m = put(white(def.piece), 0, 0, 0, paint(def.pal[i % def.pal.length])), a = (i % 3) - 1, q = Math.floor(i / 3); m.userData.h = new THREE.Vector3(t.bx + dz * a * 1.25, gy + low + q * step, t.bz - dx * a * 1.25); if (own && !base) m.userData.h.y += Math.min(0, groundY(m.userData.h.x, m.userData.h.z) - gy); m.userData.to = new THREE.Vector3(c.x, groundY(c.x, c.z) + 0.5, c.z); m.position.copy(m.userData.h); pile.push(m); });
   else if (def.mode === 'drop') { home.set(mx, my + def.h, mz); body = put(def.body, home.x, home.y, home.z); icon.position.set(mx, my + def.h, mz); it.pivot.position.y = my + def.h; }
   else if (def.mode === 'fall') body = put(def.body(Math.max(5, far + 0.8)), t.bx, gy, t.bz);
   else if (def.body) body = put(def.body, t.bx, gy, t.bz);

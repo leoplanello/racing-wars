@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leafyCrownGeometry } from './world.js';
 import { FX } from './fx.js';
 import { europaTrap } from './europaTraps.js';
-import { FAZENDA_MODEL } from './fazendaTraps.js';
+import { FAZENDA_MODEL, FAZENDA_OWN } from './fazendaTraps.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hash = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -314,7 +314,7 @@ export function buildTraps(game, parent, hooks = {}) {
     const kindT = t.kind || 'tree';
     if (europe || (track.def.id === 'fazenda' && (kindT === 'door' || FAZENDA_MODEL[kindT]))) {
       const icon = new THREE.Sprite(iconBlast); icon.scale.setScalar(4.2); icon.renderOrder = 5; icon.visible = false; parent.add(icon);
-      items.push(europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf })); continue;
+      items.push(europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf, own: europe ? null : FAZENDA_OWN })); continue;
     }
     if (!TOMB.has(kindT)) { items.push(specialTrap(t, gy)); continue; }
     const H = Math.max(10, t.len + 1.5);

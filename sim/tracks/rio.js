@@ -67,7 +67,8 @@ const traps = [
 
 const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, ...more });
 // Altura do voo, do lábio ao pouso, para pendurar as duas fileiras de caixas na trajetória.
-const airY = (d) => TOP - 13 * (d / 43.2) ** 2;
+// O carro sai uns 6,6 u antes do lábio e voa a 40,9 u/s (medido a 43,2 de cruzeiro).
+const airY = (d) => TOP - 13 * ((d + 6.6) / 40.9) ** 2;
 const boxes = [36, 72, 106, 137, 160].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
 
 export default {
@@ -87,7 +88,7 @@ export default {
   climbEase: 0.35, botReverse: true, // ladeiras de verdade: o motor sente um terço da subida
   // areia fofa: castiga quem pousa na trajetória da fileira externa sem corrigir, e a beira da praia no desvio do ônibus
   sandPatches: [
-    ...[167, 180, 193].map((d) => ({ at: LIP + u(d), d: -12, r: 6 })),
+    ...[163, 176, 189].map((d) => ({ at: LIP + u(d), d: -12, r: 6 })),
     { at: at(215, -46), d: -11, r: 6 }, { at: at(262, -46), d: 10, r: 5 }, { at: at(310, -46), d: -10, r: 6 },
   ],
   bridges: [{ from: at(805, 212), to: at(805, 318), surface: 0 }],

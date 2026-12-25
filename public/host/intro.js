@@ -3,23 +3,23 @@
 const routes = {
   test: [
     ['Ponte velha', .99, 0, 1, 94, 42, -1.25, -.55], // 2.0: fracoes da vila nova (sim/tracks/testcircuit.js)
-    ['Feira na praça', .075, 0, 1.3, 9, 8, -.8, .15, 'townsfolk'],
-    ['Pasto das cabras', .447, 0, 1.1, 10, 10, 1, .1, 'goat'],
+    ['Feira na praça', [246, -244], 0, 2, 58, 22, -.9, -.25],
+    ['Acampamento', [425, -35], 0, 1, 82, 32, -.7, -.15],
   ],
   mountain: [
     ['Travessia do desfiladeiro', .813, 0, 1, 110, 48, 1.75, .94],
-    ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'],
-    ['Mirante da serra', .154, 0, 1.4, 16, 11, -.48, .42, 'tourist'],
+    ['Praia no pé da serra', [-536, -300], 0, 2, 70, 24, -.9, -.3],
+    ['Acampamento da serra', [484, -690], 0, 1, 58, 22, -.5, .2],
   ],
   water: [
     ['Farol do cabo', .53, 48, 14, 68, 26, 1.2, 2.12, 'tower'],
-    ['Orla', .335, 0, 1.3, 19, 5, -.6, .26, 'tourist'],
-    ['Vila de pescadores', .842, 0, 3, 53, 28, .56, -.36],
+    ['Orla', .345, 0, 2, 62, 17, -.55, .05],
+    ['Vila de pescadores', [-930, -165], 0, 3, 74, 19, .5, .05],
   ],
   ice: [
     ['Teleférico', .036, 0, 11, 43, 12, -.54, .44],
-    ['Travessia dos pinguins', .165, 0, 1, 16, 6, -.6, .3, 'penguin'],
-    ['Vila de gelo', .59, 0, 1.6, 26, 17, .42, -.45, 'igloo'],
+    ['Pinguins nas termas', .258, 0, 1.5, 48, 17, -.55, .15],
+    ['Vila de gelo', [-662, -188], 0, 2, 62, 20, .75, .2],
   ],
   desert: [
     ['Ponte do cânion', .742, 0, -4, 92, 39, 1.5, .74],
@@ -29,15 +29,15 @@ const routes = {
   farm: [
     ['Voo sobre os girassóis', .31, 0, 14, 22, 8, .92, .15, 'plane'], // 2.0: fracoes da rota nova (sim/tracks/farm.js)
     ['No curral', .932, 0, 1.3, 24, 10, -.76, .16, 'cow'],
-    ['Celeiro', .937, -60, 7, 48, 18, 1.25, 2.08],
+    ['Celeiro', [-420, -300], 0, 6, 56, 16, .5, -.1],
   ],
   // tomada por quadros-chave: camera e alvo andam de [x, y, z] ate [x, y, z] (alturas do mundo). Na ordem da volta.
   rio: [
-    { label: 'Copacabana', cam: [[250, 16, -72], [430, 24, -80]], look: [[420, 4, -8], [640, 14, 12]] },
-    { label: 'Arcos da Lapa', cam: [[880, 13, 300], [880, 36, 392]], look: [[880, 20, 452], [880, 18, 480]] },
-    { label: 'Favela', cam: [[850, 60, 590], [770, 118, 610]], look: [[680, 66, 690], [560, 104, 770]] },
-    { label: 'Baile na laje', cam: [[395, 152, 690], [480, 142, 700]], look: [[470, 116, 779], [500, 114, 779]] },
-    { label: 'Cristo Redentor', cam: [[-390, 256, -20], [-560, 300, 130]], look: [[-462, 258, 35], [-380, 235, -20]] },
+    { label: 'Copacabana', cam: [[205, 20, -78], [330, 27, -84]], look: [[520, 14, -40], [820, 34, -70]] },
+    { label: 'Arcos da Lapa', cam: [[846, 44, 318], [904, 36, 342]], look: [[878, 16, 452], [882, 17, 452]], fov: 56 },
+    { label: 'Favela', cam: [[770, 92, 500], [640, 122, 520]], look: [[610, 72, 660], [520, 98, 730]] },
+    { label: 'Baile na laje', cam: [[596, 134, 779], [535, 123, 779]], look: [[490, 114, 779], [440, 116, 779]], fov: 54 },
+    { label: 'Cristo Redentor', cam: [[-508, 247, 104], [-418, 264, 116]], look: [[-462, 260, 35], [-462, 264, 35]], fov: 50 }, // de frente: a estatua olha para +z, com o mar atras
   ],
   // tomadas presas a um ponto fixo do mapa ([x, z] em vez da fracao da volta); o drone olha da rua mais perto para o ponto
   europa: [
@@ -57,14 +57,14 @@ Object.assign(routes, {
   'test-v1': [
     ['Ponte de madeira', .055, 0, 1, 94, 42, -1.25, -.55],
     ['À beira da pista', .15, 0, 1.3, 9, 8, -.8, .15, 'tourist'],
-    ['Pastagem', .42, 0, 1.1, 10, 10, 1, .1, 'goat'],
+    ['Pastagem', .42, 0, 1.1, 10, 9, 4.1, 3.3, 'goat'],
   ],
   'farm-v1': [
     ['Voo sobre os girassóis', .137, 0, 14, 22, 8, .92, .15, 'plane'],
     ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', .598, -40, 7, 48, 18, 1.25, 2.08],
   ],
-  'mountain-v1': routes.mountain, 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': routes.desert,
+  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': [routes.desert[0], ['Cavalos selvagens', .15, 0, 2, 28, 9, -1.48, -.72, 'horse'], routes.desert[2]],
 });
 export const hasTour = id => !!routes[id];
 export const SHOT = 3.2;
@@ -112,7 +112,8 @@ export function flight(track, elapsed) {
 function fixed(track, [x, z], lift, turn) {
   const near = track.nearest(x, z, -1, track.newNear()), ground = track.terrain?.heightAt(x, z);
   const y = (Number.isFinite(ground) ? ground : track.elevAt(near.s)) + lift;
-  return { x, y, z, s: near.s, angle: Math.atan2(z - near.cz, x - near.cx) + turn };
+  const p = track.pointAt(near.s), on = Math.hypot(z - near.cz, x - near.cx) < 3; // ponto na propria rua: vale o rumo dela
+  return { x, y, z, s: near.s, angle: (on ? Math.atan2(p.tz, p.tx) : Math.atan2(z - near.cz, x - near.cx)) + turn };
 }
 
 function distance(p, x, z) { return ((p.homeX ?? p.x) - x) ** 2 + ((p.homeZ ?? p.z) - z) ** 2; }

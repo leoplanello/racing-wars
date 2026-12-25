@@ -373,16 +373,12 @@ export class GameAudio {
     return { track, ready: () => (ready ||= bytes.then(decode)) }; // decodifica uma vez so (o ArrayBuffer e consumido)
   }
 
-  /** Deixa a proxima faixa pronta: quando a lista chega e logo depois de cada partida comecar. */
+  /** Deixa a primeira faixa pronta quando a lista chega. As seguintes vem no carregamento de cada partida (prepareTrack): decodificar
+   *  e gravar a emenda durante a introducao travava. */
   preloadNext() {
     if (this.ctx && this.tracks.length && !this.next) this.next = this.loadTrack(this.pickTrack());
   }
 
-  /**
-   * Uma faixa sorteada (nunca a mesma da partida anterior), em loop ate o fim da partida (matchEnd e a saida chamam
-   * setMusic(false); no milharal ela fica muda por baixo da cornfield.mp3). 1.2: loop em compassos inteiros com a
-   * emenda gravada no buffer, e a entrada sincronizada para o tempo forte `go` cair no VAI (syncGo).
-   */
   /** Busca e decodifica ja a faixa que startTrack(file) vai tocar: decodificar com a corrida na tela travava. */
   async prepareTrack(file = '') {
     if (!this.ctx || !this.tracks?.length) return;
@@ -394,6 +390,11 @@ export class GameAudio {
     await Promise.race([this.again.ready(), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}); // rede lenta nao segura a corrida
   }
 
+  /**
+   * Uma faixa sorteada (nunca a mesma da partida anterior), em loop ate o fim da partida (matchEnd e a saida chamam
+   * setMusic(false); no milharal ela fica muda por baixo da cornfield.mp3). 1.2: loop em compassos inteiros com a
+   * emenda gravada no buffer, e a entrada sincronizada para o tempo forte `go` cair no VAI (syncGo).
+   */
   async startTrack(file = '') {
     if (!this.ctx || !this.tracks?.length) return;
     // 1.2: a faixa ja vem pre-carregada (preloadNext); buscar e decodificar na hora levava ~2,5 s com o jogo carregando
@@ -410,7 +411,6 @@ export class GameAudio {
       if (token !== this.trackToken) return;
       this.track = { meta, buffer };
       this.firstGo = true; // a primeira largada desta faixa cai no tempo forte `go`
-      this.preloadNext(); // a da proxima partida
       this.resumeTrack(); // pausado: espera a volta
     } catch (error) {
       console.warn('musica', next.track.file, error);

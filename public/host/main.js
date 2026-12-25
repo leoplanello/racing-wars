@@ -777,7 +777,7 @@ async function prepareGame(entry, opts, stage) {
   sc.frame(game.camera);
   warmShaders();
   const tour = !capture && !opts.skipIntro && hasTour(entry.id);
-  if (!capture) { if (!await rehearse(tour, stage)) return; await music; }
+  if (!capture) { if (!await rehearse(tour, stage) || !await stage('Afinando a música…')) return; await music; }
   if (!await stage('Tudo pronto!')) return;
   if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
@@ -798,7 +798,10 @@ async function prepareGame(entry, opts, stage) {
  *  altura da corrida. O que so nasceria na primeira vez que aparece na tela (textura, malha, shader, sombra) nasce aqui. */
 async function rehearse(tour, stage) {
   const g = S.game, cam = g.camera, text = 'Ensaiando a corrida…';
-  if (tour) for (let t = 0; t < duration(g.track); t += SHOT / 4) { drawFlight(t, performance.now()); if (!await stage(text)) return false; }
+  sc.fullDetail = tour; // modelos de perto em tudo durante o voo (render/cull.js); a volta e a corrida usam os normais
+  if (tour) for (let t = 0; t < duration(g.track); t += SHOT) for (const k of [0, 0.25, 0.5, 0.75, 0.98]) { drawFlight(t + SHOT * k, performance.now()); if (!await stage(text)) return false; }
+  g.track.tourShot = g.track.tourPlane = null;
+  sc.fullDetail = false;
   const back = Math.hypot(cam.x - cam.ax, cam.z - cam.az), up = cam.y - cam.ay, n = Math.ceil(g.track.length / 60);
   for (let i = 0; i < n && !g.track.map; i++) {
     const s = (i / n) * g.track.length, p = g.track.pointAt(s), y = g.track.elevAt(s), x = p.x - p.tx * back, z = p.z - p.tz * back, yaw = Math.atan2(p.tz, p.tx);
@@ -806,9 +809,9 @@ async function rehearse(tour, stage) {
     sc.render();
     if (!await stage(text)) return false;
   }
-  g.track.tourShot = g.track.tourPlane = null;
   sc.frame(cam);
   sc.render();
+  if (tour) { sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
   const gl = sc.renderer.getContext();
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // espera a placa terminar a fila
   return true;
@@ -1334,6 +1337,7 @@ function frame(now) {
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   if (S.phase === 'loading') return;
+  sc.fullDetail = S.phase === 'intro' || !!S.cine;
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
@@ -1688,7 +1692,7 @@ ui.splash();
 window.__rw = S; // depuracao
 window.__goto = goto;
 window.__tracks = TRACKS;
-if (dbg?.on || qs.has('debug')) window.__audio = audio;
+window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
 window.__restart = restartRace; window.__net = net; window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
 window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)

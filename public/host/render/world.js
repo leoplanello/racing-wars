@@ -1340,16 +1340,19 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   // palmeiras
   {
     // tronco com copa redonda pequena (sem folhas triangulares)
-    const parts = [
-      colored(new THREE.CylinderGeometry(0.35, 0.6, 9, 6).translate(0, 4.5, 0), 0x9a6a3a),
-      colored(new THREE.IcosahedronGeometry(1.1, 0).translate(0, 9.3, 0), 0x6b8f2a),
-    ];
-    for (let i = 0; i < 8; i++) { // folhas: lâminas compridas que caem para fora
-      const leaf = new THREE.BoxGeometry(5.4, 0.12, 1.3).translate(2.7, 0, 0);
-      leaf.rotateZ(-0.42 - (i % 2) * 0.18).rotateY((i / 8) * Math.PI * 2).translate(0, 9.5, 0);
-      parts.push(colored(leaf, i % 2 ? 0x2f9e3f : 0x3dae4a));
-    }
-    const palmG = mergeGeometries(parts);
+    const palm = (lite) => {
+      const parts = [
+        colored(new THREE.CylinderGeometry(0.35, 0.6, 9, lite ? 4 : 6).translate(0, 4.5, 0), 0x9a6a3a),
+        colored(new THREE.IcosahedronGeometry(1.1, 0).translate(0, 9.3, 0), 0x6b8f2a),
+      ];
+      for (let i = 0; i < 8; i++) { // folhas: lâminas compridas que caem para fora (de longe, sem a espessura)
+        const leaf = (lite ? new THREE.PlaneGeometry(5.4, 1.3).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(5.4, 0.12, 1.3)).translate(2.7, 0, 0);
+        leaf.rotateZ(-0.42 - (i % 2) * 0.18).rotateY((i / 8) * Math.PI * 2).translate(0, 9.5, 0);
+        parts.push(colored(leaf, i % 2 ? 0x2f9e3f : 0x3dae4a));
+      }
+      return mergeGeometries(parts);
+    };
+    const palmG = palm(false);
     const palms = mtn || barren || track.theme?.kind === 'farm' ? [] : spots(Math.round(70 * f), 0, edge + 60);
     if (track.theme?.kind === 'coast') { // praia: so palmeiras (sem arvores comuns): fileiras junto da areia e um coqueiral mais para dentro
       const sand = [];
@@ -1371,6 +1374,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
     }
     const pm = new THREE.InstancedMesh(palmG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true, side: THREE.DoubleSide }), palms.length);
     pm.castShadow = true;
+    pm.userData.farGeos = [[palm(true), 200]];
     palms.forEach(([x, z], i) => pm.setMatrixAt(i, matrix(x, gy(x, z) - 0.1, z, rng() * 6.28, 1 + rng() * 0.5, 1 + rng() * 0.5, 1 + rng() * 0.5)));
     decor.add(pm);
   }
@@ -1387,6 +1391,7 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
       bush.setColorAt(i, tint);
     });
     bush.castShadow = true;
+    bush.userData.farGeos = [[corners(new THREE.IcosahedronGeometry(1.6, 1).scale(1.09, 1.09, 1.09)), 250]];
     decor.add(bush);
     const rocks = sc0.rocks;
     const rk = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.6, 0), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rocks.length);

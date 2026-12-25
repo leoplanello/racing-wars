@@ -1,4 +1,4 @@
-// 1.6.1: borda da pista (rampa de terra), volta sem trampolim, muretas dos trechos altos e saltos na velocidade nova.
+// 1.6.2: borda da pista (rampa de terra), volta sem trampolim, muretas dos trechos altos e saltos na velocidade nova.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';

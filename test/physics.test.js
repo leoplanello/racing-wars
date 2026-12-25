@@ -26,7 +26,7 @@ function jump(def, h, sp) {
 
 test('rampa: quem chega devagar pula bem mais baixo que quem chega rapido', () => {
   for (const h of farm.hills.filter((x) => x.fall === 0)) {
-    // as alturas incluem o labio (3,4 u); 0,72 desde a 1.6.1, porque o cruzeiro caiu 10% e so o pulo rapido baixou
+    // as alturas incluem o labio (3,4 u); 0,72 desde a 1.6.2, porque o cruzeiro caiu 10% e so o pulo rapido baixou
     const slow = jump(farm, h, 4), fast = jump(farm, h, CAR.cruise);
     assert.ok(slow < fast * 0.72, `rampa ${h.from}: devagar ${slow.toFixed(1)} x rapido ${fast.toFixed(1)}`);
     assert.ok(fast > 5, `rampa ${h.from}: rapido ainda voa (${fast.toFixed(1)})`);

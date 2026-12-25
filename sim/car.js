@@ -35,7 +35,7 @@ export const CAR = {
   b: 0.92, // CG -> eixo traseiro
   inertia: 0.85, // momento de inercia (massa = 1)
   g: 122, // 1.5.0 (era 99): curva mais fechada e imediata; escala das aderencias (aceleracao lateral maxima = mu * g); 0.9.0: 75 x 1,15^2, para a curva fechar igual a 48 u/s
-  cruise: 43.2, // 1.6.1: 10% mais lento (era 48)
+  cruise: 43.2, // 1.6.2: 10% mais lento (era 48)
   reverseSpeed: 16,
   boostSpeed: 63.9,
   engineCap: 48, // aceleracao maxima do motor
@@ -65,7 +65,7 @@ export const CAR = {
   offroadMax: 36, // distancia alem da borda da estrada em que o carro explode
   maxTilt: 0.35, // rad (~20 graus): o carro vivo nunca passa disso (sem capotagem)
   climbLoss: 2.6, // fracao da forca do motor perdida por unidade de seno da subida (lábio de rampa ~0,35: motor a ~10%)
-  soilHop: 0.4, // 1.6.1: barranco ou terra fora da pista so devolve esta fracao da subida (o pulo segue a inclinacao, mas baixo); rampa de pista nao muda
+  soilHop: 0.4, // 1.6.2: barranco ou terra fora da pista so devolve esta fracao da subida (o pulo segue a inclinacao, mas baixo); rampa de pista nao muda
   crashSpeed: 20, // velocidade vertical de pouso (u/s) acima da qual o carro balanca e perde velocidade (nunca vira)
   rampLandTol: 1.35, // quem decolou de uma rampa aguenta um pouso x vezes mais forte antes disso
   wreckMass: 0.3, // 1.5.0: a carcaca e ultraleve, sai voando ao toque

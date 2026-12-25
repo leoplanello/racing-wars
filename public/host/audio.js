@@ -217,7 +217,7 @@ export class GameAudio {
     // 1.2: a faixa sorteada para de verdade e guarda o ponto; na volta, recomeca dali (e a sincronia segue valendo)
     // a contagem para junto: o VAI previsto anda o tempo da pausa
     if (p) this.pausedT = t;
-    else if (this.cue && this.pausedT != null) { const d = t - this.pausedT; this.cue.goT += d; this.cue.ests = this.cue.ests.map((x) => x + d); }
+    else if (this.cue && this.pausedT != null) { const d = t - this.pausedT; this.cue.goT += d; this.cue.ests = this.cue.ests.map(([a, b]) => [a + d, b + d]); }
     if (p && this.trackSrc) {
       this.pausedAt = this.trackPos(t + 0.08);
       this.fadeOut(this.trackSrc, t, 0.08);
@@ -300,15 +300,18 @@ export class GameAudio {
     const est = now + remaining + Math.min(0.03, (this.frameDt ?? 1 / 60) / 2);
     if (!this.cue) this.cue = { target: null, fixT: -1, ests: [] };
     const e = this.cue.ests;
-    e.push(est);
+    e.push([now, est]);
     if (e.length > 9) e.shift();
-    this.cue.goT = [...e].sort((x, y) => x - y)[e.length >> 1];
+    this.cue.goT = e.map((q) => q[1]).sort((x, y) => x - y)[e.length >> 1];
+    // tempo real: nos ultimos quadros a previsao ficou parada. Abaixo de 20 FPS o jogo anda mais devagar que o relogio
+    // (cada quadro avanca no maximo 50 ms), o VAI foge sem parar e a faixa era arrastada a cada correcao: ai ela segue livre
+    const span = now - e[0][0], steady = e.length >= 5 && Math.abs(est - e[0][1]) < 0.1 * span + 0.03;
     const m = this.track?.meta;
     if (!m?.sync) return; // ainda carregando (resumeTrack entra no ponto certo) ou index.json antigo
     if (this.cue.target == null) this.cue.target = m.go;
-    if (!this.trackSrc) { this.resumeTrack(); return; }
+    if (!this.trackSrc) { if (steady || remaining < 0.5 || span > 2) this.resumeTrack(); return; }
     const goT = this.cue.goT, err = loopDiff(this.trackPos(goT), this.cue.target, m.loopStart, m.loopEnd);
-    if (Math.abs(err) <= SYNC_TOL || now - this.cue.fixT < 0.5 || remaining < 0.1) return;
+    if (!steady || Math.abs(err) <= SYNC_TOL || now - this.cue.fixT < 0.5 || remaining < 0.1) return;
     const when = now + 0.03;
     this.cue.fixT = now;
     this.playAt(entryPoint(this.cue.target, goT - when, m.loopStart, m.loopEnd), when, Math.abs(err) < 0.08 ? 0.04 : 0.3);

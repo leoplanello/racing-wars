@@ -193,3 +193,11 @@ test('quadros lentos e irregulares: uma correcao no maximo, nenhuma nas rodadas 
   assert.ok(Math.abs(loopDiff(a.trackPos(4.022), 16, 8, 40)) < 0.03);
   assert.equal(frames(20, 23), 0); // antes: 11 reinicios
 });
+
+test('jogo em camera lenta (abaixo de 20 FPS): a faixa segue livre, sem ser arrastada', () => {
+  const a = fakeAudio(META);
+  // quadros de 0,5 s em que a contagem anda so 50 ms: o VAI previsto foge 0,45 s por quadro
+  let rem = 15.8;
+  for (let t = 0; rem > 0; t += 0.5, rem -= 0.05) { a.ctx.currentTime = t; a.syncGo(rem); }
+  assert.ok(a.ctx.starts.length <= 1, `saltos: ${a.ctx.starts.length}`); // antes: um salto por segundo
+});

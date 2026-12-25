@@ -5,7 +5,8 @@
 // Em def.branches: `when(d)` = o desvio existe com as estruturas `d` (na ordem de def.bigActions) acionadas; `route: true` = e a
 // rota obrigatoria enquanto `when` valer (senao e atalho); `door` = nome da acao pequena que abre o portao do atalho.
 export const FLOOD = { rise: 18, sink: 1.7, shallow: 0.15 }; // s de subida; profundidade em que o carro afunda; a partir de onde e agua rasa
-export const DOOR = { opening: 0.8, open: 6.8, again: 21.8 }; // s desde o acionamento: abriu, fechou e pode abrir de novo
+export const DOOR = { opening: 0.25, open: 6.25, again: 21.25 }; // 4.0: a porta abre no toque (0,25 s de giro)
+// s desde o acionamento: abriu, fechou e pode abrir de novo
 
 const smooth = (t) => t * t * (3 - 2 * t);
 

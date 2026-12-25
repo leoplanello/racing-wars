@@ -6,16 +6,24 @@
 import { inCornfield } from './farm.js';
 
 export const TRAP = {
-  warn: 1.0, // s de aviso (rangido + sombra no chao)
+  warn: 0, // 4.0: sem aviso: o objeto comeca a cair no toque (pedido do Leonardo, 24-12-2026)
+  land: 0.4, // s do toque ate o objeto chegar ao chao (render/traps.js: FALL_K ~0,35 s): so entao bate e mata
   cover: 0.62, // fracao da largura da pista coberta pelo tronco (sobra uma passagem)
   reachMin: 25, reachMax: 120, // a arvore precisa estar entre isso a frente de quem aciona (u)
   cost: 1, // partes da barra
   barMax: 3,
   blastR: 9, // explosao de poder a menos disso da arvore derruba ela
-  bombFuse: 0.9, // s entre o botao e a explosao do barril/bomba/dinamite detonado a distancia
+  bombFuse: 0, // 4.0: o barril/bomba/dinamite detonado a distancia explode no toque
 };
 
 const CIRCLE_R = 1.15, CIRCLE_GAP = 1.6;
+
+/** 4.0: s do toque ate o objeto chegar ao chao, igual ao desenho (render/traps.js: tomba ~0,35 s, escorrega 0,7, carro que
+ * explode e capota 1,05, despenca do alto ~0,8, espalha 0,55-0,9). So entao bate e mata. */
+export function landTime(kind) {
+  const K = kindOf(kind) || {};
+  return K.slide && K.boom ? 1.05 : K.drop ? 0.8 : K.slide || K.scatter ? 0.7 : TRAP.land;
+}
 
 /**
  * 1.1.2: o que cai na pista, alem da arvore. `cover` = fracao da largura que fica bloqueada, `r` = raio dos circulos de
@@ -83,6 +91,102 @@ const FAZENDA_KINDS = {
   pumpkins: { cover: 0.55, r: 0.8, scatter: 10, trunk: 1.8 }, seedboxes: { cover: 0.5, r: 0.9, scatter: 8, trunk: 1.2 }, petals: { cover: 0.5, r: 0.8, trunk: 0.7 },
 };
 const kindOf = (k) => TRAP_KINDS[k] || FAZENDA_KINDS[k];
+/** 4.0: legenda curta (2 a 3 palavras) de cada acao pequena: mural, TV e celular (`site.name`). */
+export const BOMB_NAMES = { pump: 'Bomba de gasolina', dynamite: 'Dinamite', fuelbarrel: 'Barril explosivo' };
+export const TRAP_NAMES = {
+  tree: 'Árvore caindo',
+  pole: 'Poste com fios',
+  billboard: 'Outdoor',
+  tank: "Caixa d'água",
+  scaffold: 'Andaime',
+  facade: 'Fachada',
+  tires: 'Pilha de pneus',
+  crane: 'Contêiner solto',
+  gas: 'Botijões de gás',
+  rooftank: "Caixa d'água",
+  shopsign: 'Letreiro',
+  lamppost: 'Poste de luz',
+  newsstand: 'Banca de jornal',
+  stall: 'Barraca de feira',
+  parkedcar: 'Carro-bomba',
+  palm: 'Coqueiro',
+  beachtent: 'Barraca de praia',
+  kiosk: 'Quiosque',
+  taxi: 'Táxi-bomba',
+  marquee: 'Marquise',
+  crates: 'Caixotes',
+  gate: 'Portão',
+  cart: 'Carrinho',
+  hoarding: 'Tapume',
+  speakers: 'Caixas de som',
+  spotlight: 'Holofote',
+  truss: 'Treliça do palco',
+  generator: 'Gerador',
+  rocks: 'Pedras',
+  pickup: 'Caminhonete-bomba',
+  pine: 'Pinheiro',
+  railing: 'Grade',
+  awning: 'Toldo',
+  luggage: 'Malas',
+  hydrant: 'Hidrante',
+  taxigate: 'Cancela',
+  van: 'Van',
+  cartload: 'Carroça',
+  tourpanel: 'Painel turístico',
+  cargonet: 'Rede de carga',
+  hump: 'Lombada',
+  shutter: 'Porta de aço',
+  coldroom: 'Câmara fria',
+  flowercart: 'Carrinho de flores',
+  pallets: 'Paletes',
+  jets: 'Chafariz',
+  tables: 'Mesas',
+  bell: 'Sino',
+  fabric: 'Tecidos',
+  workshopdoor: 'Porta da oficina',
+  toolcart: 'Ferramentas',
+  woodcart: 'Carroça de lenha',
+  mixer: 'Betoneira',
+  jib: 'Lança',
+  opengate: 'Portão',
+  vinefence: 'Cerca da vinha',
+  servicecar: 'Carro de serviço',
+  banner: 'Faixa',
+  ashlar: 'Blocos de pedra',
+  casks: 'Barris de vinho',
+  sprinkler: 'Irrigador',
+  grapes: 'Uvas',
+  press: 'Prensa',
+  board: 'Placa',
+  lockers: 'Armários',
+  steam: 'Vapor',
+  cleaning: 'Carrinho de limpeza',
+  gangway: 'Passarela',
+  hose: 'Mangueira',
+  terminalgate: 'Portão do terminal',
+  door: 'Porta',
+  haybale: 'Fardo de feno',
+  tireswing: 'Balanço de pneu',
+  stakes: 'Estacas',
+  haystack: 'Monte de feno',
+  feedsacks: 'Sacos de ração',
+  hoist: 'Talha',
+  compressor: 'Compressor',
+  trough: 'Bebedouro',
+  hopper: 'Tremonha',
+  conveyor: 'Esteira',
+  graincart: 'Carreta de grãos',
+  wagondoor: 'Porta do vagão',
+  pricesign: 'Placa de preço',
+  valve: 'Válvula',
+  logs: 'Toras',
+  branches: 'Galhos',
+  pump: 'Bomba',
+  winch: 'Guincho',
+  pumpkins: 'Abóboras',
+  seedboxes: 'Caixas de sementes',
+  petals: 'Pétalas',
+};
 /** Sequencia por pista (um tipo por lugar, em ordem; as pistas tem 2 a 8 lugares); pista sem lista: arvores. */
 const KINDS_BY_TRACK = {
   test: ['pole', 'crane', 'lamppost', 'tires', 'billboard', 'facade', 'gas', 'stall'],
@@ -180,7 +284,7 @@ export class Traps {
   detonate(p, game, by) {
     if (!this.track.scenery.ignite(p, TRAP.bombFuse)) return false;
     p.by = by;
-    game.events.push({ type: 'bombArm', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z, by });
+    game.events.push({ type: 'bombArm', idx: p.idx, kind: p.type, name: BOMB_NAMES[p.type] || 'Explosivo', x: p.x, y: p.y, z: p.z, by });
     return true;
   }
 
@@ -200,8 +304,31 @@ export class Traps {
       game.events.push({ type: 'doorOpen', id: t.id, kind: 'door', name: t.name, x: t.bx, y: t.y, z: t.bz, by });
       return;
     }
-    t.state = 'warn'; t.t = 0; t.by = by;
-    game.events.push({ type: 'trapWarn', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by });
+    // 4.0: cai no toque (o desenho comeca a queda ja); a colisao e a morte valem quando chega ao chao (TRAP.land)
+    t.state = 'down'; t.t = 0; t.by = by; t.hit = false;
+    game.events.push({ type: 'trapWarn', id: t.id, kind: t.kind, name: t.name, x: t.bx, z: t.bz, by });
+    game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, name: t.name, x: t.bx, z: t.bz, by });
+  }
+
+  /** O objeto chegou ao chao: passa a bater, arrebenta o que esta no caminho e mata quem esta embaixo. */
+  land(t, game) {
+    t.hit = true;
+    for (const c of t.circles) c.active = !t.soft;
+    if (t.soft) return;
+    // o que cai arrebenta o que esta no caminho: cerca, placa, arbusto, arvore pequena (e acende barril)
+    if (game.items) {
+      game.items.blastWorld(game, t.fx, t.fz, 4, 'trapFall'); // onde a queda cruza a cerca da beira (o trecho e marcado pelo meio)
+      for (const c of t.circles) game.items.blastWorld(game, c.x, c.z, c.r + 0.8, 'trapFall');
+    }
+    // botijao e carro estacionado: explodem onde estao, na beira (o mesmo raio de barril e mina); quem esta embaixo
+    // do que se espalhou na pista morre esmagado logo abaixo, como nos outros tipos
+    if (kindOf(t.kind)?.boom && game.items) game.items.explode(game, t.bx, t.bz, t.kind === 'gas' ? 'gas' : 'carbomb', 1, t.by ?? -1);
+    // quem esta embaixo do tronco na hora da queda explode
+    for (const car of game.cars) {
+      if (!car.alive || car.state === 'falling') continue;
+      if (car.y > t.y + 3.5) continue;
+      for (const c of t.circles) if (Math.hypot(car.x - c.x, car.z - c.z) < c.r + 1.3) { game.explodeCar(car, 'trap', t.by ?? -1); break; }
+    }
   }
 
   update(dt, game) {
@@ -213,30 +340,9 @@ export class Traps {
       if (t.state !== 'down') obs.push(t.trunk); // em pe (ou rangendo): tronco solido na beira
       if (t.state === 'idle') continue;
       if (t.state === 'open') { if (!this.routes.doors.has(t.name)) t.state = 'idle'; continue; }
+      if (t.state === 'down' && t.hit === false) { t.t += dt; if (t.t >= landTime(t.kind)) { t.t = 0; this.land(t, game); } else continue; } // caindo
       if (t.state === 'down' && t.soft) { this.softHit(t, game); t.t = Math.min(30, t.t + dt); continue; }
       if (t.state === 'down') { t.t = Math.min(30, t.t + dt); for (const c of t.circles) obs.push(c); continue; } // caida ate o fim da partida
-      t.t += dt;
-      if (t.state === 'warn' && t.t >= TRAP.warn) {
-        t.state = 'down'; t.t = 0;
-        for (const c of t.circles) c.active = !t.soft;
-        game.events.push({ type: 'trapFall', id: t.id, kind: t.kind, x: t.bx, z: t.bz, by: t.by });
-        // o que cai arrebenta o que esta no caminho: cerca, placa, arbusto, arvore pequena (e acende barril)
-        if (t.soft) continue;
-        if (game.items) {
-          game.items.blastWorld(game, t.fx, t.fz, 4, 'trapFall'); // onde a queda cruza a cerca da beira (o trecho e marcado pelo meio)
-          for (const c of t.circles) game.items.blastWorld(game, c.x, c.z, c.r + 0.8, 'trapFall');
-        }
-        // botijao e carro estacionado: explodem onde estao, na beira (o mesmo raio de barril e mina); quem esta embaixo
-        // do que se espalhou na pista morre esmagado logo abaixo, como nos outros tipos
-        if (kindOf(t.kind)?.boom && game.items) game.items.explode(game, t.bx, t.bz, t.kind === 'gas' ? 'gas' : 'carbomb', 1, t.by ?? -1);
-        // quem esta embaixo do tronco na hora da queda explode
-        for (const car of game.cars) {
-          if (!car.alive || car.state === 'falling') continue;
-          if (car.y > t.y + 3.5) continue;
-          for (const c of t.circles) if (Math.hypot(car.x - c.x, car.z - c.z) < c.r + 1.3) { game.explodeCar(car, 'trap', t.by ?? -1); break; }
-        }
-      }
-      if (t.state === 'down') for (const c of t.circles) obs.push(c);
     }
   }
 
@@ -253,7 +359,7 @@ export class Traps {
 
   /** Rodada nova: o que esta caindo termina de cair (nada cai na grade durante a contagem); o que caiu fica. */
   settle() {
-    for (const t of this.sites) if (t.state === 'warn') { t.state = 'down'; t.t = 30; for (const c of t.circles) c.active = !t.soft; }
+    for (const t of this.sites) if (t.state === 'warn' || (t.state === 'down' && t.hit === false)) { t.state = 'down'; t.t = 30; t.hit = true; for (const c of t.circles) c.active = !t.soft; }
     const obs = this.obstacles; obs.length = 0;
     for (const t of this.sites) { if (t.state !== 'down') obs.push(t.trunk); else if (!t.soft) for (const c of t.circles) obs.push(c); }
   }
@@ -267,7 +373,7 @@ export class Traps {
       for (const o of game.cars) {
         if (o === car || !o.alive || o.progress <= car.progress) continue;
         const d = Math.hypot(o.x - g.p.x, o.z - g.p.z), tArr = (d - 4) / Math.max(10, o.speed);
-        if (tArr > 0.5 && tArr < 1.1) return true;
+        if (tArr > 0 && tArr < 0.35) return true; // 4.0: explode no toque
       }
       return false;
     }
@@ -278,7 +384,7 @@ export class Traps {
       let ds = t.s - (((o.progress % L) + L) % L);
       if (ds < 0) ds += L;
       const tWarn = ds / Math.max(10, o.speed);
-      if (tWarn > 0.7 && tWarn < 1.5 && o.progress > car.progress) return true; // o rival chega na arvore perto da queda
+      if (tWarn > TRAP.land * 0.6 && tWarn < TRAP.land + 0.5 && o.progress > car.progress) return true; // o rival chega na arvore perto da queda
     }
     return false;
   }
@@ -349,7 +455,7 @@ function makeSite(track, s, side, id, kind = 'tree') {
   const trunk = { x: bx, z: bz, r: K.trunk ?? 1.0, y, active: true, trap: true }; // em pe: base solida
   const mid = p.x + p.nx * (d0 + d1) / 2, miz = p.z + p.nz * (d0 + d1) / 2;
   const fx = p.x + p.nx * side * (edge + 0.45), fz = p.z + p.nz * side * (edge + 0.45); // cerca da beira (render/world.js)
-  return { id, kind, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, soft: K.soft, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
+  return { id, kind, name: TRAP_NAMES[kind] || TRAP_NAMES.tree, s, idx: i, side, bx, bz, y, nx: p.nx, nz: p.nz, trunk, len: Math.abs(d1 - d0) + 2, circles, soft: K.soft, mx: mid, mz: miz, fx, fz, state: 'idle', t: 0 };
 }
 
 function autoFracs(track) {

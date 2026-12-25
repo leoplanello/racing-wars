@@ -306,7 +306,7 @@ export function think(brain, car, game, dt) {
     for (const o of game.obstacleList ? game.obstacleList() : game.hazards.obstacles) if (o.active && !o.log && car.y <= o.y + 3) avoid(o.x, o.z, o.r, 1.15);
     if (game.traps) for (const t of game.traps.sites) {
       if (t.state === 'idle' || near.br) continue; // no desvio: a armadilha esta na pista, longe daqui
-      if (t.state === 'warn') for (const o of t.circles) avoid(o.x, o.z, o.r + 1.5, 1.4); // arvore rangendo: sai de baixo
+      if (t.state === 'warn' || (t.state === 'down' && t.hit === false)) for (const o of t.circles) avoid(o.x, o.z, o.r + 1.5, 1.4); // arvore rangendo: sai de baixo
       // rangendo ou deitada a frente: mira a brecha do outro lado (desviar circulo a circulo se anula e bate no tronco)
       let ds = t.s - near.s;
       if (ds < -track.length / 2) ds += track.length;

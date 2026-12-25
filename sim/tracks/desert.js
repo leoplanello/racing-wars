@@ -296,7 +296,7 @@ Object.assign(def, {
   objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
   branches: [...(def.branches || []), { from: 0.1803, to: 0.275, bow: 15, hw: 8, botChance: 0, name: "estrada da caixa d'agua" }],
   bigActions: [...(def.bigActions || []),
-    { kind: 'tower', name: "Caixa d'agua do rancho", from: 0.205, to: 0.209, side: 1, d: 11 },
+    { kind: 'tower', name: 'Caixa do rancho', from: 0.205, to: 0.209, side: 1, d: 11 },
     { kind: 'billboard', name: 'Outdoor da estrada', from: 0.236, to: 0.24, side: 1, d: 10 },
   ],
 });

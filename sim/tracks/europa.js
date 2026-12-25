@@ -143,7 +143,7 @@ export default {
   bigActions: [
     big('bridge', 'Ponte dos Reis', -414, -195, 52, 1), big('clocktower', 'Torre do relógio', 84, -452, 8, 4, { side: 1 }),
     { kind: 'dam', name: 'Barragem', from: 0, to: 0, branch: 0, pos: [1420, -9, -185], span: 254 },
-    big('fortress', 'Muralha da fortaleza', 600, -760, 9, 5, { side: -1, view: { cx: 440, cz: -600, cy: 97, lx: 510, lz: -675, ly: 74 } }), big('train', 'Expresso', 862, -400, 9, 6, { side: -1 }), big('ship', 'Navio de passeio', 690, -8, 9, 7, { side: 1 }),
+    big('fortress', 'Muralha da fortaleza', 600, -760, 9, 5, { side: -1, view: { cx: 440, cz: -600, cy: 97, lx: 510, lz: -675, ly: 74 } }), big('train', 'Expresso', 862, -400, 9, 6, { side: -1, view: { way: { cx: 805, cy: 40, cz: -398, lx: 832, ly: 2, lz: -370 } } }), big('ship', 'Navio de passeio', 690, -8, 9, 7, { side: 1 }),
   ],
   living: { people: [
     // avenida dos hoteis e calcadao

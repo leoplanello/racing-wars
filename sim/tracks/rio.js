@@ -120,7 +120,7 @@ export default {
   // view: enquadramentos próprios da cena: `hit` = [câmera, alvo] da fase 1, `way` = entrada do desvio (câmera em cy + 8)
   bigActions: [
     big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1, brief: true }),
-    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true, brief: true, view: { way: { cx: 877, cy: 5, cz: 134, lx: 880, ly: 3, lz: 190 } } }),
+    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true, brief: true, view: { way: { cx: 868, cy: 30, cz: 168, lx: 880, ly: 2, lz: 172 } } }),
     big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1, brief: true, view: { way: { cx: 62, cy: 144, cz: 612, lx: 28, ly: 150, lz: 556 } } }),
     big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190], fall: 0.45, brief: true, view: { hit: [360, 205, 490, 445, 98, 748], way: { cx: 815, cy: 18, cz: 520, lx: 700, ly: 22, lz: 517 } } }), // de onde sai o missil do submarino
   ],

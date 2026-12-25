@@ -125,23 +125,26 @@ export function cinePose(site, simT, realD, out = {}) {
   }
   // 4.0 (item 18): planos com corte seco. A: a estrutura inteira com as cargas; B: de baixo e perto enquanto inclina;
   // C: a queda (a pose de cima); D: rente ao chao, na poeira; o desvio vem na fase 2. Camera sempre sobre a pista.
-  if (!site.far && !site.launch && realD <= 0) {
+  if (!site.far && !site.launch && !site.view?.hit && realD <= 0) { // enquadramento proprio (view.hit) fica com a cena toda
     const a1 = Math.max(tl + 0.12, 0.6), b1 = a1 + (td - a1) * 0.5, span = site.bridge || site.over;
     const ox = span ? site.x : site.x - nx * side * Math.abs(site.off ?? 0), oz = span ? site.z : site.z - nz * side * Math.abs(site.off ?? 0);
     const vx = nx * side, vz = nz * side, top = y0 + tall;
-    if (simT < a1) {
+    if (site.street) { // viaduto entre predios: todos os planos ao longo da propria rua (nada de camera dentro de predio)
+      const q = smooth(0, cineSimDur(site), simT), [back, up, look] = simT < a1 ? [90 - 10 * q, 20, y0] : simT < b1 ? [30, 5, y0 + 2] : simT >= td + 0.25 ? [40 + 6 * q, 7, y0 - 4] : [0, 0, 0];
+      if (back) return shake(site, simT, setOut(out, site.x - tx * back, y0 + up, site.z - tz * back, site.x, look, site.z), 1);
+    } else if (simT < a1) {
       const q = smooth(0, a1, simT), back = (48 + tall * 0.9) * (1 - 0.12 * q);
       if (site.bridge) setOut(out, site.x + nx * 70 - tx * 30, y0 + 14, site.z + nz * 70 - tz * 30, site.x, y0, site.z);
       else setOut(out, ox - tx * back - vx * hw * 0.5, y0 + 7 + tall * 0.35, oz - tz * back - vz * hw * 0.5, site.x, y0 + tall * 0.45, site.z);
       return shake(site, simT, out, 0.4);
     }
-    if (simT < b1) {
-      if (site.bridge) setOut(out, site.x + nx * 20 - tx * 6, y0 + 1.5, site.z + nz * 20 - tz * 6, site.x, y0 - 1, site.z);
+    if (!site.street && simT < b1) {
+      if (site.bridge) setOut(out, site.x + nx * 24 - tx * 6, y0 + 6, site.z + nz * 24 - tz * 6, site.x, y0 - 1, site.z); // acima do cais
       else if (site.over) setOut(out, site.x - tx * 10 + vx * hw * 0.6, y0 + 1.5, site.z - tz * 10 + vz * hw * 0.6, site.x + tx * 4, top, site.z + tz * 4);
       else setOut(out, ox - vx * (hw - 2.5) + tx * (4 + tall * 0.25), y0 + 1.4, oz - vz * (hw - 2.5) + tz * (4 + tall * 0.25), (site.x + ox) / 2, y0 + tall * 0.75, (site.z + oz) / 2);
       return shake(site, simT, out, 1);
     }
-    if (simT >= td + 0.25) {
+    if (!site.street && simT >= td + 0.25) {
       const q = smooth(td + 0.25, cineSimDur(site), simT);
       if (site.bridge) setOut(out, site.x + nx * 26 - tx * 12, y0 + 1 + q * 2, site.z + nz * 26 - tz * 12, site.x, y0 - 4, site.z);
       else setOut(out, ox - tx * (22 + 6 * q) - vx * hw * 0.45, y0 + 3.2 + q, oz - tz * (22 + 6 * q) - vz * hw * 0.45, ox, y0 + 2, oz); // fora da pilha (fundo ~14 u), rente a poeira
@@ -151,9 +154,11 @@ export function cinePose(site, simT, realD, out = {}) {
   if (realD > 0 && site.detour) {
     // fase 2: sobe num arco e para na pista principal, antes da entrada do desvio, olhando para dentro dele
     const d = site.view?.way || site.detour, m = site.far ? 1 : smooth(0, cineDetour(site) * (site.brief ? 0.5 : 0.75), realD); // de longe: corte seco, sem atravessar a cidade
-    const cy = (d.cy ?? y0) + 8;
-    x = lerp(x, d.cx, m); z = lerp(z, d.cz, m); y = lerp(y, cy, m) + Math.sin(Math.PI * m) * 10;
-    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, d.ly ?? (d.cy ?? y0) + 1, m);
+    // 4.0: o desvio e visto de cima (inclinacao de ~27 graus ou mais): na cidade a rota nova entra entre predios e, rente a rua,
+    // a camera so enxergaria parede (tools/check-cine.mjs)
+    const lyD = d.ly ?? (d.cy ?? y0) + 1, cy = Math.max((d.cy ?? y0) + 12, lyD + Math.hypot(d.lx - d.cx, d.lz - d.cz) * 0.5);
+    x = lerp(x, d.cx, m); z = lerp(z, d.cz, m); y = lerp(y, cy, m) + Math.sin(Math.PI * m) * 25; // arco alto: passa sobre os telhados
+    lx = lerp(lx, d.lx, m); lz = lerp(lz, d.lz, m); ly = lerp(ly, lyD, m);
   } else if (realD > 0 && site.detourAt) {
     const [dx, dz] = site.detourAt, m = smooth(0, CINE.detour, realD);
     x = lerp(x, dx - (dx - site.x) * 0.4, m); z = lerp(z, dz - (dz - site.z) * 0.4, m); y = lerp(y, y0 + 30, m);
@@ -176,6 +181,9 @@ function shake(site, t, out, k) {
   out.lx += Math.sin(t * 67 + 3) * a; out.ly += Math.sin(t * 61 + 4) * a * 0.6;
   return out;
 }
+
+/** A camera da cena nunca fica abaixo do chao (encosta, morro). `ground(x, z)`: altura do terreno, ou null. */
+export function cineGround(v, ground) { const g = ground?.(v.x, v.z); if (g != null && v.y < g + 2.5) v.y = g + 2.5; return v; }
 
 /** Peso da cena sobre a camera do jogo (0..1) dados os tempos reais desde o inicio e o total. */
 export function cineWeight(realT, total) {

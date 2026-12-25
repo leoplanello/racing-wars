@@ -8,7 +8,7 @@ import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
 import { LeapSlow } from './render/leapslow.js';
-import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
+import { cineDetour, cineGround, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
@@ -1467,7 +1467,7 @@ function cineCamera(g) {
   const site = g.big.sites[c.i];
   const est = c.real + cineLeft(site, c.simT) + Math.max(0, cineDetour(site) - c.realD); // duracao total prevista
   const w = cineWeight(c.real, est);
-  cinePose(site, c.simT, c.realD, cineV);
+  cinePose(site, c.simT, c.realD, cineV); cineGround(cineV, g.track.terrain?.contains ? (x, z) => (g.track.terrain.contains(x, z) ? g.track.terrain.heightAt(x, z) : null) : null);
   const cam = sc.camera;
   camLook ||= cam.position.clone(); camDir ||= cam.position.clone();
   cam.getWorldDirection(camDir);

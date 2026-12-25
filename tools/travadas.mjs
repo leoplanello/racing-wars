@@ -1,5 +1,6 @@
 // node tools/travadas.mjs [pistas] [segundos]  : corre a pista ao vivo (8 bots, 1080p, ultra) e lista cada quadro acima de LIM ms (padrao 34)
 // com o que aconteceu nele: shader ligado, textura ou buffer novo, coleta de lixo, JS do quadro e o evento do jogo. BIG=1 derruba as acoes grandes, uma a cada 8 s.
+// TRACE=1 liga o rastreio do Chrome, que diz a coleta de lixo de cada quadro mas deixa tudo bem mais lento (Rio: pior quadro 255 ms com ele, 65 sem).
 // INTRO=1 mede a introducao desde o primeiro quadro, mais 3 s da contagem, e as etapas do carregamento. RESTART=1 mede em seguida o reinicio.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,7 +35,7 @@ try {
     const load = again ? { ms: 0, gl: {} } : await page.evaluate(async (INTRO) => { for (let c = 0; c < 8; c++) window.__rw.bots.set(c, { color: c }); const t = performance.now(); if (!INTRO) await window.__start(); return { ms: Math.round(performance.now() - t), js: Math.round(window.__L.js), gl: Object.fromEntries(Object.entries(window.__L.gl).map(([k, v]) => [k, `${v[0]}x ${Math.round(v[1])}ms ${(v[2] / 1e6).toFixed(0)}MB`])) }; }, !!process.env.INTRO);
     console.log(`== ${track}: menu ${menu} ms, abrir a pista ${load.ms} ms ${JSON.stringify(load.gl)}`);
     const file = path.join(os.tmpdir(), `travadas-${process.pid}.json`);
-    await page.tracing.start({ path: file, categories: ['devtools.timeline', 'v8', 'disabled-by-default-v8.gc', 'blink.user_timing'] });
+    if (process.env.TRACE) await page.tracing.start({ path: file, categories: ['devtools.timeline', 'v8', 'disabled-by-default-v8.gc', 'blink.user_timing'] });
     const R = await page.evaluate(async (secs, LIM, BIG, INTRO, again) => {
       let outro = 0; const cuts = {};
       const L = window.__L, S = window.__rw, sc = window.__sc, info = sc.renderer.info, out = [], all = [];
@@ -83,11 +84,11 @@ try {
       return { etapas, tomadas, out, n: all.length, fps: +(1000 * all.length / all.reduce((a, b) => a + b, 0)).toFixed(1), p50: +all[all.length >> 1].toFixed(1), p95: +all[Math.floor(all.length * 0.95)].toFixed(1), p99: +all[Math.floor(all.length * 0.99)].toFixed(1) };
     }, secs, LIM, !!process.env.BIG, !!process.env.INTRO, !!again);
     if (process.env.INTRO) console.log(`${again ? 'REINICIO' : 'ABERTURA'} ${Object.entries(R.etapas).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)}s`).join(' | ')}`);
-    await page.tracing.stop();
-    const ev = JSON.parse(fs.readFileSync(file, 'utf8')).traceEvents, z = ev.find((e) => e.name === 'inicio')?.ts || 0;
-    fs.unlinkSync(file);
+    let ev = [];
+    if (process.env.TRACE) { await page.tracing.stop(); ev = JSON.parse(fs.readFileSync(file, 'utf8')).traceEvents; fs.unlinkSync(file); }
+    const z = ev.find((e) => e.name === 'inicio')?.ts || 0;
     const gc = ev.filter((e) => /^(MinorGC|MajorGC|V8\.GCFinalizeMC|V8\.GCScavenger|V8\.GCIncrementalMarking)$/.test(e.name) && e.dur > 1000).map((e) => ({ a: (e.ts - z) / 1000, b: (e.ts + e.dur - z) / 1000, n: e.name.replace('V8.GC', ''), ms: e.dur / 1000 }));
-    console.log(`${track}: ${R.n} quadros, ${R.fps} FPS, p50 ${R.p50} p95 ${R.p95} p99 ${R.p99} ms; ${R.out.filter((x) => x.ms).length} acima de ${LIM} ms, ${R.out.filter((x) => x.ms > 50).length} acima de 50, ${R.out.filter((x) => x.ms > 100).length} acima de 100; lixo ${gc.length}x, pior ${Math.max(0, ...gc.map((g) => g.ms)).toFixed(0)} ms`);
+    console.log(`${track}: ${R.n} quadros, ${R.fps} FPS, p50 ${R.p50} p95 ${R.p95} p99 ${R.p99} ms; ${R.out.filter((x) => x.ms).length} acima de ${LIM} ms, ${R.out.filter((x) => x.ms > 50).length} acima de 50, ${R.out.filter((x) => x.ms > 100).length} acima de 100; ${process.env.TRACE ? `lixo ${gc.length}x, pior ${Math.max(0, ...gc.map((g) => g.ms)).toFixed(0)} ms` : 'sem rastreio'}`);
     for (const c of R.tomadas) console.log('  ' + c);
     for (const x of R.out) {
       if (x.big) { console.log(`  ${String(x.t).padStart(6)}s ---- acao grande ${x.big} armada`); continue; }

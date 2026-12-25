@@ -3,13 +3,13 @@
 const routes = {
   test: [
     ['Ponte velha', .99, 0, 1, 94, 42, -1.25, -.55], // 2.0: fracoes da vila nova (sim/tracks/testcircuit.js)
-    ['Feira na praça', [246, -244], 0, 2, 58, 22, -.9, -.25],
-    ['Acampamento', [425, -35], 0, 1, 82, 32, -.7, -.15],
+    ['Feira na praça', [224, -288], 0, 3, 46, 14, -.35, .2],
+    ['Acampamento', [474, -34], 0, 2, 50, 15, -.5, .15],
   ],
   mountain: [
     ['Travessia do desfiladeiro', .813, 0, 1, 110, 48, 1.75, .94],
     ['Praia no pé da serra', [-536, -300], 0, 2, 70, 24, -.9, -.3],
-    ['Acampamento da serra', [484, -690], 0, 1, 58, 22, -.5, .2],
+    ['Acampamento da serra', [488, -650], 0, 1, 26, 8, -.5, .2],
   ],
   water: [
     ['Farol do cabo', .53, 48, 14, 68, 26, 1.2, 2.12, 'tower'],
@@ -18,12 +18,12 @@ const routes = {
   ],
   ice: [
     ['Teleférico', .036, 0, 11, 43, 12, -.54, .44],
-    ['Pinguins nas termas', .258, 0, 1.5, 48, 17, -.55, .15],
-    ['Vila de gelo', [-662, -188], 0, 2, 62, 20, .75, .2],
+    ['Colônia de pinguins', .09, 0, 1, 17, 5, -.6, .2, 'penguin'],
+    ['Vila de gelo', [-668, -188], 0, 3, 44, 12, .5, .1],
   ],
   desert: [
     ['Ponte do cânion', .742, 0, -4, 92, 39, 1.5, .74],
-    ['Cavalos selvagens', .15, 0, 2, 28, 9, 1.48, .72, 'horse'],
+    ['Cavalos selvagens', .15, 0, 2, 28, 9, -1.48, -.72, 'horse'],
     ['Rua principal', .985, 0, 3, 45, 15, -.62, .23],
   ],
   farm: [
@@ -46,7 +46,7 @@ const routes = {
     ['Estação Central', [859, -410], 0, 10, 150, 60, -.5, -.1],
   ],
   fazenda: [
-    ['Praça da igreja', [120, -842], 0, 4, 64, 16, -.7, -.2],
+    ['Praça da igreja', [106, -842], 0, 10, 72, 22, -.7, -.2],
     ['Cooperativa', [406, -674], 0, 12, 80, 20, .6, .1],
     ['Barragem', [860, -455], 0, 4, 120, 55, -.6, 0],
   ],
@@ -64,7 +64,7 @@ Object.assign(routes, {
     ['No pasto', .24, 0, 1.3, 24, 10, -.76, .16, 'cow'],
     ['Celeiro', .598, -40, 7, 48, 18, 1.25, 2.08],
   ],
-  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': [routes.desert[0], ['Cavalos selvagens', .15, 0, 2, 28, 9, -1.48, -.72, 'horse'], routes.desert[2]],
+  'mountain-v1': [routes.mountain[0], ['Cabras da serra', .385, 0, 1.1, 11, 6, -.5, .5, 'goat'], routes.mountain[1]], 'water-v1': routes.water, 'ice-v1': routes.ice, 'desert-v1': routes.desert,
 });
 export const hasTour = id => !!routes[id];
 export const SHOT = 3.2;

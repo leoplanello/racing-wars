@@ -23,7 +23,7 @@ try {
       [near, far].forEach((g, k) => {
         const s = new THREE.Scene(); s.background = new THREE.Color(0xa9bccb); s.add(new THREE.HemisphereLight(0xcfe0f0, 0x8a7a5a, 1.6)); const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(q.center.x + 20, 30, q.center.z + 24); sun.target.position.copy(q.center); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -q.radius * 1.5, right: q.radius * 1.5, top: q.radius * 1.5, bottom: -q.radius * 1.5 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; s.add(sun, sun.target);
         const floor = new THREE.Mesh(new THREE.CircleGeometry(q.radius * 3, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a8a68 })); floor.receiveShadow = true; near.computeBoundingBox(); floor.position.y = near.boundingBox.min.y; s.add(floor);
-        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; s.add(m);
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); m.castShadow = m.receiveShadow = true; s.add(m);
         const cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 400); cam.position.copy(q.center).add(new THREE.Vector3(1, 0.55, 1.25).normalize().multiplyScalar(q.radius * 3.6)); cam.lookAt(q.center); r.render(s, cam);
         const X = ((i % cols) * 2 + k) * W, Y = Math.floor(i / cols) * H; g2.drawImage(r.domElement, X, Y); px.push(g2.getImageData(X, Y, W, H).data); g2.fillStyle = '#000'; g2.font = '16px sans-serif'; g2.fillText(n + (k ? ' longe' : ' perto'), X + 8, Y + 20);
       });

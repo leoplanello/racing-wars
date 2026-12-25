@@ -36,12 +36,12 @@ try {
       }
       await frames(6);
       const L = g.cars[0], v = g.camera.projectView(L.x, L.y + 0.6, L.z);
-      return { f: (near.s / g.track.length).toFixed(3), lider: [v.nx?.toFixed(2), v.ny?.toFixed(2)], fora: g.cars.filter((c) => { const q = g.camera.projectView(c.x, c.y + 0.6, c.z); return !(q.d > 0 && Math.max(Math.abs(q.nx), Math.abs(q.ny)) < 1); }).length };
+      return { f: (near.s / g.track.length).toFixed(3), lider: [v.nx?.toFixed(2), v.ny?.toFixed(2)], fora: g.routes?.bypassed(near.s) ? 'rua fechada' : g.cars.filter((c) => { const q = g.camera.projectView(c.x, c.y + 0.6, c.z); return !(q.d > 0 && Math.max(Math.abs(q.nx), Math.abs(q.ny)) < 1); }).length };
     }, SPOTS[name]);
     if (AIR[name]) await page.evaluate(([x, y, z, lx, ly, lz]) => { const { renderer, scene, camera, THREE } = window.__sc, c = new THREE.PerspectiveCamera(50, camera.aspect, 1, 4000); c.layers.mask = camera.layers.mask; c.position.set(x, y, z); c.lookAt(lx, ly, lz); renderer.render(scene, c); window.__shot = renderer.domElement.toDataURL('image/png'); }, AIR[name]);
     const file = join(dir, name + '.png');
     if (AIR[name]) writeFileSync(file, Buffer.from((await page.evaluate(() => window.__shot)).split(',')[1], 'base64'));
-    else { await page.screenshot({ path: file }); if (out.fora) process.exitCode = 1; }
+    else { await page.screenshot({ path: file }); if (out.fora > 0) process.exitCode = 1; }
     console.log(name, JSON.stringify(out), ((Date.now() - t0) / 1000).toFixed(0) + 's');
   }
 } finally { await browser.close(); process.exit(); }

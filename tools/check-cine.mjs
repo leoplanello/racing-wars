@@ -42,6 +42,8 @@ try {
           const plano = rd > 0 ? 'desvio' : s.launch && t < s.dur ? 'missil' : 'fase1';
           const gy = terrain?.contains?.(v.x, v.z) ? terrain.heightAt(v.x, v.z) : -1e9;
           if (v.y < gy + 0.3) { res.push({ i, kind: s.kind, name: s.name, t: +t.toFixed(2), rd: +rd.toFixed(2), plano, why: 'abaixo do terreno', d: +(gy - v.y).toFixed(1) }); continue; }
+          const wl = g.routes?.on ? g.routes.level : 0; // nivel da agua (Europa: o do rio no momento)
+          if ((terrain?.waterAt?.(v.x, v.z) || gy < wl) && v.y < wl + 0.5) { res.push({ i, kind: s.kind, name: s.name, t: +t.toFixed(2), rd: +rd.toFixed(2), plano, why: 'embaixo d agua', d: +(wl - v.y).toFixed(1) }); continue; }
           const o = new T.Vector3(v.x, v.y, v.z), d = new T.Vector3(v.lx - v.x, v.ly - v.y, v.lz - v.z), L = d.length();
           ray.set(o, d.normalize()); ray.far = L * 0.8; ray.near = 0.3;
           const hit = ray.intersectObjects(targets, false).find((h) => skip(h.object) !== 'own');

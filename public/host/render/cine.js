@@ -138,7 +138,7 @@ export function cinePose(site, simT, realD, out = {}) {
       else setOut(out, ox - tx * back - vx * hw * 0.5, y0 + 7 + tall * 0.35, oz - tz * back - vz * hw * 0.5, site.x, y0 + tall * 0.45, site.z);
       return shake(site, simT, out, 0.4);
     }
-    if (!site.street && simT < b1) {
+    if (!site.street && site.kind !== 'landslide' && simT < b1) { // encosta: de baixo so se ve ceu (foto r7)
       if (site.bridge) setOut(out, site.x + nx * 24 - tx * 6, y0 + 6, site.z + nz * 24 - tz * 6, site.x, y0 - 1, site.z); // acima do cais
       else if (site.over) setOut(out, site.x - tx * 10 + vx * hw * 0.6, y0 + 1.5, site.z - tz * 10 + vz * hw * 0.6, site.x + tx * 4, top, site.z + tz * 4);
       else setOut(out, ox - vx * (hw - 2.5) + tx * (4 + tall * 0.25), y0 + 1.4, oz - vz * (hw - 2.5) + tz * (4 + tall * 0.25), (site.x + ox) / 2, y0 + tall * 0.75, (site.z + oz) / 2);

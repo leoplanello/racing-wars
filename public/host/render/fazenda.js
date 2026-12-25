@@ -7,6 +7,7 @@ import { fazendaPlan, hash, PASS } from '/sim/fazendaPlan.js';
 import { makeWaterMaterial } from './water.js';
 import { gravelTexture } from './farm.js';
 import { Routes } from '/sim/routes.js';
+import { onStreet } from '/sim/streetkit.js';
 import { box, cyl, P, join, pick, frac, tex, facadeMat, pane, instancer } from './rio.js';
 import { pulseArrow, routeArrow } from './arrows.js';
 import { tileInstances } from './tiles.js';
@@ -138,6 +139,12 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
   inst(join(Array.from({ length: 12 }, (_, k) => P(box(1 / 12, 0.1, 2.8), k % 2 ? 0xffffff : 0xfff6e4, -0.5 + (k + 0.5) / 12, 0, 0, 0.24))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), awn);
   // calcada de tabuas e de cimento diante das lojas
   inst(unit, PL, by('loja').map((b) => ({ ...loc(b, 0, b.d / 2 + 2.2, -b.foot + 0.05), sx: b.w + 0.5, sy: b.foot + 0.16, sz: 4.4, c: 0xc4bcae })), { cast: false });
+
+  { // calcada de cimento continua dos dois lados da rua principal
+    const w = [], s0 = track.nearest(8, -760, -1, track.newNear()).s, s1 = track.nearest(275, -625, -1, track.newNear()).s;
+    for (let s = s0; s < s1; s += 3) { const q = track.pointAt(s), e = track.edgeAt(q.idx); for (const k of [-1, 1]) { const o = k * (e + 2.6), x = q.x + q.nx * o, z = q.z + q.nz * o; if (track.branchAt(x, z, 2.4) || onStreet(track, x, z, 1)) continue; w.push({ x, z, y: gy(x, z) - 0.5, yaw: Math.atan2(q.tz, q.tx), sx: 3.3, sy: 0.64, sz: 4.4, c: Math.floor(s / 3) % 2 ? 0xc4bcae : 0xbab2a4 }); } }
+    inst(unit, PL, w, { cast: false });
+  }
 
   // ---------------------------------------------------------------- silos, elevadores, moinhos e igreja
   const silo = join([P(cyl(0.5, 0.5, 1, 22).translate(0, 0.5, 0), 0xffffff), ...Array.from({ length: 9 }, (_, k) => P(cyl(0.507, 0.507, 0.012, 22), 0xaab2b8, 0, 0.1 * (k + 1), 0)), ...Array.from({ length: 11 }, (_, k) => P(box(0.018, 1, 0.03), 0xc8ced2, Math.cos(k * 0.571) * 0.503, 0.5, Math.sin(k * 0.571) * 0.503))]);

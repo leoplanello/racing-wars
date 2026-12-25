@@ -12,11 +12,12 @@ import { tileInstances, farShape, FAR } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
 import { FX } from './fx.js';
 import { buildRioLife } from './riolife.js';
+import { buildRioStreets } from './rioStreets.js';
 
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 let lite = 0;
 /** O mesmo modelo para longe (nivel 1) ou muito longe (2): as mesmas pecas, com menos lados e sem as tampas dos cilindros compridos. */
-const farOf = (make, level) => { lite = level; try { return make(); } finally { lite = 0; } };
+export const farOf = (make, level) => { lite = level; try { return make(); } finally { lite = 0; } };
 export const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, lite ? Math.min(n, lite > 1 ? 4 : 5) : n, 1, lite > 0 && h > 3 * Math.max(a, b)); // o Three so fecha as tampas com `false` exato (0 deixava aberto)
 /** Tufo, flor, fruta: 20 faces de perto; de longe, 8 faces com o mesmo volume. */
 export const blob = (r) => (lite > 1 || (lite && r < 0.5) ? new THREE.OctahedronGeometry(r * 1.18, 0) : new THREE.IcosahedronGeometry(r, 0));
@@ -48,7 +49,7 @@ export function facadeMat(bay, floor, draw, seed, glow = 0.55) {
   const e = em.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, 512);
   const map = tex(512, 512, (g) => { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) draw(g, a * S, b * S, S, rng, e); });
   const emissiveMap = new THREE.CanvasTexture(em); emissiveMap.colorSpace = THREE.SRGBColorSpace; emissiveMap.wrapS = emissiveMap.wrapT = THREE.RepeatWrapping;
-  const mat = new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.82 });
+  const mat = new THREE.MeshLambertMaterial({ map, emissiveMap, emissive: 0xffffff, emissiveIntensity: glow });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRoof;').replace('#include <uv_vertex>', `#include <uv_vertex>
       vRoof = step(0.5, abs(normal.y));
@@ -90,6 +91,29 @@ const FACADES = {
     if (r() < 0.35) { g.fillStyle = '#c4c4bf'; g.fillRect(x + 78, y + 92, 34, 22); g.fillStyle = '#8b8d8c'; g.fillRect(x + 82, y + 96, 26, 14); } // ar-condicionado
     g.fillStyle = 'rgba(90,70,50,.10)'; g.fillRect(x + 20 + r() * 60, y + 90, 10, 38);
   }, 5),
+  vidro: () => facadeMat(3, 3.6, (g, x, y, s, r, e) => { // torre de escritórios: pele de vidro com montantes finos
+    const q = g.createLinearGradient(x, y, x + s, y + s), k = r(); q.addColorStop(0, k < 0.5 ? '#a9c8d8' : '#8fb4c8'); q.addColorStop(0.55, '#4d7389'); q.addColorStop(1, '#6d95aa'); g.fillStyle = q; g.fillRect(x, y, s, s);
+    if (r() < 0.16) { g.fillStyle = '#ffe2a4'; g.fillRect(x + 8, y + 26, s - 12, 74); e.fillStyle = '#b07a30'; e.fillRect(x + 8, y + 26, s - 12, 74); }
+    if (r() < 0.3) { g.fillStyle = 'rgba(240,244,240,.35)'; g.fillRect(x + 8, y + 26, s - 12, 20 + r() * 40); }
+    g.fillStyle = '#35505f'; g.fillRect(x, y + 106, s, 22); g.fillStyle = '#dfe6e8'; g.fillRect(x, y, 5, s); g.fillRect(x, y + 104, s, 3);
+  }, 21, 0.4),
+  azulejo: () => facadeMat(3.8, 3.2, (g, x, y, s, r, e) => { // anos 60: faixa de pastilha colorida e janela corrida
+    g.fillStyle = '#f7f3ea'; g.fillRect(x, y, s, s);
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${40 + r() * 30},${90 + r() * 50},${120 + r() * 50},${0.5 + r() * 0.35})`; g.fillRect(x + i * 8, y + 88 + j * 8, 7, 7); }
+    pane(g, e, x, y + 22, s, 62, r, 0.24); g.fillStyle = '#f7f3ea'; for (const k of [0, 42, 84]) g.fillRect(x + k, y + 22, 4, 62);
+    if (r() < 0.4) { g.fillStyle = pick(['#d9b48a', '#c8d4cf', '#e9d9b8'], r()); g.fillRect(x + 46, y + 22, 36, 62); }
+  }, 22),
+  tijolo: () => facadeMat(3.7, 3.2, (g, x, y, s, r, e) => { // conjunto de tijolinho com moldura branca
+    g.fillStyle = '#b4694a'; g.fillRect(x, y, s, s);
+    for (let j = 0; j < 16; j++) for (let i = -1; i < 9; i++) { g.fillStyle = `rgba(${90 + r() * 90},${40 + r() * 40},${20 + r() * 30},.28)`; g.fillRect(x + Math.max(0, i * 16 + (j % 2) * 8), y + j * 8, 14, 6.5); }
+    g.fillStyle = '#efe6d8'; g.fillRect(x + 24, y + 24, 80, 72); g.fillRect(x, y + s - 7, s, 7); pane(g, e, x + 31, y + 30, 66, 60, r, 0.26); g.fillStyle = '#efe6d8'; g.fillRect(x + 62, y + 30, 4, 60);
+    if (r() < 0.3) { g.fillStyle = '#4a7a3a'; g.fillRect(x + 28, y + 88, 72, 9); g.fillStyle = '#d84a5a'; for (let k = 0; k < 5; k++) g.fillRect(x + 32 + r() * 60, y + 86, 5, 5); }
+  }, 23),
+  galpao: () => facadeMat(6, 7, (g, x, y, s, r) => { // galpão e oficina: chapa ondulada, porta de enrolar
+    g.fillStyle = '#e6e2d8'; g.fillRect(x, y, s, s); g.fillStyle = 'rgba(60,60,60,.14)'; for (let k = 0; k < s; k += 8) g.fillRect(x + k, y, 3, s);
+    const c = pick(['#3f6f8f', '#8f3f30', '#6f7678', '#3f7a52'], r()); g.fillStyle = c; g.fillRect(x + 20, y + 34, 88, 94); g.fillStyle = 'rgba(0,0,0,.22)'; for (let k = 34; k < 128; k += 8) g.fillRect(x + 20, y + k, 88, 2.5);
+    g.fillStyle = c; g.fillRect(x + 8, y + 10, 112, 15); g.fillStyle = 'rgba(80,50,20,.18)'; for (let k = 0; k < 6; k++) g.fillRect(x + r() * s, y + 60 + r() * 30, 3, 40);
+  }, 24, 0),
   sobrado: () => facadeMat(3.4, 4.2, (g, x, y, s, r, e) => { // colonial: janela alta em arco, veneziana e sacada de ferro
     g.fillStyle = '#f1e9da'; g.fillRect(x, y, s, s);
     g.fillStyle = '#fffaf0'; g.fillRect(x + 26, y + 20, 76, 92); g.beginPath(); g.arc(x + 64, y + 26, 38, Math.PI, 0); g.fill();
@@ -135,7 +159,7 @@ export function shopMat(SHOP = SHOPS, key = 'rio-shop', wall = '#d8cdbb') {
     for (let i = 0; i < 14; i++) { g.fillStyle = `hsl(${(i * 67 + k * 40) % 360},55%,50%)`; g.fillRect(x + 18 + (i % 7) * 20, y + 150 + Math.floor(i / 7) * 46, 15, 34); }
     g.fillStyle = '#f7f2e6'; for (const q of [12, 86, 160]) g.fillRect(x + q, y + 88, 4, 164);
   }));
-  const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.7 });
+  const m = new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.28 });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     #ifdef USE_INSTANCING
       float shopK = floor(fract(instanceMatrix[3].x * 0.371 + instanceMatrix[3].z * 0.173) * 8.0);
@@ -146,9 +170,10 @@ export function shopMat(SHOP = SHOPS, key = 'rio-shop', wall = '#d8cdbb') {
 }
 
 // ------------------------------------------------------------------ modelos (cor por vértice; branco = recebe a cor da instância)
-const wheels = (xs, z, r = 0.38) => xs.flatMap((x) => [-z, z].map((q) => P(cyl(r, r, 0.3, 10), 0x17171a, x, r, q, Math.PI / 2)));
-export const carModel = () => join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
-  ...wheels([-1.35, 1.35], 0.86), P(box(0.05, 0.2, 1.5), 0xfff2c8, 2.16, 0.82, 0), P(box(0.05, 0.18, 1.5), 0xb3231a, -2.16, 0.82, 0)]);
+const wheels = (xs, z, r = 0.38) => xs.flatMap((x) => [-z, z].map((q) => P(lite ? box(r * 1.8, 0.3, r * 1.8) : cyl(r, r, 0.3, 10), 0x17171a, x, r, q, Math.PI / 2)));
+const carFar = () => join([P(box(4.3, 0.9, 1.85), 0xffffff, 0, 0.67, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0)]);
+export const carModel = () => (lite ? carFar() : join([P(box(4.3, 0.72, 1.85), 0xffffff, 0, 0.76, 0), P(box(2.3, 0.62, 1.62), 0xffffff, -0.2, 1.42, 0), P(box(2.36, 0.46, 1.5), 0x2c4152, -0.2, 1.4, 0), P(box(1.9, 0.44, 1.66), 0x2c4152, -0.2, 1.4, 0),
+  ...wheels([-1.35, 1.35], 0.86), P(box(0.05, 0.2, 1.5), 0xfff2c8, 2.16, 0.82, 0), P(box(0.05, 0.18, 1.5), 0xb3231a, -2.16, 0.82, 0)]));
 export const taxiModel = () => join([carModel(), P(box(4.32, 0.18, 1.88), 0x24509c, 0, 0.82, 0), P(box(0.5, 0.22, 0.9), 0xfff4d0, -0.2, 1.84, 0)]);
 export const busModel = () => join([P(box(11.5, 2.5, 2.6), 0x2a69b8, 0, 1.9, 0), P(box(11.52, 0.4, 2.62), 0xf2f2ee, 0, 1.15, 0), P(box(11.2, 0.95, 2.64), 0x21323f, 0, 2.35, 0), P(box(0.05, 1.2, 2.3), 0x21323f, 5.77, 2.2, 0), P(box(0.06, 0.32, 1.7), 0xffb02e, 5.78, 2.98, 0), P(box(10, 0.15, 2.2), 0xe8e8e2, 0, 3.2, 0), ...wheels([-3.7, 3.7], 1.15, 0.55)]);
 function palmModel() {
@@ -161,7 +186,7 @@ function palmModel() {
       parts.push(P(g, col, 1.25, 11, 0));
     }
   }
-  for (let k = 0; k < 4; k++) parts.push(P(new THREE.IcosahedronGeometry(0.28, 0), 0x6b4a24, 1.25 + Math.cos(k * 1.6) * 0.35, 10.7, Math.sin(k * 1.6) * 0.35));
+  for (let k = 0; k < 4; k++) parts.push(P(blob(0.28), 0x6b4a24, 1.25 + Math.cos(k * 1.6) * 0.35, 10.7, Math.sin(k * 1.6) * 0.35));
   return join(parts);
 }
 const gores = (odd) => [0, 2, 4, 6].map((k) => P(new THREE.ConeGeometry(1.9, 0.8, 2, 1, true, ((k + odd) / 8) * Math.PI * 2, Math.PI / 4), 0xffffff, 0, 2.7, 0));
@@ -176,7 +201,7 @@ const tentModel = () => join([...[[-2.2, -1.8], [2.2, -1.8], [-2.2, 1.8], [2.2, 
 const kioskModel = () => join([P(box(5, 0.25, 4), 0xb8a78c, 0, 0.12, 0), P(box(3.4, 2.5, 2.4), 0xffffff, 0, 1.45, 0), P(box(3.42, 0.9, 1.8), 0x3a2a22, 0, 1.75, 0), P(box(5.4, 0.22, 4.4), 0xf6efe0, 0, 2.95, 0), P(box(4.2, 0.5, 0.2), 0xffffff, 0, 3.3, -1.6),
   ...[-2, 2].flatMap((x) => [P(cyl(0.5, 0.5, 0.08, 10), 0xf0e8d8, x * 1.7, 0.85, -1), P(cyl(0.06, 0.06, 0.8, 5), 0x777777, x * 1.7, 0.42, -1)])]);
 const lampModel = () => join([P(cyl(0.12, 0.2, 7.6, 7), 0x4a4640, 0, 3.8, 0), P(cyl(0.34, 0.42, 0.7, 8), 0x4a4640, 0, 0.35, 0), P(box(1.9, 0.12, 0.12), 0x4a4640, 0, 7.4, 0)]);
-const lampGlow = () => join([-0.9, 0.9].map((x) => P(new THREE.SphereGeometry(0.42, 8, 6), 0xffd58a, x, 7.05, 0)));
+const lampGlow = () => join([-0.9, 0.9].map((x) => P(lite ? new THREE.OctahedronGeometry(0.5, 0) : new THREE.SphereGeometry(0.42, 8, 6), 0xffd58a, x, 7.05, 0)));
 const tankModel = () => join([P(cyl(0.85, 0.7, 1.35, 12), 0x2f74c4, 0, 0.95, 0), P(cyl(0.9, 0.9, 0.16, 12), 0x3f86d8, 0, 1.68, 0), P(box(1.7, 0.28, 1.7), 0x9b9287, 0, 0.14, 0)]);
 const dishModel = () => join([P(cyl(0.04, 0.04, 1.2, 4), 0x9a9a9a, 0, 0.6, 0), P(new THREE.ConeGeometry(0.62, 0.3, 10, 1, true), 0xd8d8d4, 0.1, 1.3, 0, 0, 0, 2.2)]);
 export const hipRoof = () => { // telhado de quatro águas, 1 x 1 x 1
@@ -255,7 +280,7 @@ const shapeOf = (geo, down) => { const k = down ? 'a' : 'b', s = shapes.get(geo)
 export function instancer(root, low) {
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), C = new THREE.Color();
   /** Itens { x, y, z, yaw, s | sx/sy/sz, c } em malhas instanciadas por setor. */
-  const inst = (geo, mat, items, { cast = true, size = 170, detail = 0, reach = 0, to = root, make = null } = {}) => {
+  const inst = (geo, mat, items, { cast = true, detail = 0, size = detail ? 170 : 400, reach = 0, to = root, make = null } = {}) => {
     if (!items.length) return [];
     // versoes de longe quando o lote pesa (cada uma e mais uma chamada de desenho); `make` monta o modelo com menos lados
     const tris = (geo.index || geo.attributes.position).count / 3, load = tris * items.length;
@@ -281,7 +306,7 @@ export function buildRio(track, parent, { fast = false, low = false } = {}) {
   const root = new THREE.Group(); root.name = 'rio'; parent.add(root);
   const T = track.terrain, def = track.def, L = track.length, city = cityBlocks(track), rng = makeRng(2016), near = track.newNear();
   const gy = (x, z) => (T.contains(x, z) ? T.heightAt(x, z) : -4);
-  const V = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 }), V2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+  const V = new THREE.MeshLambertMaterial({ vertexColors: true }), V2 = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const G = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const C = new THREE.Color(), { inst, mesh } = instancer(root, low);
   const free = (x, z, m) => { track.nearest(x, z, -1, near); return near.dist > track.edgeAt(near.idx) + m && !track.branchAt(x, z, m); };
@@ -333,12 +358,12 @@ if (uChar > 0.0) {
   };
 
   // ---------------------------------------------------------------- prédios
-  const TONE = { hotel: [0xf6efe2, 0xf2e2c4, 0xe9efe9, 0xf3dcc8, 0xbfdcd2, 0xefe6da], predio: [0xf4eee4, 0xe2d6c4, 0xcfcac2, 0xf3d9ae, 0xc6d3d6, 0xe6b99c, 0xb9cdbd, 0xf0c9b4], sobrado: [0xf4cf82, 0xf2a98a, 0xa9d3c4, 0xf6efe0, 0xe8b7b0, 0xb9cfe6, 0xf0dca0], barraco: [0xffffff, 0xe8d8c4, 0xd8c0a4, 0xb8d8d8, 0xf0d8a8, 0xe8c0b0, 0xc8d8b0, 0xc8b8a8], casa: [0xd98a62, 0xd07f58, 0xe09a70, 0xc9744e, 0xe2a57e, 0xd98a62, 0xf2c14a, 0x4fb8b0, 0xe8788c, 0x7fa8d8, 0xf0e6d4, 0x9ac46a] };
-  const roofTile = new THREE.MeshStandardMaterial({ roughness: 0.85, map: tex(128, 128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { const q = g.createLinearGradient(x, 0, x + 16, 0); q.addColorStop(0, 'rgba(60,15,5,.45)'); q.addColorStop(0.5, 'rgba(255,220,190,.15)'); q.addColorStop(1, 'rgba(60,15,5,.45)'); g.fillStyle = q; g.fillRect(x, 0, 16, 128); } }) });
+  const TONE = { vidro: [0xffffff, 0xdfeef0, 0xf4efe0, 0xd2e2ea], azulejo: [0xffffff, 0xf6e6d0, 0xe4efe6, 0xf3e0d8], tijolo: [0xffffff, 0xf0dcc8, 0xe8c8b4, 0xf6e8d8], galpao: [0xffffff, 0xe8dcc4, 0xcfd8dc, 0xe0d4d0], hotel: [0xf6efe2, 0xf2e2c4, 0xe9efe9, 0xf3dcc8, 0xbfdcd2, 0xefe6da], predio: [0xf4eee4, 0xe2d6c4, 0xcfcac2, 0xf3d9ae, 0xc6d3d6, 0xe6b99c, 0xb9cdbd, 0xf0c9b4], sobrado: [0xf4cf82, 0xf2a98a, 0xa9d3c4, 0xf6efe0, 0xe8b7b0, 0xb9cfe6, 0xf0dca0], barraco: [0xffffff, 0xe8d8c4, 0xd8c0a4, 0xb8d8d8, 0xf0d8a8, 0xe8c0b0, 0xc8d8b0, 0xc8b8a8], casa: [0xd98a62, 0xd07f58, 0xe09a70, 0xc9744e, 0xe2a57e, 0xd98a62, 0xf2c14a, 0x4fb8b0, 0xe8788c, 0x7fa8d8, 0xf0e6d4, 0x9ac46a] };
+  const roofTile = new THREE.MeshLambertMaterial({ map: tex(128, 128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { const q = g.createLinearGradient(x, 0, x + 16, 0); q.addColorStop(0, 'rgba(60,15,5,.45)'); q.addColorStop(0.5, 'rgba(255,220,190,.15)'); q.addColorStop(1, 'rgba(60,15,5,.45)'); g.fillStyle = q; g.fillRect(x, 0, 16, 128); } }) });
   const slabs = [], roofs = [], hutSlabs = [], hutRoofs = [], huts = [], tanks = [], dishes = [], shops = [], awn = [];
-  const by = { hotel: [], predio: [], sobrado: [], casa: [], barraco: [] }, zinc = [];
+  const by = { hotel: [], predio: [], sobrado: [], casa: [], barraco: [], vidro: [], azulejo: [], tijolo: [], galpao: [] }, zinc = [], metal = [], pools = [], roofTanks = [];
   for (const b of city.buildings) {
-    const v = b.seed, wood = b.kind === 'casa' && frac(v * 41) < 0.68, kind = wood ? 'barraco' : b.kind, tone = pick(TONE[kind], v), top = b.y + b.h, body = { x: b.x, y: b.y - 1, z: b.z, yaw: b.yaw, sx: b.w, sy: b.h + 1, sz: b.depth, c: tone, b };
+    const v = b.seed, wood = b.kind === 'casa' && frac(v * 41) < 0.68, kind = wood ? 'barraco' : FACADES[b.look] ? b.look : b.kind, tone = pick(TONE[kind], v), top = b.y + b.h, body = { x: b.x, y: b.y - 1, z: b.z, yaw: b.yaw, sx: b.w, sy: b.h + 1, sz: b.depth, c: tone, b };
     by[kind].push(body);
     if (b.kind === 'casa') huts.push(b);
     if (wood) { // telhado de zinco torto, com pedras em cima para o vento não levar
@@ -350,8 +375,21 @@ if (uChar > 0.0) {
     if (b.kind === 'hotel') { // varandas em balanço, marquise e casa de máquinas
       for (let y = b.y + 7.4; y < top - 2; y += 3.4) slabs.push({ ...loc(b, 0, -b.depth / 2 - 0.45), y, sx: b.w * 0.94, sy: 0.55, sz: 1.3, c: tone });
       slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 0.7, sy: 0.9, sz: b.depth + 0.7, c: 0xfaf4e8 }, { ...loc(b, b.w * 0.15, 2), y: top + 0.8, sx: b.w * 0.4, sy: 3.2, sz: b.depth * 0.45, c: tone });
-    } else if (b.kind === 'predio') slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 0.4, sy: 0.7, sz: b.depth + 0.4, c: 0xe8e0d2 }, { ...loc(b, (v - 0.5) * 6, 1), y: top + 0.6, sx: 6, sy: 2.8, sz: 5, c: 0xcfc6b8 }, ...(v < 0.35 ? [{ ...loc(b, -b.w * 0.28, 0), y: top + 0.3, sx: b.w * 0.4, sy: 1.6, sz: b.depth * 0.7, c: 0x7a9a5a }] : [])); // cobertura com jardim
-    else if (b.kind === 'sobrado') { roofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1.4, sy: 3, sz: b.depth + 1.4, c: pick([0xc8553a, 0xd86a48, 0xb84a34], v) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
+    } else if (b.kind === 'predio') {
+      const cap = (h, c, w = 0.4) => slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + w, sy: h, sz: b.depth + w, c }), room = (a, q, w, h, d, c, y = 0.6) => slabs.push({ ...loc(b, a, q), y: top + y, sx: w, sy: h, sz: d, c });
+      if (b.look === 'vidro') { cap(1.3, 0xd8dee0, 0.1); room(0, 0, b.w * 0.55, 3.4, b.depth * 0.5, 0xaab4b8); room(b.w * 0.2, 1, 0.25, 9, 0.25, 0x8a9094); }
+      else if (b.look === 'escalonado') { cap(0.7, 0xf4ead8); by[kind].push({ ...body, y: top, sx: b.w * 0.72, sy: 7.2, sz: b.depth * 0.68 }); room(0, 0, b.w * 0.76, 0.6, b.depth * 0.72, 0xf4ead8, 7.2); for (const q of [-1, 1]) room(q * b.w * 0.42, 0, b.w * 0.1, 1.1, b.depth * 0.8, 0x4f8a44); }
+      else { cap(0.7, 0xe8e0d2); room((v - 0.5) * 6, 1, 5.5, 2.8, 4.6, 0xcfc6b8); }
+      const extra = frac(v * 47); // cobertura: piscina, jardim, caixas-d'água ou laje vazia
+      if (b.look !== 'vidro' && b.look !== 'escalonado') {
+        if (extra < 0.24) { room(-b.w * 0.24, -b.depth * 0.2, b.w * 0.42, 0.5, b.depth * 0.42, 0xb98a5a); pools.push({ ...loc(b, -b.w * 0.24, -b.depth * 0.2), y: top + 1.14, sx: b.w * 0.3, sy: 1, sz: b.depth * 0.26 }); }
+        else if (extra < 0.46) room(-b.w * 0.26, 0, b.w * 0.4, 1.2, b.depth * 0.7, 0x5f9248, 0.3);
+        else if (extra < 0.8) for (const q of [0, 1]) roofTanks.push({ ...loc(b, -b.w * 0.3 + q * 3, b.depth * 0.22), y: top + 0.7, s: 1.5 });
+      }
+    } else if (b.kind === 'galpao') metal.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1, sy: 2.4, sz: b.depth + 1, c: pick([0xb9c2c6, 0x9a5a44, 0x8fa3ad, 0xd0d2cc], v) });
+    else if (b.kind === 'sobrado' && b.roof === 'platibanda') { slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.2, sx: b.w + 0.3, sy: 1.5, sz: b.depth + 0.3, c: 0xfff6e6 }, { ...loc(b, 0, -b.depth / 2 - 0.1), y: top + 1, sx: b.w * 0.4, sy: 1.1, sz: 0.5, c: tone }); if (v < 0.6) roofTanks.push({ ...loc(b, b.w * 0.2, 3), y: top + 1.2, s: 1.3 }); }
+    else if (b.kind === 'sobrado' && b.roof === 'metal') { metal.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1, sy: 1.8, sz: b.depth + 1, c: pick([0x8f9ea4, 0x5f7f74, 0xa86a4c], v) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
+    else if (b.kind === 'sobrado') { roofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1.4, sy: 3, sz: b.depth + 1.4, c: pick([0xc8553a, 0xd86a48, 0x9a4632, 0xb0745a, 0x7a4438], frac(v * 19)) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
     else {
       hutSlabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.1, sx: b.w + 0.5, sy: 0.35, sz: b.depth + 0.5, c: 0xb5aca0 });
       if (v < 0.55) tanks.push({ ...loc(b, (v - 0.3) * 5, 1.2), y: top + 0.2 });
@@ -359,19 +397,21 @@ if (uChar > 0.0) {
       if (frac(v * 17) < 0.3) hutSlabs.push({ ...loc(b, 1.2, 1), y: top + 0.2, sx: b.w * 0.55, sy: 2.4, sz: b.depth * 0.6, c: pick(TONE.casa, frac(v * 53)) }); // puxadinho
       else if (frac(v * 23) < 0.25) hutRoofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top + 0.2, sx: b.w + 0.6, sy: 1.4, sz: b.depth + 0.6, c: 0xb8593c });
     }
-    if (b.kind === 'hotel' || b.kind === 'sobrado') for (let a = -b.w / 2 + 3.2; a < b.w / 2 - 2; a += 6.2) {
+    if (b.kind === 'hotel' || b.kind === 'sobrado' || (b.look && b.look !== 'vidro')) for (let a = -b.w / 2 + 3.2; a < b.w / 2 - 2; a += 6.2) {
       shops.push({ ...loc(b, a, -b.depth / 2 - 0.08), y: b.y + b.base, yaw: b.yaw + Math.PI });
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
   for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root }); }
-  inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), slabs);
-  inst(hipRoof(), roofTile, roofs);
-  inst(unit, swept(new THREE.MeshStandardMaterial({ roughness: 0.85 })), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
+  inst(unit, new THREE.MeshLambertMaterial(), slabs);
+  inst(hipRoof(), roofTile, roofs); inst(tankModel(), V, roofTanks, { cast: false, size: 400, detail: 260, reach: 500 });
+  inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal, { size: 400 }); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false, size: 400, reach: 600 });
+  const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
+  inst(unit, swept(new THREE.MeshLambertMaterial()), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
   inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
-  inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
-  inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false });
-  inst(box(5.4, 0.1, 2.3), new THREE.MeshStandardMaterial({ roughness: 0.9 }), awn, { cast: false });
+  inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela, make: tankModel }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
+  inst(new THREE.PlaneGeometry(6, 4.2).translate(0, 2.1, 0), shopMat(), shops, { cast: false, size: 400, reach: 450 });
+  inst(box(5.4, 0.1, 2.3), new THREE.MeshLambertMaterial(), awn, { cast: false, size: 400, reach: 450 });
 
   // ---------------------------------------------------------------- Palace: corpo central, alas, torreões e arcada acesa
   {
@@ -405,7 +445,7 @@ if (uChar > 0.0) {
     for (let k = 0; k < 8; k++) for (const s of [-1, 1]) arch(s * (20.5 + k * bay), 8.4, -8.6, 7.4);
     for (let o = -108; o <= 108; o += bay) arch(o, 7.6, 15, 18.4);
     const g = new THREE.ExtrudeGeometry(shape, { depth: 6, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -3);
-    const lime = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.9, map: tex(256, 256, (q) => { q.fillStyle = '#fbf6ea'; q.fillRect(0, 0, 256, 256); const r = makeRng(4); for (let k = 0; k < 900; k++) { q.fillStyle = `rgba(120,100,70,${r() * 0.06})`; q.fillRect(r() * 256, r() * 256, 6 + r() * 20, 2 + r() * 22); } }) });
+    const lime = new THREE.MeshLambertMaterial({ color: 0xfffaf0, map: tex(256, 256, (q) => { q.fillStyle = '#fbf6ea'; q.fillRect(0, 0, 256, 256); const r = makeRng(4); for (let k = 0; k < 900; k++) { q.fillStyle = `rgba(120,100,70,${r() * 0.06})`; q.fillRect(r() * 256, r() * 256, 6 + r() * 20, 2 + r() * 22); } }) });
     lime.map.repeat.set(0.05, 0.05);
     mesh(g, lime, x, y, z, yaw);
     const trim = []; for (const [h, d] of [[13, 6.8], [H, 7]]) trim.push(P(box(half * 2, 0.7, d), 0xffffff, 0, h, 0)); for (const s of [-1, 1]) trim.push(P(box(half * 2, 1, 0.5), 0xffffff, 0, H + 0.8, s * 3), P(box(half * 2, 0.14, 0.14), 0x5a4a3c, 0, H + 0.45, s * 0.7));
@@ -418,7 +458,7 @@ if (uChar > 0.0) {
   // ---------------------------------------------------------------- Cristo e mirante
   {
     const { x, z } = landmarkAt(track, 'cristo'), base = gy(x, z), K = 1.3, yaw = Math.PI + 0.35, rail = 0xf8f2e4, R = 23.4, parts = [], floor = []; // de frente para quem sobe
-    const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, emissive: 0x4a463e }), statue = mesh(cristoGeometry(low ? 0.32 : 0.22), stone, x, base + 9.4 * K, z, yaw); statue.scale.setScalar(K);
+    const stone = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a463e }), statue = mesh(cristoGeometry(low ? 0.32 : 0.22), stone, x, base + 9.4 * K, z, yaw); statue.scale.setScalar(K);
     for (let k = 0; k < 4; k++) parts.push(P(cyl(9.4 - k * 0.8, 9.4 - k * 0.8, 0.32, 40), k % 2 ? 0xd9d1c0 : 0xe6decd, 0, 0.16 + k * 0.32, 0)); // degraus em volta do pedestal
     parts.push(P(cyl(6.2, 6.6, 0.7, 8).rotateY(Math.PI / 8), 0x3a393f, 0, 1.6, 0), P(cyl(4.6, 5.3, 7.2, 8).rotateY(Math.PI / 8), 0x1d1c20, 0, 5.5, 0), P(cyl(5, 5, 0.7, 8).rotateY(Math.PI / 8), 0x34333a, 0, 9.1, 0), P(box(1.7, 2.6, 0.3), 0x6a4a2c, 0, 3.2, -4.95)); // pedestal de granito preto com a capela, apoiado nos degraus
     mesh(join(parts), stone, x, base, z, yaw).scale.setScalar(K);
@@ -445,16 +485,16 @@ if (uChar > 0.0) {
       for (const x of [118, 200, 312, 394]) { c.fillStyle = 'rgba(28,26,26,.2)'; c.fillRect(x - 13, 0, 26, 768); } // borracha de quem ja saltou
       for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#f4efe4' : '#c8372a'; c.fillRect(k * 32, 0, 32, 26); }
     });
-    mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.88, side: THREE.DoubleSide }));
+    mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
     const beam = [], tip = track.pointAt(sl - h.rise), px = (d, a) => ({ x: tip.x + q.tx * d + q.nx * a, z: tip.z + q.tz * d + q.nz * a, yaw });
     for (let d = h.rise - 3; d <= len + 0.01; d += 2) for (const a of [-e * 0.96, -e / 3, e / 3, e * 0.96]) beam.push({ ...px(d - 1, a), y: up(d - 1) - 1.5, sx: 2.3, sy: 1.5, sz: 0.7, c: 0xa89f90 });
     for (let k = 0; k < 10; k++) beam.push({ ...px(len, -e + (k + 0.5) * (e / 5)), y: up(len) - 0.75, sx: 0.4, sy: 0.85, sz: e / 5, c: k % 2 ? 0xf4efe4 : 0xc8372a });
-    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), beam, { size: 400 });
+    inst(unit, new THREE.MeshLambertMaterial(), beam, { size: 400 });
   }
   {
     const post = join([P(cyl(0.16, 0.22, 1, 6), 0xffffff, -0.8, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0, 0.5, 0), P(cyl(0.16, 0.22, 1, 6), 0xffffff, 0.8, 0.5, 0), P(box(2.5, 0.24, 0.5), 0xffffff, 0, 1.12, 0), P(box(2.5, 0.18, 0.55), 0xffffff, 0, 0.06, 0)]);
     inst(post, V, city.rails.filter((r) => r.kind === 'mirante').map((r) => ({ ...r, c: 0xfbf5e8 })));
-    inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.9 })), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
+    inst(unit, charred(new THREE.MeshLambertMaterial()), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
   }
 
   // ---------------------------------------------------------------- calçadão, praia e mar
@@ -469,7 +509,7 @@ if (uChar > 0.0) {
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
       const n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-      const m = mesh(g, new THREE.MeshStandardMaterial({ map, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); m.castShadow = false;
+      const m = mesh(g, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); m.castShadow = false;
     };
     strip(-27, -14, -300, 1160, waves(), 11); strip(14, 23, -300, 1160, waves(), 7);
   }
@@ -482,17 +522,20 @@ if (uChar > 0.0) {
     if (rng() < 0.05) tents.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.6 }); else umb.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.8 - 0.4, rz: (rng() - 0.5) * 0.12, s: 0.95 + rng() * 0.2, c: pick([0xe23c2e, 0x2560c4, 0xf4b72a, 0xe23c2e, 0x1f9a5c, 0xff7a3a], rng()) });
   }
   for (const c of city.cars) (c.seed > 0.72 ? taxis : parked).push({ ...c, c: c.seed > 0.72 ? 0xffc928 : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0xa8231d, 0x27508c, 0xe8e2d4, 0x5c646c], frac(c.seed * 9173.7)) });
-  keep(palms, inst(palmModel(), V2, palms)); keep(lamps, inst(lampModel(), V, lamps, { cast: false })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, ...o })); } // na favela a luz apaga com o míssil
+  keep(palms, inst(palmModel(), V2, palms, { make: palmModel })); keep(lamps, inst(lampModel(), V, lamps, { cast: false, make: lampModel })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, make: lampGlow, ...o })); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
-  inst(carModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), parked); inst(taxiModel(), V, taxis);
+  {
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), car = [carModel(), farOf(carModel, 1)], taxi = [taxiModel(), farOf(taxiModel, 1)]; // rua afastada: só o modelo simples
+    for (const far of [false, true]) { const o = { reach: 450, cast: !far }; inst(car[+far], paint, parked.filter((c) => c.far === far), { ...o, make: carModel }); inst(taxi[+far], V, taxis.filter((c) => c.far === far), { ...o, make: taxiModel }); }
+  }
 
   if (!fast) { // mata: três copas e palmeiras altas misturadas
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra
     for (const t of city.trees) { const o = { x: t.x, z: t.z, y: t.y - 0.4, yaw: t.seed * 6.28, s: t.s, c: C.setHSL(0.25 + frac(t.seed * 37) * 0.1, 0.45 + frac(t.seed * 11) * 0.2, 0.25 + frac(t.seed * 71) * 0.15).getHex() }; if (t.d > 44) back.push(o); else if (frac(t.seed * 7) < 0.13) wild.push({ ...o, s: t.s * 1.05, c: undefined }); else lots[Math.floor(t.seed * 3)].push(o); }
-    const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const leaf = charred(new THREE.MeshLambertMaterial({ vertexColors: true })); // a mata dentro da favela queima com o míssil
     const crowns = (make, list, o) => inst(make(), leaf, list, { size: 130, detail: 420, make, ...o });
     crowns(() => crownModel(40, 4), back, { cast: false });
-    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), V2, wild, { size: 130, detail: 420 });
+    lots.forEach((l, k) => crowns(() => crownModel(31 + k), l)); inst(palmModel(), charred(V2.clone()), wild, { size: 130, detail: 420, make: palmModel });
   }
 
   // ---------------------------------------------------------------- baía: Pão de Açúcar, bondinho, veleiros e submarino
@@ -532,7 +575,7 @@ if (uChar > 0.0) {
     } else if (b.cover === 'garagem') {
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) { out.push({ ...sideAt(q, s * (b.hw + 0.9), 0), sx: 5.2, sy: 5, sz: 0.7, c: 0xb9b3a8 }, { ...sideAt(q, s * (b.hw + 0.5), 1), sx: 5.2, sy: 0.5, sz: 0.14, c: k % 2 ? 0xf2b51a : 0x26262a }); if (k % 2) out.push({ ...sideAt(q, s * (b.hw + 0.2), 0), sx: 0.9, sy: 5, sz: 0.9, c: 0xd8d0c2 }); lights.push({ ...sideAt(q, s * (b.hw - 0.6), 4.4), sx: 2.4, sy: 0.12, sz: 0.3 }); } });
       const roof = []; along(b, 5, (q) => { if (q.out) roof.push({ ...sideAt(q, 0, 5), sx: 1.5, sy: 0.5, sz: (b.hw + 1.6) * 2, c: 0xa8a197 }); });
-      const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), roof, { cast: false, to: rg });
+      const rg = new THREE.Group(); root.add(rg); inst(unit, new THREE.MeshLambertMaterial(), roof, { cast: false, to: rg });
       // boca de verdade nas duas pontas: pilares, verga listrada e letreiro, fora da rua
       const mouth = []; along(b, 5, (q) => { if (q.out) mouth.push(q); });
       const name = tex(512, 96, (c) => { c.fillStyle = '#1f4f8a'; c.fillRect(0, 0, 512, 96); c.fillStyle = '#ffffff'; c.font = 'bold 66px sans-serif'; c.textAlign = 'center'; c.fillText('GARAGEM', 256, 72); }, false);
@@ -544,13 +587,13 @@ if (uChar > 0.0) {
     } else if (b.cover === 'tunel') {
       const rg = new THREE.Group(), rock = []; root.add(rg);
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 2.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), rock);
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), rock);
       const arch = []; along(b, 5, (q, k) => { if (q.out && k % 5 === 0) /* vaos: a TV ve os carros */ for (let j = 0; j < 5; j++) { const a = (j / 4) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 1.6), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.95 }), arch, { to: rg });
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), arch, { to: rg });
     } else if (b.cover === 'escada') { // degraus de azulejo colorido (Escadaria Selarón)
       along(b, 1.3, (q, k) => { if (!q.out) return; out.push({ ...sideAt(q, 0, -0.42), sx: 0.7, sy: 0.55, sz: b.hw * 2, c: pick([0xc9302a, 0xf2c12e, 0x2a8a5a, 0x2f66b4, 0xe8e0d0, 0xc9302a], frac(k * 0.381)) }); if (k % 3 === 0) for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 0.5), -0.3), sx: 4, sy: 1.5, sz: 0.6, c: 0xb8302a }); });
     }
-    inst(unit, charred(new THREE.MeshStandardMaterial({ roughness: 0.8 })), out, { to: g });
+    inst(unit, charred(new THREE.MeshLambertMaterial()), out, { to: g });
     if (glass.length) inst(unit, new THREE.MeshStandardMaterial({ color: 0xbfe4ea, transparent: true, opacity: 0.2, roughness: 0.1, depthWrite: false }), glass, { cast: false, to: g });
     if (lights.length) inst(unit, new THREE.MeshBasicMaterial({ color: 0xffe0a0, toneMapped: false }), lights, { cast: false, to: g });
   }
@@ -578,7 +621,7 @@ if (uChar > 0.0) {
   const ageU = { value: 0 }, flame = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
     vertexShader: '#include <common>\nvarying vec2 vU; varying float vS; void main(){\n#include <begin_vertex>\nvU = uv; vec4 o = instanceMatrix * vec4(0.,0.,0.,1.); vS = fract(o.x * 0.37 + o.z * 0.21); float s = length(instanceMatrix[1].xyz) * step(.001, dot(transformed, transformed)); vec4 p = viewMatrix * modelMatrix * o; p.xy += vec2((uv.x - .5) * s * .7, uv.y * s); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform float t; varying vec2 vU; varying float vS; void main(){ float y = vU.y, w = sin(y * 9. - t * 9. + vS * 40.) * .12 * y + sin(y * 21. - t * 15. + vS * 9.) * .05; float d = abs(vU.x - .5 + w) * 2.; float a = smoothstep(1. - y, .0, d) * smoothstep(1., .35, y + .15 * sin(t * 7. + vS * 30.)); vec3 c = mix(vec3(1., .22, .03), vec3(1., .85, .35), a * (1. - y)); gl_FragColor = vec4(c * a * 1.4, a); }' });
-  // favela depois do míssil: alicerce queimado, paredes quebradas, entulho, focos de fogo, colunas de fumaça e o cogumelo
+  // favela depois do míssil: alicerce queimado, paredes quebradas, entulho, focos de fogo e colunas de fumaça
   const hot = track.branches.find((b) => b.cover === 'casas'), front = huts.map((b) => ({ b, d: Math.hypot(b.x - hub.x, b.z - hub.z) })).sort((a, b) => a.d - b.d);
   {
     const roadD = (b) => { track.nearest(b.x, b.z, -1, near); return near.dist; }, base = [], wrecks = [[], [], []], fires = [], cols = [];
@@ -590,15 +633,15 @@ if (uChar > 0.0) {
       if (frac(v * 19) < (h < 34 ? 0.4 : 0.09)) fires.push({ x: b.x, z: b.z, y: top + 0.2, s: 5 + v * 8 });
       if (frac(v * 83) < 0.013 && h > 40 && roadD(b) > 36) cols.push(b);
     }
-    inst(unit, swept(charred(new THREE.MeshStandardMaterial({ roughness: 1 })), true), base, { to: ruins });
+    inst(unit, swept(charred(new THREE.MeshLambertMaterial()), true), base, { to: ruins });
     const wreck = (seed) => { const r = makeRng(seed), l = [], c = () => pick([0x8a5a44, 0x6b5a50, 0x9a8a7c, 0x4a3e38], r()); // 1 x 1 x 1: escala da casa
       for (const [ax, z] of [[1, -0.47], [1, 0.47], [0, -0.47], [0, 0.47]]) for (let k = 0; k < 2; k++) { if (r() < 0.15) continue; const h = 0.12 + r() * r() * 0.95, o = -0.25 + k * 0.5, w = 0.3 + r() * 0.2; l.push(P(ax ? box(w, h, 0.05) : box(0.05, h, w), c(), ax ? o : z, h / 2, ax ? z : o)); }
       for (let k = 0; k < 4; k++) l.push(P(box(0.2 + r() * 0.3, 0.14 + r() * 0.16, 0.16 + r() * 0.22), c(), (r() - 0.5) * 0.7, 0.08 + r() * 0.12, (r() - 0.5) * 0.7, r() * 0.7, r() * 3, r() * 0.7));
       for (let k = 0; k < 2; k++) l.push(P(box(0.04, 0.8, 0.04), 0x14100d, (r() - 0.5) * 0.6, 0.35, (r() - 0.5) * 0.6, (r() - 0.5) * 1.6, 0, (r() - 0.5) * 1.6)); // viga carbonizada
       return join(l); };
-    const wm = swept(charred(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), true); wrecks.forEach((l, k) => inst(wreck(300 + k), wm, l, { to: ruins, detail: 420, cast: false }));
+    const wm = swept(charred(new THREE.MeshLambertMaterial({ vertexColors: true })), true); wrecks.forEach((l, k) => inst(wreck(300 + k), wm, l, { to: ruins, detail: 420, cast: false }));
     for (const o of fires.length ? inst(new THREE.PlaneGeometry(1, 1), swept(flame, true), fires, { cast: false, to: ruins }).map((r) => r.mesh) : []) { o.receiveShadow = false; o.userData.noCull = true; }
-    // fumaça: cada bolha sobe em ciclo; o cogumelo (matriz = [alvo, tamanho/semente, -, base]) sobe uma vez e se desfaz
+    // fumaça dos incêndios: cada bolha sobe em ciclo (o cogumelo da bomba fica em bigactions.js, classe Nuke)
     const puff = tex(64, 64, (g) => { const r = makeRng(3); for (let k = 0; k < 26; k++) { const a = r() * 6.28, d = r() * 17, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, 7 + r() * 8); q.addColorStop(0, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); } }, false);
     const smoke = (list, body, color) => {
       const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: flame.uniforms.t, age: ageU, map: { value: puff } },
@@ -608,10 +651,6 @@ if (uChar > 0.0) {
     };
     const rising = []; for (const b of cols) { const h = 90 + b.seed * 80, z = 30 + frac(b.seed * 7) * 18; for (let k = 0; k < 11; k++) rising.push([z, h, 0, 0, k / 11 + b.seed * 0.1, 0, 0, 0, 0, 0, 1, 0, b.x, b.y + b.base, b.z, 1]); }
     smoke(rising, 'float h = instanceMatrix[0].y; k = fract(t * .07 + instanceMatrix[1].x); s = instanceMatrix[0].x * (.5 + 1.8 * k); o.y += k * h; o.x += k * k * h * .35; a = smoothstep(0., .1, k) * (1. - smoothstep(.5, 1., k)) * .7 * smoothstep(1.5, 5., age);', 'mix(vec3(.85, .3, .06), vec3(.075, .065, .06), smoothstep(0., .14, vK))');
-    const mush = [], r = makeRng(41), hy = hub.y || 0;
-    for (let k = 0; k < 26; k++) mush.push([(r() - 0.5) * 22, (k / 26) * 118, (r() - 0.5) * 22, 0, 26 + r() * 16, r(), 0, 0, 0, 0, 1, 0, hub.x, hy, hub.z, 1]);
-    for (let k = 0; k < 54; k++) { const a = r() * 6.28, q = 24 + r() * 46; mush.push([Math.cos(a) * q, 128 + (r() - 0.35) * 34 * (1.2 - q / 90), Math.sin(a) * q, 0, 44 + r() * 26, r(), 0, 0, 0, 0, 1, 0, hub.x, hy, hub.z, 1]); }
-    smoke(mush, 'float g = 1. - exp(-age * .75); vec3 e = instanceMatrix[0].xyz; o += vec3(e.x, 0., e.z) * (.35 + .65 * g) * (1. + age * .012) + vec3(age * .9, e.y * g + age * .8, 0.); s = instanceMatrix[1].x * (.45 + .75 * g + age * .015); k = clamp((age - instanceMatrix[1].y * 1.4) / 4.5, 0., 1.); a = smoothstep(0., .2, age) * (1. - smoothstep(10., 24., age)) * .85;', 'mix(vec3(1., .5, .12), mix(vec3(.4, .12, .04), vec3(.11, .09, .08), smoothstep(.35, 1., vK)), smoothstep(.0, .4, vK))');
   }
   // céu de fumaça e luz abafada enquanto o pelotão atravessa as ruínas (a cor base volta sozinha na saída)
   const pall = { value: 0 }, dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, uniforms: { k: pall },
@@ -686,15 +725,15 @@ if (uChar > 0.0) {
       }
       const hill = f0 === m.from, to = hill ? nets : root, post = cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       to.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1a1a })));
-      inst(post, new THREE.MeshStandardMaterial({ color: 0xa9a49a, roughness: 0.95 }), poles, { to }); inst(unit, new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 0.95 }), arms, { cast: false, to });
-      if (hill) inst(post, swept(new THREE.MeshStandardMaterial({ color: 0x2a2522, roughness: 1 }), true), poles.map((o) => ({ ...o, sy: o.sy * (0.35 + frac(o.x) * 0.6), rx: (frac(o.x * 7) - 0.5) * 0.9, rz: (frac(o.z * 7) - 0.5) * 0.9 })), { to: ruins }); // tortos e queimados
+      inst(post, new THREE.MeshLambertMaterial({ color: 0xa9a49a }), poles, { to }); inst(unit, new THREE.MeshLambertMaterial({ color: 0x6b5a48 }), arms, { cast: false, to });
+      if (hill) inst(post, swept(new THREE.MeshLambertMaterial({ color: 0x2a2522 }), true), poles.map((o) => ({ ...o, sy: o.sy * (0.35 + frac(o.x) * 0.6), rx: (frac(o.x * 7) - 0.5) * 0.9, rz: (frac(o.z * 7) - 0.5) * 0.9 })), { to: ruins }); // tortos e queimados
     }
     for (let s = m.from * L; s < def.baile.from * L; s += 13) {
       const p = track.pointAt(s), v = frac(Math.sin(s) * 437.5);
       const sg = v < 0.5 ? -1 : 1, o = sg * (track.edgeAt(p.idx) + 0.3), x = p.x + p.nx * o, z = p.z + p.nz * o;
       if (!track.branchAt(x, z, 2)) for (let q = 0; q < 4; q++) junk.push({ x: x + Math.sin(s + q * 2) * 0.9, z: z + Math.cos(s * 2 + q) * 0.9, y: gy(x, z) - 0.05, yaw: s + q, rz: (v - 0.5) * 0.6, sx: 0.5 + frac(v * 7 + q * 0.3), sy: 0.25 + frac(v * 3 + q * 0.4) * 0.7, sz: 0.5 + frac(v * 11 + q * 0.2) * 0.7, c: pick([0x7a5a3c, 0x9a9184, 0xa8573a, 0x4a4a4a, 0x2f6f9a, 0xc9b898], frac(v * 19 + q * 0.17)) });
     }
-    inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.95 }), junk, { cast: false, detail: 220 });
+    inst(unit, new THREE.MeshLambertMaterial(), junk, { cast: false, detail: 220 });
   }
   let state = '', quiet = false; // quiet: acabou de cair algo grande, a cidade para 15 s
   const cell = new Map(), ck = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30); for (const b of city.buildings) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const k = ck(b.x + i * 30, b.z + j * 30); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(b); }
@@ -719,7 +758,7 @@ if (uChar > 0.0) {
       const k = 0.5 - 0.5 * Math.cos(t * 0.06); gondola.position.lerpVectors(A, B, k); gondola.position.y -= Math.sin(Math.PI * k) * 14;
       if (party.visible && bz.lights) { beams.forEach((m, i) => m.rotation.set(Math.sin(t * 1.3 + i * 2) * 0.55, 0, Math.cos(t * 1.1 + i) * 0.5)); party.userData.pool.opacity = 0.3 + 0.35 * Math.max(0, Math.sin(t * 13.6)); }
       doom(t, cars);
-      life?.update(t, cars, quiet); quiet = false;
+      life?.update(t, cars, quiet); quiet = false; streets.update(t);
       for (const m of arrows) pulseArrow(m, t);
     },
   };

@@ -523,7 +523,10 @@ if (uChar > 0.0) {
   for (const c of city.cars) (c.seed > 0.72 ? taxis : parked).push({ ...c, c: c.seed > 0.72 ? 0xffc928 : pick([0xf2f2ee, 0xb9bec4, 0x23272d, 0xa8231d, 0x27508c, 0xe8e2d4, 0x5c646c], frac(c.seed * 9173.7)) });
   keep(palms, inst(palmModel(), V2, palms)); keep(lamps, inst(lampModel(), V, lamps, { cast: false })); { const f = def.baile.ruin, hill = (o) => o.x > f[0] && o.x < f[1] && o.z > f[2] && o.z < f[3]; for (const [l, o] of [[lamps.filter((o) => !hill(o)), {}], [lamps.filter(hill), { to: nets }]]) keep(l, inst(lampGlow(), G, l, { cast: false, ...o })); } // na favela a luz apaga com o míssil
   inst(kioskModel(), V, kiosks); inst(tentModel(), V2, tents); inst(umbrellaColor(), V2, umb, { detail: 380 }); inst(umbrellaModel(), V2, umb.map(({ c, ...o }) => o), { detail: 380, cast: false });
-  inst(carModel(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), parked, { reach: 600, make: carModel }); inst(taxiModel(), V, taxis, { reach: 600, make: taxiModel });
+  {
+    const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 }), car = carModel(), taxi = taxiModel();
+    for (const far of [false, true]) { const o = { reach: 600, cast: !far, size: far ? 400 : 170 }; inst(car, paint, parked.filter((c) => c.far === far), { ...o, make: carModel }); inst(taxi, V, taxis.filter((c) => c.far === far), { ...o, make: taxiModel }); }
+  }
 
   if (!fast) { // mata: três copas e palmeiras altas misturadas
     const lots = [[], [], []], wild = [], back = []; // longe da rota: copa de quatro tufos, sem sombra

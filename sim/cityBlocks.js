@@ -170,7 +170,7 @@ export function cityBlocks(track) {
     green.w.push(free ? 1 : 0);
     const y = ground(x, z);
     if (free && hash(x, z) < 0.3 && clear(x, z, 2, 6) && !crowded(x, z, 2) && !blocks(x, z, 3, y + 6) && !hillTrees.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) {
-      hillTrees.push({ kind: 'arvore', x, z, y, yaw: 0, seed: hash(z, x) });
+      hillTrees.push({ kind: 'arvore', x, z, y, yaw: 0, seed: hash(z, x), far: near.dist >= 45 });
       if (near.dist < 45) colliders.push({ x, z, r: 0.45, top: y + 5, kind: 'facade', ref: hillTrees.at(-1), dead: false, beh: { immune: true } });
     }
   }
@@ -189,7 +189,7 @@ export function cityBlocks(track) {
   }
   // carros parados junto ao meio-fio (sólidos) e nas ruas que seguem depois dos bloqueios
   const car = (x, z, yaw, solid = true) => {
-    const o = { x, z, y: ground(x, z), yaw, seed: hash(x, z) };
+    const o = { x, z, y: ground(x, z), yaw, seed: hash(x, z), far: !solid }; // `far`: rua afastada da rota, sem colisão nem sombra
     cars.push(o);
     if (solid) for (const a of [-1.3, 1.3]) colliders.push({ x: x + Math.cos(yaw) * a, z: z + Math.sin(yaw) * a, r: 1.15, top: o.y + 1.8, kind: 'traffic', ref: o, dead: false, beh: { immune: true } });
   };
@@ -215,7 +215,7 @@ export function cityBlocks(track) {
       if (h < 0.3 && d < 170 && d > 6 && !track.branchAt(x, z, 4)) car(x, z, yaw + (side < 0 ? Math.PI : 0), d < 45);
       const [tx, tz] = at(q + 3, side * (HW + 1)), what = side < 0 && k % 4 === 0 ? 'poste' : h > 0.62 && d < 220 ? 'arvore' : h > 0.55 && d < 90 ? 'lixeira' : null;
       if (!what || crossing(q + 3, 2.5) || !clear(tx, tz, 1, 3) || onStreet(track, tx, tz, 0.5) || crowded(tx, tz, 0.2)) continue;
-      const o = { kind: what, x: tx, z: tz, y: ground(tx, tz), yaw, seed: hash(tx, tz), run: r };
+      const o = { kind: what, x: tx, z: tz, y: ground(tx, tz), yaw, seed: hash(tx, tz), run: r, far: d >= 45 };
       street.push(o);
       if (d < 45 && what !== 'lixeira') colliders.push({ x: tx, z: tz, r: 0.45, top: o.y + 5, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
     }

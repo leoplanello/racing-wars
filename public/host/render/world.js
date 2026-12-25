@@ -136,10 +136,25 @@ function foliageShade(geo, cx, cy, cz, y0, y1, soft = 0.75) {
   geo.deleteAttribute('uv');
   return geo;
 }
-export function leafyCrownGeometry() {
+/** Cada face do icosaedro com detail 1 sao 4 triangulos seguidos: fica so o triangulo dos 3 cantos (os que aparecem uma vez no grupo). */
+function corners(g) {
+  const p = g.attributes.position, out = [], v = (i) => new THREE.Vector3().fromBufferAttribute(p, i);
+  for (let i = 0; i < p.count; i += 12) {
+    const all = Array.from({ length: 12 }, (_, q) => v(i + q)), [a, b, c] = all.filter((x) => all.filter((y) => y.distanceToSquared(x) < 1e-8).length === 1);
+    const n = all[1].clone().sub(all[0]).cross(all[2].clone().sub(all[0])); // o mesmo lado de fora do primeiro triangulo
+    const same = b.clone().sub(a).cross(c.clone().sub(a)).dot(n) > 0;
+    for (const x of same ? [a, b, c] : [a, c, b]) out.push(x.x, x.y, x.z);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+}
+/** `lite` (nas tres geometrias de arvore): a versao de longe, a mesma forma com menos vertices. */
+export function leafyCrownGeometry(lite = false) {
   // tufos (centro, raio) em volta de um nucleo: silhueta irregular de copa de verdade, nao tres bolas
   const lumps = [[0, 8.6, 0, 4.4], [2.9, 10.2, 1.1, 3.3], [-2.7, 9.9, -1.3, 3.2], [0.6, 11.9, -0.4, 3.0], [-1.2, 8.0, 2.8, 2.9], [1.8, 7.9, -2.6, 2.8], [-3.4, 8.2, 1.4, 2.4], [3.6, 8.4, -0.9, 2.3], [0.2, 13.3, 0.6, 2.0]];
-  const parts = lumps.map(([x, y, z, r], k) => jitterGeo(new THREE.IcosahedronGeometry(r, 1), r * 0.2, k + 1).translate(x, y, z));
+  const parts = lumps.map(([x, y, z, r], k) => {
+    const g = jitterGeo(new THREE.IcosahedronGeometry(r, 1), r * 0.2, k + 1);
+    return (lite ? corners(g).scale(1.09, 1.09, 1.09) : g).translate(x, y, z); // 1.09: devolve o volume que os cantos sozinhos perdem
+  });
   // faces enterradas em outro tufo nunca aparecem (0.75 r = esfera que cabe dentro do tufo, ja com o deslocamento dos vertices)
   const v = new THREE.Vector3();
   parts.forEach((g, k) => {
@@ -152,12 +167,12 @@ export function leafyCrownGeometry() {
   });
   return dedupe(foliageShade(mergeGeometries(parts), 0, 9.6, 0, 5, 14.5, 0.9));
 }
-export function pineCrownGeometry() {
+export function pineCrownGeometry(lite = false) {
   // camadas de galhos caidos, recortadas (pontas desencontradas) e afinando ate a ponta
   const parts = [];
   const layers = [[4.9, 3.6, 4.6], [4.3, 3.4, 7.0], [3.6, 3.2, 9.3], [2.9, 3.0, 11.4], [2.1, 2.8, 13.3], [1.3, 2.6, 15.0]];
   layers.forEach(([r, h, y], k) => {
-    const g = new THREE.ConeGeometry(r, h, 14, 2, true).toNonIndexed();
+    const g = new THREE.ConeGeometry(r, h, 14, lite ? 1 : 2, true).toNonIndexed();
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
@@ -170,16 +185,16 @@ export function pineCrownGeometry() {
   });
   return dedupe(foliageShade(mergeGeometries(parts), 0, 9.5, 0, 3, 16.5, 0.55));
 }
-export function treeTrunkGeometry(pine) {
+export function treeTrunkGeometry(pine, lite = false) {
   const bark = 0x6b4426;
-  const trunk = jitterGeo(new THREE.CylinderGeometry(pine ? 0.55 : 0.62, pine ? 1.05 : 1.2, pine ? 7 : 8.5, 9, 4), 0.12, 3).translate(0, pine ? 3.5 : 4.25, 0);
+  const trunk = jitterGeo(new THREE.CylinderGeometry(pine ? 0.55 : 0.62, pine ? 1.05 : 1.2, pine ? 7 : 8.5, lite ? 5 : 9, lite ? 1 : 4), 0.12, 3).translate(0, pine ? 3.5 : 4.25, 0);
   const parts = [colored(trunk, bark)];
   if (!pine) for (const [ang, y, len, tilt] of [[0.4, 5.6, 3.2, 0.9], [2.5, 6.4, 2.8, 0.85], [4.3, 5.9, 3.0, 0.95]]) { // galhos subindo para a copa
-    const br = new THREE.CylinderGeometry(0.18, 0.36, len, 6).translate(0, len / 2, 0).rotateZ(-tilt).rotateY(ang).translate(0, y, 0);
+    const br = new THREE.CylinderGeometry(0.18, 0.36, len, lite ? 3 : 6).translate(0, len / 2, 0).rotateZ(-tilt).rotateY(ang).translate(0, y, 0);
     parts.push(colored(br, bark));
   }
   // raizes aparentes na base
-  for (let k = 0; k < 4; k++) parts.push(colored(new THREE.ConeGeometry(0.55, 1.6, 5).rotateZ(Math.PI / 2 - 0.35).translate(0.9, 0.35, 0).rotateY((k / 4) * Math.PI * 2 + 0.3), 0x5a381f));
+  for (let k = 0; k < 4; k++) parts.push(colored(new THREE.ConeGeometry(0.55, 1.6, lite ? 3 : 5).rotateZ(Math.PI / 2 - 0.35).translate(0.9, 0.35, 0).rotateY((k / 4) * Math.PI * 2 + 0.3), 0x5a381f));
   const g = mergeGeometries(parts);
   g.computeVertexNormals();
   return dedupe(g);
@@ -1307,6 +1322,10 @@ function addScenery(group, track, { rng, low, bridgeRuns, W, edge, breakables, m
   const crown = new THREE.InstancedMesh(crownG, treeM, trees.length);
   const trunk = new THREE.InstancedMesh(trunkG, treeM, trees.length);
   crown.castShadow = trunk.castShadow = true;
+  if (track.theme?.kind !== 'snow') { // a Geleira troca o tronco e poe capas de neve rentes a copa (snow.js)
+    trunk.userData.farGeos = [[treeTrunkGeometry(mtn, true), 160]];
+    crown.userData.farGeos = [mtn ? [pineCrownGeometry(true), 160] : [leafyCrownGeometry(true), 300]];
+  }
   const scn = (meshes.scn = { tree: [], rock: [], crown, trunk });
   trees.forEach((t, i) => {
     const m = matrix(t.x, t.y || 0, t.z, t.yaw, t.s, t.sy, t.s);

@@ -83,7 +83,7 @@ export const DETAIL = new Set();
 // `far`: a mesma forma com menos triangulos, [[geometria, distancia], ...]; o Culler a usa nos blocos distantes (cull.js), com as mesmas
 // matrizes e cores.
 export const FAR = 120; // u da camera: dai em diante o caule da flor tem menos de um pixel
-export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0, far = null) {
+export function tileInstances(parent, source, size = 160, bind, padding = 0, detail = 0, far = source.userData.farGeos) {
   const cells = new Map(), a = source.instanceMatrix.array;
   for (let i = 0; i < source.count; i++) {
     const key = Math.floor(a[i * 16 + 12] / size) + ',' + Math.floor(a[i * 16 + 14] / size);

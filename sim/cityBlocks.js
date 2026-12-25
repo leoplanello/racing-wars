@@ -152,6 +152,28 @@ export function cityBlocks(track) {
     if (v > 0.84 && v <= 0.93) { for (const q of [-1, 1]) for (const s2 of [-1, 1]) lot(cx + (q * (x1 - x0)) / 4, s2 < 0 ? z0 + dep / 2 : z1 - dep / 2, s2 < 0 ? 0 : Math.PI, (x1 - x0) / 2 - 1, dep, 6.5 + hash(cx + q, cz + s2) * 3, 'galpao', 3, { row: true }); continue; }
     fill(x0, x1, z0 + dep / 2, dep, 0, j > 4); fill(x0, x1, z1 - dep / 2, dep, Math.PI, j > 4);
   }
+  // encosta entre a orla e o platô da Lapa: a malha não cabe no declive, então sobrados em degraus de frente para a rota
+  const HILL = { x0: 700, x1: 964, z0: 60, z1: 345 };
+  for (let i = 0; i < L; i += 3) {
+    const p = track.pointAt(i); if (p.x < HILL.x0 || p.x > HILL.x1 || p.z < HILL.z0 || p.z > HILL.z1) continue;
+    for (const side of [-1, 1]) for (let r = 0; r < 4; r++) {
+      const v = hash(p.x + r, p.z + side), w = 9 + v * 4, d = side * (track.edgeAt(p.idx) + 10 + r * 13.5);
+      lot(p.x + p.nx * d, p.z + p.nz * d, Math.atan2(p.tz, p.tx) + (side > 0 ? 0 : Math.PI), w, 10, 6 + v * 6 + r * 1.5, 'sobrado', 0, { roof: ['telha', 'platibanda', 'telha', 'metal'][Math.floor(hash(p.z, p.x + r) * 4)] });
+    }
+  }
+  // o que sobra do declive vira jardim: `green` guarda, a cada 4 u, se o ponto é verde (1) ou piso (0)
+  const green = { ...HILL, step: 4, nx: (HILL.x1 - HILL.x0) / 4 + 1, w: [] }, hillTrees = [];
+  for (let z = HILL.z0; z <= HILL.z1; z += 4) for (let k = 0; k < green.nx; k++) {
+    const x = HILL.x0 + k * 4;
+    const free = clear(x, z, 0, 6) && !track.branchAt(x, z, 3.5) && !onGrid(x, z, 4) && !onStreet(track, x, z, 2) && !plots.some((p) => Math.abs(p.x - x) < p.w / 2 + 1 && Math.abs(p.z - z) < p.d / 2 + 1)
+      && !buildings.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return Math.abs(dx * c + dz * s) < b.w / 2 + 1 && Math.abs(-dx * s + dz * c) < b.depth / 2 + 1; });
+    green.w.push(free ? 1 : 0);
+    const y = ground(x, z);
+    if (free && hash(x, z) < 0.3 && clear(x, z, 2, 6) && !crowded(x, z, 2) && !blocks(x, z, 3, y + 6) && !hillTrees.some((o) => Math.hypot(o.x - x, o.z - z) < 6)) {
+      hillTrees.push({ kind: 'arvore', x, z, y, yaw: 0, seed: hash(z, x) });
+      if (near.dist < 45) colliders.push({ x, z, r: 0.45, top: y + 5, kind: 'facade', ref: hillTrees.at(-1), dead: false, beh: { immune: true } });
+    }
+  }
   // casario que sobe a encosta em volta do morro
   for (let z = 420; z < 940; z += 10) for (let x = 150; x < 850; x += 10.5) {
     const y = ground(x, z), gx = ground(x + 5, z) - ground(x - 5, z), gz = ground(x, z + 5) - ground(x, z - 5);
@@ -181,7 +203,7 @@ export function cityBlocks(track) {
     }
   }
   // ruas da malha: carros junto ao meio-fio, árvores, postes e lixeiras na calçada; longe da rota nada disso precisa de colisão
-  const street = [], traffic = [];
+  const street = [...hillTrees], traffic = [];
   for (const r of roads) {
     const at = (q, o) => (r.ew ? [q, r.c + o] : [r.c + o, q]), yaw = r.ew ? 0 : Math.PI / 2, crossing = (q, m) => roads.some((k) => k.ew !== r.ew && Math.abs(k.c - q) < HW + m && r.c > k.a - HW && r.c < k.b + HW);
     let far = true;
@@ -200,5 +222,5 @@ export function cityBlocks(track) {
     if (far && r.b - r.a > 110) traffic.push(r);
   }
   delete track._bigFoot;
-  return (track._city = { buildings, trees, cars, rails, colliders, blocks, roads, plots, street, traffic, onGrid, HW });
+  return (track._city = { buildings, trees, cars, rails, colliders, blocks, roads, plots, street, traffic, green, onGrid, HW });
 }

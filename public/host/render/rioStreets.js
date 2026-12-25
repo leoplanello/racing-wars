@@ -49,6 +49,16 @@ export function buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, crow
   }
   const road = roadTexture(); way.forEach((S, k) => S.idx.length && lay(S, flat({ map: road, polygonOffsetFactor: -1 - k })));
   if (walk.idx.length) lay(walk, flat({ map: sidewalkTexture() }));
+  // jardim da encosta da Lapa: relva colada no relevo, que some aos poucos no cimento (alfa por vértice)
+  {
+    const { x0, z0, step, nx, w } = city.green, nz = w.length / nx, S = sheet(), col = [], r = makeRng(41), W = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? 0 : w[j * nx + i]);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = x0 + i * step, z = z0 + j * step, k = 0.75 + r() * 0.35; S.pos.push(x, gy(x, z) + 0.12, z); S.uv.push(x / 9, z / 9);
+      col.push(0.3 * k, 0.46 * k, 0.17 * k, W(i, j) * Math.min(1, (W(i - 1, j) + W(i + 1, j) + W(i, j - 1) + W(i, j + 1)) / 3));
+      if (i && j && W(i, j) + W(i - 1, j) + W(i, j - 1) + W(i - 1, j - 1)) { const d = j * nx + i, c = d - 1, b = d - nx, a = b - 1; S.idx.push(a, c, b, b, c, d); }
+    }
+    if (S.idx.length) { const m = lay(S, flat({ vertexColors: true, transparent: true, depthWrite: false })); m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); m.geometry.computeVertexNormals(); }
+  }
   // ---- esquinas: miolo sem faixa e travessias de pedestre
   const cores = [], bars = [];
   for (const h of roads) if (h.ew) for (const v of roads) if (!v.ew && v.c > h.a - HW && v.c < h.b + HW && h.c > v.a - HW && h.c < v.b + HW) {

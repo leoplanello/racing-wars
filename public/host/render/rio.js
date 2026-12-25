@@ -12,6 +12,7 @@ import { tileInstances, farShape, FAR } from './tiles.js';
 import { cristoGeometry } from './cristo.js';
 import { FX } from './fx.js';
 import { buildRioLife } from './riolife.js';
+import { buildRioStreets } from './rioStreets.js';
 
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 let lite = 0;
@@ -90,6 +91,29 @@ const FACADES = {
     if (r() < 0.35) { g.fillStyle = '#c4c4bf'; g.fillRect(x + 78, y + 92, 34, 22); g.fillStyle = '#8b8d8c'; g.fillRect(x + 82, y + 96, 26, 14); } // ar-condicionado
     g.fillStyle = 'rgba(90,70,50,.10)'; g.fillRect(x + 20 + r() * 60, y + 90, 10, 38);
   }, 5),
+  vidro: () => facadeMat(3, 3.6, (g, x, y, s, r, e) => { // torre de escritórios: pele de vidro com montantes finos
+    const q = g.createLinearGradient(x, y, x + s, y + s), k = r(); q.addColorStop(0, k < 0.5 ? '#a9c8d8' : '#8fb4c8'); q.addColorStop(0.55, '#4d7389'); q.addColorStop(1, '#6d95aa'); g.fillStyle = q; g.fillRect(x, y, s, s);
+    if (r() < 0.16) { g.fillStyle = '#ffe2a4'; g.fillRect(x + 8, y + 26, s - 12, 74); e.fillStyle = '#b07a30'; e.fillRect(x + 8, y + 26, s - 12, 74); }
+    if (r() < 0.3) { g.fillStyle = 'rgba(240,244,240,.35)'; g.fillRect(x + 8, y + 26, s - 12, 20 + r() * 40); }
+    g.fillStyle = '#35505f'; g.fillRect(x, y + 106, s, 22); g.fillStyle = '#dfe6e8'; g.fillRect(x, y, 5, s); g.fillRect(x, y + 104, s, 3);
+  }, 21, 0.4),
+  azulejo: () => facadeMat(3.8, 3.2, (g, x, y, s, r, e) => { // anos 60: faixa de pastilha colorida e janela corrida
+    g.fillStyle = '#f7f3ea'; g.fillRect(x, y, s, s);
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${40 + r() * 30},${90 + r() * 50},${120 + r() * 50},${0.5 + r() * 0.35})`; g.fillRect(x + i * 8, y + 88 + j * 8, 7, 7); }
+    pane(g, e, x, y + 22, s, 62, r, 0.24); g.fillStyle = '#f7f3ea'; for (const k of [0, 42, 84]) g.fillRect(x + k, y + 22, 4, 62);
+    if (r() < 0.4) { g.fillStyle = pick(['#d9b48a', '#c8d4cf', '#e9d9b8'], r()); g.fillRect(x + 46, y + 22, 36, 62); }
+  }, 22),
+  tijolo: () => facadeMat(3.7, 3.2, (g, x, y, s, r, e) => { // conjunto de tijolinho com moldura branca
+    g.fillStyle = '#b4694a'; g.fillRect(x, y, s, s);
+    for (let j = 0; j < 16; j++) for (let i = -1; i < 9; i++) { g.fillStyle = `rgba(${90 + r() * 90},${40 + r() * 40},${20 + r() * 30},.28)`; g.fillRect(x + Math.max(0, i * 16 + (j % 2) * 8), y + j * 8, 14, 6.5); }
+    g.fillStyle = '#efe6d8'; g.fillRect(x + 24, y + 24, 80, 72); g.fillRect(x, y + s - 7, s, 7); pane(g, e, x + 31, y + 30, 66, 60, r, 0.26); g.fillStyle = '#efe6d8'; g.fillRect(x + 62, y + 30, 4, 60);
+    if (r() < 0.3) { g.fillStyle = '#4a7a3a'; g.fillRect(x + 28, y + 88, 72, 9); g.fillStyle = '#d84a5a'; for (let k = 0; k < 5; k++) g.fillRect(x + 32 + r() * 60, y + 86, 5, 5); }
+  }, 23),
+  galpao: () => facadeMat(6, 7, (g, x, y, s, r) => { // galpão e oficina: chapa ondulada, porta de enrolar
+    g.fillStyle = '#e6e2d8'; g.fillRect(x, y, s, s); g.fillStyle = 'rgba(60,60,60,.14)'; for (let k = 0; k < s; k += 8) g.fillRect(x + k, y, 3, s);
+    const c = pick(['#3f6f8f', '#8f3f30', '#6f7678', '#3f7a52'], r()); g.fillStyle = c; g.fillRect(x + 20, y + 34, 88, 94); g.fillStyle = 'rgba(0,0,0,.22)'; for (let k = 34; k < 128; k += 8) g.fillRect(x + 20, y + k, 88, 2.5);
+    g.fillStyle = c; g.fillRect(x + 8, y + 10, 112, 15); g.fillStyle = 'rgba(80,50,20,.18)'; for (let k = 0; k < 6; k++) g.fillRect(x + r() * s, y + 60 + r() * 30, 3, 40);
+  }, 24, 0),
   sobrado: () => facadeMat(3.4, 4.2, (g, x, y, s, r, e) => { // colonial: janela alta em arco, veneziana e sacada de ferro
     g.fillStyle = '#f1e9da'; g.fillRect(x, y, s, s);
     g.fillStyle = '#fffaf0'; g.fillRect(x + 26, y + 20, 76, 92); g.beginPath(); g.arc(x + 64, y + 26, 38, Math.PI, 0); g.fill();
@@ -333,12 +357,12 @@ if (uChar > 0.0) {
   };
 
   // ---------------------------------------------------------------- prédios
-  const TONE = { hotel: [0xf6efe2, 0xf2e2c4, 0xe9efe9, 0xf3dcc8, 0xbfdcd2, 0xefe6da], predio: [0xf4eee4, 0xe2d6c4, 0xcfcac2, 0xf3d9ae, 0xc6d3d6, 0xe6b99c, 0xb9cdbd, 0xf0c9b4], sobrado: [0xf4cf82, 0xf2a98a, 0xa9d3c4, 0xf6efe0, 0xe8b7b0, 0xb9cfe6, 0xf0dca0], barraco: [0xffffff, 0xe8d8c4, 0xd8c0a4, 0xb8d8d8, 0xf0d8a8, 0xe8c0b0, 0xc8d8b0, 0xc8b8a8], casa: [0xd98a62, 0xd07f58, 0xe09a70, 0xc9744e, 0xe2a57e, 0xd98a62, 0xf2c14a, 0x4fb8b0, 0xe8788c, 0x7fa8d8, 0xf0e6d4, 0x9ac46a] };
+  const TONE = { vidro: [0xffffff, 0xdfeef0, 0xf4efe0, 0xd2e2ea], azulejo: [0xffffff, 0xf6e6d0, 0xe4efe6, 0xf3e0d8], tijolo: [0xffffff, 0xf0dcc8, 0xe8c8b4, 0xf6e8d8], galpao: [0xffffff, 0xe8dcc4, 0xcfd8dc, 0xe0d4d0], hotel: [0xf6efe2, 0xf2e2c4, 0xe9efe9, 0xf3dcc8, 0xbfdcd2, 0xefe6da], predio: [0xf4eee4, 0xe2d6c4, 0xcfcac2, 0xf3d9ae, 0xc6d3d6, 0xe6b99c, 0xb9cdbd, 0xf0c9b4], sobrado: [0xf4cf82, 0xf2a98a, 0xa9d3c4, 0xf6efe0, 0xe8b7b0, 0xb9cfe6, 0xf0dca0], barraco: [0xffffff, 0xe8d8c4, 0xd8c0a4, 0xb8d8d8, 0xf0d8a8, 0xe8c0b0, 0xc8d8b0, 0xc8b8a8], casa: [0xd98a62, 0xd07f58, 0xe09a70, 0xc9744e, 0xe2a57e, 0xd98a62, 0xf2c14a, 0x4fb8b0, 0xe8788c, 0x7fa8d8, 0xf0e6d4, 0x9ac46a] };
   const roofTile = new THREE.MeshStandardMaterial({ roughness: 0.85, map: tex(128, 128, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128); for (let x = 0; x < 128; x += 16) { const q = g.createLinearGradient(x, 0, x + 16, 0); q.addColorStop(0, 'rgba(60,15,5,.45)'); q.addColorStop(0.5, 'rgba(255,220,190,.15)'); q.addColorStop(1, 'rgba(60,15,5,.45)'); g.fillStyle = q; g.fillRect(x, 0, 16, 128); } }) });
   const slabs = [], roofs = [], hutSlabs = [], hutRoofs = [], huts = [], tanks = [], dishes = [], shops = [], awn = [];
-  const by = { hotel: [], predio: [], sobrado: [], casa: [], barraco: [] }, zinc = [];
+  const by = { hotel: [], predio: [], sobrado: [], casa: [], barraco: [], vidro: [], azulejo: [], tijolo: [], galpao: [] }, zinc = [], metal = [], pools = [], roofTanks = [];
   for (const b of city.buildings) {
-    const v = b.seed, wood = b.kind === 'casa' && frac(v * 41) < 0.68, kind = wood ? 'barraco' : b.kind, tone = pick(TONE[kind], v), top = b.y + b.h, body = { x: b.x, y: b.y - 1, z: b.z, yaw: b.yaw, sx: b.w, sy: b.h + 1, sz: b.depth, c: tone, b };
+    const v = b.seed, wood = b.kind === 'casa' && frac(v * 41) < 0.68, kind = wood ? 'barraco' : FACADES[b.look] ? b.look : b.kind, tone = pick(TONE[kind], v), top = b.y + b.h, body = { x: b.x, y: b.y - 1, z: b.z, yaw: b.yaw, sx: b.w, sy: b.h + 1, sz: b.depth, c: tone, b };
     by[kind].push(body);
     if (b.kind === 'casa') huts.push(b);
     if (wood) { // telhado de zinco torto, com pedras em cima para o vento não levar
@@ -350,8 +374,21 @@ if (uChar > 0.0) {
     if (b.kind === 'hotel') { // varandas em balanço, marquise e casa de máquinas
       for (let y = b.y + 7.4; y < top - 2; y += 3.4) slabs.push({ ...loc(b, 0, -b.depth / 2 - 0.45), y, sx: b.w * 0.94, sy: 0.55, sz: 1.3, c: tone });
       slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 0.7, sy: 0.9, sz: b.depth + 0.7, c: 0xfaf4e8 }, { ...loc(b, b.w * 0.15, 2), y: top + 0.8, sx: b.w * 0.4, sy: 3.2, sz: b.depth * 0.45, c: tone });
-    } else if (b.kind === 'predio') slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 0.4, sy: 0.7, sz: b.depth + 0.4, c: 0xe8e0d2 }, { ...loc(b, (v - 0.5) * 6, 1), y: top + 0.6, sx: 6, sy: 2.8, sz: 5, c: 0xcfc6b8 }, ...(v < 0.35 ? [{ ...loc(b, -b.w * 0.28, 0), y: top + 0.3, sx: b.w * 0.4, sy: 1.6, sz: b.depth * 0.7, c: 0x7a9a5a }] : [])); // cobertura com jardim
-    else if (b.kind === 'sobrado') { roofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1.4, sy: 3, sz: b.depth + 1.4, c: pick([0xc8553a, 0xd86a48, 0xb84a34], v) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
+    } else if (b.kind === 'predio') {
+      const cap = (h, c, w = 0.4) => slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + w, sy: h, sz: b.depth + w, c }), room = (a, q, w, h, d, c, y = 0.6) => slabs.push({ ...loc(b, a, q), y: top + y, sx: w, sy: h, sz: d, c });
+      if (b.look === 'vidro') { cap(1.3, 0xd8dee0, 0.1); room(0, 0, b.w * 0.55, 3.4, b.depth * 0.5, 0xaab4b8); room(b.w * 0.2, 1, 0.25, 9, 0.25, 0x8a9094); }
+      else if (b.look === 'escalonado') { cap(0.7, 0xf4ead8); by[kind].push({ ...body, y: top, sx: b.w * 0.72, sy: 7.2, sz: b.depth * 0.68 }); room(0, 0, b.w * 0.76, 0.6, b.depth * 0.72, 0xf4ead8, 7.2); for (const q of [-1, 1]) room(q * b.w * 0.42, 0, b.w * 0.1, 1.1, b.depth * 0.8, 0x4f8a44); }
+      else { cap(0.7, 0xe8e0d2); room((v - 0.5) * 6, 1, 5.5, 2.8, 4.6, 0xcfc6b8); }
+      const extra = frac(v * 47); // cobertura: piscina, jardim, caixas-d'água ou laje vazia
+      if (b.look !== 'vidro' && b.look !== 'escalonado') {
+        if (extra < 0.24) { room(-b.w * 0.24, -b.depth * 0.2, b.w * 0.42, 0.5, b.depth * 0.42, 0xb98a5a); pools.push({ ...loc(b, -b.w * 0.24, -b.depth * 0.2), y: top + 1.14, sx: b.w * 0.3, sy: 1, sz: b.depth * 0.26 }); }
+        else if (extra < 0.46) room(-b.w * 0.26, 0, b.w * 0.4, 1.2, b.depth * 0.7, 0x5f9248, 0.3);
+        else if (extra < 0.8) for (const q of [0, 1]) roofTanks.push({ ...loc(b, -b.w * 0.3 + q * 3, b.depth * 0.22), y: top + 0.7, s: 1.5 });
+      }
+    } else if (b.kind === 'galpao') metal.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1, sy: 2.4, sz: b.depth + 1, c: pick([0xb9c2c6, 0x9a5a44, 0x8fa3ad, 0xd0d2cc], v) });
+    else if (b.kind === 'sobrado' && b.roof === 'platibanda') { slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.2, sx: b.w + 0.3, sy: 1.5, sz: b.depth + 0.3, c: 0xfff6e6 }, { ...loc(b, 0, -b.depth / 2 - 0.1), y: top + 1, sx: b.w * 0.4, sy: 1.1, sz: 0.5, c: tone }); if (v < 0.6) roofTanks.push({ ...loc(b, b.w * 0.2, 3), y: top + 1.2, s: 1.3 }); }
+    else if (b.kind === 'sobrado' && b.roof === 'metal') { metal.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1, sy: 1.8, sz: b.depth + 1, c: pick([0x8f9ea4, 0x5f7f74, 0xa86a4c], v) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
+    else if (b.kind === 'sobrado') { roofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top, sx: b.w + 1.4, sy: 3, sz: b.depth + 1.4, c: pick([0xc8553a, 0xd86a48, 0x9a4632, 0xb0745a, 0x7a4438], frac(v * 19)) }); slabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.4, sx: b.w + 0.7, sy: 0.5, sz: b.depth + 0.7, c: 0xfff6e6 }); }
     else {
       hutSlabs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top - 0.1, sx: b.w + 0.5, sy: 0.35, sz: b.depth + 0.5, c: 0xb5aca0 });
       if (v < 0.55) tanks.push({ ...loc(b, (v - 0.3) * 5, 1.2), y: top + 0.2 });
@@ -359,14 +396,16 @@ if (uChar > 0.0) {
       if (frac(v * 17) < 0.3) hutSlabs.push({ ...loc(b, 1.2, 1), y: top + 0.2, sx: b.w * 0.55, sy: 2.4, sz: b.depth * 0.6, c: pick(TONE.casa, frac(v * 53)) }); // puxadinho
       else if (frac(v * 23) < 0.25) hutRoofs.push({ x: b.x, z: b.z, yaw: b.yaw, y: top + 0.2, sx: b.w + 0.6, sy: 1.4, sz: b.depth + 0.6, c: 0xb8593c });
     }
-    if (b.kind === 'hotel' || b.kind === 'sobrado') for (let a = -b.w / 2 + 3.2; a < b.w / 2 - 2; a += 6.2) {
+    if (b.kind === 'hotel' || b.kind === 'sobrado' || (b.look && b.look !== 'vidro')) for (let a = -b.w / 2 + 3.2; a < b.w / 2 - 2; a += 6.2) {
       shops.push({ ...loc(b, a, -b.depth / 2 - 0.08), y: b.y + b.base, yaw: b.yaw + Math.PI });
       if (frac(v * 13 + a) < 0.7) awn.push({ ...loc(b, a, -b.depth / 2 - 1.1), y: b.y + b.base + 3.1, rx: -0.3, c: pick([0xd8402c, 0x2a7a4c, 0xf2b52e, 0x2f6fb8, 0xf4ecd8], frac(v * 7 + a)) });
     }
   }
   for (const [kind, items] of Object.entries(by)) { const hut = kind === 'casa' || kind === 'barraco', m = FACADES[kind](); inst(unit, hut ? swept(m) : m, items, { to: hut ? favela : root }); }
   inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.85 }), slabs);
-  inst(hipRoof(), roofTile, roofs);
+  inst(hipRoof(), roofTile, roofs); inst(tankModel(), V, roofTanks, { cast: false, detail: 260 });
+  inst(hipRoof(), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.35 }), metal); inst(box(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: 0x3fc0d8, roughness: 0.12 }), pools, { cast: false });
+  const streets = buildRioStreets({ track, city, root, gy, inst, mesh, V, V2, low, crown: () => crownModel(34, 4), car: carModel, taxi: taxiModel, bus: busModel });
   inst(unit, swept(new THREE.MeshStandardMaterial({ roughness: 0.85 })), hutSlabs, { to: favela }); inst(hipRoof(), swept(roofTile.clone()), hutRoofs, { to: favela });
   inst(box(1, 0.16, 1), swept(new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.25, map: tex(128, 128, (g) => { for (let x = 0; x < 128; x += 8) { const q = g.createLinearGradient(x, 0, x + 8, 0); q.addColorStop(0, '#7a7a7a'); q.addColorStop(0.5, '#ffffff'); q.addColorStop(1, '#7a7a7a'); g.fillStyle = q; g.fillRect(x, 0, 8, 128); } const r = makeRng(6); for (let k = 0; k < 26; k++) { g.fillStyle = `rgba(130,62,24,${0.15 + r() * 0.3})`; g.fillRect(r() * 128, r() * 128, 6 + r() * 26, 4 + r() * 30); } }) })), zinc, { to: favela });
   inst(tankModel(), swept(V.clone()), tanks, { cast: false, to: favela }); inst(dishModel(), swept(V2.clone()), dishes, { cast: false, detail: 200, to: favela });
@@ -719,7 +758,7 @@ if (uChar > 0.0) {
       const k = 0.5 - 0.5 * Math.cos(t * 0.06); gondola.position.lerpVectors(A, B, k); gondola.position.y -= Math.sin(Math.PI * k) * 14;
       if (party.visible && bz.lights) { beams.forEach((m, i) => m.rotation.set(Math.sin(t * 1.3 + i * 2) * 0.55, 0, Math.cos(t * 1.1 + i) * 0.5)); party.userData.pool.opacity = 0.3 + 0.35 * Math.max(0, Math.sin(t * 13.6)); }
       doom(t, cars);
-      life?.update(t, cars, quiet); quiet = false;
+      life?.update(t, cars, quiet); quiet = false; streets.update(t);
       for (const m of arrows) pulseArrow(m, t);
     },
   };

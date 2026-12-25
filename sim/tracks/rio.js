@@ -25,10 +25,10 @@ const shore = [[-1100, -260], [-760, -170], [-600, -112], [-470, -100], [-200, -
 const branches = [
   { name: 'Galeria do Palace', from: at(470, 0), to: at(772, 0), via: [[532, 68, 40], [706, 68, 40]], hw: 7.5, cover: 'galeria' },
   { name: 'Garagem subterrânea', from: at(880, 92), to: at(880, 428), via: [[880, 150], [880, 370]], hw: 7.5, dip: 5, dipFrom: 62, cover: 'garagem' },
-  { name: 'Casas em chamas', from: at(775, 528), to: at(112, 624), via: [[640, 503, 70], [440, 482, 70], [300, 520, 70], [205, 592, 50]], hw: 7.5, cover: 'casas' },
+  { name: 'Casas em chamas', from: at(775, 528), to: at(112, 624), via: [[640, 503, 70], [440, 482, 70], [300, 520, 70], [205, 592, 50]], hw: 8.5, cover: 'casas' },
   { name: 'Túnel de manutenção', from: at(78, 615), to: at(-120, 372), via: [[24, 580, 45], [34, 428, 60]], hw: 7, flush: true, cover: 'tunel' },
 ].map((b) => ({ ...b, grade: true, sync: true, gate: true, botChance: 0 }));
-branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[640, 699, 32], [640, 753, 32]], hw: 6.5, grade: true, flush: true, sync: true, botChance: 0.55, cover: 'escada' });
+branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[640, 699, 32], [640, 753, 32]], hw: 7.5, grade: true, flush: true, sync: true, botChance: 0.55, cover: 'escada' });
 
 // Ruas que continuam depois de cada curva, com o motivo do desvio atravessado nelas.
 const streets = [
@@ -38,7 +38,7 @@ const streets = [
   { pts: [[880, 480], [880, 760]], hw: 10, surf: 'asphalt', name: 'Rua do Riachuelo' },
   { pts: [[760, 210], [560, 210], [560, 60]], hw: 7, surf: 'asphalt', name: 'Rua da Glória' },
   { pts: [[930, 260], [1160, 260]], hw: 7, surf: 'asphalt', name: 'Avenida Mem de Sá' },
-  { pts: [[300, 95], [1160, 95]], hw: 7, surf: 'asphalt', name: 'Rua Barata Ribeiro' },
+  { pts: [[300, 95], [770, 95]], hw: 7, surf: 'asphalt', name: 'Rua Barata Ribeiro' },
   { pts: [[-60, 95], [240, 95]], hw: 7, surf: 'asphalt', name: 'Rua Barata Ribeiro' },
 ];
 const blocks = [
@@ -78,8 +78,8 @@ export default {
   points: R.points,
   widths: [
     { from: at(840, 0), to: at(880, 60), hw: 11 }, { from: at(880, 100), to: at(880, 480), hw: 10 },
-    { from: at(850, 522), to: at(640, 778), hw: 5 },
-    { from: at(590, 778), to: at(262, 780), hw: 13 }, { from: at(225, 730), to: at(-496, 60), hw: 8.5 },
+    { from: at(850, 522), to: at(640, 778), hw: 7 },
+    { from: at(590, 778), to: at(262, 780), hw: 13 }, { from: at(225, 730), to: at(-496, 60), hw: 10.5 },
     { from: at(-490, -30), to: LIP, hw: 10 }, { from: LIP + u(4), to: at(-160, -46), hw: 17, blend: 12 },
   ],
   dirtVerge: false,

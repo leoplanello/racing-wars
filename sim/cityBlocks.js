@@ -14,8 +14,8 @@ export function cityBlocks(track) {
     for (const s of track._bigFoot) if (Math.hypot(s.x - x, s.z - z) < s.r + r) return false;
     return !track.branchAt(x, z, r + 1.5);
   };
-  const crowded = (x, z, r) => {
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of grid.get(key(x + a * G, z + b * G)) || []) if (Math.hypot(p.x - x, p.z - z) < (p.radius + r) * 0.76) return true;
+  const crowded = (x, z, r, row = false) => { // `row`: lote geminado da quadra, que já se encaixa nos vizinhos da mesma quadra
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of grid.get(key(x + a * G, z + b * G)) || []) if (!(row && p.row) && Math.hypot(p.x - x, p.z - z) < (p.radius + r) * 0.76) return true;
     return false;
   };
   // pés das estruturas que caem e do Palace, dos Arcos e do Cristo: nada por cima
@@ -32,18 +32,40 @@ export function cityBlocks(track) {
   for (let s = 0; s < L; s += 5) { const p = track.pointAt(s); for (const b of [10, 17, 24, 31, 38, 45]) for (const o of [-5, 5]) eye.push([p.x - p.tx * b + p.nx * o, p.z - p.tz * b + p.nz * o, track.elevAt(s) + Math.min(13, Math.max(1, b - 25))]); }
   const blocks = (x, z, r, top) => eye.some((e) => Math.abs(e[0] - x) < r + 2 && Math.abs(e[1] - z) < r + 2 && top > e[2] && Math.hypot(e[0] - x, e[1] - z) < r + 2);
 
+  // malha de ruas do bairro: avenidas paralelas à praia (z) e transversais (x), só onde o chão é plano e a rota deixa
+  const HW = 5.5, AV = [95, 152, 210, 260, 315, 370, 425], ST = Array.from({ length: 23 }, (_, k) => -298 + k * 66), roads = [];
+  const roadOk = (x, z, nx, nz) => {
+    for (const o of [-HW, 0, HW]) {
+      const a = x + nx * o, b = z + nz * o;
+      if (!T.contains(a, b) || T.waterAt(a, b)) return false;
+      const y = ground(a, b); if (y < -0.4 || y > 9) return false;
+      if (Math.hypot(ground(a + 4, b) - ground(a - 4, b), ground(a, b + 4) - ground(a, b - 4)) > 1.7) return false;
+      if (!clear(a, b, 0, 1.5) || track.branchAt(a, b, 3)) return false;
+    }
+    return !onStreet(track, x, z, 0.2);
+  };
+  for (const [list, ew, from, to] of [[AV, true, -300, 1156], [ST, false, 13, 440]]) for (const c of list) {
+    let a = null;
+    for (let q = from; q <= to + 3; q += 3) {
+      const ok = q <= to && (ew ? roadOk(q, c, 0, 1) : roadOk(c, q, 1, 0));
+      if (ok) a ??= q; else if (a !== null) { if (q - 3 - a >= 24) roads.push({ ew, c, a, b: q - 3 }); a = null; }
+    }
+  }
+  /** (x, z) a menos de m u de uma rua da malha? */
+  const onGrid = (x, z, m) => roads.some((r) => Math.abs((r.ew ? z : x) - r.c) < HW + m && (r.ew ? x : z) > r.a - m && (r.ew ? x : z) < r.b + m);
+
   /** Lote: yaw = direção da rua; w ao longo dela, depth para dentro. */
-  function lot(x, z, yaw, w, depth, h, kind, slack) {
+  function lot(x, z, yaw, w, depth, h, kind, slack, row = null) {
     const radius = Math.hypot(w, depth) / 2, r = Math.max(w, depth) / 2;
-    if (!T.contains(x, z) || T.waterAt(x, z) || onStreet(track, x, z, r + 0.5) || crowded(x, z, radius) || !clear(x, z, r, slack)) return null;
+    if (!T.contains(x, z) || T.waterAt(x, z) || onStreet(track, x, z, (row ? depth / 2 : r) + 0.5) || crowded(x, z, radius, !!row) || !clear(x, z, r, slack)) return null;
     const c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b) => [x + a * c - b * s, z + a * s + b * c];
     // o contorno inteiro fora da pista e dos desvios (só o centro e o raio deixavam a quina dentro da garagem)
-    for (let a = -1; a <= 1; a += 0.25) for (const [p, q] of [[a, -1], [a, 1], [-1, a], [1, a]]) { const [px, pz] = at((p * w) / 2, (q * depth) / 2); track.nearest(px, pz, -1, near); if (near.dist < track.edgeAt(near.idx) + 0.5 || track.branchAt(px, pz, 2.5)) return null; }
+    for (let a = -1; a <= 1; a += 0.25) for (const [p, q] of [[a, -1], [a, 1], [-1, a], [1, a]]) { const [px, pz] = at((p * w) / 2, (q * depth) / 2); track.nearest(px, pz, -1, near); if (near.dist < track.edgeAt(near.idx) + 0.5 || track.branchAt(px, pz, 2.5) || (kind !== 'casa' && onGrid(px, pz, 2.6))) return null; }
     let lo = Infinity, hi = -Infinity;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const y = ground(...at((a * w) / 2, (b * depth) / 2)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (lo < -0.5 || hi - lo > (kind === 'casa' ? 12 : 5)) return null;
-    if (kind !== 'predio' && blocks(x, z, radius, hi + h + (kind === 'sobrado' ? 3 : 0))) return null;
-    const b = { x, z, y: lo, base: hi - lo, yaw, w, depth, h: h + hi - lo, radius, kind, seed: hash(x, z) };
+    if ((kind !== 'predio' || row) && blocks(x, z, radius, hi + h + (kind === 'sobrado' ? 3 : 0))) return null;
+    const b = { x, z, y: lo, base: hi - lo, yaw, w, depth, h: h + hi - lo, radius, kind, seed: hash(x, z), ...row };
     buildings.push(b);
     (grid.get(key(x, z)) || grid.set(key(x, z), []).get(key(x, z))).push(b);
     const cr = Math.min(w, depth) / 4;
@@ -86,14 +108,13 @@ export function cityBlocks(track) {
   }
 
   const zoneOf = (f) => track.def.districts.find((d) => (d.from < d.to ? f >= d.from && f <= d.to : f >= d.from || f <= d.to))?.kind;
-  // fileiras coladas na rua: hotéis na orla, sobrados na Lapa, casas no morro
+  // fileiras coladas na rua: sobrados na Lapa, casas no morro (os hotéis da orla entram com as quadras)
   for (let i = 0; i < L; i += 4) {
     const p = track.pointAt(i), kind = zoneOf(i / L), yaw = Math.atan2(p.tz, p.tx), e = track.edgeAt(p.idx);
-    for (const side of kind === 'orla' ? [1] : [-1, 1]) {
+    for (const side of [-1, 1]) {
       const put = (d, w, dep, h, k) => lot(p.x + p.nx * side * (e + d + dep / 2), p.z + p.nz * side * (e + d + dep / 2), side > 0 ? yaw : yaw + Math.PI, w, dep, h, k, -9);
       const v = hash(p.x, p.z + side);
-      if (kind === 'orla') put(9, 20 + v * 8, 18, 30 + v * 20, 'hotel');
-      else if (kind === 'centro') put(5, 12 + v * 5, 13, 10 + v * 6, 'sobrado');
+      if (kind === 'centro') put(5, 12 + v * 5, 13, 10 + v * 6, 'sobrado');
       else if (kind === 'morro') for (let r = 0; r < 3; r++) put(1 + r * 9, 7 + v * 2.5, 8, 5 + hash(p.x + r, p.z) * 6, 'casa');
     }
   }
@@ -103,9 +124,35 @@ export function cityBlocks(track) {
     if (b.cover !== 'casas') continue;
     for (const s of [-1, 1]) for (let r = 0; r < 3; r++) lot(p.x - tz * s * (b.hw + 7 + r * 9.5), p.z + tx * s * (b.hw + 7 + r * 9.5), s > 0 ? yaw : yaw + Math.PI, 7 + hash(p.x, p.z) * 2.5, 8, 5 + hash(p.x, r) * 6, 'casa');
   }
-  for (let x = -300; x < -170; x += 25) lot(x, 36, 0, 21, 18, 26 + hash(x, 3) * 22, 'hotel'); // orla ao lado do pouso
-  // miolo do bairro (atrás da orla e da Lapa) e casario que sobe a encosta em volta do morro
-  for (let z = 112; z < 480; z += 25) for (let x = -120; x < 1160; x += 27) if (x > 300 || z < 190) lot(x, z, 0, 19 + hash(x, z) * 5, 17, 16 + hash(z, x) * 30, 'predio');
+  // quadras: fileiras geminadas de frente para as avenidas; uma ou outra vira praça, estacionamento, galpão ou terreno murado
+  const plots = [], WALK = 3.2;
+  const plot = (kind, x, z, w, d) => {
+    let lo = Infinity, hi = -Infinity;
+    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const px = x + (a * w) / 2, pz = z + (b * d) / 2; if (!T.contains(px, pz) || T.waterAt(px, pz) || !clear(px, pz, 1, 2) || onGrid(px, pz, 1) || onStreet(track, px, pz, 1) || crowded(px, pz, 1)) return false; const y = ground(px, pz); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    if (hi - lo > 1.6 || lo < -0.4) return false;
+    plots.push({ kind, x, z, w, d, y: hi, seed: hash(x, z) });
+    return true;
+  };
+  const LOOK = ['pastel', 'azulejo', 'vidro', 'escalonado', 'pastel', 'tijolo'];
+  const fill = (x0, x1, z, depth, yaw, low) => { // uma fileira da quadra, lote a lote
+    for (let x = x0; x < x1 - 8;) {
+      const v = hash(x, z), q = hash(z, x + 7), town = q < (low ? 0.6 : 0.26), w = Math.min(x1 - x, town ? 10 + v * 4 : 15 + v * 8), look = LOOK[Math.floor(hash(x + 3, z) * LOOK.length)], c = x + w / 2;
+      if (q > 0.95) plot('terreno', c, z, w - 1, depth);
+      else if (town) lot(c, z, yaw, w - 0.3, depth, 7 + v * 6, 'sobrado', 3, { row: true, roof: ['telha', 'platibanda', 'metal', 'telha'][Math.floor(hash(x, z + 5) * 4)] });
+      else lot(c, z, yaw, w - 0.3, depth, look === 'vidro' ? 34 + v * 26 : look === 'tijolo' ? 13 + v * 12 : 17 + v * 26, 'predio', 5, { row: true, look });
+      x += w;
+    }
+  };
+  for (let i = 0; i < ST.length - 1; i++) for (let j = -1; j < AV.length - 1; j++) {
+    const x0 = ST[i] + HW + WALK, x1 = ST[i + 1] - HW - WALK, z0 = j < 0 ? 46 : AV[j] + (j ? HW : 7) + WALK, z1 = AV[j + 1] - (j < 0 ? 7 : HW) - WALK, v = hash(ST[i], AV[j + 1]), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, dep = Math.min(17, (z1 - z0) / 2 - 1.5);
+    if (j < 0) for (const q of [-1, 1]) { const w = (x1 - x0) / 2, hx = cx + (q * w) / 2; lot(hx, 32.5, 0, w - 0.5, 18, 26 + hash(hx, 3) * 24, 'hotel', 0, { row: true }); }
+    if (j < 0) { fill(x0, x1, z1 - 8.5, 17, Math.PI, false); continue; } // fundos da orla, de frente para a Barata Ribeiro
+    if (v < 0.1 && plot('praca', cx, cz, x1 - x0, z1 - z0)) continue;
+    if (v > 0.93 && plot('estacionamento', cx, cz, x1 - x0, z1 - z0)) continue;
+    if (v > 0.84 && v <= 0.93) { for (const q of [-1, 1]) for (const s2 of [-1, 1]) lot(cx + (q * (x1 - x0)) / 4, s2 < 0 ? z0 + dep / 2 : z1 - dep / 2, s2 < 0 ? 0 : Math.PI, (x1 - x0) / 2 - 1, dep, 6.5 + hash(cx + q, cz + s2) * 3, 'galpao', 3, { row: true }); continue; }
+    fill(x0, x1, z0 + dep / 2, dep, 0, j > 4); fill(x0, x1, z1 - dep / 2, dep, Math.PI, j > 4);
+  }
+  // casario que sobe a encosta em volta do morro
   for (let z = 420; z < 940; z += 10) for (let x = 150; x < 850; x += 10.5) {
     const y = ground(x, z), gx = ground(x + 5, z) - ground(x - 5, z), gz = ground(x, z + 5) - ground(x, z - 5);
     if (y > 2 && Math.hypot(gx, gz) < 14) lot(x + (hash(x, z) - 0.5) * 3, z + (hash(z, x) - 0.5) * 3, Math.hypot(gx, gz) > 0.4 ? Math.atan2(gz, gx) - Math.PI / 2 : 0, 7.5, 7.5, 5 + hash(x + 1, z) * 6, 'casa');
@@ -133,6 +180,25 @@ export function cityBlocks(track) {
       car(x, z, Math.atan2(tz, tx) + (o < 0 ? Math.PI : 0));
     }
   }
+  // ruas da malha: carros junto ao meio-fio, árvores, postes e lixeiras na calçada; longe da rota nada disso precisa de colisão
+  const street = [], traffic = [];
+  for (const r of roads) {
+    const at = (q, o) => (r.ew ? [q, r.c + o] : [r.c + o, q]), yaw = r.ew ? 0 : Math.PI / 2, crossing = (q, m) => roads.some((k) => k.ew !== r.ew && Math.abs(k.c - q) < HW + m && r.c > k.a - HW && r.c < k.b + HW);
+    let far = true;
+    for (let q = r.a + 5, k = 0; q < r.b - 5; q += 7, k++) for (const side of [-1, 1]) {
+      const [x, z] = at(q, side * 4.35), h = hash(x, z);
+      track.nearest(x, z, -1, near); const d = near.dist - track.edgeAt(near.idx);
+      if (d < 9) far = false;
+      if (crossing(q, 5)) continue;
+      if (h < 0.3 && d < 170 && d > 6 && !track.branchAt(x, z, 4)) car(x, z, yaw + (side < 0 ? Math.PI : 0), d < 45);
+      const [tx, tz] = at(q + 3, side * (HW + 1)), what = side < 0 && k % 4 === 0 ? 'poste' : h > 0.62 && d < 220 ? 'arvore' : h > 0.55 && d < 90 ? 'lixeira' : null;
+      if (!what || crossing(q + 3, 2.5) || !clear(tx, tz, 1, 3) || onStreet(track, tx, tz, 0.5) || crowded(tx, tz, 0.2)) continue;
+      const o = { kind: what, x: tx, z: tz, y: ground(tx, tz), yaw, seed: hash(tx, tz), run: r };
+      street.push(o);
+      if (d < 45 && what !== 'lixeira') colliders.push({ x: tx, z: tz, r: 0.45, top: o.y + 5, kind: 'facade', ref: o, dead: false, beh: { immune: true } });
+    }
+    if (far && r.b - r.a > 110) traffic.push(r);
+  }
   delete track._bigFoot;
-  return (track._city = { buildings, trees, cars, rails, colliders, blocks });
+  return (track._city = { buildings, trees, cars, rails, colliders, blocks, roads, plots, street, traffic, onGrid, HW });
 }

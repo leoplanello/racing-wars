@@ -103,8 +103,8 @@ export function cinePose(site, simT, realD, out = {}) {
     lx = lerp(site.x - vx * 4, (site.x + rx) / 2, k); lz = lerp(site.z - vz * 4, (site.z + rz) / 2, k); ly = lerp(y0 + tall * 0.33, y0 + 1.5, k);
   }
   if (site.view?.hit) { // enquadramento proprio da queda (Rio: a favela inteira sendo varrida), recuando devagar
-    const v = site.view.hit, nuke = site.launch ? smooth(td, cineSimDur(site), simT) : 0, b = 1 + 0.12 * u + 1.4 * nuke; // missil: recua para caber o cogumelo
-    [lx, ly, lz] = v.slice(3); ly += nuke * 55; x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b - nuke * 30; z = lz + (v[2] - lz) * b;
+    const v = site.view.hit, nuke = site.launch ? smooth(td, cineSimDur(site), simT) : 0, b = 1 + 0.12 * u + 1.9 * nuke; // missil: recua para caber o cogumelo inteiro (~600 u de altura, render/bigactions.js NK)
+    [lx, ly, lz] = v.slice(3); ly += nuke * 270; x = lx + (v[0] - lx) * b; y = ly + (v[1] - ly) * b - nuke * 260; z = lz + (v[2] - lz) * b; // de baixo para cima
   }
   if (site.launch && simT < td) { // item 19: o submarino emerge, a escotilha abre, o missil sobe apagado, acende e cruza a orla
     const [sx, sz] = site.launch;
@@ -139,7 +139,7 @@ export function cinePose(site, simT, realD, out = {}) {
       return shake(site, simT, out, 0.4);
     }
     if (!site.street && site.kind !== 'landslide' && simT < b1) { // encosta: de baixo so se ve ceu (foto r7)
-      if (site.bridge) setOut(out, site.x + nx * 24 - tx * 6, y0 + 6, site.z + nz * 24 - tz * 6, site.x, y0 - 1, site.z); // acima do cais
+      if (site.bridge) setOut(out, site.x + nx * 42 - tx * 16, y0 + 9, site.z + nz * 42 - tz * 16, site.x, y0 - 1, site.z); // acima do cais, longe o bastante para o tabuleiro caber
       else if (site.over) setOut(out, site.x - tx * 10 + vx * hw * 0.6, y0 + 1.5, site.z - tz * 10 + vz * hw * 0.6, site.x + tx * 4, top, site.z + tz * 4);
       else setOut(out, ox - vx * (hw - 2.5) + tx * (4 + tall * 0.25), y0 + 1.4, oz - vz * (hw - 2.5) + tz * (4 + tall * 0.25), (site.x + ox) / 2, y0 + tall * 0.75, (site.z + oz) / 2);
       return shake(site, simT, out, 1);
@@ -153,7 +153,7 @@ export function cinePose(site, simT, realD, out = {}) {
   }
   if (realD > 0 && site.detour) {
     // fase 2: sobe num arco e para na pista principal, antes da entrada do desvio, olhando para dentro dele
-    const d = site.view?.way || site.detour, m = site.far ? 1 : smooth(0, cineDetour(site) * (site.brief ? 0.5 : 0.75), realD); // de longe: corte seco, sem atravessar a cidade
+    const d = site.view?.way || site.detour, m = site.far || site.brief ? 1 : smooth(0, cineDetour(site) * 0.75, realD); // de longe e no Rio: corte seco, sem atravessar a cidade (o voo passava atras de predio)
     // 4.0: o desvio e visto de cima (inclinacao de ~27 graus ou mais): na cidade a rota nova entra entre predios e, rente a rua,
     // a camera so enxergaria parede (tools/check-cine.mjs)
     const lyD = d.ly ?? (d.cy ?? y0) + 1, cy = Math.max((d.cy ?? y0) + 12, lyD + Math.hypot(d.lx - d.cx, d.lz - d.cz) * 0.5);

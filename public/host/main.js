@@ -1146,6 +1146,7 @@ function handleEvents(events) {
         S.game.camera.shake = Math.max(S.game.camera.shake, e.last ? 3 : 1.8);
         break;
       case 'bigCollapse':
+        if (g.big.sites[e.i]?.launch) { audio.boom('nuke'); S.game.camera.shake = Math.max(S.game.camera.shake, 6); break; } // 4.0: bomba da laje
         audio.boom('collapse');
         audio.hit(e.kind === 'bridge' ? 'wood' : 'metal', 1);
         S.game.camera.shake = Math.max(S.game.camera.shake, 3.5);
@@ -1304,6 +1305,7 @@ function frame(now) {
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   if (S.phase === 'loading') return;
+  sc.fullDetail = S.phase === 'intro' || !!S.cine; // 4.0: introducao e cena de acao grande no modelo de perto (gancho da rw-desempenho; fora delas desliga)
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;

@@ -19,7 +19,7 @@ const FLY = 0.62; // s antes do impacto em que as pecas se soltam (e o entulho s
 const FRAGS = 48; // estilhacos por estrutura (pecas que se partem no chao)
 const m4 = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0), tmpC = new THREE.Color();
-const tmpE2 = new THREE.Vector3();
+const tmpE2 = new THREE.Vector3(), tmpM = new THREE.Matrix4();
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // ------------------------------------------------------------------ formas e materiais compartilhados
@@ -172,12 +172,13 @@ const DEB = {
   glass: { mat: 'glass', col: [0xbfe3ef, 0xa9d4e4, 0xd6eef5], w: [0.9, 0.04], len: [0.6, 1.4], lie: true, tilt: 0.9, sink: 0.5, up: 0 },
   wood: { mat: 'plain', col: [0x8a6236, 0x9c7244, 0x6e4c2a], w: [0.28, 0.18], len: [1.4, 3.2], lie: true, tilt: 1.2, sink: 0.44, up: 0 }, // madeira lascada
   log: { mat: 'plain', col: [0x4a3322], w: [0.42, 0.42], len: [2.4, 4.4], lie: true, tilt: 0.6, sink: 0.4, up: 0 },
+  tile: { mat: 'plain', col: [0xb5532e, 0xa04526, 0xc46a3c], w: [0.5, 0.06], len: [0.45, 0.7], lie: true, tilt: 1, sink: 0.5, up: 0 }, // telha quebrada
 };
 const DEBRIS = {
-  building: ['rebar', 'brick', 'brick', 'glass'], highrise: ['rebar', 'glass', 'glass', 'beam'], overpass: ['rebar', 'rebar', 'beam'],
+  building: ['rebar', 'brick', 'brick', 'glass', 'tile'], highrise: ['rebar', 'glass', 'glass', 'beam'], overpass: ['rebar', 'rebar', 'beam'],
   footbridge: ['rebar', 'beam', 'glass'], tower: ['beam', 'rebar'], silo: ['rebar', 'beam'], pylon: ['beam', 'beam'], crane: ['beam', 'beam', 'rebar'],
-  billboard: ['beam', 'wood', 'wood'], gasstation: ['glass', 'beam', 'rebar'], containers: ['beam'], laje: ['rebar', 'brick', 'brick'],
-  landslide: ['log', 'wood'], worksite: ['rebar', 'beam', 'wood'], clocktower: ['brick', 'beam', 'glass'], fortress: ['brick', 'brick'],
+  billboard: ['beam', 'wood', 'wood'], gasstation: ['glass', 'beam', 'rebar'], containers: ['beam'], laje: ['rebar', 'brick', 'brick', 'tile'],
+  landslide: ['log', 'wood'], worksite: ['rebar', 'beam', 'wood'], clocktower: ['brick', 'beam', 'glass', 'tile'], fortress: ['brick', 'brick'],
   grain: ['beam', 'wood'], watertower: ['beam', 'wood'], haytruck: ['wood', 'wood'], pipe: ['beam'], plane: ['beam', 'glass'],
 };
 
@@ -511,7 +512,7 @@ class Structure {
     const s = this.site, fx = ctx?.fx, col = dustOf(s.kind);
     this.nuke?.start();
     if (!fx) return;
-    if (this.nuke) { fx.flash(s.x, s.z, 14, s.y + 20, 0xfff4dc); fx.flash(s.x, s.z, 8, s.y + 40, 0xffc070); fx.shockRing(s.x, s.z, 120, s.y + 0.5); fx.shockRing(s.x, s.z, 70, s.y + 0.5); }
+    if (this.nuke) { fx.flash(s.x, s.z, 40, s.y + 60, 0xfff8ec); fx.flash(s.x, s.z, 22, s.y + 140, 0xffd090); fx.flash(s.x, s.z, 14, s.y + 20, 0xffc070); for (const R of [420, 260, 140]) fx.shockRing(s.x, s.z, R, s.y + 0.5); }
     if (s.style === 'tip') {
       // estrutura deitada atravessada: poeira ao longo da linha de queda
       const L = s.tall * 0.95, [x0, z0] = [this.pivot.x, this.pivot.z], x1 = x0 - this.v.x * L, z1 = z0 - this.v.z * L;
@@ -593,33 +594,28 @@ class Structure {
       if (this.t < this.tr) this.pose(this.t);
       else { this.pose(this.tr); this.release(); if (fx) out.push({ type: 'release' }); }
     }
-    // o entulho de verdade sai voando a tempo de pousar exatamente no impacto
+    // 4.0: o entulho de verdade so aparece no impacto (antes, saia voando da estrutura ainda de pe): cada pedaco cai de pouco
+    // acima do lugar em que a simulacao o pos, em ordem curta, quica uma vez e para, coberto pela poeira do impacto
     for (const c of this.chunks) {
-      if (c.shown || this.t < s.dur - c.T) continue;
-      c.shown = true; c.live = true; c.t = this.t - (s.dur - c.T);
-      const src = this.pieces[(c.slot * 7 + 3) % this.pieces.length];
-      c.p.copy(src ? src.p : tmpV.set(s.x, s.y + 6, s.z));
-      if (!(c.p.y > c.to.y + 2)) c.p.y = c.to.y + 6;
-      const T = c.T;
-      c.v.set((c.to.x - c.p.x) / T, (c.to.y - c.p.y + 0.5 * G * T * T) / T, (c.to.z - c.p.z) / T);
-      c.p.addScaledVector(c.v, c.t); c.p.y -= 0.5 * G * c.t * c.t; c.v.y -= G * c.t;
+      if (c.shown || this.t < s.dur) continue;
+      c.shown = true; c.live = !quiet; c.p.copy(c.to); c.v.set(0, 0, 0); c.bounce = 0;
+      c.delay = c.T - FLY; c.p.y += 0.8 + c.sc.y * 0.9 + (((c.slot * 0.618) % 1) * 1.4);
+      if (quiet) c.im.setMatrixAt(c.slot, m4.compose(c.p.copy(c.to), c.q, c.sc));
     }
     if (!this.down && this.t >= s.dur) {
       this.down = true;
       if (quiet) this.snapDown();
       else { this.impact(ctx); out.push({ type: 'collapse' }); }
     }
-    // entulho em voo: pousa exatamente no alvo e fica parado
+    // entulho caindo: peso, um quique e repouso exato no alvo
     for (const c of this.chunks) {
       if (!c.live) continue;
-      c.t += dt;
-      if (c.t >= c.T || this.down) {
-        c.live = false; c.p.copy(c.to);
-        if (fx && Math.random() < 0.5) fx.dust(c.to.x, c.to.z, dustOf(s.kind), c.to.y);
-      } else {
-        c.v.y -= G * dt;
-        c.p.addScaledVector(c.v, dt);
-        tmpQ.setFromEuler(tmpE.set(c.w * 0.6 * dt, c.w * dt, 0)); c.q.premultiply(tmpQ);
+      if (c.delay > 0) { c.delay -= dt; continue; } // ainda escondido (matriz zero)
+      c.v.y -= G * dt; c.p.y += c.v.y * dt;
+      if (c.p.y <= c.to.y) {
+        c.p.y = c.to.y;
+        if (c.v.y < -5 && c.bounce < 1) { c.v.y *= -0.22; c.bounce++; if (fx && Math.random() < 0.6) fx.dust(c.to.x, c.to.z, dustOf(s.kind), c.to.y); }
+        else { c.live = false; c.p.copy(c.to); }
       }
       c.im.setMatrixAt(c.slot, m4.compose(c.p, c.q, c.sc)); c.im.instanceMatrix.needsUpdate = true;
     }
@@ -1079,58 +1075,96 @@ function poseSub(sub, t) {
  * Explosao nuclear (item 19): bola de fogo, coluna e cogumelo gigante de nuvens instanciadas. Tudo nasce na carga da pista
  * (sem shader novo no meio da corrida); cresce por ~10 s e a fumaca fica no ceu por 90 s depois da cena, sumindo devagar.
  */
+// 4.0: cogumelo da bomba, no tamanho de uma bomba de verdade perto do morro (~170 u): clarao, bola de fogo que sobe, coluna,
+// chapeu em anel que abre e enrola com fogo por dentro, anel de condensacao, onda de poeira varrendo a favela e poeira na base.
+// Sem nevoa (fog: false): a nuvem aparece de qualquer ponto do mapa. Fica no ceu ~2 min. Os materiais nascem no carregamento.
+const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 130, fade: 40 };
 class Nuke {
   constructor(group, s) {
-    const geo = new THREE.IcosahedronGeometry(1, 1);
-    this.fire = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 1, depthWrite: false }), 40);
-    this.smoke = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), 120);
-    for (const im of [this.fire, this.smoke]) { im.userData.noCull = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im); }
-    this.smoke.castShadow = true;
+    const geo = new THREE.IcosahedronGeometry(1, 2);
+    this.fire = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, opacity: 1, depthWrite: false, fog: false }), NK.fire);
+    // fumaca macia; cor da instancia acima de 1 vira brilho proprio (brasa por dentro do chapeu), o resto e a cor iluminada
+    const sm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, fog: false });
+    sm.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef USE_COLOR\nvec3 nkGlow = max(vColor.rgb - 1.0, 0.0) * 3.0; diffuseColor.rgb = min(diffuseColor.rgb, vec3(1.0));\n#else\nvec3 nkGlow = vec3(0.0);\n#endif')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += nkGlow;');
+    };
+    this.smoke = new THREE.InstancedMesh(geo, sm, NK.smoke);
+    // anel de condensacao: casca branca achatada que corre pela coluna logo depois do clarao
+    this.ring = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.16, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf4f6f8, transparent: true, opacity: 0.7, depthWrite: false, fog: false }), 2);
+    for (const im of [this.fire, this.smoke, this.ring]) { im.userData.noCull = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im); }
     this.x = s.x; this.y = s.y; this.z = s.z;
-    // cada nuvem: parte (0 coluna, 1 anel do chapeu, 2 domo, 3 saia, 4 poeira do chao), angulo, altura relativa, tamanho
+    // parte: 0 coluna, 1 tubo do chapeu (enrola), 2 domo, 3 saia sob o chapeu, 4 onda de poeira no chao, 5 poeira da base
     this.puffs = [];
-    for (let i = 0; i < 120; i++) {
-      const part = i < 26 ? 0 : i < 70 ? 1 : i < 88 ? 2 : i < 100 ? 3 : 4, sd = (i * 0.618034) % 1;
-      this.puffs.push({ part, a: sd * 6.283 + i * 0.37, h: (i % 26) / 26, sz: 0.75 + ((i * 0.7548) % 1) * 0.5, sd });
+    for (let i = 0; i < NK.smoke; i++) {
+      const part = i < 60 ? 0 : i < 200 ? 1 : i < 240 ? 2 : i < 260 ? 3 : i < 320 ? 4 : 5, sd = (i * 0.618034) % 1;
+      this.puffs.push({ part, a: sd * 6.283 + i * 0.37, b: ((i * 0.7548777) % 1) * 6.283, h: (i % 60) / 60, sz: 0.7 + ((i * 0.7548) % 1) * 0.6, sd });
       this.smoke.setColorAt(i, tmpC.setHex(0x5e5650));
     }
-    for (let i = 0; i < 40; i++) this.fire.setColorAt(i, tmpC.setHex(0xffd27a));
+    for (let i = 0; i < NK.fire; i++) this.fire.setColorAt(i, tmpC.setHex(0xffd27a));
     this.tau = -1; this.hide();
   }
-  hide() { this.tau = -1; for (const im of [this.fire, this.smoke]) { for (let i = 0; i < im.count; i++) im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true; } }
+  hide() { this.tau = -1; for (const im of [this.fire, this.smoke, this.ring]) { for (let i = 0; i < im.count; i++) im.setMatrixAt(i, ZERO); im.instanceMatrix.needsUpdate = true; } }
   start() { this.tau = 0; }
   /** tau: s (simulacao) desde o impacto. */
   update(tau, dt, fx) {
     if (this.tau < 0 || tau < 0) return;
     this.tau = tau;
-    const H = 170 * (1 - Math.exp(-tau / 1.8)), Rc = 12 + 48 * (1 - Math.exp(-tau / 2.2)), Rs = 5 + 9 * (1 - Math.exp(-tau / 1.6)), fade = tau < 90 ? 1 : Math.max(0, 1 - (tau - 90) / 30);
-    const heat = Math.max(0, 1 - tau / 7), m = new THREE.Matrix4();
+    const e = (k) => 1 - Math.exp(-tau / k);
+    const H = 40 + (NK.top - 40) * e(2.4), Rc = 30 + (NK.cap - 30) * e(2.6), Rt = Rc * 0.26, Rs = 14 + 30 * e(2), fade = tau < NK.stay ? 1 : Math.max(0, 1 - (tau - NK.stay) / NK.fade);
+    const heat = Math.max(0, 1 - tau / 7), grow = Math.min(1, tau / 0.5), m = tmpM;
     this.puffs.forEach((p, i) => {
-      let x, y, z, r;
-      const roll = tau * 0.25 + p.sd * 6.28;
-      if (p.part === 0) { r = Rs * p.sz * (1.2 - p.h * 0.4); y = H * p.h * 0.92; x = Math.cos(p.a) * Rs * 0.35; z = Math.sin(p.a) * Rs * 0.35; }
-      else if (p.part === 1) { r = Rc * 0.34 * p.sz; const rr = Rc * 0.8 + Math.cos(roll) * Rc * 0.18; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H + Math.sin(roll) * Rc * 0.2; }
-      else if (p.part === 2) { r = Rc * 0.42 * p.sz; const rr = Rc * 0.45 * p.sd; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H + Rc * 0.28 + (1 - p.sd) * Rc * 0.15; }
-      else if (p.part === 3) { r = Rs * 1.3 * p.sz; const rr = Rs * 2.2; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H * 0.45; }
-      else { const g = Math.min(1, tau / 4); r = (5 + 9 * g) * p.sz; const rr = 10 + 70 * g * p.sd + 8; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = r * 0.35; }
-      r *= (tau < 0.6 ? tau / 0.6 : 1) * (0.25 + 0.75 * fade);
-      m.compose(tmpV.set(this.x + x, this.y + y, this.z + z), tmpQ.setFromEuler(tmpE.set(p.sd * 6, roll * 0.3, p.sd * 3)), tmpW.set(r, r * 0.85, r));
+      let x, y, z, r, hot = heat;
+      if (p.part === 0) { // coluna: mais larga embaixo, torce devagar
+        r = Rs * p.sz * (1.25 - p.h * 0.45); const tw = p.a + tau * 0.15 + p.h * 3, rr = Rs * 0.45 * p.sd; x = Math.cos(tw) * rr; z = Math.sin(tw) * rr; y = H * (0.04 + p.h * 0.86); hot *= p.h < 0.2 ? 0.4 : 0.8;
+      } else if (p.part === 1) { // tubo do chapeu: cada nuvem gira em volta do miolo do anel (sobe por dentro, desce por fora)
+        r = Rt * 0.75 * p.sz; const roll = p.b + tau * 0.55, rr = Rc * 0.72 + Math.cos(roll) * Rt; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H + Math.sin(roll) * Rt * 0.8; hot *= 0.5 + 0.5 * Math.max(0, -Math.cos(roll));
+      } else if (p.part === 2) { // domo por cima
+        r = Rc * 0.3 * p.sz; const rr = Rc * 0.62 * Math.sqrt(p.sd); x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H + Rt * 0.6 + (1 - p.sd) * Rc * 0.12; hot *= 0.7;
+      } else if (p.part === 3) { // saia: o pescoco que liga a coluna ao chapeu
+        r = Rs * 1.5 * p.sz; const rr = Rs * 1.4 + Rc * 0.15; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = H - Rt * 0.9 - p.sd * Rs; hot *= 0.6;
+      } else if (p.part === 4) { // onda de poeira que varre a favela (anel que corre pelo chao e vai assentando)
+        const g = e(1.6), rr = 30 + 380 * g * (0.55 + p.sd * 0.45); r = (16 + 34 * g) * p.sz; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = r * 0.3 - 6; hot = 0;
+      } else { // poeira da base, subindo em volta do pe da coluna
+        const g = e(2.5); r = (18 + 34 * g) * p.sz; const rr = 20 + 70 * g * p.sd; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = r * 0.4 + p.sd * 20 * g; hot *= 0.25;
+      }
+      r *= grow * (0.3 + 0.7 * fade);
+      const flat = p.part === 4 ? 0.5 : p.part === 1 || p.part === 2 ? 0.62 : 0.85; // chapeu e onda achatados
+      m.compose(tmpV.set(this.x + x, this.y + y, this.z + z), tmpQ.setFromEuler(tmpE.set(0, p.a + tau * 0.05, 0)), tmpW.set(r, r * flat, r));
       this.smoke.setMatrixAt(i, m);
-      const c = heat * (p.part === 4 ? 0.2 : 1); // de dentro para fora: laranja, marrom, cinza
-      tmpC.setRGB(0.62 + c * 0.38, 0.57 + c * 0.1, 0.52 - c * 0.2); this.smoke.setColorAt(i, tmpC);
+      // de dentro para fora: laranja vivo, marrom e, frio, o cinza claro do cogumelo; a poeira do chao e terra
+      if (p.part >= 4) tmpC.setRGB(0.5 + hot * 0.2 + p.sd * 0.08, 0.42 + hot * 0.1 + p.sd * 0.06, 0.33 + p.sd * 0.05);
+      else { const lit = p.part === 0 ? 0.8 : 1, g = Math.max(0, hot - 0.4); tmpC.setRGB((0.72 + hot * 0.18 + g * 2.4) * lit, (0.66 + hot * 0.06 + g * 0.7) * lit, (0.6 - hot * 0.28) * lit); } // so o miolo quente passa de 1 e brilha
+      this.smoke.setColorAt(i, tmpC);
     });
-    // bola de fogo: enorme no primeiro segundo, depois so o miolo do chapeu ainda brilha
-    for (let i = 0; i < 40; i++) {
-      const sd = (i * 0.618034) % 1, a = sd * 6.28 + i, early = tau < 1.4;
-      const r = early ? (8 + 22 * Math.min(1, tau / 0.5)) * (0.7 + sd * 0.4) : Rc * 0.3 * (0.6 + sd * 0.5) * heat;
-      const y = early ? 6 + tau * 28 + sd * 10 : H + Rc * 0.1, rr = (early ? 8 : Rc * 0.5) * sd;
-      m.compose(tmpV.set(this.x + Math.cos(a) * rr, this.y + y, this.z + Math.sin(a) * rr), tmpQ.identity(), tmpW.setScalar(heat > 0 ? r : 0));
+    // fogo: bola branca no clarao que sobe e vira o miolo do chapeu, ainda em brasa por dentro do anel
+    for (let i = 0; i < NK.fire; i++) {
+      const sd = (i * 0.618034) % 1, a = sd * 6.28 + i, ball = Math.max(0, 1 - tau / 2.2);
+      let px, py, pz, r;
+      if (i < 30) { // bola de fogo subindo com o topo da coluna
+        const R = (22 + 48 * Math.min(1, tau / 0.4)) * (0.6 + sd * 0.5); r = R * (0.45 + 0.55 * ball) * (i < 30 ? 1 : 0);
+        const rr = 26 * sd * (1 + tau * 0.3); px = Math.cos(a) * rr; pz = Math.sin(a) * rr; py = Math.min(H, 20 + tau * 160) * (0.85 + sd * 0.15);
+      } else { // brasa dentro do tubo do chapeu, mais ao fundo que a fumaca
+        const roll = sd * 6.28 + tau * 0.55, rr = Rc * 0.62 + Math.cos(roll) * Rt * 0.55; px = Math.cos(a) * rr; pz = Math.sin(a) * rr; py = H + Math.sin(roll) * Rt * 0.45; r = Rt * 0.5 * (0.6 + sd * 0.5);
+      }
+      r *= heat > 0 ? Math.min(1, heat * 1.8) * grow : 0;
+      m.compose(tmpV.set(this.x + px, this.y + py, this.z + pz), tmpQ.identity(), tmpW.setScalar(r));
       this.fire.setMatrixAt(i, m);
+      this.fire.setColorAt(i, tmpC.setRGB(1, 0.75 + ball * 0.25, 0.35 + ball * 0.6));
     }
     this.fire.material.opacity = Math.min(1, heat * 1.6);
-    this.fire.instanceMatrix.needsUpdate = this.smoke.instanceMatrix.needsUpdate = true;
-    this.smoke.instanceColor.needsUpdate = true;
-    if (fx && tau < 3 && Math.random() < dt * 40) { const a = rnd(0, 6.28), rr = rnd(0, Rc); FX.smoke(fx, this.x + Math.cos(a) * rr, this.y + H, this.z + Math.sin(a) * rr, 3, 0.4); }
+    // anel de condensacao: entre 0,6 e 4 s, sobe pela coluna abrindo e some
+    const c = (tau - 0.6) / 3.4;
+    for (let j = 0; j < 2; j++) {
+      const k = c - j * 0.18, on = k > 0 && k < 1, R = (40 + 260 * k) * (1 - j * 0.25);
+      m.compose(tmpV.set(this.x, this.y + H * (0.42 + j * 0.2), this.z), tmpQ.identity(), on ? tmpW.set(R, R * 0.35, R) : tmpW.setScalar(0));
+      this.ring.setMatrixAt(j, m);
+    }
+    this.ring.material.opacity = 0.75 * Math.max(0, 1 - Math.max(0, c) * 1.1);
+    this.fire.instanceMatrix.needsUpdate = this.smoke.instanceMatrix.needsUpdate = this.ring.instanceMatrix.needsUpdate = true;
+    this.smoke.instanceColor.needsUpdate = this.fire.instanceColor.needsUpdate = true;
+    if (fx && tau < 4 && Math.random() < dt * 40) { const a = rnd(0, 6.28), rr = rnd(0, Rc); FX.smoke(fx, this.x + Math.cos(a) * rr, this.y + H, this.z + Math.sin(a) * rr, 3, 0.4); }
   }
 }
 

@@ -279,6 +279,7 @@ export class BigActions {
           game.events.push({ type: 'bigCollapse', i: t.i, kind: t.kind, x: t.x, y: t.y, z: t.z });
           // quem esta no trecho quando a estrutura cai: despenca (ponte) ou, embaixo de um pedaco de entulho, e esmagado
           for (const car of game.cars) if (car.alive && (t.bridge ? this.onSpan(t, car) : this.under(t, car))) this.hit(t, car, game);
+          if (t.launch) this.nukeKill(t, game);
         }
       } else if (t.state === 'down' && t.pass) {
         t.t += dt;
@@ -298,6 +299,23 @@ export class BigActions {
         const t = this.sites.find((s) => s.state === 'down' && s.rubble.some((r) => Math.hypot(r.x - car.x, r.z - car.z) < r.r + 4));
         game.explodeCar(car, 'big', t ? t.by : -1);
       }
+    }
+  }
+
+  /** 4.0: a bomba da laje (Rio) mata na hora todo mundo na favela, o trecho `morro` de `def.districts` (e os atalhos que
+   *  saem dele), inclusive no ar, em atalho ou recem-renascido. Lapa e centro vem antes do trecho; a mata do Corcovado, depois. */
+  nukeKill(t, game) {
+    const z = (this.track.def.districts || []).find((d) => d.kind === 'morro');
+    if (!z) return;
+    const L = this.track.length;
+    for (const car of game.cars) {
+      const n = car.near;
+      if (!car.alive || !n || Math.abs(n.d) > 160) continue;
+      const s = ((n.s % L) + L) % L;
+      const a = z.from * L, b = z.to * L; // trechos em fracao da volta (at() de sim/tracks/rio.js)
+      if (a <= b ? s < a || s > b : s < a && s > b) continue;
+      game.events.push({ type: 'explode', kind: 'big', x: car.x, z: car.z, owner: t.by, car: car.id });
+      game.kill(car, 'big', t.by);
     }
   }
 

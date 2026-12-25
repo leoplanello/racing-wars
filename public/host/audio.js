@@ -680,8 +680,10 @@ export class GameAudio {
       dynamite: () => this.recPick(['mine-b', 'barrel-a'], 1, 0.95, 3),
       charge: () => this.recPick(['missile-a', 'mine-b'], 0.55, 1.15, 1.4),
       collapse: () => this.recPlay('collapse', 0.95, 0.85, 4.2) && (this.recPick(['barrel-a', 'barrel-b'], 0.5, 0.7, 3, 0) || true), // estrutura inteira caindo
+      // 4.0: bomba da laje: estrondo grave e longo, ronco que fica e o eco da onda de choque chegando depois
+      nuke: () => this.recPlay('explosion', 1, 0.5, 6) && (this.recPlay('collapse', 1, 0.55, 7, 0) || true) && (this.tone(48, 16, 7, 'sine', 0.95) || true) && (this.noise(this.ctx.currentTime, 8, 700, 35, 0.8) || true) && (this.tone(70, 22, 3, 'sine', 0.6, 1.4) || true),
     }[kind]?.();
-    this.duck(kind === 'charge' ? 0.75 : 0.5);
+    this.duck(kind === 'charge' ? 0.75 : kind === 'nuke' ? 0.15 : 0.5);
     if (ok) { sub(); return; }
     this.play('explode', kind === 'missile' || kind === 'pump' || kind === 'barrel' ? 2 : kind === 'mine' ? 0.5 : kind === 'charge' ? 0.45 : 1);
   }

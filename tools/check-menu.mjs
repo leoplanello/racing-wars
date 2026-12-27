@@ -20,6 +20,7 @@ try {
   await p.waitForFunction(() => window.__rw && window.__goto);
   await p.evaluate(() => { window.__rw.folder = null; window.__goto('tracks'); });
   const sel = () => p.evaluate(() => window.__tracks[window.__rw.trackIdx].id);
+  ok(await sel() === 'rio', 'abre com o Rio selecionado: ' + await sel());
   for (const [w, h] of [[1920, 1080], [1280, 720], [960, 540], [1024, 768], [2560, 1080]]) {
     await p.setViewport({ width: w, height: h });
     await wait(1300);
@@ -36,6 +37,8 @@ try {
     await p.screenshot({ path: `${dir}/menu-${w}.png` });
   }
   await p.setViewport({ width: 1280, height: 720 });
+  // o Rio ja vem selecionado: clicar nele com a selecao igual comecaria a partida, entao sai antes e volta
+  await p.evaluate(() => document.querySelector('.pcard[data-i="2"]').click()); await wait(300);
   await p.evaluate(() => [...document.querySelectorAll('.pcard')].find((c) => /Rio de Janeiro/.test(c.textContent)).click());
   for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768], [2560, 1080]]) { // a foto do Rio e 3:2: tem de aparecer inteira
     await p.setViewport({ width: w, height: h }); await wait(1300);
@@ -47,14 +50,14 @@ try {
     await p.screenshot({ path: `${dir}/menu-rio-${w}.png` });
   }
   await p.setViewport({ width: 1280, height: 720 });
-  await p.evaluate(() => document.querySelector('.pcard[data-i="0"]').click());
+  await p.evaluate(() => document.querySelector('.pcard[data-i="2"]').click()); // Passo da Montanha (3a da fileira)
   await p.keyboard.press('ArrowRight'); const a = await sel();
   await p.keyboard.press('ArrowDown'); const c = await sel();
   ok(c === a + '-v1', `direita -> ${a}; baixo -> ${c}`);
   await wait(1200); await p.screenshot({ path: `${dir}/menu-baixo.png` });
   await p.keyboard.press('ArrowUp'); ok(await sel() === a, 'cima volta para ' + a);
-  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
-  ok(/lab|rio/.test(await sel()), 'esquerda da a volta: ' + await sel());
-  await p.evaluate(() => document.querySelector('.pcard[data-i="3"]').click()); ok(await sel() === 'ice', 'clique escolhe');
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+  ok(await sel() === 'rio', 'esquerda ate o comeco da fileira: ' + await sel());
+  await p.evaluate(() => document.querySelector('.pcard[data-i="5"]').click()); ok(await sel() === 'ice', 'clique escolhe');
 } finally { await b.close(); await app.close(); }
 process.exit(fail ? 1 : 0);

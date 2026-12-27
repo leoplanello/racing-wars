@@ -1,3 +1,4 @@
+import { Effects } from './effects.js';
 import { cues, chooseVoice } from './voice-cues.js';
 import { Motors, SampleVoices, LOOPS } from './motors.js';
 import { BailePlayer } from './baile-audio.js';
@@ -77,6 +78,13 @@ const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62,
 const REC_VOICES = 10; // gravacoes tocando ao mesmo tempo, no maximo (dez batidas no mesmo quadro nao viram ruido)
 const CORN_GAIN = 3.0; // faixa do milharal sobre a musica (antes 1.8): bem presente sem clipar (pico ~0.6 no master)
 
+const fallback = {
+  chasm: 'fall', wet: 'fall', land: 'bump', trainHit: 'bump', snowball: 'avalanche',
+  clawMiss: 'clawDrop', clawLoad: 'clawDrop', clawThrow: 'bump', clawSmash: 'bump',
+  throwLand: 'bump', finish: 'win', bigArm: 'creak', bombArm: 'creak', hazardHit: 'whomp',
+  pause: 'menu', resume: 'menu',
+};
+
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -124,9 +132,11 @@ export class GameAudio {
     Promise.all(names.map((n) => fetch(SOUND_URL(n === 'tires' ? 'tires' : 'jeep-' + n)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))))
       .then((bufs) => {
         this.motors?.stop();
-        this.motors = new SampleVoices(ctx, this.sfx, Object.fromEntries(names.map((n, i) => [n, bufs[i]])), this.noiseBuf);
+        this.motors = new SampleVoices(ctx, this.sfx, Object.fromEntries(names.map((n, i) => [n, bufs[i]])), this.noiseBuf, this.effects);
       }).catch(() => {});
     // efeitos gravados (0.9.1, Mixkit): explosao, mina, metal, batida, sirene, arvore; sem o arquivo fica o som gerado
+    this.effects = new Effects(ctx, this.sfx);
+    this.effects.load().catch(() => {});
     this.samples = {};
     for (const file of ['pedestres.mp3', 'wilhelm.ogg', 'nuclear.mp3']) {
       fetch(new URL(`./sounds/${file}`, import.meta.url).href)
@@ -755,6 +765,13 @@ export class GameAudio {
       this.playSample(this.samples.nuclear, 0.72);
       return;
     }
+    if (kind !== 'nuke' && this.effects?.play('boom_' + kind)) {
+      if (!(this.nextDuck > this.ctx.currentTime)) {
+        this.duck(kind === 'charge' ? 0.75 : 0.5);
+        this.nextDuck = this.ctx.currentTime + .3;
+      }
+      return;
+    }
     const sub = () => this.tone(80, 26, 0.5, 'sine', 0.5); // grave por baixo de todas
     const ok = {
       car: () => this.recPick(['explosion', 'car-a', 'car-b'], 0.95, 1, 3.2),
@@ -777,6 +794,7 @@ export class GameAudio {
   hit(mat, s = 0.5) {
     if (!this.ctx) return;
     const g = Math.min(1, 0.25 + s * 0.8);
+    if (this.effects?.play('hit_' + mat, g)) return;
     const ok = {
       wood: () => this.recPick(['fence-a', 'fence-b', 'snap'], g * 0.8, 1, 1.4),
       metal: () => this.recPick(['metal', 'metal-a', 'metal-b'], g * 0.7, 1.05, 1.2),
@@ -792,6 +810,9 @@ export class GameAudio {
   play(name, arg) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    if (name !== 'scream' && this.effects?.play(name, arg ?? 1)) return;
+    // Enquanto os arquivos chegam, mantém os sinais que já existiam.
+    name = fallback[name] || name;
     const jit = () => 0.92 + Math.random() * 0.16;
     switch (name) {
       // gravacoes primeiro; o som gerado abaixo fica de reserva

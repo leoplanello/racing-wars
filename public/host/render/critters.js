@@ -863,5 +863,5 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
   function releaseAll() { for (const id of [...held.keys()]) fling(id); }
 
-  return { group, update, blast, hits, grab, hold, fling, releaseAll, endDance: people.endDance };
+  return { group, update, blast, hits, landings: people.landings, grab, hold, fling, releaseAll, endDance: people.endDance };
 }

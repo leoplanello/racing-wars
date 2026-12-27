@@ -18,6 +18,7 @@ import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
+import { sortMenu } from '/shared/menuorder.js';
 import { Championship, playlistFrom } from '/sim/champ.js';
 import { CAR, HULL, placeCar } from '/sim/car.js';
 import { makeBrain, think, DIFFICULTY_LABEL, DIFFICULTY_ORDER } from '/sim/ai.js';
@@ -128,7 +129,8 @@ async function loadRemoteTracks() {
 }
 
 /** Pistas visiveis no menu: a raiz (sem `group`) ou o conteudo da pasta aberta (`S.folder`). */
-const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => (a.row || 0) - (b.row || 0) || !!a.folder - !!b.folder || (a.id === 'lab') - (b.id === 'lab') || (a.id === 'rio') - (b.id === 'rio')); // 1.2.6: primeiro a fileira com estilo, depois a sem
+// 1.2.6: primeiro a fileira com estilo, depois a sem; 2.x: Rio, Fazenda e Passo primeiro (shared/menuorder.js)
+const visibleTracks = () => sortMenu(TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)));
 /** Seleciona uma pista pelo id, abrindo a pasta dela se for o caso. */
 function selectTrack(id) {
   const i = TRACKS.findIndex((t) => t.id === id);
@@ -233,7 +235,7 @@ const S = {
   masterId: -1,
   cupIdx: 1,
   geysers: [],
-  trackIdx: Math.max(0, TRACKS.findIndex((t) => t.id === qs.get('track'))),
+  trackIdx: Math.max(0, TRACKS.findIndex((t) => t.id === (qs.get('track') || 'rio'))), // o Rio abre selecionado
   folder: null, // pasta aberta no seletor de circuitos (ex.: 'sonic')
   ips: [],
   ipIdx: 0,

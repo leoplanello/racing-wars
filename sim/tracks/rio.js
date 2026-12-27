@@ -93,7 +93,7 @@ export default {
     { at: at(215, -46), d: -11, r: 6 }, { at: at(262, -46), d: 10, r: 5 }, { at: at(310, -46), d: -10, r: 6 },
   ],
   bridges: [{ from: at(805, 212), to: at(805, 318), surface: 0 }],
-  riverHalf: 13, bridgeDepth: -0.9, bridgeCeiling: 12, bridgeWater: false, deckHeight: 0, bridgeDeathCause: 'chasm',
+  riverHalf: 13, bridgeDepth: -0.9, bridgeCeiling: 12, bridgeWater: false, bridgeSides: true, deckHeight: 0, bridgeDeathCause: 'chasm',
   profile: [
     [0, 0], [near(860, 0), 0], [near(880, 88), 6], [near(878, 500), 6], [near(800, 525), 10], [near(740, 530), 19], [near(620, 560), 41], [near(560, 575), 45], [near(500, 600), 56], [near(505, 660), 64], [near(560, 675), 71], [near(675, 669), 92],
     [near(690, 725), 102], [near(660, 778), 111], [near(560, 778), 114], [near(240, 780), 117], [near(205, 660), 121], [near(60, 610), 142], [near(0, 608), 146], [near(-110, 600), 164],

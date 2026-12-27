@@ -775,10 +775,10 @@ const BUILD = {
     if (track.theme?.kind === 'europa') { stoneBridge(S, s, track); return; }
     const step = 5;
     for (let sk = s.sFrom; sk < s.sTo; sk += step) {
-      const q = track.pointAt(sk + step / 2), y = track.elevAt(sk + step / 2), hw = track.HW[q.idx] + 1.2, yaw = -Math.atan2(q.tz, q.tx);
+      const q = track.pointAt(sk + step / 2), y = track.elevAt(sk + step / 2), rio = track.theme?.kind === 'rio', hw = track.HW[q.idx] + (rio ? track.verge + 0.4 : 1.2), yaw = -Math.atan2(q.tz, q.tx); // Rio: o guarda-corpo fica onde o carro bate
       tmpQ.setFromEuler(tmpE.set(0, yaw, 0));
-      const rio = track.theme?.kind === 'rio', rail = rio ? C.steelD : C.woodD;
-      if (rio) for (const [o, w, c] of [[0, (sk / step) % 2 < 1 ? 0.6 : 0, 0xf2c230], [-hw + 2.2, 0.5, 0xeeeae0], [hw - 2.2, 0.5, 0xeeeae0], [-hw + 0.7, 1.4, 0x9a948c], [hw - 0.7, 1.4, 0x9a948c]]) if (w) S.put('box', 'plain', c, step + 0.05, 0.06, w, q.x + q.nx * o, y + 0.02, q.z + q.nz * o, tmpQ); // faixas e meio-fio do viaduto: caem junto com o tabuleiro
+      const rail = rio ? C.steelD : C.woodD;
+      if (rio) for (const [o, w, c] of [[0, (sk / step) % 2 < 1 ? 0.6 : 0, 0xf2c230], [-hw + 3.4, 0.5, 0xeeeae0], [hw - 3.4, 0.5, 0xeeeae0], [-hw + 1.2, 2.4, 0x9a948c], [hw - 1.2, 2.4, 0x9a948c]]) if (w) S.put('box', 'plain', c, step + 0.05, 0.06, w, q.x + q.nx * o, y + 0.02, q.z + q.nz * o, tmpQ); // faixas e meio-fio do viaduto: caem junto com o tabuleiro
       S.put('box', 'plain', rio ? 0x4d5162 : (sk / step) % 2 < 1 ? C.wood : 0x7d5f40, step + 0.05, 0.55, hw * 2, q.x, y - 0.28, q.z, tmpQ);
       for (const sg of [-1, 1]) {
         S.put('box', 'plain', rail, step, 0.9, 0.5, q.x + q.nx * sg * hw, y - 0.9, q.z + q.nz * sg * hw, tmpQ); // longarina

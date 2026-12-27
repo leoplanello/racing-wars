@@ -356,7 +356,7 @@ export function buildEuropa(track, parent, { fast = false, low = false } = {}) {
   });
 
   // seta gigante nos bloqueios da rua e na boca da rota obrigatória
-  const arrow = ({ x, z, s, dx, dz }, k, b) => { const m = routeArrow(x, Math.max(gy(x, z), track.elevAt(s)) + 7, z, dx, dz, k); root.add(m); arrows.push({ m, b }); }; // na entrada da curva (render/arrows.js)
+  const arrow = ({ x, z, s, dx, dz, ahead }, k, b) => { const m = routeArrow(x, Math.max(gy(x, z), track.elevAt(s)) + 7, z, dx, dz, k, ahead); root.add(m); arrows.push({ m, b }); }; // na entrada da curva (render/arrows.js)
   for (const b of def.blocks) if (b.arrow) arrow(blockArrow(track, b, city.buildings, 6), 0.85);
   for (const b of track.branches) if (b.route) arrow(branchArrow(track, b, city.buildings, 6), 0.9, b);
 

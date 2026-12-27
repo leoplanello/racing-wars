@@ -1,6 +1,6 @@
 // node tools/shot-arrows.mjs <pista> <saida-prefixo> : uma foto com a CAMERA DO JOGO chegando em cada seta virtual da pista
 // (bloqueios e bocas de desvio, render/arrows.js). Para cada uma, recomeca a rodada com 8 bots PRE u antes da curva e fotografa
-// T s depois da largada. DOWN=1 derruba antes as estruturas das acoes grandes (setas dos desvios). Env W/H, T (2,2), PRE (100),
+// T s depois da largada. KART=1: um bot so, com a camera de kart (a do celular). DOWN=1 derruba antes as estruturas das acoes grandes (setas dos desvios). Env W/H, T (2,2), PRE (100),
 // ARROWS = caminho de outro render/arrows.js (para fotografar a versao antiga com as mesmas posicoes).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,7 +29,7 @@ try {
   page.on('pageerror', (e) => { console.error(e); process.exitCode = 1; });
   await page.goto('http://127.0.0.1:' + app.port + '/?track=' + id + '&q=ultra');
   await page.waitForFunction(() => window.__rw && window.__start, { timeout: 90000 });
-  await page.evaluate(async () => { for (let c = 0; c < 8; c++) window.__rw.bots.set(c, { color: c }); await window.__start(); });
+  await page.evaluate(async (k) => { for (let c = 0; c < (k ? 1 : 8); c++) window.__rw.bots.set(c, { color: c }); await window.__start(); if (k) window.__rw.camMode = 'split'; }, !!process.env.KART);
   if (down) await page.evaluate(async () => {
     const g = window.__rw.game, frame = () => new Promise(requestAnimationFrame);
     while (g.state === 'COUNTDOWN') await frame();

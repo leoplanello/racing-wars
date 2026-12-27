@@ -1192,7 +1192,7 @@ export class BigView {
       this.list.push(st);
       // Farm 2.0: com a estrutura no chao, seta gigante na bifurcacao, acima da estrada fechada, apontando para o desvio (aparece so depois da queda; some no rebuild)
       if (s.br && !s.br.route) { // rota obrigatoria (Europa, Fazenda): o proprio mapa desenha a seta dela
-        const a = branchArrow(track, s.br), m = routeArrow(a.x, Math.max(ground(a.x, a.z), track.elevAt(a.s)) + 7.4, a.z, a.dx, a.dz, 1.1); // na boca do desvio (render/arrows.js)
+        const a = branchArrow(track, s.br), m = routeArrow(a.x, Math.max(ground(a.x, a.z), track.elevAt(a.s)) + 7.4, a.z, a.dx, a.dz, 1.1, a.ahead); // na boca do desvio (render/arrows.js)
         m.visible = false;
         parent.add(m);
         st.arrow = m;

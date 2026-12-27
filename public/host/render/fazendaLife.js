@@ -202,7 +202,7 @@ export function buildFazendaLife(kit) {
       if (track.stampeding && gap.length) for (const f of gap.splice(0)) if (!f.off) { f.off = true; f.mesh.setMatrixAt(f.slot, ZERO); f.mesh.instanceMatrix.needsUpdate = true; } // a boiada leva o vao da cerca
       const dt = lastT === null ? 0 : Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
       if (ev) step(dt); else if (cars.length && clock.tick(dt, this.big)) start(cars);
-      for (const c of cars) { if (!(c.alive || c.state === 'wreck') || c.speed < 3) continue; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of grid.get(key(c.x + a * CELL, c.z + b * CELL)) || []) { if (f.off || Math.hypot(f.x - c.x, f.z - c.z) > 2.6 || Math.abs((c.y ?? f.y) - f.y) > 2.4) continue; f.off = true; f.mesh.setMatrixAt(f.slot, ZERO); f.mesh.instanceMatrix.needsUpdate = true; broke.push({ x: f.x, z: f.z, y: f.y, kind: f.kind || 'wood', dx: c.vx / (c.speed || 1), dz: c.vz / (c.speed || 1), speed: c.speed }); } }
+      for (const c of cars) { if (!(c.alive || c.state === 'wreck') || c.speed < 3) continue; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of grid.get(key(c.x + a * CELL, c.z + b * CELL)) || []) { if (f.off || Math.hypot(f.x - c.x, f.z - c.z) > 2.6 || Math.abs((c.y ?? f.y) - f.y) > 2.4) continue; f.off = true; f.mesh.setMatrixAt(f.slot, ZERO); f.mesh.instanceMatrix.needsUpdate = true; broke.push({ x: f.x, z: f.z, y: f.y, kind: f.kind || 'wood', dx: c.vx / (c.speed || 1), dz: c.vz / (c.speed || 1), speed: c.speed, car: c.id }); } }
     },
   };
 }

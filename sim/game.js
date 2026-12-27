@@ -1,5 +1,5 @@
 // Partida: rodadas por eliminacao, pontuacao, respawn coletivo, camera e itens.
-import { styleTick, creditKill } from './style.js';
+import { styleTick, creditKill, creditDestruction } from './style.js';
 import { DRAFT } from './draft.js';
 import { makeCar, placeCar, stepCar, updateProgress, collideCars, startFall, impulseCar, hullPos, HULL, DT, CAR } from './car.js';
 import { qmat, makeWheel, stepWheel, WHEEL } from './body.js';
@@ -377,7 +377,7 @@ export class Game {
       const cause = p.type === 'dynamite' ? 'dynamite' : p.type === 'fuelbarrel' ? 'barrel' : 'pump';
       const radius = BLAST; // 1.1.2: raio unico
       this.events.push({ type: 'pumpBoom', idx: p.idx, kind: p.type, x: p.x, y: p.y, z: p.z });
-      this.items.blastWorld(this, p.x, p.z, PUMP.chain, 'pump'); // derruba cenario leve e acende as bombas vizinhas
+      this.items.blastWorld(this, p.x, p.z, PUMP.chain, 'pump', by ?? -1); // derruba cenario leve e acende as bombas vizinhas
       for (const c of this.cars) {
         if (!c.alive || c.state === 'falling' || Math.abs(c.y - p.y) > 5) continue;
         if (Math.hypot(c.x - p.x, c.z - p.z) < radius) this.explodeCar(c, cause, by ?? -1, p.x, p.z); // detonado pela acao: conta para quem acionou
@@ -545,7 +545,15 @@ export class Game {
   physics(car, dt) {
     if (car.state === 'dead') return;
     car.noRev = Math.max(0, CAR.revGrace - (this.mode === 'race' ? this.sinceGo : this.time));
+    const ev0 = this.events.length;
     stepCar(car, this.track, dt, this.events, this.obstacleList());
+    if (this.state === 'RACING') {
+      for (let i = ev0; i < this.events.length; i++) {
+        const e = this.events[i];
+        if (e.type === 'propHit') creditDestruction(this, e.car, 'prop');
+        else if (e.type === 'pumpHit') creditDestruction(this, e.car, 'explosive');
+      }
+    }
     updateProgress(car, this.track);
     if (car.noRev > 0) this.faceForward(car);
   }
@@ -637,7 +645,7 @@ export class Game {
     this.traps.update(dt, this);
     this.big.update(dt, this);
     this.luck?.update(dt, this);
-    this.routes.update(dt, this.cars);
+    this.routes.update(dt, this.cars, this);
     if (this.state === 'RACING') styleTick(this, dt);
     this.updatePumps(dt);
 
@@ -688,7 +696,7 @@ export class Game {
     this.traps.update(dt, this);
     this.big.update(dt, this);
     this.luck?.update(dt, this);
-    this.routes.update(dt, this.cars);
+    this.routes.update(dt, this.cars, this);
     if (this.state === 'RACING') styleTick(this, dt);
     this.frameCamera(false, dt);
     this.sinceGo += dt;

@@ -1,6 +1,6 @@
 // Pontos de estilo (1.0.0): 3 pontos no botao especial do celular.
-// Enche com: derrapagem longa, pulo (tempo no ar), eliminar alguem com explosao e eliminar alguem empurrando
-// para fora da pista (batida seguida de queda, mato, rio, precipicio ou corte da camera). Vacuo e raspada nao contam mais.
+// Enche com: derrapagem longa, pulo (tempo no ar), eliminar alguem com explosao, eliminar alguem empurrando
+// para fora da pista, destruicao (objetos, cercas, postes, explosivos) e atropelamentos (pessoas e bichos).
 // Cada ganho vira um evento 'style' (placa sobre o carro na TV e no botao do celular).
 // 1 ponto = acao pequena (derrubar arvore, explodir algo, abrir atalho); 3 pontos = acao grande (muda o trajeto).
 
@@ -12,16 +12,43 @@ export const STYLE = {
   ram: 1, // eliminou empurrando: o rival morre ate `ramWindow` s depois da batida
   ramWindow: 2.5,
   ramMinVn: 6, // batida forte o bastante para contar (velocidade de impacto, u/s)
+  destroy: { prop: 0.15, fence: 0.08, explosive: 0.25, scenery: 0.1, blastCap: 0.4 }, // destruicao: objeto, cerca, bomba, poder no cenario
+  runover: { person: 0.2, animal: 0.15 }, // atropelamentos: 5 pessoas = 1 ponto; ~7 bichos = 1 ponto
 };
 
 // mortes que contam como "empurrou para fora" quando houve batida recente
 const RAM_CAUSES = new Set(['fall', 'chasm', 'offroad', 'cut', 'wave', 'lava', 'stuck', 'trap', 'rock', 'mine', 'barrel', 'pump', 'dynamite']);
 
 function add(game, c, amount) {
-  if (game.track.def?.noStyle || c.isBot) return; // pista sem estilo: ninguem junta ponto; bots nunca juntam nem gastam (1.5.0)
+  if (game.track.def?.noStyle || c.isBot || !(amount > 0)) return 0; // pista sem estilo: ninguem junta ponto; bots nunca juntam nem gastam (1.5.0)
   const before = Math.floor(c.bar || 0);
   c.bar = Math.min(STYLE.max, (c.bar || 0) + amount);
   if (Math.floor(c.bar) > before) game.events.push({ type: 'barUp', car: c.id, bar: Math.floor(c.bar) });
+  return amount;
+}
+
+function activeCar(game, carId) {
+  if (!game || game.state !== 'RACING' || game.frozen || !(carId >= 0)) return null;
+  const c = game.carById(carId);
+  if (!c || !c.alive || c.state !== 'run' || c.locked) return null;
+  return c;
+}
+
+/** Destruicao (objeto quebravel, cerca, bomba acesa ou cenario derrubado por poder): soma pontos de estilo. */
+export function creditDestruction(game, carId, kind = 'prop', count = 1) {
+  const c = activeCar(game, carId);
+  if (!c || !(count > 0)) return 0;
+  const D = STYLE.destroy;
+  const base = D[kind] ?? D.prop;
+  const amount = kind === 'scenery' ? Math.min(D.blastCap, base * count) : base * count;
+  return add(game, c, amount);
+}
+
+/** Atropelamento de pessoa ou bicho: soma pontos de estilo. */
+export function creditRunOver(game, carId, isPerson = true) {
+  const c = activeCar(game, carId);
+  if (!c) return 0;
+  return add(game, c, isPerson ? STYLE.runover.person : STYLE.runover.animal);
 }
 
 /** Chamado a cada passo da corrida: derrapagem e tempo no ar. */

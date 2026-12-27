@@ -2,6 +2,7 @@
 import { ITEMS } from '../shared/protocol.js';
 import { CAR, HULL, hullPos, impulseCar, hitCar } from './car.js';
 import { orient } from './body.js';
+import { creditDestruction } from './style.js';
 
 // parametros gerais dos poderes (editaveis no F4). speedScale multiplica a velocidade de missil, onda whomp e morteiro
 // caixas de rampa: medido com carro a ~37 u/s no labio das 4 rampas da Farm Jump (3,4 u): apice do voo ~18 u depois do labio, a ~6,4 u do chao
@@ -327,7 +328,7 @@ export class Items {
       const s = this.shocks[i];
       s.r += WHOMP.speed * POWER.speedScale * dt;
       // a onda derruba arvores/pedras e quebra cercas ate WHOMP.sceneryRadius
-      if (s.r <= WHOMP.sceneryRadius) this.blastWorld(game, s.x, s.z, s.r, 'whomp');
+      if (s.r <= WHOMP.sceneryRadius) this.blastWorld(game, s.x, s.z, s.r, 'whomp', s.owner);
       for (const c of game.solids) { // carros e carcacas, inclusive as de rodadas passadas
         if (!(c.alive || c.state === 'wreck') || c.state === 'falling' || c.id === s.owner || s.hit.has(c.id)) continue;
         const dx = c.x - s.x, dz = c.z - s.z;
@@ -660,17 +661,19 @@ export class Items {
   }
 
   /** Poder que acerta o mundo: destroi arvores/pedras no raio e avisa o render (cercas quebram, cenario some). */
-  blastWorld(game, x, z, radius, kind) {
+  blastWorld(game, x, z, radius, kind, owner = -1) {
     game.events.push({ type: 'blast', x, z, radius, kind });
     const sc = this.track.scenery;
     if (!sc) return;
-    for (const h of sc.blast(x, z, radius)) game.events.push({ type: 'sceneryHit', kind: h.kind, idx: h.idx, x: h.x, z: h.z, h: h.h, from: kind });
+    const hits = sc.blast(x, z, radius);
+    for (const h of hits) game.events.push({ type: 'sceneryHit', kind: h.kind, idx: h.idx, x: h.x, z: h.z, h: h.h, from: kind });
+    if (owner >= 0 && hits.length) creditDestruction(game, owner, 'scenery', hits.length);
   }
 
   /** Explosao de mina/missil: o carro atingido (e vizinhos no raio) EXPLODE e vira carcaca. */
   explode(game, x, z, kind, power, owner, direct) {
     const radius = BLAST;
-    this.blastWorld(game, x, z, radius, kind);
+    this.blastWorld(game, x, z, radius, kind, owner);
     game.traps?.blast(x, z, game, owner); // explosao perto de uma arvore derruba ela
     let any = false;
     for (const c of game.cars) {

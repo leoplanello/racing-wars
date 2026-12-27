@@ -9,6 +9,8 @@ export const DOOR = { opening: 0.25, open: 6.25, again: 21.25 }; // 4.0: a porta
 // s desde o acionamento: abriu, fechou e pode abrir de novo
 // `picket: true` = a boca e fechada por uma cerca branca: qualquer carro a quebra ao passar e o desvio vira atalho ate o fim da partida
 
+import { creditDestruction } from './style.js';
+
 const smooth = (t) => t * t * (3 - 2 * t);
 
 export class Routes {
@@ -72,13 +74,14 @@ export class Routes {
     this.level = t < 0 ? lo : lo + (hi - lo) * smooth(Math.min(1, t / FLOOD.rise));
   }
 
-  update(dt, cars = []) {
+  update(dt, cars = [], game = null) {
     if (!this.on) return;
     let ch = false;
     for (const g of this.gates) {
       const b = g.br, q = g.at;
       if (!b?.picket || !g.length || this.broken.has(b)) continue; // sem portao, `at` seria o metodo da lista
-      if (cars.some((c) => c.alive && Math.abs(c.y - q.y) < 3 && Math.abs((c.x - q.x) * q.tx + (c.z - q.z) * q.tz) < 2.4 && Math.abs((c.z - q.z) * q.tx - (c.x - q.x) * q.tz) < b.hw + 1.4)) { this.broken.add(b); ch = true; }
+      const hit = cars.find((c) => c.alive && Math.abs(c.y - q.y) < 3 && Math.abs((c.x - q.x) * q.tx + (c.z - q.z) * q.tz) < 2.4 && Math.abs((c.z - q.z) * q.tx - (c.x - q.x) * q.tz) < b.hw + 1.4);
+      if (hit) { this.broken.add(b); ch = true; if (game) creditDestruction(game, hit.id, 'fence'); }
     }
     this.sites.forEach((s, i) => {
       const on = s.state !== 'ready' && s.state !== 'gone'; // 'gone': o trem que passou libera a rua

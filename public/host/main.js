@@ -16,6 +16,7 @@ import { BOMB_NAMES } from '/sim/traps.js';
 import { lateInput, COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
+import { creditDestruction, creditRunOver } from '/sim/style.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
 import { sortMenu } from '/shared/menuorder.js';
@@ -1482,14 +1483,19 @@ function tick(dt, now, runAi = true) {
     if (world) {
       const broke = world.update(now / 1000, g.cars);
       for (const h of broke.landings || []) if (onScreen(h.x, h.y, h.z)) audio.play('landing');
-      for (const h of broke.hits || []) if (h.person) ranOver(h); else feed.animal(h.car);
+      for (const h of broke.hits || []) {
+        creditRunOver(g, h.car, !!h.person);
+        if (h.person) ranOver(h); else feed.animal(h.car);
+      }
       for (const b of broke) {
+        if (b.car != null && b.car >= 0) creditDestruction(g, b.car, 'fence');
         feed.fence(b.car ?? -1);
         if (!onScreen(b.x, b.y, b.z, 6)) continue; // cerca quebrada longe da tela: sem pedacos nem som
         debris.fence(b.x, b.z, b.dx, b.dz, b.speed, b.y, b.kind);
         if (b.kind === 'iron') fx.sparks(b.x, b.z, 8); else fx.woodChips(b.x, b.z, b.dx, b.dz, b.speed, b.y + 1);
         audio.hit(b.kind === 'iron' ? 'metal' : 'wood', 0.5);
       }
+      if (g.events.length) { handleEvents(g.drainEvents()); syncPhones(); }
     }
     world?.hazards?.update(g, now / 1000, S.paused ? null : fx); // aviso e evento dos perigos (onda, lava, pedras) e coisas andando
     if (!S.paused) {

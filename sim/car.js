@@ -882,7 +882,10 @@ export function sceneryContact(car, scenery, events) {
       }
       const sp0 = car.speed;
       if (solidCircleContact(car, o.x, o.z, o.r, o.top ?? 99, cx, cz, R, o.kind === 'rock' ? 0.3 : 0.18, 0.3, events, o.kind)) {
-        if (beh && beh.explosive && !o.ref.burnt && sp0 > PUMP.minSpeed) scenery.ignite(o.ref, PUMP.first);
+        if (beh && beh.explosive && !o.ref.burnt && sp0 > PUMP.minSpeed && scenery.ignite(o.ref, PUMP.first)) {
+          if (o.ref.by === undefined) o.ref.by = car.id;
+          if (events) events.push({ type: 'pumpHit', kind: o.kind, idx: o.idx, x: o.ref.x, z: o.ref.z, car: car.id });
+        }
       }
     }
   }

@@ -86,7 +86,7 @@ export default {
   surfaces: [{ from: LIP + u(4), to: at(-133, -27), type: 8 }, { from: at(147, -27), to: at(357, -27), type: 8 }, { from: at(846, 522), to: at(590, 778), type: 2 }],
   unmarked: [{ from: LIP + u(4), to: at(-74, 0) }, { from: at(90, 0), to: at(416, 0) }], // a praia não tem pista: o asfalto segue reto na avenida; a rota sobe o meio-fio, cruza o calçadão e entra na areia
   cement: { from: at(262, 780), to: LIP + u(4) }, // a subida ao Cristo é de placas de cimento
-  climbEase: 0.35, botReverse: true, // ladeiras de verdade: o motor sente um terço da subida
+  climbEase: 0.35, // ladeiras de verdade: o motor sente um terço da subida
   // areia fofa: castiga quem pousa na trajetória da fileira externa sem corrigir, e a beira da praia no desvio do ônibus
   sandPatches: [
     ...[200, 214, 228].map((d) => ({ at: LIP + u(d), d: -12, r: 6 })),

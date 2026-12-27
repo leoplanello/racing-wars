@@ -1262,7 +1262,7 @@ function handleEvents(events) {
         break;
       }
       case 'barUp': if (S.kinds.get(e.car) !== 'bot') { audio.play('barUp'); vib(e.car, [25, 30, 25]); } break;
-      case 'offWarn': // fora da pista: 3, 2, 1 no celular (e a camera de kart aparece para achar a volta)
+      case 'offWarn': // fora da pista: 6 a 1 no celular (e a camera de kart aparece para achar a volta)
         if (e.left > 0) { vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         syncPhones();
@@ -1419,7 +1419,7 @@ function tick(dt, now, runAi = true) {
         if (kind === 'bot') {
           if (c.alive && c.near) {
             const r = think(S.brains.get(c.id), c, g, capture ? 1 / 60 : dt);
-            g.setInput(c.id, r.steer, r.fire, r.rev);
+            g.setInput(c.id, r.steer, r.fire);
           }
         } else if (dbg.on && (dbg.free || dbg.auto)) {
           // freecam ligada (WASD move a camera): o carro humano dirige sozinho, como um bot; [O] liga o piloto automatico sem mexer na camera
@@ -1427,7 +1427,7 @@ function tick(dt, now, runAi = true) {
             let br = S.brains.get(c.id);
             if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), 1, 'hard'))); // o melhor bot
             const r = think(br, c, g, capture ? 1 / 60 : dt);
-            g.setInput(c.id, r.steer, r.fire, r.rev);
+            g.setInput(c.id, r.steer, r.fire);
           }
           if (kind === 'kbd') kbd.takeFire(); else { const d = S.devices.get(c.id); if (d) d.fireQueued = false; }
         } else if (kind === 'kbd') {

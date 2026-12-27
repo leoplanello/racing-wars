@@ -135,7 +135,7 @@ export default {
     { from: at(-215, 45), to: at(-10, -765), type: 2 }, { from: at(640, -600), to: at(130, 25), type: 2 },
   ],
   unmarked: [{ from: at(-262, 74), to: at(-500, -292) }, { from: LIP + u(170), to: at(420, -46) }, { from: at(-462, -606), to: at(-140, -825) }],
-  climbEase: 0.35, botReverse: true, routes: true, luck: true, leap: LEAP,
+  climbEase: 0.35, routes: true, luck: true, leap: LEAP,
   landing: { from: LIP, to: at(440, -58), limit: 60 },
   walls: [{ from: at(-428, -340), to: at(-352, -340), style: 'none' }],
   bridges: [{ from: at(800, -520), to: at(960, -520), overpass: true, surface: 1 }],

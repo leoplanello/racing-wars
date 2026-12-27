@@ -39,7 +39,6 @@ export const AI = {
   brakeDecel: 17, // pistas de mapa: desaceleracao que o bot supoe ao planejar a frenagem (u/s^2; o carro freia ate 26)
   vMin: 13, // pistas de mapa: velocidade minima planejada numa curva (u/s)
   planLead: 0.12, // pistas de mapa: s de antecipacao da velocidade planejada (reacao da frenagem)
-  blockTime: 0.9, // pistas de mapa: parado por tanto tempo, o bot engata re
   rayStep: 2.5, // pistas de mapa: passo dos sensores de distancia livre (u)
   rayBase: 9, // ...alcance fixo (u)
   raySpeed: 0.9, // ...+ por unidade de velocidade
@@ -47,7 +46,6 @@ export const AI = {
   speedCap: 1, // pistas de mapa: fracao maxima da velocidade de cruzeiro
   centerOnly: 0, // pistas de mapa: 1 = sempre na linha central (sem variar de faixa)
   off: {}, // experimentos: { plan, gov, edge, lane } = true desliga cada ajuste
-  reverseTime: 1.3, // ...e fica em re por tanto tempo
   progWin: 1.2, // pistas de mapa: janela (s) em que o bot confere se avancou...
   narrowSlow: 0.85, // 0.9.0: fracao da velocidade nos gargalos estreitos das pistas de spline
   progMin: 2.5, // ...pelo menos isso (u); senao da re e tenta outra faixa
@@ -131,7 +129,7 @@ export function think(brain, car, game, dt) {
   const near = car.near, hw = track.hwAt(near0idx(car)); 
   brain.wobbleT += dt;
   // renasceu: o volante, a faixa e os erros de antes nao valem mais
-  if (brain.rc !== (car.respawns || 0) || brain.rr !== game.round) { brain.brLap = undefined; brain.rr = game.round; brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.blockT = 0; brain.revT = 0; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
+  if (brain.rc !== (car.respawns || 0) || brain.rr !== game.round) { brain.brLap = undefined; brain.rr = game.round; brain.rc = car.respawns || 0; brain.steerCmd = 0; brain.laneOff = 0; brain.mistake = null; brain.pa = undefined; brain.noProg = 0; brain.nudgeT = 0; }
   if (car.freeze > 0 || car.hooked || (car.state !== 'run' && car.state !== 'grid')) { brain.steerCmd = 0; return { steer: 0, fire: false }; }
   const racing = game.state === 'RACING';
   if (!racing) { brain.steerCmd = 0; if (brain.round !== game.round) { brain.round = game.round; brain.spawnT = AI.spawnTime; brain.lane = clamp(near.d / hw, -0.7, 0.7); brain.mistake = null; } return { steer: 0, fire: false }; } // na grade/contagem fica parado
@@ -452,27 +450,20 @@ export function think(brain, car, game, dt) {
   // senao o bot corre na contramao batendo de parede em parede ate ser dado como preso
   if (!car.air && fx * near.tx + fz * near.tz < -0.25 && car.vx * near.tx + car.vz * near.tz < -8) car.throttle = Math.min(car.throttle, 0.4);
   steer = clamp(steer, -1, 1);
-  // pistas de mapa: parado (encostado em parede/encaixado) engata re e sai virando o nariz para a linha
-  let rev = false;
-  if (track.map || track.def.botReverse) {
-    if (car.speed < 2 && car.state === 'run') brain.blockT = (brain.blockT || 0) + dt; else if (car.speed > 4) brain.blockT = 0;
+  // pistas de mapa: sem progresso, tenta outra faixa (quem encosta em algo sai virando sozinho: scrapeStep em sim/car.js)
+  if (track.map) {
     // sem progresso (vai-e-vem na parede, rodando fora da pista, preso em outro carro): a cada janela confere o quanto avancou e escala a manobra
     if (brain.pa === undefined || car.air || car.finished) { brain.pa = car.progress; brain.pw = 0; } else if ((brain.pw += dt) >= AI.progWin) {
-      brain.noProg = car.progress - brain.pa < AI.progMin && (track.map || car.speed < 5) ? (brain.noProg || 0) + 1 : 0;
+      brain.noProg = car.progress - brain.pa < AI.progMin ? (brain.noProg || 0) + 1 : 0;
       brain.pa = car.progress; brain.pw = 0;
-      if (brain.noProg > 0 && !((brain.revT || 0) > 0)) {
-        brain.revT = AI.reverseTime * (1 + 0.5 * Math.min(2, brain.noProg - 1));
+      if (brain.noProg > 0) {
         brain.nudge = (brain.noProg % 2 ? 1 : -1) * 0.5 * (brain.noProg > 2 ? 1.3 : 1); brain.nudgeT = 4;
       }
     }
-    if ((brain.blockT || 0) > AI.blockTime) { brain.revT = AI.reverseTime; brain.blockT = 0; }
-    if (car.noRev > 0) brain.revT = brain.blockT = 0; // largada: nada de re
-    if ((brain.revT || 0) > 0) { brain.revT -= dt; rev = true; steer = -steer; car.throttle = 1; } // em re o volante age ao contrario
   }
   // reflexo: o volante nao salta de um valor para outro (mais lento no Facil)
   brain.steerCmd += (steer - brain.steerCmd) * (1 - Math.exp(-dt / Math.max(0.001, d.tau * (1 - 0.7 * spawn)))); // controle alto na largada
-  steer = rev ? steer : brain.steerCmd;
-  if (rev) brain.steerCmd = steer;
+  steer = brain.steerCmd;
 
   let fire = false;
   if (car.item && !car.locked && car.state === 'run') {
@@ -515,6 +506,6 @@ export function think(brain, car, game, dt) {
       if (ok) { fire = true; brain.holdT = 0; brain.hold = pick(brain.rng, d.itemHold); }
     }
   }
-  return { steer, fire, rev };
+  return { steer, fire };
 }
 

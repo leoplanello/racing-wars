@@ -61,6 +61,11 @@ export const CAR = {
   alphaSatF: 0.16, // rad: deriva em que o pneu dianteiro satura
   alphaSatR: 0.1, // traseiro mais "duro" (menor = desliza menos): carro estavel (subesterca no limite)
   wallE: 0.22,
+  // raspagem: parede ou objeto so tira a velocidade contra ele; o nariz sai virando e o carro segue para a frente
+  scrapeLoss: 0.08, // fracao da batida perdida ao longo da parede
+  scrapeTurn: 4, // rad/s: giro maximo do nariz para longe da parede
+  scrapeSlide: 14, scrapePush: 60, // de frente: desliza de lado ate esta velocidade (u/s), com esta aceleracao
+  scrapeGrip: 0.9, // aderencia que os pneus perdem de frente para a parede (senao eles freiam o deslizamento)
   carE: 0.45,
   carFriction: 0.05, // atrito tangencial na batida carro x carro (menor = lateral mais escorregadia)
   sideSlide: 3, // contato lateral: velocidade (u/s) com que os carros sao afastados um do outro, para nao grudarem
@@ -75,7 +80,7 @@ export const CAR = {
   wreckMass: 0.3, // 1.5.0: a carcaca e ultraleve, sai voando ao toque
   revRamp: 0.15, // s ate o freio do piloto (duas setas) chegar a forca toda: trocar de seta com os dedos cruzados nao da tranco
   revGrace: 3, // s depois do GO em que ninguem anda de re
-  hopSpeed: 15, hopVy: 6.2, hopLoss: 0.86, // poste/arvore caidos: acima de hopSpeed pula por cima; abaixo bate e volta
+  hopSpeed: 15, hopVy: 6.2, hopLoss: 0.86, // poste/arvore caidos: acima de hopSpeed pula por cima; abaixo raspa
   boostMass: 1.7, // com nitro o carro pesa mais nas batidas: da para empurrar quem esta na frente para fora do quadro
   boostGrip: 2, // com nitro: aderencia lateral e de tracao multiplicada (carro firme, sem escorregar)
   boostSteer: 0.9, // com nitro: alcance do esterco em velocidade (acima de 1 o volante passa da aderencia e o carro desliza 13 graus)
@@ -94,7 +99,7 @@ export function makeCar(id, opts = {}) {
     color: opts.color ?? id,
     isBot: !!opts.isBot,
     x: 0, z: 0, h: 0, vx: 0, vz: 0, w: 0, y: 0, vy: 0, spin: 0, spinVel: 0,
-    steer: 0, steerSm: 0, fire: false, contact: false, stuck: 0, rev: 0, revIn: false,
+    steer: 0, steerSm: 0, fire: false, contact: false, scrapeNow: 0.03, scrapeX: 0, scrapeZ: 0, scrapeIn: 0, scrapeT: 0, scrapeDir: 0, scrapeStill: 0, rubbleT: 0, revIn: false,
     boost: 0, stun: 0, freeze: 0, mass: 1, throttle: 1, // throttle 0..1: so os bots mexem (Facil segura o ritmo)
     alive: false, state: 'dead', // grid | run | stun | falling | dead
     locked: true, fall: 0, item: null,
@@ -129,7 +134,7 @@ export function placeCar(car, track, progress, d, at = null) {
   car.fall = 0;
   car.hooked = false;
   car.cargo = null; // carga da garra no teto (1.1.2)
-  car.rev = 0; car.stuck = 0; car.draft = 0; car.buried = 0; car.contact = car.contactPrev = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
+  car.scrapeNow = 0.03; car.scrapeIn = car.scrapeT = car.scrapeDir = car.scrapeStill = car.rubbleT = 0; car.draft = 0; car.buried = 0; car.contact = false; car.revHold = 1; // renasce sempre para a frente (re so depois de soltar as setas)
   car.alive = true;
   car.state = 'grid';
   car.locked = true;
@@ -215,8 +220,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
   if (track.water !== undefined && !car.air && track.water - car.y > 0.15) surf = 9; // enchente: agua rasa em cima da rua
   if (car.buried > 0) car.buried = Math.max(0, car.buried - dt); // avalanche: enterrado na neve, lento por alguns segundos
   car.surf = surf;
-  car.contactPrev = car.contact; car.frontPrev = car.front;
-  car.contact = car.front = false;
+  car.contact = false;
   const px = car.x, pz = car.z;
 
   if (car.locked) {
@@ -267,6 +271,7 @@ export function stepCar(car, track, dt, events, obstacles = null) {
 
   if (car.state === 'run' || car.locked) {
     verticalStep(car, track, dt, events, px, pz);
+    scrapeStep(car, track, dt);
     syncOrientation(car, track, dt);
   }
 }
@@ -351,12 +356,18 @@ function verticalStep(car, track, dt, events, px, pz) {
   const near = car.near, lp = track.def?.leap, G = car.leap ? lp.g : CAR.gravity, step = track.stepUp ?? (track.map ? 0.8 : 2.4);
   if (track.map) track.map.groundAt(car.x, car.z, car.y, GP); else track.groundFromNear(near, GP, car.x, car.z);
   if (car.locked) { car.y = GP.y; car.vy = 0; car.air = false; return; }
-  // degrau alto demais a frente (face da falesia): bate e volta
+  // degrau alto demais a frente (face da falesia): raspa nela
   if (GP.y - car.y > step) {
-    const sp = Math.hypot(car.vx, car.vz);
-    if (events && sp > 3) events.push({ type: 'wall', what: 'wall', car: car.id, x: car.x, z: car.z, nx: car.vx / sp, nz: car.vz / sp, strength: Math.min(1, sp / 18) });
+    let nx = 0, nz = 0;
+    for (let k = 0; k < 8; k++) { // para que lado o chao sobe: essa e a normal da face
+      const dx = Math.cos((k * Math.PI) / 4), dz = Math.sin((k * Math.PI) / 4);
+      const y = track.map ? track.map.groundAt(px + dx, pz + dz, car.y, GP).y : track.groundAt(px + dx, pz + dz, near.idx, GP).y;
+      if (y - car.y > step) { nx += dx; nz += dz; }
+    }
+    let len = Math.hypot(nx, nz);
+    if (len < 1e-3) { nx = car.vx; nz = car.vz; len = Math.hypot(nx, nz) || 1; }
+    scrape(car, nx / len, nz / len, car.x, car.z, events, 'wall', 'wall');
     car.x = px; car.z = pz;
-    car.vx *= -0.25; car.vz *= -0.25;
     car.contact = true;
     if (track.follow) track.follow(car.x, car.z, near); else track.nearest(car.x, car.z, near.idx, near);
     if (track.map) track.map.groundAt(car.x, car.z, car.y, GP); else track.groundFromNear(near, GP, car.x, car.z);
@@ -483,9 +494,10 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const mu = (car.onVerge ? SURF_MU[surf] * 0.62 : SURF_MU[surf]) * (car.oil > 0 ? CAR.oilGrip : 1);
   const bg = car.boost > 0 ? CAR.boostGrip : 1; // nitro = alto controle
   const FRONT_LOAD = CAR.b / CAR.wheelbase, REAR_LOAD = CAR.a / CAR.wheelbase; // fracao do peso em cada eixo (lido ao vivo)
-  const fmaxF = mu * CAR.g * FRONT_LOAD * bg;
+  const grind = 1 - CAR.scrapeGrip * car.scrapeIn; // nariz contra a parede: os pneus deslizam
+  const fmaxF = mu * CAR.g * FRONT_LOAD * bg * grind;
   // traseira atingida: perde aderencia por um instante e o carro roda com facilidade
-  const fmaxR0 = mu * CAR.g * REAR_LOAD * bg * (1 - 0.6 * Math.min(1, car.destab / 0.5));
+  const fmaxR0 = mu * CAR.g * REAR_LOAD * bg * grind * (1 - 0.6 * Math.min(1, car.destab / 0.5));
   const driftK = Math.min(1, Math.max(0, (Math.abs(car.steerSm) - 0.55) / 0.35)) * Math.min(1, Math.max(0, (u - CAR.driftSpeed) / 12));
   // o drift entra e sai aos poucos (sem degrau de aderencia que faria o carro rodar)
   car.drift = (car.drift || 0) + (driftK - (car.drift || 0)) * (1 - Math.exp(-(driftK > (car.drift || 0) ? 2.5 : 6) * dt));
@@ -506,23 +518,17 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   const dMax = Math.min(CAR.steerMax / (1 + (u / sRef) ** 2), Math.max(gripCap, 0.02));
   const sIn = Math.sign(car.steerSm) * Math.abs(car.steerSm) ** CAR.steerCurve;
   const noRev = car.noRev > 0; // largada: ninguem anda de re
-  if (noRev) { car.rev = 0; car.stuck = 0; }
   if (!car.revIn) car.revHold = 0; // segurada desde antes de renascer/largar: so vale depois de soltar
   const braking = car.revIn && !car.revHold; // as duas setas: freia na hora e, parado, segue de re
   car.revInT = braking ? (car.revInT || 0) + dt : 0;
   const revK = braking && !car.isBot ? Math.min(1, car.revInT / CAR.revRamp) : 1; // forca do freio do piloto
-  const delta = (braking && car.revPad ? 1 - revK : 1) * sIn * dMax * (car.rev > 0 ? -1 : 1); // as duas setas no celular = freio e re em linha reta
+  const delta = (braking && car.revPad ? 1 - revK : 1) * sIn * dMax; // as duas setas no celular = freio e re em linha reta
 
   // controle de cruzeiro -> forca de tracao na roda traseira
-  // preso de frente para o muro: engata re por um instante e sai
-  if (car.frontPrev || Math.abs(u) > 3) car.stuck = Math.abs(u) > 3 ? 0 : car.stuck + dt;
-  else car.stuck = Math.max(0, car.stuck - 2 * dt);
-  if (car.stuck > 0.45 && car.rev <= 0) { car.rev = 0.9; car.stuck = 0; }
   const pk = car.catchup, pull = 1 + pk * (pk > 0 ? CAR.packAccel : CAR.packAccelLead), pace = 1 + pk * (pk > 0 ? CAR.packSpeed : CAR.packSpeedLead);
   const thr = car.throttle ?? 1;
   let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * (pk < 0 ? Math.min(pace, thr) : pace * thr); // bot que ja alivia o ritmo na frente (sim/ai.js, `rubber`) nao soma os dois
   let cap = CAR.engineCap;
-  if (car.rev > 0) { car.rev -= dt; target = -9; }
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (braking) target = noRev ? 0 : -CAR.reverseSpeed; // vence ate o nitro; na largada so freia
   if (car.onVerge) target *= 0.8;
@@ -573,7 +579,7 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   v += dv * dt;
   w += dw * dt;
   // amortecimento lateral quando quase parado (evita deslizar parado)
-  if (Math.abs(u) < 3) v *= Math.exp(-6 * dt);
+  if (Math.abs(u) < 3 && !car.scrapeIn) v *= Math.exp(-6 * dt);
 
   if (car.oil > 0) w += (car.oilDir * CAR.oilSpin - w) * Math.min(1, 5 * dt); // no oleo o carro roda sem o piloto mandar
   car.h += w * dt;
@@ -583,9 +589,55 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   car.vz = nfz * u + nfx * v;
 }
 
+/** Carro dirigindo encosta em algo parado: perde so a velocidade contra ele e guarda o contato mais de frente do passo. */
+function scrape(car, nx, nz, x, z, events, kind, what) {
+  const into = nx * Math.cos(car.h) + nz * Math.sin(car.h);
+  if (into > car.scrapeNow) { car.scrapeNow = into; car.scrapeX = nx; car.scrapeZ = nz; }
+  const vn = car.vx * nx + car.vz * nz;
+  if (vn <= 0) return 0;
+  car.vx -= vn * nx; car.vz -= vn * nz;
+  const vt = Math.hypot(car.vx, car.vz), k = vt > 0.01 ? Math.max(0, 1 - (CAR.scrapeLoss * vn) / vt) : 1;
+  car.vx *= k; car.vz *= k;
+  if (vn > 3 && events) events.push({ type: kind, what, car: car.id, x, z, nx, nz, strength: Math.min(1, vn / 18) });
+  return vn;
+}
+
+/** Nariz contra parede ou objeto: vira sempre para o mesmo lado ate ficar livre e desliza enquanto isso. Nunca anda de re. */
+function scrapeStep(car, track, dt) {
+  const hx = Math.cos(car.h), hz = Math.sin(car.h), hit = car.scrapeNow > 0.03;
+  // o giro desencosta a quina por alguns passos: a ultima parede ainda vale por 0,1 s
+  const into = car.scrapeIn = Math.max(0, hit || car.scrapeT > 0.15 ? hx * car.scrapeX + hz * car.scrapeZ : 0);
+  car.scrapeNow = 0.03;
+  if (car.rubbleT > 0) car.rubbleT -= dt;
+  car.scrapeT = hit ? 0.25 : car.scrapeT - dt;
+  if (!into || car.revIn) { if (car.scrapeT <= 0) car.scrapeDir = car.scrapeStill = 0; return; }
+  const nx = car.scrapeX, nz = car.scrapeZ;
+  if (!car.scrapeDir) {
+    const away = hz * nx - hx * nz; // > 0: a parede esta a esquerda, sai pela direita (+1)
+    let k = away;
+    if (Math.abs(away) < 0.35) { // de frente: seta do piloto, rumo da pista e o lado do meio dela
+      const near = car.near, b = near.br, p = b ? track.branchPoint(b, near.brF, BP) : near;
+      const open = b ? 0 : -near.d / Math.max(1, track.hwAt(near.idx));
+      k += car.steer * 2 + (hx * p.tz - hz * p.tx) + 0.6 * Math.max(-1, Math.min(1, open)) * (hx * near.nz - hz * near.nx);
+    }
+    car.scrapeDir = k >= 0 ? 1 : -1;
+  }
+  car.scrapeStill = car.speed < 1.5 ? car.scrapeStill + dt : 0;
+  if (car.scrapeStill > 0.8) { car.scrapeDir *= -1; car.scrapeStill = 0; } // esse lado nao abriu: tenta o outro
+  const dir = car.scrapeDir, u = car.vx * hx + car.vz * hz;
+  if (u < 0 && u > -4) { car.vx -= hx * u; car.vz -= hz * u; } // duas quinas ao mesmo tempo nao devolvem o carro
+  car.h += dir * Math.min(CAR.scrapeTurn, 8 * Math.asin(Math.min(1, into))) * dt;
+  if (car.w * dir < 0) car.w *= Math.exp(-15 * dt); // seta contra a parede nao segura o carro nela
+  let tx = -nz * dir, tz = nx * dir; // ao longo da parede, para o lado do giro
+  if (tx * hx + tz * hz < 0) { tx = -hz * dir; tz = hx * dir; } // quina que empurraria para tras: so de lado
+  const push = Math.min(CAR.scrapePush * dt, CAR.scrapeSlide - (car.vx * tx + car.vz * tz)) * into;
+  if (push > 0 && !car.air) { car.vx += tx * push; car.vz += tz * push; }
+}
+const BP = {};
+
 /** Impulso de um contato estatico (muro, arvore...) com normal (nx,nz) para FORA do carro. */
 function staticImpulse(car, nx, nz, cx, cz, R, e, mu, events, kind, what = 'wall') {
-  if (nx * Math.cos(car.h) + nz * Math.sin(car.h) > 0.3) car.front = true; // parede na frente: so assim a re automatica engata
+  if (car.state === 'run') return scrape(car, nx, nz, cx + nx * R, cz + nz * R, events, kind, what);
   const rx = cx - car.x + nx * R, rz = cz - car.z + nz * R;
   const rvx = car.vx - car.w * rz, rvz = car.vz + car.w * rx;
   const vn = rvx * nx + rvz * nz;
@@ -794,11 +846,9 @@ export function obstacleContact(car, obstacles, events) {
       }
       if (o.log && o.r <= 0.9 && !o.deadly && (car.hopT > 0 || (sp0 > CAR.hopSpeed && car.state === 'run'))) { hopOver(car, o, cx, cz, sp0, events); continue; }
       if (solidCircleContact(car, o.x, o.z, o.r, (o.y || 0) + o.r * 1.4, cx, cz, R, 0.3, 0.3, events, 'rock') && o.deadly) {
-        // 1.1.3: entulho de acao grande: rapido explode (sim/bigactions.js trata a marca); devagar so raspa e perde velocidade
-        if (sp0 > RUBBLE_KILL) car.rubbleHit = 1;
-        else { car.vx *= 0.9; car.vz *= 0.9; }
-      } else if (o.log && car.contact && sp0 <= CAR.hopSpeed && sp0 > 4 && Math.hypot(o.x - cx, o.z - cz) < R + o.r + 0.05) { // devagar: bate e volta
-        const d = Math.hypot(o.x - cx, o.z - cz) || 1; car.vx -= ((o.x - cx) / d) * 5; car.vz -= ((o.z - cz) / d) * 5;
+        // 1.1.3: entulho de acao grande: rapido explode (sim/bigactions.js trata a marca); devagar so raspa (e pode embalar raspando)
+        if (sp0 > RUBBLE_KILL && !(car.rubbleT > 0)) car.rubbleHit = 1;
+        else car.rubbleT = 0.3;
       }
     }
   }

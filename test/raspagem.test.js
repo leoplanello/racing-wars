@@ -52,12 +52,12 @@ test('de frente: a seta escolhe o lado, e a re do piloto continua valendo', () =
 test('fora da pista e fora da tela, com o pelotao indo embora: 6 s para voltar; quem volta fora da tela tem os 3 s dela', () => {
   const life = (outFor) => {
     const g = new Game([0, 1, 2].map((i) => ({ id: i, name: 'p' + i, color: i })), { track: buildTrack(farm), seed: 2 }), L = g.track;
-    for (let t = 0; t < 6; t += DT) g.step(DT);
+    for (let t = 0; t < 6; t += 1 / 60) g.update(1 / 60);
     let s = 0; while (L.hardWall(L.nearest(L.pointAt(s).x, L.pointAt(s).z, -1, L.newNear()).idx, 40)) s += 10;
     const put = (c, at, d) => { const p = L.pointAt(at); c.x = p.x + p.nx * d; c.z = p.z + p.nz * d; c.y = L.groundAt(c.x, c.z, -1).y; c.h = Math.atan2(p.tz, p.tx); c.vx = p.tx * 4; c.vz = p.tz * 4; c.air = false; c.vy = 0; };
     g.cars.forEach((c) => { placeCar(c, L, s, 0); c.state = 'run'; c.locked = false; c.progress = c.prevS = s; c.shield = 0; c.watchP = undefined; }); g.frameCamera(true);
     const me = g.cars[0]; let t = 0;
-    for (; t < 12 && me.alive; t += DT) { put(me, s + 4 * t, t < outFor ? L.edgeAt(me.near.idx) + 25 : 0); g.cars.slice(1).forEach((c, i) => put(c, s + 38 * t, i * 4 - 2)); g.step(DT); }
+    for (; t < 12 && me.alive; t += 1 / 60) { put(me, s + 4 * t, t < outFor ? L.edgeAt(me.near.idx) + 25 : 0); g.cars.slice(1).forEach((c, i) => put(c, s + 38 * t, i * 4 - 2)); g.update(1 / 60); g.drainEvents(); }
     return t;
   };
   const off = life(99), on = life(2);

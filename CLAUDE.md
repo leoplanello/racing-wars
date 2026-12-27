@@ -15,6 +15,7 @@ Várias pessoas e agentes publicam este jogo. No ar fica sempre a versão mais r
 - `npm run smoke`: teste de rede com host e 30 celulares falsos (MAX_PLAYERS)
 
 ## Convenções
+- 1.7.1: a câmera de kart do celular não morre mais no Death Mountain (`sim/phonegame.js` dá ao jogo do celular o que o tornado usa; um perigo novo que chame outra função de `game.items` precisa entrar ali, e `test/phone-hazards.test.js` confere). Parte do desenho que falha para sozinha, e a câmera sempre tenta voltar. A aba trocada pelo mesmo celular para de reconectar. Ordem do menu em `shared/menuorder.js`: Rio, Fazenda e Passo da Montanha primeiro.
 - **0.8.0**. Quatro carrocerias em `render/models.js` (`BODIES`, escolhida por `c.id % 4`; o casco da simulação é o mesmo e o suporte dos poderes sobe com o teto). Reflexo dos carros: cubemap gerado uma vez em `scene.js` (`studioEnv`). Com 3+ carros há um lote instanciado por carroceria (`truck.lot`). Marcas de pneu em `fx.skid`. Barris: `def.barrels: false` desliga na pista. `node tools/shot-race.js <pista> <prefixo>` tira 4 fotos para comparar antes e depois.
 - **Pessoas** (`render/people.js`): uma malha por roupa; o shader anima pernas e braços. A pose vai na razão escala y / escala x da matriz (`POSE`) e a camisa em `instanceColor`, de onde saem pele e cabelo. Quem escrever a matriz de uma pessoa precisa manter essa razão.
 - **Destroços** (`game.hulks`, `WRECKS`): carcaças de rodadas passadas; `game.solids` = carros + carcaças. Peças de lataria ficam em `scrap` (`Debris` com `keep`).

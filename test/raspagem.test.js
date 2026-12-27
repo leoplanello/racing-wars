@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { buildTrack } from '../sim/track.js';
 import { makeCar, placeCar, stepCar } from '../sim/car.js';
 import def from '../sim/tracks/testcircuit.js';
+import farm from '../sim/tracks/farm.js';
+import { Game, RULES } from '../sim/game.js';
 
 const DT = 1 / 120, track = buildTrack(def), P = track.pointAt(0), TH = Math.atan2(P.tz, P.tx);
 track.scenery = null; // so a parede e o objeto do teste
@@ -45,4 +47,20 @@ test('parede e objeto: raspa a 15, 30, 60 graus e de frente, sem re e sem parar'
 test('de frente: a seta escolhe o lado, e a re do piloto continua valendo', () => {
   for (const steer of [-1, 1]) { const o = crash(90, 0, { steer }); assert.ok(o.back > -0.5 && o.v1 > 15, JSON.stringify(o)); }
   assert.ok(crash(90, 0, { revIn: true, revPad: true, revHold: 0 }).back < -5, 'as duas setas dao re contra a parede');
+});
+
+test('fora da pista e fora da tela, com o pelotao indo embora: 6 s para voltar; quem volta fora da tela tem os 3 s dela', () => {
+  const life = (outFor) => {
+    const g = new Game([0, 1, 2].map((i) => ({ id: i, name: 'p' + i, color: i })), { track: buildTrack(farm), seed: 2 }), L = g.track;
+    for (let t = 0; t < 6; t += DT) g.step(DT);
+    let s = 0; while (L.hardWall(L.nearest(L.pointAt(s).x, L.pointAt(s).z, -1, L.newNear()).idx, 40)) s += 10;
+    const put = (c, at, d) => { const p = L.pointAt(at); c.x = p.x + p.nx * d; c.z = p.z + p.nz * d; c.y = L.groundAt(c.x, c.z, -1).y; c.h = Math.atan2(p.tz, p.tx); c.vx = p.tx * 4; c.vz = p.tz * 4; c.air = false; c.vy = 0; };
+    g.cars.forEach((c) => { placeCar(c, L, s, 0); c.state = 'run'; c.locked = false; c.progress = c.prevS = s; c.shield = 0; c.watchP = undefined; }); g.frameCamera(true);
+    const me = g.cars[0]; let t = 0;
+    for (; t < 12 && me.alive; t += DT) { put(me, s + 4 * t, t < outFor ? L.edgeAt(me.near.idx) + 25 : 0); g.cars.slice(1).forEach((c, i) => put(c, s + 38 * t, i * 4 - 2)); g.step(DT); }
+    return t;
+  };
+  const off = life(99), on = life(2);
+  assert.ok(Math.abs(off - RULES.offWarn) < 0.3, 'fora da pista durou ' + off.toFixed(1));
+  assert.ok(on > 2.5 && on < 5.8, 'de volta a pista aos 2 s, fora da tela, durou ' + on.toFixed(1));
 });

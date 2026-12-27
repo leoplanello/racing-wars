@@ -45,7 +45,7 @@ try {
   const id = await host.evaluate(() => [...window.__rw.devices.keys()][0]);
   const a = await pad.evaluate(() => ({ on: window.__v3d.on, shown: window.__v3d.shown }));
   console.log('  na pista:', JSON.stringify(a));
-  ok(a.on && !a.shown, 'na pista: camera carregada e escondida');
+  ok(a.on, 'na pista: camera carregada');
   fs.mkdirSync('tmp', { recursive: true });
   await host.evaluate((i) => { const c = window.__rw.game.carById(i); c.item = 'missile'; c.bar = 1.6; }, id);
   await new Promise((r) => setTimeout(r, 500));

@@ -766,6 +766,7 @@ export class Game {
   cutCheck(c, lead, dt) {
     const L = this.camera.leadCar;
     if (c.id === lead || !L || c.shield > 0) { this.cutClear(c); return; }
+    if (c.offT > 0) { c.cutT = c.outT = c.inT = 0; return; } // fora da pista vale so a contagem dela (RULES.offWarn); de volta, a da tela comeca do zero
     const gap = (L.routeP ?? L.progress) - (c.routeP ?? c.progress), seen = this.camera.onScreen(c);
     if (!seen && gap > RULES.farOut) { c.cutT = 0; this.explodeCar(c, 'cut'); return; }
     if (c.place === 'shortcut') { this.cutClear(c); return; }
@@ -780,8 +781,7 @@ export class Game {
   cutTick(c, dt) {
     const before = c.cutT || 0;
     c.cutT = before + dt;
-    if (c.offT > 0) ; // fora da pista: quem fala com o piloto e a contagem dela
-    else if (!before || Math.ceil(RULES.cutWarn - c.cutT) !== Math.ceil(RULES.cutWarn - before)) this.events.push({ type: 'cutWarn', car: c.id, left: Math.max(0, Math.ceil(RULES.cutWarn - c.cutT)) });
+    if (!before || Math.ceil(RULES.cutWarn - c.cutT) !== Math.ceil(RULES.cutWarn - before)) this.events.push({ type: 'cutWarn', car: c.id, left: Math.max(0, Math.ceil(RULES.cutWarn - c.cutT)) });
     if (c.cutT >= RULES.cutWarn) { c.cutT = 0; this.explodeCar(c, 'cut'); }
   }
   cutClear(c) {

@@ -1480,7 +1480,7 @@ function tick(dt, now, runAi = true) {
       if (zone && !ended) {
         let minDist = Infinity;
         for (const c of g.cars) {
-          if (!c.alive) continue;
+          if (!c.alive || !onScreen(c.x, c.y, c.z)) continue; // 1.7.1: so quem a TV mostra; antes qualquer carro perto do baile abafava a musica de todos
           const d = baileZoneDistance(g.track, zone, c.x, c.z);
           if (d < minDist) minDist = d;
         }

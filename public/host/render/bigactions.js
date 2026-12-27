@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BIG, bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
 import { missileAt, SUB } from './cine.js';
-import { pulseArrow, routeArrow } from './arrows.js';
+import { branchArrow, pulseArrow, routeArrow } from './arrows.js';
 import { archUnder, clockTex } from './europaMarks.js';
 import { farmScene } from './fazendaBig.js';
 
@@ -1191,10 +1191,8 @@ export class BigView {
       parent.add(st.group);
       this.list.push(st);
       // Farm 2.0: com a estrutura no chao, seta gigante na bifurcacao, acima da estrada fechada, apontando para o desvio (aparece so depois da queda; some no rebuild)
-      if (s.br) {
-        const p = track.pointAt(s.br.sFrom + 10), q = track.branchPoint(s.br, 0.5, {});
-        const rx = -p.tz, rz = p.tx, side = Math.sign((q.x - p.x) * rx + (q.z - p.z) * rz) || 1; // +1 = desvio a direita de quem chega
-        const m = routeArrow(p.x, track.elevAt(s.br.sFrom + 10) + 7.4, p.z, rx * side + p.tx * 0.35, rz * side + p.tz * 0.35, 1.1); // 1.5.0: a mesma seta de todos os mapas
+      if (s.br && !s.br.route) { // rota obrigatoria (Europa, Fazenda): o proprio mapa desenha a seta dela
+        const a = branchArrow(track, s.br), m = routeArrow(a.x, Math.max(ground(a.x, a.z), track.elevAt(a.s)) + 7.4, a.z, a.dx, a.dz, 1.1); // na boca do desvio (render/arrows.js)
         m.visible = false;
         parent.add(m);
         st.arrow = m;

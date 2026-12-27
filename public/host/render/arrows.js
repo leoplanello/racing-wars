@@ -36,10 +36,42 @@ export function pulseArrow(m, t) {
   const u = m.userData, k = 0.5 + 0.5 * Math.sin(t * 5);
   m.position.set(u.x + u.dx * k * 2, u.y, u.z + u.dz * k * 2); m.scale.setScalar(u.s * (0.96 + 0.08 * k));
 }
-/** Lugar livre de predio para a seta: se cair dentro de um, anda ate a linha central da rua. */
-export function arrowSpot(track, buildings, x, z, r = 8) {
-  const hit = (px, pz) => buildings.some((b) => { const dx = px - b.x, dz = pz - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c + dz * n) < b.w / 2 + r && Math.abs(-dx * n + dz * c) < b.depth / 2 + r; });
-  const p = track.pointAt(track.nearest(x, z, -1, track.newNear()).s);
-  for (let k = 0; k <= 1; k += 0.2) { const px = x + (p.x - x) * k, pz = z + (p.z - z) * k; if (!hit(px, pz)) return { x: px, z: pz }; }
-  return { x: p.x, z: p.z };
+// Regra unica das setas (test/arrows.test.js). A seta fica na entrada da curva ou da bifurcacao, `lead` u antes de onde a
+// pista (ou o desvio) comeca a virar, do lado da curva, e aponta para a rua de saida: no bloqueio, a direcao da rua depois da
+// curva; no desvio, o ponto em que ele ja se separou da pista. Se cair num predio, recua pela mesma rua; nunca pula para outro trecho.
+export const ARROW = { lead: 8, side: 5, back: 24 };
+/** Seta da curva que comeca em `s0` (pista principal) e sai na direcao (ox, oz), ou mira o ponto `to`. Devolve { x, z, s, dx, dz }. */
+export function turnArrow(track, s0, ox, oz, buildings = [], r = 6, to = null) {
+  const p0 = track.pointAt(s0), sd = Math.sign(to ? (to.x - p0.x) * p0.nx + (to.z - p0.z) * p0.nz : ox * p0.nx + oz * p0.nz) || 1;
+  const hit = (px, pz) => buildings.some((b) => { const ex = px - b.x, ez = pz - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(ex * c + ez * n) < b.w / 2 + r && Math.abs(-ex * n + ez * c) < b.depth / 2 + r; });
+  let s = track.wrapS(s0 - ARROW.lead), p = track.pointAt(s), x = p.x, z = p.z;
+  find: for (let back = ARROW.lead; back <= ARROW.lead + ARROW.back; back += 4) for (const off of [ARROW.side, 0]) {
+    const t = track.wrapS(s0 - back), q = track.pointAt(t), qx = q.x + q.nx * sd * off, qz = q.z + q.nz * sd * off;
+    if (!hit(qx, qz)) { s = t; x = qx; z = qz; break find; }
+  }
+  const dx = to ? to.x - x : ox, dz = to ? to.z - z : oz, l = Math.hypot(dx, dz) || 1;
+  return { x, z, s, dx: dx / l, dz: dz / l };
 }
+/** Onde a pista vira por causa do bloqueio `b`: a primeira curva antes dele (ou a curva em que ele esta, num T) e a direcao da rua de saida. */
+export function blockTurn(track, b) {
+  const p = { x: 0, z: 0 }, q = { x: 0, z: 0 }, bend = (s) => { track.pointAt(s - 2, p); track.pointAt(s + 2, q); return p.tx * q.tx + p.tz * q.tz < 0.9997; }; // gira mais que ~0,35 grau por u
+  let s = track.nearest(b.at[0], b.at[1], -1, track.newNear()).s, k = 0;
+  while (k++ < 120 && !bend(s)) s -= 1; // da reta mais perto do bloqueio volta ate a curva
+  for (k = 0; k < 200 && bend(s - 1); k++) s -= 1; // e ate o comeco dela
+  const s0 = track.wrapS(s);
+  let e = s0 + 2;
+  for (k = 0; k < 200 && bend(e + 1); k++) e += 1;
+  const o = track.pointAt(e + 6);
+  return { s0, ox: o.tx, oz: o.tz };
+}
+/** Seta do bloqueio `b` com seta (def.blocks). */
+export const blockArrow = (track, b, buildings, r) => { const t = blockTurn(track, b); return turnArrow(track, t.s0, t.ox, t.oz, buildings, r); };
+/** Onde o desvio `br` ja se separou da pista: o primeiro ponto dele fora da rua principal. */
+export function branchSplit(track, br) {
+  const nr = track.newNear(), q = { x: 0, z: 0 };
+  for (let u = 4; u < br.len * 0.6; u += 2) { track.branchPoint(br, u / br.len, q); track.nearest(q.x, q.z, -1, nr); if (nr.dist > track.edgeAt(nr.idx) + br.hw) return { x: q.x, z: q.z }; }
+  track.branchPoint(br, 0.5, q);
+  return { x: q.x, z: q.z };
+}
+/** Seta da boca do desvio `br` (track.branches), mirando onde ele se separa da pista. */
+export const branchArrow = (track, br, buildings, r) => turnArrow(track, br.sFrom, 0, 0, buildings, r, branchSplit(track, br));

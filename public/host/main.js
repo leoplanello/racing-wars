@@ -1161,7 +1161,7 @@ function handleEvents(events) {
         g.camera.shake = Math.max(g.camera.shake, e.kind === 'train' ? 1.2 : 0.5);
         break;
       case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
-      case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
+      case 'alarm': vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play(e.cause === 'chasm' ? 'chasm' : 'wet'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
         // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
@@ -1263,19 +1263,19 @@ function handleEvents(events) {
       }
       case 'barUp': if (S.kinds.get(e.car) !== 'bot') { audio.play('barUp'); vib(e.car, [25, 30, 25]); } break;
       case 'offWarn': // fora da pista: 3, 2, 1 no celular (e a camera de kart aparece para achar a volta)
-        if (e.left > 0) { if (S.kinds.get(e.car) !== 'bot') audio.play('offWarn'); vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
+        if (e.left > 0) { vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         syncPhones();
         break;
       case 'cutWarn': // fora do quadro: aviso no celular a cada segundo
-        if (e.left > 0) { if (S.kinds.get(e.car) !== 'bot') audio.play('cutWarn'); vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
+        if (e.left > 0) { vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         break;
       case 'geyserHit': if (onScreen(e.x, yOf(e.car), e.z)) audio.play('geyserHit'); fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
         feed.dead(e);
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
-        if (e.cause === 'cut') audio.play('cut');
+        audio.play('elimination');
         vib(e.car, [400]);
         break;
       }

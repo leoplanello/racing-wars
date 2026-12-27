@@ -1,4 +1,4 @@
-import { Effects } from './effects.js';
+import { Effects, loadSound } from './effects.js';
 import { cues, chooseVoice } from './voice-cues.js';
 import { Motors, SampleVoices, LOOPS } from './motors.js';
 import { BailePlayer } from './baile-audio.js';
@@ -74,7 +74,7 @@ export function bakeSeam(channels, sr, loopStart, loopEnd, xf, gainDb = 0) {
 }
 // 1.1.1: volume de cada gravacao igualado (ffmpeg ebur128): explosoes em -18 LUFS, batidas em -19, rangido -22, sirene -24,
 // sem passar de -1 dBFS de pico. Antes iam de -9 a -27 LUFS (a sirene e o desabamento cobriam tudo, metal e cerca sumiam).
-const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62, 'car-b': 0.76, collapse: 0.39, crash: 0.46, creak: 1.02, explosion: 0.61, 'fence-a': 0.82, 'fence-b': 1.3, glass: 0.79, 'metal-a': 1.08, 'metal-b': 1.41, metal: 0.59, 'mine-b': 0.51, mine: 0.59, 'missile-a': 1.0, 'missile-b': 0.83, siren: 0.18, snap: 0.99, 'tree-hit': 1.11, 'wall-a': 0.78, 'wall-b': 0.56 };
+const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62, 'car-b': 0.76, collapse: 0.39, crash: 0.46, creak: 1.02, explosion: 0.61, 'fence-a': 0.82, 'fence-b': 1.3, glass: 0.79, 'metal-a': 1.08, 'metal-b': 1.41, metal: 0.59, 'mine-b': 0.51, mine: 0.59, 'missile-a': 1.0, 'missile-b': 0.83, snap: 0.99, 'tree-hit': 1.11, 'wall-a': 0.78, 'wall-b': 0.56 };
 const REC_VOICES = 10; // gravacoes tocando ao mesmo tempo, no maximo (dez batidas no mesmo quadro nao viram ruido)
 const CORN_GAIN = 3.0; // faixa do milharal sobre a musica (antes 1.8): bem presente sem clipar (pico ~0.6 no master)
 
@@ -84,6 +84,14 @@ const fallback = {
   throwLand: 'bump', finish: 'win', bigArm: 'creak', bombArm: 'creak', hazardHit: 'whomp',
   pause: 'menu', resume: 'menu',
 };
+
+// Posição estéreo e atraso de entrada em segundos. Até a voz mais curta
+// ainda está tocando quando o último participante do grupo começa.
+const crowd = [
+  [0, 0], [-.68, 0], [.68, .032], [-.32, .060], [.32, .084], [-.88, .103],
+  [.88, .122], [.12, .157], [-.51, .174], [.51, .196], [-.15, .225],
+  [.77, .262], [-.77, .296], [.43, .331], [-.43, .370], [.21, .415],
+];
 
 export class GameAudio {
   constructor() {
@@ -144,16 +152,15 @@ export class GameAudio {
     this.effects.load().catch(() => {});
     this.samples = {};
     for (const file of ['pedestres.mp3', 'wilhelm.ogg', 'nuclear.mp3']) {
-      fetch(new URL(`./sounds/${file}`, import.meta.url).href)
-        .then(r => { if (!r.ok) throw Error(file); return r.arrayBuffer(); })
-        .then(data => ctx.decodeAudioData(data))
-        .then(buffer => { this.samples[file.split('.')[0]] = buffer; })
-        .catch(() => {}); // Mantém os efeitos de reserva em navegadores incompatíveis.
+      loadSound(file, ctx, ctx).then(buffer => {
+        if (buffer) this.samples[file.split('.')[0]] = buffer;
+      });
     }
     this.rec = {}; this.recLast = {};
-    for (const n of ['explosion', 'mine', 'metal', 'crash', 'siren', 'creak', 'snap', 'car-a', 'car-b', 'missile-a', 'missile-b', 'mine-b', 'barrel-a', 'barrel-b', 'tree-hit', 'metal-a', 'metal-b', 'wall-a', 'wall-b', 'fence-a', 'fence-b', 'glass', 'can', 'collapse']) {
-      fetch(new URL(`./sounds/sfx-${n}.mp3`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null))
-        .then((b) => (b && this.ctx ? this.ctx.decodeAudioData(b) : null)).then((buf) => { if (buf) this.rec[n] = buf; }).catch(() => {});
+    for (const n of ['explosion', 'mine', 'metal', 'crash', 'creak', 'snap', 'car-a', 'car-b', 'missile-a', 'missile-b', 'mine-b', 'barrel-a', 'barrel-b', 'tree-hit', 'metal-a', 'metal-b', 'wall-a', 'wall-b', 'fence-a', 'fence-b', 'glass', 'can', 'collapse']) {
+      loadSound('sfx-' + n + '.mp3', ctx, ctx).then(buffer => {
+        if (buffer) this.rec[n] = buffer;
+      });
     }
     // distorcao para a guitarra
     this.dist = ctx.createWaveShaper();
@@ -743,28 +750,55 @@ export class GameAudio {
    * Explosao por tipo (1.0.1), cada um com variacoes gravadas: 'car' (carro), 'missile', 'mine', 'barrel', 'pump' (posto,
    * com desabamento), 'dynamite', 'charge' (carga no tronco da arvore). Sem gravacao cai no estrondo gerado.
    */
-  playSample(buffer, volume, start = 0, duration = buffer.duration) {
+  playSample(buffer, volume, start = 0, duration = buffer.duration, when = this.ctx.currentTime, pan = null) {
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     source.buffer = buffer;
     gain.gain.value = volume;
     source.connect(gain);
-    gain.connect(this.sfx);
-    source.start(this.ctx.currentTime, start, duration);
+    if (pan !== null && this.ctx.createStereoPanner) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = pan;
+      gain.connect(panner);
+      panner.connect(this.sfx);
+    } else gain.connect(this.sfx);
+    source.start(when, start, duration);
+    return gain.gain;
   }
 
   playScream(t, woman) {
-    if (t < this.voiceUntil) return;
     const { pedestres, wilhelm } = this.samples || {};
     if (!pedestres) return;
-    const index = chooseVoice(wilhelm ? Math.random() : 0.07 + Math.random() * 0.93, woman);
-    if (index === cues.length) {
-      this.playSample(wilhelm, 0.46);
-      this.voiceUntil = t + wilhelm.duration + 0.12;
-    } else {
-      const [start, length] = cues[index];
-      this.playSample(pedestres, 0.55, start / 24000, length / 24000);
-      this.voiceUntil = t + length / 24000 + 0.12;
+    const active = (this.voices || []).filter(v => v.end > t);
+    if (active.length >= crowd.length) return;
+    let index = chooseVoice(wilhelm ? Math.random() : .07 + Math.random() * .93, woman);
+    const original = index === cues.length;
+    if (!original) {
+      // Em grupos com mais de onze mulheres, reutiliza o corte menos recente.
+      const first = woman ? 29 : 0, size = woman ? cues.length - first : 29;
+      const recent = active.map(v => v.index);
+      let oldest = recent.lastIndexOf(index);
+      for (let i = 1, candidate = index; i < size && oldest >= 0; i++) {
+        candidate = first + (candidate - first + 1) % size;
+        const last = recent.lastIndexOf(candidate);
+        if (last < oldest) { index = candidate; oldest = last; }
+      }
     }
+    const slot = crowd.findIndex((_, i) => !active.some(v => v.slot === i));
+    if (!active.length) this.crowdStart = t;
+    const when = Math.max(t, this.crowdStart + crowd[active.length][1]);
+    // Divide a potência entre todos, inclusive quem começou primeiro.
+    const scale = 1 / Math.sqrt(1 + active.length * .55);
+    for (const v of active) {
+      if (v.gain.setTargetAtTime) v.gain.setTargetAtTime(v.level * scale, t, .008);
+      else v.gain.value = v.level * scale;
+    }
+    const level = original ? .46 : .55;
+    const start = original ? 0 : cues[index][0] / 24000;
+    const duration = original ? wilhelm.duration : cues[index][1] / 24000;
+    const gain = this.playSample(original ? wilhelm : pedestres, level * scale, start, duration, when,
+      original ? null : crowd[slot][0]);
+    active.push({ index, end: when + duration, slot, gain, level });
+    this.voices = active;
   }
 
   boom(kind = 'car') {
@@ -778,12 +812,11 @@ export class GameAudio {
       this.playSample(this.samples.nuclear, 0.72);
       return;
     }
-    if (kind !== 'nuke' && this.effects?.play('boom_' + kind)) {
-      if (!(this.nextDuck > this.ctx.currentTime)) {
-        this.duck(kind === 'charge' ? 0.75 : 0.5);
-        this.nextDuck = this.ctx.currentTime + .3;
-      }
-      return;
+    // Restaura a mixagem original e agrupa explosões idênticas no mesmo instante.
+    if (kind !== 'nuke') {
+      const next = this.nextBlast ||= {};
+      if (next[kind] > this.ctx.currentTime) return;
+      next[kind] = this.ctx.currentTime + .16;
     }
     const sub = () => this.tone(80, 26, 0.5, 'sine', 0.5); // grave por baixo de todas
     const ok = {
@@ -800,6 +833,7 @@ export class GameAudio {
     }[kind]?.();
     this.duck(kind === 'charge' ? 0.75 : kind === 'nuke' ? 0.15 : 0.5);
     if (ok) { sub(); return; }
+    if (this.effects?.play('boom_' + kind)) return;
     this.play('explode', kind === 'missile' || kind === 'pump' || kind === 'barrel' ? 2 : kind === 'mine' ? 0.5 : kind === 'charge' ? 0.45 : 1);
   }
 
@@ -823,6 +857,12 @@ export class GameAudio {
   play(name, arg) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    if (name === 'elimination') {
+      if (this.nextThunder > t) return;
+      this.nextThunder = t + .32;
+      this.effects?.play(name);
+      name = 'lose'; // estrondo grave original sob o trovão
+    }
     if (name !== 'scream' && this.effects?.play(name, arg ?? 1)) return;
     // Enquanto os arquivos chegam, mantém os sinais que já existiam.
     name = fallback[name] || name;
@@ -835,16 +875,15 @@ export class GameAudio {
       case 'wall': if ((arg || 0) > 0.55 && this.recPick(['crash', 'wall-b', 'wall-a'], Math.min(1, arg), 1, 1.8)) return; break;
       case 'bump': if ((arg || 0) > 0.35 && this.recPick(['metal', 'metal-a', 'metal-b'], 0.15 + arg * 0.55, 1.1)) return; break;
       case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.tone(300, 900, 0.5, 'sawtooth', 0.08, 0.08); return; } break;
-      case 'alarm': if (this.recPlay('siren', 0.4, 1, 0.75, 0.5)) return; break;
       case 'creak': if (this.recPlay('creak', 0.9, 0.75)) return; break;
       case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.recPlay('tree-hit', 0.9, 0.75); this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
     }
     switch (name) {
       case 'count': this.tone(78, 38, 0.5, 'sine', 0.75); this.noise(t, 0.35, 700, 60, 0.55); this.noise(t, 0.05, 3800, 1500, 0.12, 'highpass'); break; // golpe surdo
       case 'go': this.tone(60, 30, 0.9, 'sine', 0.85); this.noise(t, 0.9, 2600, 70, 0.7); [523, 1131, 1873].forEach((f) => this.tone(f, f * 0.995, 0.8, 'triangle', 0.07)); this.noise(t + 0.05, 0.8, 900, 6000, 0.2, 'bandpass'); break; // impacto + metal soando
-      case 'pickup': this.noise(t, 0.06, 4200, 1800, 0.35, 'highpass'); this.tone(1240, 1180, 0.08, 'square', 0.06); this.tone(2310, 2250, 0.06, 'triangle', 0.05, 0.05); this.noise(t + 0.05, 0.08, 2500, 900, 0.22, 'bandpass'); break; // trava metalica do estojo
+      case 'pickup': this.noise(t, .06, 1800, 700, .25); this.noise(t + .065, .045, 3000, 900, .2); break;
       case 'nitro': this.tone(200, 900, 0.6, 'sawtooth', 0.25); this.noise(t, 0.6, 1200, 4000, 0.3, 'bandpass'); break;
-      case 'mine': this.tone(140, 70, 0.15, 'square', 0.35); break;
+      case 'mine': this.tone(120, 55, .2, 'sine', .45); this.noise(t + .12, .09, 1600, 500, .3); break;
       case 'missile': this.noise(t, 0.5, 3000, 600, 0.45, 'bandpass'); this.tone(500, 220, 0.4, 'sawtooth', 0.15); break;
       case 'ice': this.tone(300, 900, 0.25, 'triangle', 0.3); this.noise(t, 0.35, 5000, 1500, 0.3, 'highpass'); break;
       case 'iceBurst': this.noise(t, 0.5, 6000, 800, 0.5, 'highpass'); [1800, 2400, 3000].forEach((x, i) => this.tone(x, x * 0.5, 0.25, 'triangle', 0.18, i * 0.04)); break;
@@ -868,10 +907,9 @@ export class GameAudio {
       }
       case 'wall': this.crash(t, arg || 0.4); break;
       case 'bump': this.crash(t, 0.25 + 0.5 * (arg || 0), true); break;
-      case 'alarm': this.tone(620, 1080, 0.32, 'sawtooth', 0.12); this.tone(1080, 620, 0.32, 'sawtooth', 0.12, 0.32); break; // sirene
       case 'fall': this.tone(700, 70, 0.9, 'sine', 0.3); this.noise(t + 0.8, 0.4, 1800, 200, 0.4); break;
       case 'cut': this.tone(400, 60, 0.4, 'sawtooth', 0.3); this.noise(t, 0.5, 2500, 100, 0.6); break;
-      case 'win': this.tone(55, 28, 1.2, 'sine', 0.8); this.noise(t, 1.4, 3000, 80, 0.6); this.noise(t + 0.1, 1.6, 7000, 2500, 0.18, 'highpass'); this.tone(110, 110, 1.2, 'sawtooth', 0.08, 0.05); break; // impacto grave com prato
+      case 'win': this.tone(520, 520, .5, 'sine', .24); break; // toque único do sobrevivente
       case 'lose': this.tone(90, 25, 1.4, 'sine', 0.7); this.noise(t, 1.2, 500, 40, 0.5); break; // estrondo que cai
       case 'fanfare': [0, 0.42, 0.84].forEach((d, i) => { this.tone(62 - i * 6, 30, 0.7, 'sine', 0.7, d); this.noise(t + d, 0.6, 2200, 70, 0.55); }); this.noise(t + 0.84, 2.2, 8000, 3000, 0.2, 'highpass'); break; // tres impactos e prato
       // perigos (sim/hazards.js): aviso e evento de cada tipo
@@ -903,7 +941,7 @@ export class GameAudio {
       case 'gallop': for (let k = 0; k < 4; k++) this.noise(t + k * 0.09, 0.05, 520, 140, 0.13 * (arg || 1)); break; // tropel de passagem
       case 'scream': this.playScream(t, arg); break;
       case 'penguin': this.tone(900, 1300, 0.09, 'square', 0.05); this.tone(1300, 800, 0.1, 'square', 0.04, 0.1); break;
-      case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
+      case 'menu': this.noise(t, .045, 1100, 320, .13); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;
     }
   }

@@ -971,7 +971,7 @@ export class Game {
     if (skip) {
       for (let k = 0; k < 4 && skip > 0; k++, skip -= RULES.skipStep / 2) {
         const q = this.track.pointAt(c.progress + skip), y = this.track.elevAt(c.progress + skip);
-        if (this.groundOk(q.x, q.z, y)) { prog = c.progress + skip; d = 0; at = null; list.length = 0; skip = -1; break; }
+        if (this.groundOk(q.x, q.z, y) && !this.routes.closed(c.progress + skip)) { prog = c.progress + skip; d = 0; at = null; list.length = 0; skip = -1; break; }
       }
       if (skip !== -1) skip = 0;
     }
@@ -1062,7 +1062,7 @@ export class Game {
       // renasce junto do pelotao (se renascesse onde morreu, a camera o cortaria de novo)
       const alive = this.cars.filter((o) => o.alive);
       let front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
-      if (this.track.def.leap && this.routes.closed(front)) front = this.routes.entry(front); // com o pelotao no ar, nasce antes da rampa
+      front = this.routes.entry(front); // trecho fechado ou pelotao no ar: nasce antes da boca do desvio ou da rampa
       // varios renascendo juntos usam espacos da grade diferentes (nunca um dentro do outro)
       const slot = gridSlot(n++);
       placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));

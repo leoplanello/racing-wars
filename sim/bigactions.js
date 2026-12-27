@@ -196,7 +196,7 @@ export class BigActions {
   blockedAt(p, m = 30) {
     const L = this.track.length, s = ((p % L) + L) % L;
     for (const t of this.sites) {
-      if (t.state === 'ready' || t.state === 'gone' || t.far || t.free) continue;
+      if (t.state === 'ready' || t.state === 'gone' || t.far || (t.free && t.state === 'down')) continue; // `free`: so fecha a rua enquanto passa
       const a = (t.br?.sync ? t.br.sFrom : t.sFrom) - m, b = t.sTo + 10;
       if ((s >= a && s <= b) || (s + L >= a && s + L <= b) || (s - L >= a && s - L <= b)) return true;
     }

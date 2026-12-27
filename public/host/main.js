@@ -71,7 +71,7 @@ const TRACKS = [
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
+  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, baile funk e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
   { id: 'europa', icon: 'bridge', name: 'Europa', desc: 'Hotéis, ponte de pedra, mercado, catedral, castelo, vinhedos, estação e porto, do entardecer à noite. As destruições mudam o caminho (~2,3 min por volta).', def: europa },
   { id: 'fazenda', icon: 'wheat', name: 'Fazenda', desc: 'Fazenda americana no verão: celeiro por dentro, milharal, cidade com ferrovia, ponte de madeira e um salto por cima do açude. As destruições mudam o caminho (~1,8 min por volta).', def: fazenda },
   { id: 'lab', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
@@ -955,7 +955,15 @@ function trafficLight(n) {
 }
 
 const nameOf = (id) => S.names.get(id) || 'Piloto';
-const hexOf = (id) => COLORS[id]?.hex ?? '#ffd650'; // sem piloto (placa do Campo de Provas): amarelo
+const paintOf = (id) => {
+  const c = S.game?.carById?.(id);
+  if (c) return c.paint ?? c.color;
+  const d = S.devices.get(id);
+  if (d) return d.paint ?? id;
+  if (S.kbd === id) return S.kbdPaint ?? id;
+  return id;
+};
+const hexOf = (id) => COLORS[paintOf(id)]?.hex ?? '#ffd650'; // sem piloto (placa do Campo de Provas): amarelo
 const feed = createFeed({ post: (t, c) => ui.killfeed(t, c), nameOf, hexOf, game: () => S.game });
 
 const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
@@ -1161,7 +1169,7 @@ function handleEvents(events) {
         g.camera.shake = Math.max(g.camera.shake, e.kind === 'train' ? 1.2 : 0.5);
         break;
       case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
-      case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
+      case 'alarm': vib(e.car, [70, 40, 70]); break;
       case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play(e.cause === 'chasm' ? 'chasm' : 'wet'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
         // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
@@ -1262,20 +1270,20 @@ function handleEvents(events) {
         break;
       }
       case 'barUp': if (S.kinds.get(e.car) !== 'bot') { audio.play('barUp'); vib(e.car, [25, 30, 25]); } break;
-      case 'offWarn': // fora da pista: 3, 2, 1 no celular (e a camera de kart aparece para achar a volta)
-        if (e.left > 0) { if (S.kinds.get(e.car) !== 'bot') audio.play('offWarn'); vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
+      case 'offWarn': // fora da pista: 6 a 1 no celular (e a camera de kart aparece para achar a volta)
+        if (e.left > 0) { vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         syncPhones();
         break;
       case 'cutWarn': // fora do quadro: aviso no celular a cada segundo
-        if (e.left > 0) { if (S.kinds.get(e.car) !== 'bot') audio.play('cutWarn'); vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
+        if (e.left > 0) { vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         break;
       case 'geyserHit': if (onScreen(e.x, yOf(e.car), e.z)) audio.play('geyserHit'); fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
         feed.dead(e);
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
-        if (e.cause === 'cut') audio.play('cut');
+        audio.play('elimination');
         vib(e.car, [400]);
         break;
       }
@@ -1315,7 +1323,7 @@ function showResults() {
   const g = S.game;
   if (!g) return;
   if (g.mode === 'race') { showRaceResults(g); return; }
-  const rows = g.cars.map((c) => ({ color: c.color, name: nameOf(c.id), points: g.points.get(c.id), prog: c.progress, win: c.id === g.winner }));
+  const rows = g.cars.map((c) => ({ color: c.paint ?? c.color, name: nameOf(c.id), points: g.points.get(c.id), prog: c.progress, win: c.id === g.winner }));
   rows.sort((a, b) => (b.win - a.win) || (b.points - a.points) || (b.prog - a.prog));
   ui.bannerClear();
   S.phase = 'results';
@@ -1327,8 +1335,8 @@ function showResults() {
 /** Resultado de uma corrida: colocacao, tempo e pontos; com campeonato, a classificacao acumulada. */
 function showRaceResults(g) {
   const champ = S.champ;
-  const race = g.results.map((r) => ({ color: g.carById(r.id).color, name: nameOf(r.id), place: r.place, time: r.finished && r.time != null ? fmtTime(r.time) : 'não terminou', points: r.points }));
-  const total = champ && champ.tracks.length > 1 ? champ.standings().map((r) => ({ color: g.carById(r.id).color, name: nameOf(r.id), points: r.points, place: r.place })) : null;
+  const race = g.results.map((r) => { const c = g.carById(r.id); return { color: c.paint ?? c.color, name: nameOf(r.id), place: r.place, time: r.finished && r.time != null ? fmtTime(r.time) : 'não terminou', points: r.points }; });
+  const total = champ && champ.tracks.length > 1 ? champ.standings().map((r) => { const c = g.carById(r.id); return { color: c.paint ?? c.color, name: nameOf(r.id), points: r.points, place: r.place }; }) : null;
   const track = TRACKS.find((t) => t.id === (champ ? champ.trackId : TRACKS[S.trackIdx].id));
   ui.bannerClear();
   S.phase = 'results';
@@ -1419,7 +1427,7 @@ function tick(dt, now, runAi = true) {
         if (kind === 'bot') {
           if (c.alive && c.near) {
             const r = think(S.brains.get(c.id), c, g, capture ? 1 / 60 : dt);
-            g.setInput(c.id, r.steer, r.fire, r.rev);
+            g.setInput(c.id, r.steer, r.fire);
           }
         } else if (dbg.on && (dbg.free || dbg.auto)) {
           // freecam ligada (WASD move a camera): o carro humano dirige sozinho, como um bot; [O] liga o piloto automatico sem mexer na camera
@@ -1427,7 +1435,7 @@ function tick(dt, now, runAi = true) {
             let br = S.brains.get(c.id);
             if (!br) S.brains.set(c.id, (br = makeBrain(makeRng(c.id + 11), 1, 'hard'))); // o melhor bot
             const r = think(br, c, g, capture ? 1 / 60 : dt);
-            g.setInput(c.id, r.steer, r.fire, r.rev);
+            g.setInput(c.id, r.steer, r.fire);
           }
           if (kind === 'kbd') kbd.takeFire(); else { const d = S.devices.get(c.id); if (d) d.fireQueued = false; }
         } else if (kind === 'kbd') {
@@ -1457,7 +1465,7 @@ function tick(dt, now, runAi = true) {
       if (ev.length) { handleEvents(ev); syncPhones(); }
       feed.tick(g, dt * TS);
       ambient(g, dt * TS);
-      bigView?.update(dt * TS, { fx, debris });
+      bigView?.update(dt * TS, { fx, debris, cars: g.cars, cam: sc.camera.position });
       cineTick(dt);
     }
     sc.frame(g.camera);

@@ -11,13 +11,64 @@ const store = (k, v) => { try { if (v === undefined) return localStorage.getItem
 
 let paint = cleanPaint(Number(store('rw-paint') || -1));
 let body = cleanBody(Number(store('rw-body') || -1));
-for (const [i, color] of COLORS.entries()) $('carpaint').add(new Option(color.name, i));
-$('carpaint').value = paint ?? '';
+const G3D = { view: null, loading: false, failed: false };
+function garageSync() {
+  const curBody = body ?? (S.id >= 0 ? S.id % CARS.length : 0);
+  const hex = COLORS[paint ?? S.id]?.hex || '#e8202a';
+  const colorName = COLORS[paint ?? S.id]?.name || '';
+  if ($('garage-name')) $('garage-name').textContent = `${CARS[curBody].name}${colorName ? ' · ' + colorName : ''}`;
+  if ($('garage-fb')) $('garage-fb').innerHTML = carSvg(curBody, hex);
+  if (G3D.view) G3D.view.setCar(curBody, hex);
+}
+function openGarage() {
+  garageSync();
+  if (G3D.failed || LEGACY) {
+    if ($('garage3d')) $('garage3d').hidden = true;
+    if ($('garage-fb')) $('garage-fb').hidden = false;
+    return;
+  }
+  if (G3D.view) { G3D.view.start(); garageSync(); return; }
+  if (G3D.loading) return;
+  G3D.loading = true;
+  const src = '/pad/garage3d.js';
+  import(src).then((mod) => {
+    G3D.loading = false;
+    if ($('prof').hidden) return;
+    try {
+      G3D.view = mod.createGaragePreview($('garage3d'));
+      $('garage3d').hidden = false;
+      $('garage-fb').hidden = true;
+      garageSync();
+      G3D.view.start();
+    } catch {
+      G3D.failed = true;
+      $('garage3d').hidden = true;
+      $('garage-fb').hidden = false;
+    }
+  }).catch(() => {
+    G3D.loading = false;
+    G3D.failed = true;
+    if ($('garage3d')) $('garage3d').hidden = true;
+    if ($('garage-fb')) $('garage-fb').hidden = false;
+  });
+}
+function closeGarage() {
+  if (G3D.view) {
+    try { G3D.view.dispose(); } catch {}
+    G3D.view = null;
+    const old = $('garage3d');
+    if (old) old.replaceWith(old.cloneNode(false));
+  }
+}
 function previewPaint() {
-  $('sample').style.backgroundColor = COLORS[paint]?.hex || document.body.style.backgroundColor || '#888';
-  // modelos na cor escolhida; sem escolha, marca o que o piloto ja recebe pelo numero
-  const hex = COLORS[paint ?? S.id]?.hex || '#c9ced8', cur = body ?? (S.id >= 0 ? S.id % CARS.length : -1);
+  const curPaint = paint ?? (S.id >= 0 ? S.id : null);
+  const hex = COLORS[curPaint]?.hex || document.body.style.backgroundColor || '#c9ced8';
+  const cur = body ?? (S.id >= 0 ? S.id % CARS.length : -1);
+  if ($('paintgrid')) {
+    $('paintgrid').innerHTML = COLORS.map((c, i) => `<button type="button" data-p="${i}" title="${c.name}" aria-label="${c.name}" aria-checked="${i === curPaint}" class="${i === curPaint ? 'sel' : ''}" style="background:${c.hex}"></button>`).join('');
+  }
   $('carbody').innerHTML = CARS.map((c, i) => `<button type="button" data-b="${i}" class="${i === cur ? 'sel' : ''}" aria-pressed="${i === cur}">${carSvg(i, hex)}${c.name}</button>`).join('');
+  garageSync();
 }
 $('carbody').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -28,9 +79,15 @@ $('carbody').addEventListener('click', (e) => {
   clearTimeout(profTimer);
   sendProfile();
 });
-$('carpaint').addEventListener('change', () => {
-  paint = cleanPaint(Number($('carpaint').value || -1));
+$('paintgrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  paint = cleanPaint(Number(b.dataset.p));
   store('rw-paint', paint ?? '');
+  if (COLORS[paint]) {
+    document.body.style.background = COLORS[paint].hex;
+    document.documentElement.style.setProperty('--bg', COLORS[paint].hex);
+  }
   previewPaint();
   clearTimeout(profTimer);
   sendProfile();
@@ -125,7 +182,6 @@ const send = (o) => { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringif
 function applyState(m) {
   S.last = m;
   S.master = m.master;
-  view3d(m);
   document.body.style.background = m.color;
   document.documentElement.style.setProperty('--bg', m.color);
   $('who').textContent = m.name;
@@ -158,6 +214,8 @@ function applyState(m) {
   } else if (m.mode === 'dead') {
     showMode('dead');
   } else showMode('wait', { title: m.title || 'Aguardando…', sub: m.master ? '' : 'O Master controla os menus' });
+  // Atualiza o 3D DEPOIS de liberar o controle na tela (nunca trava o toque na largada)
+  scheduleView3d(m);
 }
 
 // Master (jogador 1) pausa a partida pelo celular; pausado, o controle vira o menu (OK continua, VOLTAR sai)
@@ -217,9 +275,9 @@ function readTouches() {
   $('trapbtn').classList.toggle('pressed', T);
   S.held = { L, R };
   S.rev = L && R; // freia na hora e, parado, da re (sim/car.js); no comeco vale a ultima seta tocada, para a troca rapida nao perder a curva
-  if (L && !S.wasL) S.last = -1; if (R && !S.wasR) S.last = 1; S.wasL = L; S.wasR = R;
+  if (L && !S.wasL) S.lastDir = -1; if (R && !S.wasR) S.lastDir = 1; S.wasL = L; S.wasR = R;
   // direcao direta: a suavizacao fica so na simulacao (CAR.steerIn); rampa aqui so atrasava
-  S.steer = S.rev ? S.last : (R ? 1 : 0) - (L ? 1 : 0);
+  S.steer = S.rev ? (S.lastDir || 0) : (R ? 1 : 0) - (L ? 1 : 0);
   S.fire = A;
   $('btnL').classList.toggle('pressed', L);
   $('btnR').classList.toggle('pressed', R);
@@ -232,8 +290,10 @@ function sendInput() {
   if (!S.ws || S.ws.readyState !== 1 || !S.joined) return;
   const buttons = (S.fire ? BTN_FIRE : 0) | (document.hidden ? BTN_AWAY : 0) | (S.rev ? BTN_REV : 0) | (S.trap ? BTN_TRAP : 0);
   const pkt = encodeInput(S.steer, buttons, S.seq++, buf);
-  if (S.dc?.readyState === 'open') S.dc.send(pkt);
-  else S.ws.send(pkt);
+  if (S.dc?.readyState === 'open') {
+    try { S.dc.send(pkt); return; } catch {}
+  }
+  S.ws.send(pkt);
 }
 
 
@@ -395,10 +455,10 @@ function setAvatar(a) {
   showAvatar();
   pushProfile();
 }
-function closeProfile() { $('prof').hidden = true; }
+function closeProfile() { $('prof').hidden = true; closeGarage(); }
 $('emojis').innerHTML = AVATARS.map((a) => `<button type="button" data-av="${a}" aria-label="${a.slice(3)}">${icon(a)}</button>`).join('');
 $('emojis').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setAvatar(b.dataset.av); });
-$('editp').addEventListener('click', () => { $('pname').value = store('rw-name') || ''; showAvatar(); previewPaint(); $('prof').hidden = false; });
+$('editp').addEventListener('click', () => { $('pname').value = store('rw-name') || ''; showAvatar(); previewPaint(); $('prof').hidden = false; openGarage(); });
 $('pdone').addEventListener('click', closeProfile);
 $('pclear').addEventListener('click', () => setAvatar(''));
 $('pname').addEventListener('input', () => { store('rw-name', $('pname').value.trim()); $('name').value = $('pname').value; pushProfile(); });
@@ -647,6 +707,17 @@ function loadPhone3d() {
     document.head.appendChild(sc);
   });
 }
+let view3dTimer = 0;
+function scheduleView3d(m) {
+  // Flags leves visuais (borda vermelha/cine) aplicam na hora; carga e montagem 3D rodam apos o paint do controle
+  document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
+  document.body.classList.toggle('cine', !!m.v3d?.cine && m.mode !== 'dead');
+  if (view3dTimer) return;
+  view3dTimer = setTimeout(() => {
+    view3dTimer = 0;
+    if (S.last) view3d(S.last);
+  }, 16);
+}
 function view3d(m) {
   // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
   document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
@@ -668,16 +739,24 @@ function view3d(m) {
       try { V.view = mod.createPhoneView(cv, { onError: (e) => view3dOff('desenho: ' + (e && e.message)), onWarn: view3dWarn }); } catch (e) { view3dOff('WebGL: ' + (e && e.message)); return; }
       V.scale = 1; V.test = 0;
       if (V.lite) { V.scale = 0.55; V.view.setScale(0.55); V.view.lighter(); V.view.lighter(); V.steps = 2; }
-      view3d(S.last || m); // o ultimo estado (o `m` de quando comecou a carregar pode estar velho)
+      scheduleView3d(S.last || m); // o ultimo estado (o `m` de quando comecou a carregar pode estar velho)
     }).catch((e) => { V.loading = false; view3dOff('falha ao carregar: ' + (e && e.message)); });
     return;
   }
   const { off, cine, big, rt, ...race } = m.v3d;
   const key = JSON.stringify(race);
   if (key !== V.key) {
-    try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
-    V.key = key;
-    if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); } // o computador ja manda o estado: o espelho fica pronto
+    if (V.building) return;
+    V.building = true;
+    setTimeout(() => {
+      V.building = false;
+      if (!V.view || V.failed || V.retryT) return;
+      try { V.view.setRace(race); } catch (e) { view3dOff('pista: ' + e.message); return; }
+      V.key = key;
+      if (!V.on) { V.on = true; send({ t: 'view3d', on: true }); }
+      if (S.last) view3d(S.last);
+    }, 32);
+    return;
   }
   if (rt) V.view.setRoutes?.(rt); // Europa: desvios, enchente e hora do dia
   V.view.setBig?.(cine || null, big || []); // acao grande: a mesma cena da TV

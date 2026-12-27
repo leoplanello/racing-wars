@@ -10,6 +10,7 @@ import { trussPanel, UPPER } from './fazenda.js';
 import { boxcar, combine, diesel, header, hayTrailer, HAY_DECK, hopperCar, planeParts, roundBale, semi } from './farmMachines.js';
 import { hash } from '/sim/fazendaPlan.js';
 import { EFX } from './bigactions.js';
+import { duster, flyDuster, FIELD } from './duster.js';
 import { chargeAt } from '/sim/bigactions.js';
 
 const YEL = 0xf2c020, WHITE = 0xf4f0e6, STEEL = 0xc4ccd2, IRON = 0x3a3f45, WOOD = 0x9a7048, DARK = 0x5e4430, GRAIN = 0xe4b440, EARTH = 0x6e4e30;
@@ -103,7 +104,7 @@ class FarmScene {
   snapDown(t = 99) { if (this.t < 0) this.begin?.(); this.t = t; this.down = true; (this.cues || []).forEach((_, i) => this.done.add(i)); for (const c of this.covers) c.off = c.set = false; this.place(t); this.idle?.(0, null); }
   advance(dt, ctx) {
     this.clock += dt; const fx = ctx?.fx, was = this.t;
-    if (was < 0) { this.idle?.(dt, fx); return null; }
+    if (was < 0) { this.idle?.(dt, fx, ctx); return null; }
     this.t += dt; if (this.t < this.site.dur + 4 || this.live) this.place(this.t);
     (this.cues || []).forEach(([t, fn], i) => { if (this.t >= t && !this.done.has(i)) { this.done.add(i); if (fx) fn(fx); } });
     const out = []; if (was < this.hit && this.t >= this.hit) out.push({ type: 'collapse' }); if (this.t >= this.site.dur) this.down = true;
@@ -134,25 +135,39 @@ const tint = (c) => { const m = V.clone(); m.color.set(c); return m; };
 const SCENE = {
   // 1: o motor em chamas enterrado no meio da pista, uma asa de cada lado; os carros passam entre a fuselagem e a asa solta
   plane(S, s) {
-    const G = planeParts(), K = 1.75, td = S.hit, f = S.free, c = S.at(-46, -f * 46), end = S.at(0, 0, 2.9), nose = Math.atan2(-s.tz + s.nz * f * 1.1, -s.tx + s.nx * f * 1.1);
+    const G = planeParts(), K = 1.75, td = S.hit, f = S.free, end = S.at(0, 0, 2.9);
     for (const g of [G.body, G.tail]) g.scale(K, K, K); const wings = [-1, 1].map((k) => G.wing(k).scale(K, K, K));
-    const fus = { rz: -0.2, rx: 0.12, yaw: nose }, tl = { x: end.x - Math.cos(nose) * 9.9, z: end.z - Math.sin(nose) * 9.9, y: end.y + 2.6 };
-    const parts = [[G.body, 0, 0, 0, end, fus], [wings[0], 1, 0.6, -1, S.at(5, -f * (s.hw - 3), 1.5), { rx: 0.1, rz: 0.12, yaw: S.yaw + 0.5 }], [wings[1], 1, 0.6, 1, S.at(-9, f * (s.hw + 22), 1.4), { rx: -0.1, rz: -0.14, yaw: S.yaw + 1 }], [G.tail, -10.1, 0.7, 0, tl, fus]].map(([g, ...o]) => ({ g, o })), b = S.at(62, 4); // chega de frente para quem vem, baixo sobre a estrada
-    b.y = S.road + 24; { const yaw = nose + Math.atan2(Math.sin(Math.atan2(end.z - b.z, end.x - b.x) - nose), Math.cos(Math.atan2(end.z - b.z, end.x - b.x) - nose)), pitch = Math.atan2(end.y - b.y, Math.hypot(end.x - b.x, end.z - b.z)), roll = Math.sin(14) * 0.4;
-      Q.setFromEuler(E.set(roll, -yaw, pitch, 'YXZ')); for (const q of parts) { const [x, y, z, to, r] = q.o; P3.set(x, y, z).applyQuaternion(Q); q.off = [x, y, z]; q.p = S.part(q.g, V, [[td, { x: end.x + P3.x, y: end.y + P3.y, z: end.z + P3.z, yaw, rz: pitch, rx: roll }], [td + (x === 1 ? 0.75 : 0.4), { ...to, ...r, arc: x === 1 ? 3.4 : 0.5 }, 'out']]); } } // no impacto as asas se soltam de onde estavam
-    let from = null;
+    const parts = [G.body, ...wings, G.tail].map((g, i) => ({ p: S.part(g, V, [[td, end]]), off: [[0, 0, 0], [1, 0.6, -1], [1, 0.6, 1], [-10.1, 0.7, 0]][i] }));
+    const burn = [{ q: 6, h: 2.6, fire: 1.2, smoke: 1.7, dark: 0.08 }, { q: 4.4, h: 3.8, fire: 0.6, smoke: 1, dark: 0.1 }]; S.burns.push(...burn);
+    let from = null, b = null;
+    // cai para a frente (e = 1, no sentido da corrida) ou, se ja passou do ponto, voltando (e = -1); as asas se soltam de onde estavam no impacto
+    const aim = (e, d) => {
+      const nose = Math.atan2(e * s.tz + s.nz * f * 1.1, e * s.tx + s.nx * f * 1.1), fus = { rz: -0.2, rx: 0.12, yaw: nose }, tl = { x: end.x - Math.cos(nose) * 9.9, z: end.z - Math.sin(nose) * 9.9, y: end.y + 2.6 };
+      b = { ...S.at(-e * Math.min(62, d * 0.5), 4), y: S.road + 24 };
+      const to = [[end, fus], [S.at(5, -f * (s.hw - 3), 1.5), { rx: 0.1, rz: 0.12, yaw: S.yaw + 0.5 }], [S.at(-9, f * (s.hw + 22), 1.4), { rx: -0.1, rz: -0.14, yaw: S.yaw + 1 }], [tl, fus]];
+      const yaw = nose + Math.atan2(Math.sin(Math.atan2(end.z - b.z, end.x - b.x) - nose), Math.cos(Math.atan2(end.z - b.z, end.x - b.x) - nose)), pitch = Math.atan2(end.y - b.y, Math.hypot(end.x - b.x, end.z - b.z)), roll = Math.sin(14) * 0.4;
+      Q.setFromEuler(E.set(roll, -yaw, pitch, 'YXZ'));
+      parts.forEach(({ p, off }, i) => { P3.set(...off).applyQuaternion(Q); const wing = i === 1 || i === 2; p.keys = [[td, { s: 1, x: end.x + P3.x, y: end.y + P3.y, z: end.z + P3.z, yaw, rz: pitch, rx: roll }, 'lin'], [td + (wing ? 0.75 : 0.4), { s: 1, ...to[i][0], ...to[i][1], arc: wing ? 3.4 : 0.5 }, 'out']]; });
+      for (const k of burn) Object.assign(k, { x: end.x + Math.cos(nose) * k.q, z: end.z + Math.sin(nose) * k.q, y: S.road + k.h });
+    };
+    aim(1, 124);
     const pose = (x, y, z, yaw, pitch, roll) => { E.set(roll, -yaw, pitch, 'YXZ'); Q.setFromEuler(E); for (const { off, p } of parts) { P3.set(...off).applyQuaternion(Q); p.m.position.set(x + P3.x, y + P3.y, z + P3.z); p.m.quaternion.copy(Q); p.m.visible = true; } };
-    const orbit = (k) => { const a = k * 0.42; return [c.x + Math.cos(a) * 95, S.road + 40 + Math.sin(k * 0.7) * 4, c.z + Math.sin(a) * 95, a + Math.PI / 2, 0, 0.42]; };
-    S.begin = () => { from = orbit(S.clock); };
-    S.idle = (dt, fx) => {
-      if (S.t < 0) { const o = orbit(S.clock); pose(...o); if (fx && Math.sin(S.clock * 0.5) > 0.3 && Math.random() < dt * 14) fx.emit({ x: o[0], y: o[1] - 1, z: o[2], vx: rnd(-1, 1), vz: rnd(-1, 1), vy: -4, life: 1.8, s0: 1.5, s1: 6, c0: [0.95, 0.96, 0.9], a0: 0.3, a1: 0, drag: 0.6 }); return; }
-      if (S.t >= td) return; const k = S.t / td, q = 1 - k, by = b.y, w = [q * q, 2 * q * k, k * k], x = from[0] * w[0] + b.x * w[1] + end.x * w[2], y = from[1] * w[0] + by * w[1] + end.y * w[2], z = from[2] * w[0] + b.z * w[1] + end.z * w[2];
-      const vx = 2 * q * (b.x - from[0]) + 2 * k * (end.x - b.x), vy = 2 * q * (by - from[1]) + 2 * k * (end.y - by), vz = 2 * q * (b.z - from[2]) + 2 * k * (end.z - b.z); pose(x, y, z, Math.atan2(vz, vx), Math.atan2(vy, Math.hypot(vx, vz)), Math.sin(k * 14) * 0.4 * k); if (fx) EFX.smoke(fx, x, y, z, 0.7, 0.16);
+    const fly = duster(S.clock), start = S.track.nearest(-500, -FIELD.a0, -1, S.track.newNear()).s; let puff = 0;
+    // o carro mais adiantado entre a chegada ao pasto e o fim das flores
+    const leader = (cars) => { let best = null; for (const c of cars) { if (!c.alive || !c.near) continue; const L = S.track.length, d = ((c.near.s - start + L * 1.5) % L) - L / 2; if (d > -800 && d < 300 && (!best || d > best.d)) best = { d, v: Math.hypot(c.vx || 0, c.vz || 0) }; } return best; };
+    S.begin = () => { from = [fly.x, fly.y, fly.z]; const a = (fly.x - S.p0.x) * s.tx + (fly.z - S.p0.z) * s.tz; aim(a > 12 ? -1 : 1, Math.max(24, Math.abs(a))); };
+    S.idle = (dt, fx, ctx) => {
+      if (S.t < 0) {
+        flyDuster(fly, dt, ctx?.cars ? leader(ctx.cars) : null, ctx?.cam && { a: -ctx.cam.z, h: ctx.cam.y - S.road }); const y = S.road + fly.y; pose(fly.x, y, fly.z, fly.yaw, fly.pitch, fly.roll);
+        if (fx && fly.dust) for (puff += dt * 70; puff > 0; puff--) fx.emit({ x: fly.x + rnd(-11, 11), y: y - 0.6, z: fly.z + 3 + rnd(0, 1), vx: rnd(-1.5, 1.5), vz: -fly.v * 0.25, vy: rnd(-5, -3), life: rnd(1.3, 2), s0: 0.8, s1: 4.6, c0: [0.98, 0.96, 0.8], a0: 0.34, a1: 0, drag: 1.4 });
+        return;
+      }
+      if (S.t >= td || !from) return; const k = S.t / td, q = 1 - k, w = [q * q, 2 * q * k, k * k], x = from[0] * w[0] + b.x * w[1] + end.x * w[2], y = from[1] * w[0] + b.y * w[1] + end.y * w[2], z = from[2] * w[0] + b.z * w[1] + end.z * w[2];
+      const vx = 2 * q * (b.x - from[0]) + 2 * k * (end.x - b.x), vy = 2 * q * (b.y - from[1]) + 2 * k * (end.y - b.y), vz = 2 * q * (b.z - from[2]) + 2 * k * (end.z - b.z); pose(x, y, z, Math.atan2(vz, vx), Math.atan2(vy, Math.hypot(vx, vz)), Math.sin(k * 14) * 0.4 * k); if (fx) EFX.smoke(fx, x, y, z, 0.7, 0.16);
     };
     S.heap(soilMat(), [{ a: -3, d: 0, h: 1.6, r: 11 }], { a0: -13, a1: 13, k: 0.62, grow: 0.35, t0: td });
     S.cover('scrap', [YEL, YEL, STEEL, 0x2b2d30], end, (r) => r.seed < 0.2, 0.62);
     S.on(td, (fx) => { fx.explosion(end.x, end.z, 2.4, S.road); EFX.dustWall(fx, end.x, S.road, end.z, 14, DIRT); fx.scorch(end.x, end.z, 13, S.road + 0.06); });
-    const m = (q, h) => ({ x: end.x + Math.cos(nose) * q, z: end.z + Math.sin(nose) * q, y: S.road + h }); S.burns.push({ ...m(6, 2.6), fire: 1.2, smoke: 1.7, dark: 0.08 }, { ...m(4.4, 3.8), fire: 0.6, smoke: 1, dark: 0.1 });
   },
   // 2: o silo deita rasgado, a chapa aberta para quem chega, e o grao desce num monte so por cima da pista
   grain(S, s) {

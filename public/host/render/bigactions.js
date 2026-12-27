@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { BIG, bigSites, bigLast, chargeAt } from '/sim/bigactions.js';
 import { missileAt, SUB } from './cine.js';
-import { pulseArrow, routeArrow } from './arrows.js';
+import { arrowY, branchArrow, pulseArrow, routeArrow } from './arrows.js';
 import { archUnder, clockTex } from './europaMarks.js';
 import { farmScene } from './fazendaBig.js';
 
@@ -219,9 +219,10 @@ class Structure {
         list.forEach((r, j) => {
           const sd = r.seed ?? 0.5, flat = site.kind === 'containers' ? 0.75 : 0.55 + sd * 0.25;
           const gy = Math.max(ground(r.x, r.z), r.y ?? -1e9);
-          // laje (caixa): meia largura 0,78r x 0,62r, a diagonal fica dentro do circulo que bate; bloco: dodecaedro de raio r
+          // 1.6.6: o pedaco desenhado cobre o circulo que bate (antes a laje tinha meia largura 0,62r e o carro batia no ar ao lado
+          // dela). Laje: meia largura 0,88r nos dois sentidos; bloco: dodecaedro com as faces a ~0,9r do centro
           const slab = gi === 0, hh = slab ? r.r * flat * 0.62 : r.r * flat * 1.1 * 0.45;
-          const scl = slab ? new THREE.Vector3(r.r * 1.56, r.r * flat * 1.24, r.r * 1.24) : new THREE.Vector3(r.r * 1.02, r.r * flat * 1.1, r.r * 0.96);
+          const scl = slab ? new THREE.Vector3(r.r * 1.76, r.r * flat * 1.24, r.r * 1.76) : new THREE.Vector3(r.r * 1.15, r.r * flat * 1.1, r.r * 1.12);
           const rot = slab ? tmpE.set((sd - 0.5) * 0.5, sd * 6.28, (sd - 0.5) * 0.4) : tmpE.set(sd * 2.1, sd * 6.28, (sd - 0.5) * 0.6);
           im.setColorAt(j, dusty(tmpC.setHex(this.pal[Math.floor(sd * 997) % this.pal.length]), site, sd));
           im.setMatrixAt(j, ZERO);
@@ -1078,7 +1079,8 @@ function poseSub(sub, t) {
 // 4.0: cogumelo da bomba, no tamanho de uma bomba de verdade perto do morro (~170 u): clarao, bola de fogo que sobe, coluna,
 // chapeu em anel que abre e enrola com fogo por dentro, anel de condensacao, onda de poeira varrendo a favela e poeira na base.
 // Sem nevoa (fog: false): a nuvem aparece de qualquer ponto do mapa. Fica no ceu ~2 min. Os materiais nascem no carregamento.
-const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 130, fade: 40 };
+// 1.7.1: gigante durante a cena (que acaba ~6 s depois do impacto); com a corrida de volta se desfaz rapido e nao sobra nada no ceu
+const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 6.2, fade: 3.8 };
 class Nuke {
   constructor(group, s) {
     const geo = new THREE.IcosahedronGeometry(1, 2);
@@ -1113,6 +1115,7 @@ class Nuke {
     this.tau = tau;
     const e = (k) => 1 - Math.exp(-tau / k);
     const H = 40 + (NK.top - 40) * e(2.4), Rc = 30 + (NK.cap - 30) * e(2.6), Rt = Rc * 0.26, Rs = 14 + 30 * e(2), fade = tau < NK.stay ? 1 : Math.max(0, 1 - (tau - NK.stay) / NK.fade);
+    if (fade <= 0) { this.hide(); return; } // sumiu: nuvem, coluna, brasa e anel zerados
     const heat = Math.max(0, 1 - tau / 7), grow = Math.min(1, tau / 0.5), m = tmpM;
     this.puffs.forEach((p, i) => {
       let x, y, z, r, hot = heat;
@@ -1129,7 +1132,7 @@ class Nuke {
       } else { // poeira da base, subindo em volta do pe da coluna
         const g = e(2.5); r = (18 + 34 * g) * p.sz; const rr = 20 + 70 * g * p.sd; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = r * 0.4 + p.sd * 20 * g; hot *= 0.25;
       }
-      r *= grow * (0.3 + 0.7 * fade);
+      r *= grow * fade * (2 - fade); // encolhe ate sumir
       const flat = p.part === 4 ? 0.5 : p.part === 1 || p.part === 2 ? 0.62 : 0.85; // chapeu e onda achatados
       m.compose(tmpV.set(this.x + x, this.y + y, this.z + z), tmpQ.setFromEuler(tmpE.set(0, p.a + tau * 0.05, 0)), tmpW.set(r, r * flat, r));
       this.smoke.setMatrixAt(i, m);
@@ -1148,7 +1151,7 @@ class Nuke {
       } else { // brasa dentro do tubo do chapeu, mais ao fundo que a fumaca
         const roll = sd * 6.28 + tau * 0.55, rr = Rc * 0.62 + Math.cos(roll) * Rt * 0.55; px = Math.cos(a) * rr; pz = Math.sin(a) * rr; py = H + Math.sin(roll) * Rt * 0.45; r = Rt * 0.5 * (0.6 + sd * 0.5);
       }
-      r *= heat > 0 ? Math.min(1, heat * 1.8) * grow : 0;
+      r *= heat > 0 ? Math.min(1, heat * 1.8) * grow * fade : 0;
       m.compose(tmpV.set(this.x + px, this.y + py, this.z + pz), tmpQ.identity(), tmpW.setScalar(r));
       this.fire.setMatrixAt(i, m);
       this.fire.setColorAt(i, tmpC.setRGB(1, 0.75 + ball * 0.25, 0.35 + ball * 0.6));
@@ -1191,10 +1194,8 @@ export class BigView {
       parent.add(st.group);
       this.list.push(st);
       // Farm 2.0: com a estrutura no chao, seta gigante na bifurcacao, acima da estrada fechada, apontando para o desvio (aparece so depois da queda; some no rebuild)
-      if (s.br) {
-        const p = track.pointAt(s.br.sFrom + 10), q = track.branchPoint(s.br, 0.5, {});
-        const rx = -p.tz, rz = p.tx, side = Math.sign((q.x - p.x) * rx + (q.z - p.z) * rz) || 1; // +1 = desvio a direita de quem chega
-        const m = routeArrow(p.x, track.elevAt(s.br.sFrom + 10) + 7.4, p.z, rx * side + p.tx * 0.35, rz * side + p.tz * 0.35, 1.1); // 1.5.0: a mesma seta de todos os mapas
+      if (s.br && !s.br.route) { // rota obrigatoria (Europa, Fazenda): o proprio mapa desenha a seta dela
+        const a = branchArrow(track, s.br), m = routeArrow(a.x, arrowY(track, a, ground, 1.1), a.z, a.dx, a.dz, 1.1, a.ahead); // na boca do desvio (render/arrows.js)
         m.visible = false;
         parent.add(m);
         st.arrow = m;

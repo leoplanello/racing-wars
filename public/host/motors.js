@@ -66,7 +66,7 @@ export function drive(s, c, dt) {
     const rpm = f.idle + s.load * (f.red * .55 - f.idle);
     return { power: .55 + .45 * s.load, skid: 0, hz: rpm * p.pitch / 30, gear: 0, change: 0, rpm, load: .12 + .88 * s.load, cut: 0 };
   }
-  const reverse = (c.rev > 0 || c.revIn) && (c.vx == null || c.vx * Math.cos(c.h) + c.vz * Math.sin(c.h) < 0);
+  const reverse = c.revIn && (c.vx == null || c.vx * Math.cos(c.h) + c.vz * Math.sin(c.h) < 0);
   const old = s.gear || 0;
   let gear = Math.max(1, old);
   s.shift = Math.max(0, (s.shift || 0) - dt);

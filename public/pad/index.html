@@ -93,11 +93,18 @@
   <div id="cutwarn" hidden></div>
   <div id="skull" hidden><span class="i" data-i="skull"></span></div>
   <div id="prof" hidden>
-    <div class="prow"><span id="pav" class="pav"></span><input id="pname" maxlength="14" autocomplete="off" placeholder="Seu nome"></div>
-    <div class="carpick"><span>Modelo do carro</span><div id="carbody"></div></div>
-    <label class="carpaint">Cor do carro <span id="sample"></span><select id="carpaint"><option value="">Do piloto</option></select></label>
-    <div id="emojis"></div>
-    <div class="prow"><label class="pbtn"><span class="i" data-i="photo"></span> Foto<input id="pfile" type="file" accept="image/*" capture="user" hidden></label><button class="pbtn" id="pclear">Sem foto</button><button class="pbtn ok" id="pdone">PRONTO</button></div>
+    <div class="garage-stage">
+      <canvas id="garage3d" aria-label="Prévia 3D do carro"></canvas>
+      <div id="garage-fb" hidden></div>
+      <div class="garage-badge"><span id="garage-name"></span><small>arraste para girar</small></div>
+    </div>
+    <div class="garage-side">
+      <div class="prow"><span id="pav" class="pav"></span><input id="pname" maxlength="14" autocomplete="off" placeholder="Seu nome"></div>
+      <div class="carpick"><span>Modelo do carro</span><div id="carbody"></div></div>
+      <div class="carpaint-wrap"><span>Cor do carro</span><div id="paintgrid" role="radiogroup" aria-label="Cor do carro"></div></div>
+      <div id="emojis"></div>
+      <div class="prow"><label class="pbtn"><span class="i" data-i="photo"></span> Foto<input id="pfile" type="file" accept="image/*" capture="user" hidden></label><button class="pbtn" id="pclear">Sem foto</button><button class="pbtn ok" id="pdone">PRONTO</button></div>
+    </div>
   </div>
 </div>
 <div id="rotate"><div class="ph"><span class="i" data-i="phone"></span></div>Gire o celular<br>para o modo paisagem</div>

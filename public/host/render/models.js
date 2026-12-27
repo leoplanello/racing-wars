@@ -236,6 +236,69 @@ const BODIES = {
     for (const z of [0.55, -0.55]) add(rbox(2.6, 0.08, 0.42, 0.04), z > 0 ? m.white : m.hubMat, -0.45, 3.2, z, false);
     return 3.1;
   },
+  sport({ add, m, G, body }) {
+    add(rbox(4.8, 0.7, 2.38, 0.28), body, 0, 1.18, 0);
+    add(G.stripe, m.trim, 0, 0.9, 0, false);
+    add(wedge(2.5, 0.42, 2.2, 1.0, 0, 0.08), body, 1.25, 1.66, 0);
+    add(wedge(2.35, 0.84, 1.88, 0.85, 0.9, 0.18), m.glass, -0.35, 1.96, 0);
+    add(rbox(1.15, 0.14, 1.56, 0.06), body, -0.42, 2.4, 0);
+    add(wedge(1.3, 0.3, 2.15, 0, 0.35, 0.06), body, -1.85, 1.65, 0);
+    // entradas de ar laterais, difusor e aerofolio alto
+    for (const z of [1.14, -1.14]) {
+      add(box(0.95, 0.26, 0.14), m.dark, -0.8, 1.32, z, false);
+      add(box(0.42, 0.62, 0.09), body, -2.35, 2.08, z * 0.78, false);
+    }
+    add(rbox(0.55, 0.1, 2.42, 0.04), body, -2.42, 2.38, 0);
+    add(box(0.35, 0.18, 1.8), m.dark, -2.42, 0.95, 0, false);
+    return 2.52;
+  },
+  jeep({ add, m, G, body }) {
+    add(rbox(4.45, 0.92, 2.28, 0.2), body, 0, 1.42, 0);
+    add(G.stripe, m.trim, 0, 1.08, 0, false);
+    add(rbox(1.75, 0.42, 2.05, 0.12), body, 1.35, 2.04, 0);
+    add(rbox(2.35, 1.15, 2.02, 0.14), m.glass, -0.7, 2.46, 0);
+    add(rbox(2.38, 0.2, 2.08, 0.08), body, -0.7, 3.06, 0);
+    for (const z of [0.96, -0.96]) {
+      add(rbox(0.16, 1.1, 0.14, 0.04), body, 0.35, 2.48, z, false);
+      add(rbox(0.16, 1.1, 0.14, 0.04), body, -1.75, 2.48, z, false);
+      add(rbox(1.1, 0.22, 0.28, 0.06), m.dark, 1.45, 1.45, z * 1.14, false);
+      add(rbox(1.1, 0.22, 0.28, 0.06), m.dark, -1.45, 1.45, z * 1.14, false);
+    }
+    // estepe na tampa traseira e barra de LED no teto
+    add(new THREE.TorusGeometry(0.46, 0.22, 8, 14).rotateY(Math.PI / 2), m.dark, -2.45, 1.82, 0);
+    add(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10).rotateZ(Math.PI / 2), m.hubMat, -2.45, 1.82, 0, false);
+    add(box(0.24, 0.18, 1.65), m.dark, 0.32, 3.22, 0, false);
+    add(box(0.08, 0.12, 1.5), m.head, 0.45, 3.22, 0, false);
+    return 3.22;
+  },
+  formula({ add, m, body }) {
+    add(rbox(4.6, 0.56, 1.25, 0.18), body, 0.05, 1.15, 0);
+    add(wedge(2.2, 0.48, 0.95, 1.3, 0, 0.2), body, 1.65, 1.34, 0);
+    // sidepods laterais e santantonio/airbox
+    for (const z of [0.85, -0.85]) add(rbox(2.15, 0.54, 0.62, 0.14), body, -0.35, 1.18, z);
+    add(rbox(1.1, 0.36, 0.72, 0.12), m.dark, -0.15, 1.56, 0, false);
+    add(wedge(1.35, 0.78, 0.62, 0.35, 0.85, 0.12), body, -0.95, 1.86, 0);
+    // capacete do piloto + asa dianteira e traseira
+    add(new THREE.SphereGeometry(0.34, 10, 8), m.white, -0.12, 1.92, 0, false);
+    add(box(0.24, 0.14, 0.44), m.glass, 0.1, 1.96, 0, false);
+    add(rbox(0.55, 0.12, 2.35, 0.04), body, 2.55, 0.92, 0);
+    for (const z of [0.82, -0.82]) add(box(0.45, 0.95, 0.09), body, -2.25, 1.95, z, false);
+    add(rbox(0.55, 0.12, 2.2, 0.04), body, -2.32, 2.42, 0);
+    return 2.48;
+  },
+  monster({ add, m, G, body }) {
+    add(rbox(4.55, 1.05, 2.38, 0.28), body, 0, 1.72, 0);
+    add(G.stripe, m.trim, 0, 1.38, 0, false);
+    add(wedge(1.9, 0.55, 2.18, 0.2, 0, 0.1), body, 1.4, 2.4, 0);
+    add(wedge(2.1, 1.05, 2.02, 0.4, 0.18, 0.12), m.glass, -0.35, 2.74, 0);
+    add(rbox(1.65, 0.22, 1.9, 0.08), body, -0.45, 3.3, 0);
+    // molas/suspensao elevada + escapes verticais + santantonio duplo
+    for (const x of [1.45, -1.45]) for (const z of [0.78, -0.78]) add(tube(0.11, 0.95), m.tail, x, 1.08, z, false);
+    for (const z of [0.85, -0.85]) add(tube(0.1, 1.5), m.chrome, -1.55, 2.8, z);
+    add(tube(0.08, 1.85, 'z'), m.chrome, -1.55, 3.22, 0, false);
+    for (const z of [-0.55, 0, 0.55]) add(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 10).rotateZ(Math.PI / 2), m.head, 0.22, 3.5, z, false);
+    return 3.45;
+  },
 };
 export const BODY_KINDS = Object.keys(BODIES);
 

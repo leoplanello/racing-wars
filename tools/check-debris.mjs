@@ -2,7 +2,8 @@
 // Monta as estruturas de cada pista no Chrome sem tela (render/bigactions.js), derruba uma de cada vez em passos de 1/60 s e
 // falha se: (1) um pedaco de entulho (pilha, vergalhao, tijolo, vidro...) tiver matriz visivel antes do impacto (site.dur);
 // (2) um estilhaco estiver no ar, ou se pedir poeira, fumaca ou lasca, antes da primeira carga explodir.
-// A Fazenda tem cenas proprias (render/fazendaBig.js): ali so os itens que usam a mesma estrutura sao conferidos.
+// Fazenda (cenas proprias, render/fazendaBig.js): antes do impacto da cena (S.hit) nenhum entulho, monte, jato ou poca aparece, nenhuma
+// peca nova surge, nenhuma sai voando, nada explode e os fardos ficam presos na carreta; no fim o entulho esta no lugar.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
@@ -31,7 +32,30 @@ try {
       const shown = (mm) => { const e = mm.elements; return Math.abs(e[0]) + Math.abs(e[1]) + Math.abs(e[2]) + Math.abs(e[5]) + Math.abs(e[10]) > 1e-6; }; // matriz zero = escondido
       const view = new BigView(track, new THREE.Group(), (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0));
       const res = [];
+      const farm = (S) => {
+        const why = [], hit = S.hit, said = new Set(), say = (k, txt) => { if (!said.has(k)) { said.add(k); why.push(`${txt} em t=${S.t.toFixed(2)} (impacto ${hit.toFixed(2)})`); } };
+        const fx = new Proxy({}, { get: (_, k) => () => { if (S.t < hit - 1e-6 && ['explosion', 'chunk', 'bricks', 'woodChips'].includes(k)) say(k, k); return null; } });
+        const inv = new THREE.Matrix4(), hold = new Map(), trailer = S.site.kind === 'haytruck' && S.parts[1].m;
+        const loads = trailer ? S.group.children.filter((o) => o.isInstancedMesh && !S.covers.some((c) => c.im === o)) : [];
+        for (const q of S.parts) q.keys.forEach((_, i) => { const b = q.keys[i + 1]; if (b?.[1].arc > 1 && q.keys[i][0] < hit - 1e-6) why.push(`peca voa desde t=${q.keys[i][0].toFixed(2)} (impacto ${hit.toFixed(2)})`); });
+        S.reset(); S.start(0); S.advance(1 / 60, { fx });
+        const there = S.parts.map((q) => q.m.visible);
+        while (S.t < S.site.dur + 2.5) {
+          S.advance(1 / 60, { fx });
+          if (S.t >= hit - 1 / 30) continue; // ate 2 quadros antes: a troca da peca inteira pela rasgada
+          for (const c of S.covers) for (let i = 0; i < c.im.count; i++) { c.im.getMatrixAt(i, m); if (shown(m)) { say('entulho', 'entulho visivel'); break; } }
+          if (S.heaps?.some((h) => h.m.visible)) say('monte', 'monte visivel');
+          if (S.flows?.some((h) => h.m.visible) || S.marks.some((h) => h.m.visible)) say('agua', 'jato ou poca visivel');
+          S.parts.forEach((q, i) => { if (q.m.visible && !there[i]) say('peca' + i, `peca ${i} surge`); });
+          for (const o of loads) { trailer.updateMatrix(); inv.copy(trailer.matrix).invert(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); p.setFromMatrixPosition(m).applyMatrix4(inv); const k = o.id + ':' + i; if (!hold.has(k)) hold.set(k, p.clone()); else if (hold.get(k).distanceTo(p) > 0.25) say('fardo', `fardo ${i} solto da carreta`); } }
+        }
+        const off = S.covers.reduce((n, c) => n + c.list.filter((q, i) => { c.im.getMatrixAt(i, m); return !shown(m) || Math.hypot(m.elements[12] - q.x, m.elements[14] - q.z) > 0.05; }).length, 0);
+        if (off) why.push(`${off} pedacos fora do lugar 2,5 s depois do impacto`);
+        S.reset();
+        return why;
+      };
       for (const st of view.list) {
+        if (st.covers) { res.push({ i: st.site.i, kind: st.site.kind, why: farm(st).slice(0, 4) }); continue; }
         if (!st.chunks) { res.push({ i: st.site.i, kind: st.site.kind, skip: true }); continue; }
         const s = st.site, first = s.charges.length ? chargeAt(s, 0) : s.dur, why = [];
         let t = 0;
@@ -55,7 +79,7 @@ try {
     });
     if (!out) { console.log(`${id}: sem acoes grandes`); await page.close(); continue; }
     const fails = out.filter((r) => r.why?.length), skip = out.filter((r) => r.skip);
-    console.log(`${id}: ${out.length - skip.length} acoes conferidas, ${fails.length} com destroco antes da hora${skip.length ? `, ${skip.length} cenas proprias da Fazenda nao conferidas` : ''}`);
+    console.log(`${id}: ${out.length - skip.length} acoes conferidas, ${fails.length} com destroco antes da hora${skip.length ? `, ${skip.length} nao conferidas` : ''}`);
     for (const r of fails) { bad++; console.log(`  ${r.i} ${r.kind}: ${r.why.join('; ')}`); }
     await page.close();
   }

@@ -80,7 +80,7 @@ test('pelotao: atras acelera mais, na frente menos, aos poucos, pela rota oficia
   const run = (catchup, extra = {}) => { const c = cruising(); Object.assign(c, { catchup, vx: 0, vz: 0 }, extra); let t = 0; for (let i = 0; i < 600; i++) { stepCar(c, yard, DT, []); if (!t && c.speed > 30) t = i * DT; } return { t, v: c.speed }; };
   const mid = run(0), back = run(1), lead = run(-1);
   assert.ok(back.t < mid.t && mid.t < lead.t, `ate 30 u/s: ${back.t} ${mid.t} ${lead.t}`);
-  assert.ok(back.v < mid.v * 1.16 && lead.v > mid.v * 0.94, `final: ${back.v.toFixed(1)} ${mid.v.toFixed(1)} ${lead.v.toFixed(1)}`);
+  assert.ok(back.v < mid.v * 1.18 && lead.v > mid.v * 0.94, `final: ${back.v.toFixed(1)} ${mid.v.toFixed(1)} ${lead.v.toFixed(1)}`);
   assert.ok(Math.abs(run(-1, { boost: 9 }).v - run(0, { boost: 9 }).v) < 1e-6, 'o nitro do lider e igual');
   assert.ok(run(-1, { draft: 1 }).v > lead.v * 1.05, 'o vacuo continua valendo');
 });

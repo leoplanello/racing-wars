@@ -4,7 +4,7 @@ const BAILE_URL = (f) => new URL(`./music/baile/${f}`, import.meta.url).href;
 
 export const BAILE_RADIUS = 250; // unidades de jogo em que o baile comeca a ser ouvido
 export const BAILE_XF = 1.8; // segundos de crossfade entre faixas (sem parar nem cair volume)
-export const BAILE_GAIN = 3.0; // 120% do volume base das musicas de partida (2.5 -> 3.0, -15 LUFS)
+export const BAILE_GAIN = 4.6; // musica do baile no Rio mais alta sobre o ambiente (-15 LUFS)
 const LEAVE_RESET_S = 1.2; // tempo fora do raio antes de encerrar e sortear outra faixa na proxima chegada
 const LP_MIN = 150; // Hz: som bem abafado (grave de paredao) de longe
 const LP_MAX = 18000; // Hz: som aberto e limpo dentro do baile

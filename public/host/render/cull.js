@@ -33,6 +33,8 @@ export class Culler {
     const keys = new Map();
     for (const o of found) if (o.isInstancedMesh) { const k = shareKey(o); if (k) keys.set(k, (keys.get(k) || 0) + 1); }
     this.multi = new Set(found.filter((o) => o.isInstancedMesh && keys.get(shareKey(o)) > 1));
+    this.fields = []; // lavouras com malha unica de longe (farField.js)
+    root.traverse((o) => { if (o.userData.pickFar) this.fields.push(o.userData.pickFar); });
     for (const o of found) if (o.isInstancedMesh) this.addInstanced(o); else this.addLarge(o);
     this.share();
     // demais malhas que fazem sombra (setores e pecas avulsas) e o ponto mais baixo onde uma sombra pode cair
@@ -285,6 +287,7 @@ export class Culler {
 
   /** `cams`: cameras deste quadro (matrizes prontas); `sun`: camera da sombra, ou null quando ela nao e redesenhada. */
   update(cams, sun) {
+    for (const pick of this.fields) pick(cams);
     // setores do mesmo material tambem saem do mais perto para o mais longe (ver setOpaqueSort em scene.js)
     for (const s of this.sectors) s.p.near = Infinity;
     for (const s of this.sectors) { s.e.d = s.c.distanceToSquared(cams[0].position); s.p.near = Math.min(s.p.near, s.e.d); }

@@ -3,6 +3,8 @@
 //  2) o celular liga a camera (canal direto aberto, estado chegando) e mede o FPS depois do teste de qualidade
 //  3) o comando continua saindo a cada ~33 ms mesmo com o celular desenhando (o host recebe o volante)
 //  4) foto do celular em tmp/phone3d-<pista>.png
+//  5) 1.6.5 (use `desert`, a pista do tornado): 20 s de corrida sem a camera cair, 7 perdas de WebGL seguidas (volta sempre),
+//     troca de pista na mesma sala (zera a contagem) e duas abas do mesmo celular (a antiga para, sem ficar trocando)
 // Tudo emulado: a GPU e a deste computador. Celular de verdade so o Leonardo pode testar.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -33,6 +35,7 @@ try {
   pad.on('console', (m) => { if (/camera de kart/.test(m.text())) console.log('  [pad] ' + m.text()); });
   const cdp = await pad.target().createCDPSession();
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU || 3) });
+  await pad.evaluateOnNewDocument(() => { window.__rwRetryMs = [300, 300, 300, 300, 300, 300]; }); // esperas curtas so no teste
   await pad.goto(origin + '/pad/?3d&room=' + code);
   await host.waitForFunction(() => window.__rw.devices.size === 1, { timeout: 30000 });
   await pad.waitForFunction(() => /P2P/.test(document.getElementById('ping').textContent), { timeout: 30000 });
@@ -87,6 +90,43 @@ try {
     const down = await pad.evaluate(() => window.__v3d.view?.bigState);
     console.log('  celular, estruturas:', JSON.stringify(down));
   }
+  // ---- 5) a camera nunca desiste
+  const v3 = () => pad.evaluate(() => ({ fails: window.__v3d.fails, failed: window.__v3d.failed, shown: window.__v3d.shown, on: window.__v3d.on, retry: !!window.__v3d.retryT, avisos: [...window.__v3d.warned] }));
+  await host.evaluate(() => { const g = window.__rw.game; g.debug.noCut = true; });
+  await sleep(20000);
+  const r20 = await v3();
+  ok(r20.fails === 0 && r20.shown, '20 s de corrida sem a camera cair ' + JSON.stringify(r20));
+  for (let k = 1; k <= 7; k++) {
+    await pad.waitForFunction(() => window.__v3d.view && window.__v3d.shown, { timeout: 20000 }).catch(() => {});
+    await pad.evaluate(() => window.__v3d.view?.renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext());
+    await pad.waitForFunction((k) => window.__v3d.fails >= k && window.__v3d.view && window.__v3d.shown, { timeout: 20000 }, k).catch(() => {});
+  }
+  const r7 = await v3();
+  ok(r7.fails === 7 && !r7.failed && r7.shown, '7 perdas de WebGL: a camera voltou todas as vezes ' + JSON.stringify(r7));
+  await pad.waitForFunction(() => window.__v3d.view && window.__v3d.view.fps(1500) > 0 && performance.now() - window.__v3d.view.lastPacket < 1000, { timeout: 15000 }).catch(() => {});
+  ok(await pad.evaluate(() => window.__v3d.view && window.__v3d.view.fps(1500) > 0), 'depois da 7a perda a camera desenha');
+  // troca de pista na mesma sala (Death Mountain e depois o Rio, sem codigo novo): antes, a camera morta seguia morta
+  const NEXT = process.env.NEXT || 'rio';
+  const before = await pad.evaluate(() => window.__v3d.raceKey);
+  await host.evaluate((n) => { const S = window.__rw; S.phase = 'lobby'; S.trackIdx = window.__trackIdx(n); window.__start(); }, NEXT);
+  await pad.waitForFunction((b) => window.__v3d.raceKey && window.__v3d.raceKey !== b && window.__v3d.shown && window.__v3d.view?.fps(1500) > 0, { timeout: 90000 }, before).catch(() => {});
+  const rt = await v3();
+  ok(rt.fails === 0 && rt.shown && rt.on && (await pad.evaluate((b) => window.__v3d.raceKey !== b, before)), 'pista nova na mesma sala (' + NEXT + '): camera ligada e contagem zerada ' + JSON.stringify({ ...rt, pista: await pad.evaluate(() => window.__v3d.raceKey) }));
+  // duas abas do mesmo celular (mesmo clientId): a antiga estaciona, sem trocar a vaga a cada 2 s
+  const pad2 = await browser2.newPage();
+  await pad2.setViewport({ width: 915, height: 412, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
+  await pad2.goto(origin + '/pad/?room=' + code);
+  await pad2.waitForFunction(() => window.__rwPad.joined, { timeout: 30000 }).catch(() => {});
+  const ws2 = await pad2.evaluateHandle(() => window.__rwPad.ws);
+  await sleep(8000);
+  const tabs = { velha: await pad.evaluate(() => ({ parada: !!window.__rwPad.parked, ws: !!window.__rwPad.ws, txt: document.getElementById('msg').textContent })),
+    nova: await pad2.evaluate((w) => ({ joined: window.__rwPad.joined, mesmaConexao: window.__rwPad.ws === w, aberta: window.__rwPad.ws?.readyState === 1 }), ws2),
+    host: await host.evaluate(() => window.__rw.devices.size) };
+  ok(tabs.velha.parada && !tabs.velha.ws && tabs.nova.joined && tabs.nova.mesmaConexao && tabs.nova.aberta && tabs.host === 1, 'duas abas: a antiga parou e a nova ficou 8 s sem troca ' + JSON.stringify(tabs));
+  await pad.bringToFront(); await pad.mouse.click(400, 200); // toque na antiga: ela volta a ser o controle e a outra para
+  await pad.waitForFunction(() => window.__rwPad.joined && window.__rwPad.ws?.readyState === 1 && !window.__rwPad.parked, { timeout: 15000 }).catch(() => {});
+  await sleep(3000);
+  ok(await pad.evaluate(() => window.__rwPad.ws?.readyState === 1 && !window.__rwPad.parked) && await pad2.evaluate(() => !!window.__rwPad.parked), 'toque na aba antiga: ela volta e a nova para');
 } catch (e) {
   console.error(e); fail++;
 } finally {

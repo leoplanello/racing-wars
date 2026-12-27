@@ -74,7 +74,7 @@ export function bakeSeam(channels, sr, loopStart, loopEnd, xf, gainDb = 0) {
 }
 // 1.1.1: volume de cada gravacao igualado (ffmpeg ebur128): explosoes em -18 LUFS, batidas em -19, rangido -22, sirene -24,
 // sem passar de -1 dBFS de pico. Antes iam de -9 a -27 LUFS (a sirene e o desabamento cobriam tudo, metal e cerca sumiam).
-const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62, 'car-b': 0.76, collapse: 0.39, crash: 0.46, creak: 1.02, explosion: 0.61, 'fence-a': 0.82, 'fence-b': 1.3, glass: 0.79, 'metal-a': 1.08, 'metal-b': 1.41, metal: 0.59, 'mine-b': 0.51, mine: 0.59, 'missile-a': 1.0, 'missile-b': 0.83, snap: 0.99, 'tree-hit': 1.11, 'wall-a': 0.78, 'wall-b': 0.56 };
+const REC_NORM = { 'barrel-a': 0.55, 'barrel-b': 0.56, can: 0.93, 'car-a': 0.62, 'car-b': 0.76, collapse: 0.39, crash: 0.46, creak: 1.02, explosion: 0.61, 'fence-a': 0.82, 'fence-b': 1.3, glass: 0.79, laser: 0.85, 'metal-a': 1.08, 'metal-b': 1.41, metal: 0.59, 'mine-b': 0.51, mine: 0.59, 'missile-a': 1.0, 'missile-b': 0.83, snap: 0.99, 'tree-hit': 1.11, 'wall-a': 0.78, 'wall-b': 0.56 };
 const REC_VOICES = 10; // gravacoes tocando ao mesmo tempo, no maximo (dez batidas no mesmo quadro nao viram ruido)
 const CORN_GAIN = 3.0; // faixa do milharal sobre a musica (antes 1.8): bem presente sem clipar (pico ~0.6 no master)
 
@@ -164,7 +164,7 @@ export class GameAudio {
       });
     }
     this.rec = {}; this.recLast = {};
-    for (const n of ['explosion', 'mine', 'metal', 'crash', 'creak', 'snap', 'car-a', 'car-b', 'missile-a', 'missile-b', 'mine-b', 'barrel-a', 'barrel-b', 'tree-hit', 'metal-a', 'metal-b', 'wall-a', 'wall-b', 'fence-a', 'fence-b', 'glass', 'can', 'collapse']) {
+    for (const n of ['explosion', 'mine', 'metal', 'crash', 'creak', 'snap', 'car-a', 'car-b', 'missile-a', 'missile-b', 'mine-b', 'barrel-a', 'barrel-b', 'tree-hit', 'metal-a', 'metal-b', 'wall-a', 'wall-b', 'fence-a', 'fence-b', 'glass', 'can', 'collapse', 'laser']) {
       loadSound('sfx-' + n + '.mp3', ctx, ctx).then(buffer => {
         if (buffer) this.rec[n] = buffer;
       });
@@ -929,6 +929,7 @@ export class GameAudio {
       case 'wall': if ((arg || 0) > 0.55 && this.recPick(['crash', 'wall-b', 'wall-a'], Math.min(1, arg), 1, 1.8)) return; break;
       case 'bump': if ((arg || 0) > 0.35 && this.recPick(['metal', 'metal-a', 'metal-b'], 0.15 + arg * 0.55, 1.1)) return; break;
       case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.noise(t, 0.14, 1800, 450, 0.25, 'bandpass'); return; } break;
+      case 'laser': if (this.recPlay('laser', 1.0, jit())) return; break;
       case 'creak': if (this.recPlay('creak', 0.9, 0.75)) return; break;
       case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.recPlay('tree-hit', 0.9, 0.75); this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
     }

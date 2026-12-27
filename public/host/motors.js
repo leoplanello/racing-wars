@@ -204,7 +204,8 @@ export class Motors {
  */
 export const LOOPS = [['idle', 1000], ['low', 2240], ['mid', 2900], ['high', 3800], ['top', 4640]];
 export class SampleVoices {
-  constructor(ctx, bus, buffers, noise) {
+  constructor(ctx, bus, buffers, noise, effects) {
+    this.effects = effects;
     this.ctx = ctx; this.bus = bus; this.buf = buffers; this.noise = noise;
     this.states = new Map();
     this.last = -1;
@@ -279,14 +280,16 @@ export class SampleVoices {
         l.g.gain.setTargetAtTime(w, t, k);
         l.src.playbackRate.setTargetAtTime(Math.max(.5, Math.min(2.2, rpm / LOOPS[j][1])), t, k);
       });
+      if (d.change && volume > .35) this.effects?.play('shift', volume);
       const load = Math.min(1, d.load ?? 0);
-      v.tone.frequency.setTargetAtTime(d.cut ? 700 : 1100 + 6000 * load, t, .04);
+      v.tone.frequency.setTargetAtTime(d.cut ? 700 : 950 + 4600 * load + Math.min(2200, rpm * .4), t, .04);
       v.out.gain.setTargetAtTime(gain * volume * (.35 + .65 * load) * (d.cut ? .5 : 1) * (d.power ? 1 : 0), t, .04);
       const dirt = [2, 4, 5, 6, 8, 9, 10, 11].includes(c.surf);
-      v.tireGain.gain.setTargetAtTime(gain * volume * 1.3 * d.skid * (dirt ? .25 : 1), t, .05);
-      v.tire.playbackRate.setTargetAtTime(.92 + .16 * d.skid + .002 * (c.speed || 0), t, .1);
-      const sp = Math.min(1, (c.speed || 0) / 45);
-      v.roadGain.gain.setTargetAtTime(gain * volume * sp * (dirt ? .9 : .35), t, .1);
+      v.tireGain.gain.setTargetAtTime(gain * volume * 1.05 * d.skid * (dirt ? .18 : 1), t, .05);
+      v.tire.playbackRate.setTargetAtTime((dirt ? .76 : .88) + .17 * d.skid + .003 * Math.abs(c.speed || 0), t, .1);
+      const sp = c.air ? 0 : Math.min(1, Math.abs(c.speed || 0) / 45);
+      v.road.playbackRate.setTargetAtTime((dirt ? .58 : .8) + .65 * sp, t, .09);
+      v.roadGain.gain.setTargetAtTime(gain * volume * sp * (dirt ? .85 + .32 * d.skid : .31), t, .1);
       v.roadF.frequency.setTargetAtTime((dirt ? 900 : 400) + 600 * sp, t, .1);
       v.pan.pan?.setTargetAtTime(pan, t, .05);
     }

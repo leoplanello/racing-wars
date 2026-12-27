@@ -1725,6 +1725,7 @@ window.__tracks = TRACKS;
 window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
 window.__restart = restartRace; window.__net = net; window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
+window.__trackIdx = (id) => TRACKS.findIndex((t) => t.id === id); // testes (tools/check-phone3d.js: troca de pista na sala)
 window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
 const boot3d = capture || qs.has('debug') || qs.has('autostart')

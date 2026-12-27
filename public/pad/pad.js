@@ -50,7 +50,7 @@ function arm() { clearTimeout(S.dl); S.dl = setTimeout(() => { S.dl = 0; if (!do
 const saveRoom = () => { try { if (S.room) sessionStorage.setItem('rw-room', S.room + '|' + Date.now()); } catch {} };
 function leave(msg) {
   clearTimeout(S.dl); clearTimeout(S.rt); S.dl = 0;
-  S.room = ''; S.joined = false; S.live = false;
+  S.room = ''; S.joined = false; S.live = false; S.parked = false;
   try { sessionStorage.removeItem('rw-room'); } catch {}
   if (S.ws) { S.ws.onclose = S.ws.onmessage = null; try { S.ws.close(); } catch {} S.ws = null; }
   try { S.pc?.close(); } catch {}
@@ -107,9 +107,12 @@ function connect() {
       case 'hostgone': S.live = false; showMode('wait', { title: 'Tela principal desconectada', sub: 'Aguardando reconexão…' }); break;
     }
   };
-  ws.onclose = () => {
+  ws.onclose = (ev) => {
     if (!S.room) return;
     S.live = false;
+    // 1.6.5: 4000 = o servidor deu a vaga a outra aba/app com o mesmo clientId. Reconectar aqui derrubava a outra, que
+    // derrubava esta, a cada ~2 s (e a camera nunca firmava). Esta aba para e espera um toque para voltar a ser o controle.
+    if (ev && ev.code === 4000 && ws === S.ws) { S.parked = true; S.ws = null; clearTimeout(S.dl); S.dl = 0; view3dOff(); showMode('wait', { title: 'Controle aberto em outra aba', sub: 'Toque aqui para usar este' }); return; }
     if (!S.dl) arm(); // o prazo conta da queda, nao de cada nova tentativa
     if (S.joined) showMode('wait', { title: 'Reconectando…' });
     S.rt = setTimeout(connect, Math.min(3000, 300 * ++S.retry));
@@ -562,11 +565,12 @@ else if (params.has('scan')) startScan(); // veio do botao "Escanear" da pagina 
 setInterval(() => { if (S.joined && S.mode === 'drive') sendInput(); }, 33);
 setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(); }, 500);
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
+document.addEventListener('pointerdown', () => { if (S.parked && S.room) { S.parked = false; S.retry = 0; arm(); showMode('wait', { title: 'Reconectando…' }); connect(); } });
 document.addEventListener('visibilitychange', () => {
   sendInput();
   if (document.hidden) { saveRoom(); return; }
   keepAwake();
-  if (!S.room) return;
+  if (!S.room || S.parked) return; // estacionada: a outra aba e o controle
   if (!S.live) arm(); // timers congelam em segundo plano: o prazo recomeca na volta, sem expulsar quem ia reconectar
   if (S.ws && S.ws.readyState > 1) { clearTimeout(S.rt); connect(); return; } // conexao morta: reconecta ja, sem esperar o atraso
   // o celular pode voltar com o socket "aberto" mas morto: sem resposta ao ping em 3 s, troca por um novo
@@ -590,10 +594,12 @@ addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so conce
 // 1.2.3: ligada a corrida toda, escurecida para o olho ficar na TV; clareia e ganha borda vermelha so fora da pista
 // (o host decide: sim/kartshow.js). ?no3d desliga; ?3d liga tambem fora da corrida
 const FORCE3D = /[?&]3d\b/.test(location.search);
-const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0, fails: 0, retryT: 0, lite: false };
+const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0, fails: 0, retryT: 0, lite: false, raceKey: '', warned: new Set() };
 // Plano 4.0: no celular de verdade a camera caia e so voltava recarregando a pagina (contexto WebGL perdido ao bloquear a tela
 // ou trocar de app, erro de carga, erro no desenho). Agora tenta de novo com tela nova e mais leve, e avisa o servidor do motivo.
-const RETRY_MS = [1500, 4000, 10000, 20000, 40000];
+const RETRY_MS = [1500, 4000, 10000, 20000, 40000, 60000]; // 1.6.5: depois do ultimo, tenta a cada 60 s (nunca desiste)
+// sem WebGL nenhum no aparelho: ai sim fica sem camera (o controle e a borda vermelha continuam)
+const noWebGL = () => { try { const c = document.createElement('canvas'); return !(c.getContext('webgl2') || c.getContext('webgl')); } catch { return true; } };
 const LEGACY = typeof __rwSrc !== 'undefined'; // so a versao compativel (tools/legacy.js) define __rwSrc
 const navTag = () => { const u = navigator.userAgent, os = /iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : 'outro', b = u.match(/(CriOS|FxiOS|SamsungBrowser|Firefox|Chrome|Version)\/(\d+)/); return os + ' ' + (b ? (b[1] === 'Version' ? 'Safari' : b[1]) + ' ' + b[2] : '?'); };
 function view3dFail(reason) {
@@ -601,14 +607,20 @@ function view3dFail(reason) {
   send({ t: 'diag', what: 'kart', why: String(reason).slice(0, 160), n: V.fails, legacy: LEGACY, nav: navTag() });
   console.warn('camera de kart caiu (' + V.fails + '):', reason);
   view3dOff();
-  if (V.fails > RETRY_MS.length) { V.failed = true; return; } // desiste nesta sessao: o controle continua
+  if (/^WebGL:/.test(reason) && noWebGL()) { V.failed = true; return; }
   V.lite = true; // a proxima tentativa ja comeca no degrau mais leve
   clearTimeout(V.retryT);
   V.retryT = setTimeout(function again() {
     if (document.hidden) { V.retryT = setTimeout(again, 1000); return; } // tela apagada: espera voltar
     V.retryT = 0;
     if (S.last) view3d(S.last);
-  }, RETRY_MS[V.fails - 1]);
+  }, (window.__rwRetryMs || RETRY_MS)[Math.min(V.fails, RETRY_MS.length) - 1]); // __rwRetryMs: so o teste (tools/check-phone3d.js)
+}
+// parte do desenho que parou (perigo, enfeite): a camera segue; avisa o servidor uma vez por parte e corrida
+function view3dWarn(why) {
+  if (V.warned.has(why)) return;
+  V.warned.add(why);
+  send({ t: 'diag', what: 'kart-parte', why: String(why).slice(0, 160), n: V.warned.size, legacy: LEGACY, nav: navTag() });
 }
 function view3dOff(reason) {
   if (reason) { view3dFail(reason); return; }
@@ -641,6 +653,9 @@ function view3d(m) {
   document.body.classList.toggle('cine', !!m.v3d?.cine && m.mode !== 'dead'); // morto fica escuro mesmo na cena de cinema (a acao grande que matou abre a cena)
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
+  // corrida ou pista nova: zera a contagem e tenta ja (nao espera o prazo da ultima queda)
+  const rk = m.v3d.track + '|' + m.v3d.seed;
+  if (rk !== V.raceKey) { V.raceKey = rk; V.fails = 0; V.warned.clear(); if (V.retryT) { clearTimeout(V.retryT); V.retryT = 0; } }
   if (V.retryT) return; // caiu ha pouco: espera a nova tentativa
   if (!V.view) {
     if (V.loading) return;
@@ -650,7 +665,7 @@ function view3d(m) {
       if (V.failed || V.retryT) return;
       const cv = $('v3d');
       cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (V.view) view3dOff('contexto WebGL perdido'); }, { once: true });
-      try { V.view = mod.createPhoneView(cv, { onError: (e) => view3dOff('desenho: ' + (e && e.message)) }); } catch (e) { view3dOff('WebGL: ' + (e && e.message)); return; }
+      try { V.view = mod.createPhoneView(cv, { onError: (e) => view3dOff('desenho: ' + (e && e.message)), onWarn: view3dWarn }); } catch (e) { view3dOff('WebGL: ' + (e && e.message)); return; }
       V.scale = 1; V.test = 0;
       if (V.lite) { V.scale = 0.55; V.view.setScale(0.55); V.view.lighter(); V.view.lighter(); V.steps = 2; }
       view3d(S.last || m); // o ultimo estado (o `m` de quando comecou a carregar pode estar velho)
@@ -701,6 +716,7 @@ function qualityTest() {
   console.info('camera de kart: ' + fps.toFixed(0) + ' FPS no degrau mais leve');
 }
 // caiu a conexao e voltou: o computador esqueceu que este celular quer o estado, e a camera ficava parada longe do carro
+setInterval(() => { if (V.fails && V.shown && V.view && Date.now() - V.shownAt > 60000 && V.view.fps(1500) > 0) V.fails = 0; }, 5000); // 1 min funcionando: zera
 setInterval(() => { if (V.on && V.shown && S.joined && performance.now() - Math.max(V.view?.lastPacket || 0, V.askT || 0) > 1000) { V.askT = performance.now(); send({ t: 'view3d', on: true }); } }, 500);
 window.__v3d = V; // testes (tools/check-phone3d.js)
 window.__rwPad = S;

@@ -121,6 +121,9 @@ export function blockObjects(blocks) {
   return out;
 }
 
+/** Colisores de bloqueios e construcoes saem em unidades do mapa: sim/scenery.js multiplica objects[].x/z pela escala, e o que ja esta em mundo vem dividido por S. */
+export const toMapUnits = (list, S) => list.map((o) => ({ ...o, x: o.x / S, z: o.z / S }));
+
 /** Construcoes miudas da beira da estrada (2.0): galpao aberto, caixa d'agua na torre, casebre e pilha de lenha. Pegada em u. */
 export const DECOR = { shed: [11, 7], tank: [4.5, 4.5], shack: [8, 6.5], woodpile: [4, 1.8], tankfarm: [7, 7] };
 

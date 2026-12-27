@@ -37,6 +37,7 @@ import lab from '/sim/tracks/lab.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
+import { baileProximity, baileZoneDistance } from './baile-audio.js';
 import { Keyboard } from './kbd.js';
 import { buildMapTrack } from '/sim/maptrack.js';
 
@@ -1459,11 +1460,18 @@ function tick(dt, now, runAi = true) {
       world?.faz?.sync(g.routes);
       if (world?.eu) { world.eu.sync(g.routes); const k = nightOf(g); world.eu.mood = k; sc.setMood(k); }
       world?.setBigDown(g.big.sites.filter((s) => s.state === 'down').map((s) => s.i));
-      const funk = zone && !ended && g.cars.some(c => {
-        const f = g.track.wrapS(c.progress) / g.track.length;
-        return c.alive && f >= zone.from && f <= zone.to;
-      });
-      audio.setClub(!!(funk || world?.club?.occupied), !!funk);
+      let prox = 0;
+      if (zone && !ended) {
+        let minDist = Infinity;
+        for (const c of g.cars) {
+          if (!c.alive) continue;
+          const d = baileZoneDistance(g.track, zone, c.x, c.z);
+          if (d < minDist) minDist = d;
+        }
+        prox = baileProximity(minDist);
+      }
+      audio.setBaile(prox, !!(zone && !ended));
+      audio.setClub(!!world?.club?.occupied, false);
     } // Cidade Neon: o DJ toca enquanto algum carro estiver na balada
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     if (!split || (split.spare && split.spare.h > g.cars.length * 31 + 16)) ui.updateHud(g);

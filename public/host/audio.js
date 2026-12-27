@@ -1,4 +1,5 @@
 import { Motors, SampleVoices, LOOPS } from './motors.js';
+import { BailePlayer } from './baile-audio.js';
 const SOUND_URL = (name) => new URL(`./sounds/${name}.wav`, import.meta.url).href;
 // Audio procedural (WebAudio): motor, pneus, efeitos, riff de rock em loop e faixa do milharal (Farm Jump: cornfield.mp3 com fallback de orgao).
 const CORNFIELD_URL = new URL('./cornfield.mp3', import.meta.url).href;
@@ -150,6 +151,8 @@ export class GameAudio {
     // balada da Cidade Neon: techno de 124 bpm composto aqui (nenhum arquivo), entra quando um carro passa pela porta
     this.clubBus = ctx.createGain(); this.clubBus.gain.value = 0; this.clubBus.connect(this.music);
     this.clubOn = false; this.clubUntil = 0; this.clubNext = 0; this.clubStep = 0;
+    this.baile = new BailePlayer(ctx, this.music);
+    this.baileProx = 0;
     this.tracks = []; this.trackSrc = null; this.trackToken = 0; this.lastTrack = null;
     this.track = null; this.cue = null; this.pausedAt = null; // faixa carregada, largada que ela persegue, ponto da pausa
     fetch(MUSIC_URL('index.json')).then((r) => (r.ok ? r.json() : [])).then((list) => {
@@ -214,6 +217,7 @@ export class GameAudio {
     this.music.gain.setValueAtTime(this.music.gain.value, t);
     this.music.gain.setTargetAtTime(p || this.mute.music ? 0 : MUSIC_GAIN, t, 0.06);
     if (this.cornSrc) this.cornSrc.playbackRate.setValueAtTime(p ? 0 : 1, p ? t + 0.3 : t);
+    this.baile?.setPaused(p);
     // 1.2: a faixa sorteada para de verdade e guarda o ponto; na volta, recomeca dali (e a sincronia segue valendo)
     // a contagem para junto: o VAI previsto anda o tempo da pausa
     if (p) this.pausedT = t;
@@ -339,6 +343,7 @@ export class GameAudio {
 
   setMusic(on, file = '') {
     this.musicOn = on;
+    if (!on) { this.baile?.stop(); this.baileProx = 0; }
     this.stopTrack();
     if (on) this.startTrack(file);
   }
@@ -460,6 +465,22 @@ export class GameAudio {
     }
   }
 
+  /** Baile do Rio de Janeiro: proximidade 2D gradual (abafado + eco longe, limpo perto) em crossfade com a musica. */
+  setBaile(prox, active) {
+    if (!this.ctx) return;
+    const p = active ? Math.max(0, Math.min(1, prox || 0)) : 0;
+    this.baileProx = p;
+    this.baile?.setProximity(p, active);
+    const t = this.ctx.currentTime;
+    if (!this.cornOn && !this.clubOn) {
+      this.riffBus.gain.setTargetAtTime(1 - p, t, 0.12);
+    }
+    if (!this.baile?.ready) {
+      this.setClub(p > 0.02, true);
+      if (this.clubOn && this.funk) this.clubBus.gain.setTargetAtTime(p * 1.6, t, 0.12);
+    }
+  }
+
   /** Algum carro na balada: o riff abaixa e o DJ assume; ao sair, o som da balada some em fade atras da porta. */
   setClub(on, funk = false) {
     if (!this.ctx || (on && !funk && this.tracks.length) || !!on === this.clubOn) return;
@@ -523,8 +544,9 @@ export class GameAudio {
   tick() {
     if (!this.ctx) return;
     const ctx = this.ctx;
-    if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); return; }
+    if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); this.setBaile(0, false); return; }
     if (this.paused) { this.nextT = ctx.currentTime + 0.1; this.clubNext = this.cornNext = ctx.currentTime + 0.1; return; } // pausado: riff, balada e orgao esperam
+    this.baile?.tick();
     if (this.clubOn || this.clubUntil > ctx.currentTime) {
       const s16 = 60 / (this.funk ? 130 : 124) / 4;
       while (this.clubNext < ctx.currentTime + 0.15) { this.clubPlay(this.clubStep, this.clubNext, s16); this.clubStep++; this.clubNext += s16; }

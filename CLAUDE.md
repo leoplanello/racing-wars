@@ -2,6 +2,13 @@
 
 Jogo web: host (tela principal) + celulares como controle. UI em português (pt-BR). Regras em `docs/REGRAS.md`, arquitetura em `docs/ARQUITETURA.md`.
 
+## Antes de publicar
+Várias pessoas e agentes publicam este jogo. No ar fica sempre a versão mais recente, sem desfazer o trabalho de ninguém.
+1. Rode `node tools/check-live.mjs` antes de juntar e de novo logo antes de trocar a imagem. Se falhar, junte primeiro o commit que está no ar.
+2. Use o próximo número de versão livre depois do que está no ar.
+3. Envie o mesmo commit para a `main` na hora, sem force.
+4. Mande o código ao servidor com `git archive`: é ele que grava o hash em `public/version.json`.
+
 ## Comandos
 - `npm start`: servidor em http://localhost:3000
 - `npm test`: testes da simulação (`node --test test/`)

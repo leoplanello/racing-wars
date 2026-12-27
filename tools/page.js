@@ -15,6 +15,9 @@ export function renderPage(html, prefix, config, ver) {
       '/shared/': `${base}shared/`,
       '/sim/': `${base}sim/`,
       '/host/': `${base}host/`,
+      // host/render importa '../../../sim/' (caminho que tambem vale no Node dos testes): sem isto cai em /_v/sim/ e da 404
+      [`${base}../sim/`]: `${base}sim/`,
+      [`${base}../shared/`]: `${base}shared/`,
     },
   };
   const cfg = config ? `<script>window.RW=${JSON.stringify(config)};</script>\n` : '';

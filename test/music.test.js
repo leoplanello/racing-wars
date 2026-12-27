@@ -208,3 +208,44 @@ test('jogo em camera lenta (abaixo de 20 FPS): o tempo forte cai no VAI mesmo as
   while (rem > 0) { a.ctx.currentTime = t; a.syncGo(rem); const dt = 1 / (6 + 9 * rnd()); t += dt; rem -= Math.min(dt, 0.05); }
   assert.ok(a.ctx.starts.length <= 3, `saltos com FPS oscilando: ${a.ctx.starts.length}`);
 });
+
+// ---------- 1.7.1: estrondos seguidos, mudo e som suspenso ----------
+function recAudio() {
+  const ev = [];
+  const param = (name) => ({ value: 0.22, cancelScheduledValues() {}, setValueAtTime(v, t) { ev.push([name, 'set', v, t]); }, setTargetAtTime(v, t) { ev.push([name, 'target', v, t]); } });
+  const a = new GameAudio();
+  const resumes = [];
+  a.ctx = { currentTime: 0, state: 'running', resume: () => { resumes.push(a.ctx.currentTime); return Promise.resolve(); } };
+  Object.assign(a, { music: { gain: param('music') }, sfx: { gain: param('sfx') }, mute: { music: false, sfx: false }, musicOn: true });
+  return { a, ev, resumes };
+}
+
+test('estrondos seguidos nao seguram a musica embaixo', () => {
+  const { a, ev } = recAudio();
+  for (let i = 0; i < 25; i++) { a.ctx.currentTime = i * 0.3; a.duck(0.5); } // 25 explosoes, uma a cada 0,3 s
+  const dips = ev.filter((e) => e[0] === 'music' && e[1] === 'target' && e[2] < 0.2);
+  assert.ok(dips.length <= 8, `${dips.length} abaixadas`);
+  for (let i = 1; i < dips.length; i++) assert.ok(dips[i][3] - dips[i - 1][3] >= 0.99); // a volta de cada uma chega a acontecer
+  a.ctx.currentTime = 7.35; const n = ev.length; a.duck(0.15); // a bomba, mais forte, aprofunda mesmo dentro da janela
+  assert.ok(ev.slice(n).some((e) => e[1] === 'target' && Math.abs(e[2] - 0.22 * 0.15) < 1e-9));
+});
+
+test('mudo vale mesmo logo depois de um estrondo', () => {
+  const { a, ev } = recAudio();
+  a.duck(0.5);
+  a.ctx.currentTime = 0.1; a.mute.music = true; a.applyMute();
+  const last = ev.filter((e) => e[0] === 'music').at(-1);
+  assert.deepEqual(last.slice(1, 3), ['set', 0]); // o set vem depois do cancel: a volta agendada pelo duck sumiu
+});
+
+test('som suspenso pelo navegador volta sozinho, sem toque na tela', () => {
+  const { a, resumes } = recAudio();
+  a.paused = true; // atalho: tick para logo depois da checagem
+  a.ctx.state = 'suspended'; a.tick();
+  assert.equal(resumes.length, 0); // antes do primeiro gesto o navegador nao deixa: nao insiste
+  a.ctx.state = 'running'; a.tick();
+  for (const st of ['suspended', 'interrupted']) {
+    a.resumeAt = 0; a.ctx.state = st; a.tick(); a.tick();
+    assert.equal(resumes.length, st === 'suspended' ? 1 : 2); // uma tentativa por segundo
+  }
+});

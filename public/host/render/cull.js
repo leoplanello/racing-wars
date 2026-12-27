@@ -163,16 +163,28 @@ export class Culler {
   /** Ate onde (u, na direcao do sol) a sombra de algo com topo na altura `y` pode chegar. */
   reach(y, dir) { return Math.max(0, y - this.floor) / Math.max(0.05, -dir.y); }
 
-  /** Liga o castShadow so das malhas avulsas cuja sombra cai em alguma camera. */
-  shadowOnScreen(cams, sun, dir) {
+  /** Pre-calcula esferas e blocos de todas as malhas instanciadas durante o carregamento (evita engasgo nos primeiros 20 quadros). */
+  prewarm() {
+    for (const e of this.inst) {
+      e.still = 20;
+      this.measure(e);
+      e.ver = e.o.instanceMatrix.version;
+      e.count = e.o.count;
+    }
+  }
+
+  /** Liga o castShadow so das malhas avulsas no volume da luz cuja sombra cai em alguma camera. */
+  shadowOnScreen(cams, sun, dir, sunFr) {
     const fr = this.camFr || (this.camFr = []);
     while (fr.length < cams.length) fr.push(new THREE.Frustum());
     cams.forEach((c, i) => fr[i].setFromProjectionMatrix(m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)));
     for (const { o, s } of this.casters) {
-      const bs = o.boundingSphere || o.geometry.boundingSphere;
-      if (!bs) { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); continue; }
+      let bs = o.boundingSphere || o.geometry.boundingSphere;
+      if (!bs) { if (o.isInstancedMesh) o.computeBoundingSphere(); else o.geometry.computeBoundingSphere(); bs = o.boundingSphere || o.geometry.boundingSphere; if (!bs) continue; }
       s.copy(bs).applyMatrix4(o.matrixWorld);
-      o.castShadow = sweeps(fr, cams.length, s.center.x, s.center.y, s.center.z, s.radius + HOLD.pad, dir, this.reach(s.center.y + s.radius, dir));
+      const rPad = s.radius + HOLD.pad, reach = this.reach(s.center.y + rPad, dir);
+      if (sunFr && !hits(sunFr.planes, s.center.x, s.center.y, s.center.z, rPad, dir, reach)) { o.castShadow = false; continue; }
+      o.castShadow = sweeps(fr, cams.length, s.center.x, s.center.y, s.center.z, rPad, dir, reach);
     }
   }
 
@@ -287,13 +299,16 @@ export class Culler {
     if (sun) {
       sun.getWorldDirection(dir);
     }
-    const views = cams.map((c) => new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
-    if (sun) views.push(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
+    const views = this.views || (this.views = []), nViews = cams.length + (sun ? 1 : 0);
+    while (views.length < nViews) views.push(new THREE.Matrix4());
+    for (let i = 0; i < cams.length; i++) views[i].multiplyMatrices(cams[i].projectionMatrix, cams[i].matrixWorldInverse);
+    if (sun) views[cams.length].multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse);
     const held = this.fresh.map((g, i) => this.held(g, cams, shade, 1 - i * 0.12));
     // com a camera quase parada basta rever as sombras a cada 5 quadros (algum objeto pode estar andando)
-    if (sun && (!held[0] || ++this.age >= 5)) { this.age = 0; this.shadowOnScreen(cams, sun, dir); }
+    const sunFr = sun ? (this.sunFr || (this.sunFr = new THREE.Frustum())).setFromProjectionMatrix(views[cams.length]) : null;
+    if (sun && (!held[0] || ++this.age >= 5)) { this.age = 0; this.shadowOnScreen(cams, sun, dir, sunFr); }
     const frusta = this.frusta || (this.frusta = []), d = this.ld || (this.ld = new THREE.Vector3());
-    while (frusta.length < views.length) frusta.push(new THREE.Frustum());
+    while (frusta.length < nViews) frusta.push(new THREE.Frustum());
     let far0 = null, last = null, lastCast = false; // setores seguidos do mesmo espelho estao no mesmo lugar: reaproveitam as contas
     for (const e of this.inst) {
       const { o, p, fs, grp } = e;

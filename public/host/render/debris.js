@@ -29,9 +29,15 @@ export class Debris {
     this.col = new THREE.Color();
     const z = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < MAX; i++) { this.mesh.setMatrixAt(i, z); this.mesh.setColorAt(i, this.col.setHex(0xffffff)); }
+    this.mesh.count = 0;
+    this.mesh.visible = false;
   }
 
-  clear() { for (const p of this.p) p.life = 0; }
+  clear() {
+    for (const p of this.p) { p.life = 0; p.drawn = false; }
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+  }
 
   /** Uma peca: posicao, velocidade, tamanho (sx,sy,sz), cor, velocidade angular. */
   piece(o) {
@@ -49,6 +55,8 @@ export class Debris {
     p.pit = false;
     this.mesh.setColorAt(slot, this.col.setHex(o.color));
     this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.visible = true;
+    if (slot >= this.mesh.count) this.mesh.count = slot + 1;
   }
 
   /**
@@ -149,13 +157,14 @@ export class Debris {
     const { m, q, e, v, s } = this;
     if (this.keep && cars) this.kick(cars);
     this.frame++;
-    let moved = false;
+    let moved = false, hi = 0;
     for (let i = 0; i < MAX; i++) {
       const p = this.p[i];
       if (p.life <= 0) {
         if (p.drawn) { m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, m); p.drawn = false; moved = true; }
         continue;
       }
+      hi = i + 1;
       if (p.born < passed) p.life = Math.min(p.life, 0.5);
       if (p.still >= 0.4 && p.life === Infinity) continue; // assentada: a matriz ja esta escrita
       p.life -= dt;
@@ -191,6 +200,8 @@ export class Debris {
       this.mesh.setMatrixAt(i, m);
       p.drawn = moved = true;
     }
-    if (moved) this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = hi;
+    this.mesh.visible = hi > 0;
+    if (moved && hi > 0) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

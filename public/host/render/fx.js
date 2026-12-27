@@ -32,6 +32,7 @@ export class FX {
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 10;
+    this.points.visible = false;
     scene.add(this.points);
     this.scene = scene;
     this.flashes = [];
@@ -68,6 +69,7 @@ export class FX {
       m.frustumCulled = false; m.castShadow = true;
       const z = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(1, 1, 1);
       for (let i = 0; i < CHUNKS; i++) { m.setMatrixAt(i, z); m.setColorAt(i, c); }
+      m.count = 0; m.visible = false;
       scene.add(m);
       return m;
     });
@@ -94,6 +96,8 @@ export class FX {
     p.trail = o.trail || null; p.tt = 0;
     this.chunkMeshes[k].setColorAt(slot, this.tmp.c.setHex(o.color));
     this.chunkMeshes[k].instanceColor.needsUpdate = true;
+    this.chunkMeshes[k].visible = true;
+    if (slot >= this.chunkMeshes[k].count) this.chunkMeshes[k].count = slot + 1;
   }
 
   /** Fogo que continua queimando num ponto por `dur` s (devolve o foco; `stop(b)` apaga antes). */
@@ -153,6 +157,10 @@ export class FX {
   clearSkids() {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < SKIDS; i++) this.skids.setMatrixAt(i, zero);
+    this.skids.count = 0;
+    this.skids.visible = false;
+    this.skidN = 0;
+    this.skidCount = 0;
     this.skids.instanceMatrix.needsUpdate = true;
     this.skidPrev.clear();
   }
@@ -172,6 +180,9 @@ export class FX {
       m.makeBasis(f.multiplyScalar(d), up, sd.multiplyScalar(w)).setPosition((x + p.x) / 2, (y + p.y) / 2 + 0.05, (z + p.z) / 2);
       this.skids.setMatrixAt(this.skidN, m);
       this.skidN = (this.skidN + 1) % SKIDS;
+      this.skidCount = Math.min(SKIDS, (this.skidCount || 0) + 1);
+      this.skids.count = this.skidCount;
+      this.skids.visible = true;
       this.skids.instanceMatrix.needsUpdate = true;
     }
     p.x = x; p.y = y; p.z = z;
@@ -389,13 +400,14 @@ export class FX {
     const { m, q, e, v, s } = this.tmp;
     for (let k = 0; k < 2; k++) {
       const list = this.chunks[k], mesh = this.chunkMeshes[k];
-      let dirty = false;
+      let dirty = false, hi = 0;
       for (let i = 0; i < CHUNKS; i++) {
         const p = list[i];
         if (p.life <= 0) {
           if (p.drawn) { m.makeScale(0, 0, 0); mesh.setMatrixAt(i, m); p.drawn = false; dirty = true; }
           continue;
         }
+        hi = i + 1;
         p.life -= dt;
         const f = Math.exp(-p.drag * dt);
         p.vx *= f; p.vz *= f; p.vy = p.vy * (p.drag > 1 ? f : 1) - p.g * dt;
@@ -420,7 +432,9 @@ export class FX {
         mesh.setMatrixAt(i, m);
         p.drawn = true; dirty = true;
       }
-      if (dirty) mesh.instanceMatrix.needsUpdate = true;
+      mesh.count = hi;
+      mesh.visible = hi > 0;
+      if (dirty && hi > 0) mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -499,13 +513,14 @@ export class FX {
     this.mat.uniforms.uScale.value = scale;
     if (this.lightT > 0) { this.lightT -= dt; this.light.intensity = Math.max(0, this.lightT / 0.45) * 900; } else this.light.intensity = 0;
     const pos = this.pos, size = this.size, col = this.col;
-    let moved = false;
+    let moved = false, hi = 0;
     for (let i = 0; i < MAX; i++) {
       const p = this.p[i];
       if (p.life <= 0) {
         if (size[i]) { size[i] = 0; moved = true; }
         continue;
       }
+      hi = i + 1;
       p.life -= dt; moved = true;
       const k = Math.exp(-p.drag * dt);
       p.vx *= k; p.vz *= k;
@@ -520,6 +535,8 @@ export class FX {
       col[i * 4 + 2] = p.b0 + (p.b1 - p.b0) * t;
       col[i * 4 + 3] = p.a0 + (p.a1 - p.a0) * t;
     }
+    this.geo.setDrawRange(0, hi);
+    this.points.visible = hi > 0;
     if (!moved) return;
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.size.needsUpdate = true;

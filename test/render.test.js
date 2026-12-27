@@ -110,3 +110,25 @@ for (const alphaTest of [0, 0.5]) test(`Culler: planta que tomba com a camera pa
   mirror.getMatrixAt(0, got);
   assert.ok(Array.from({ length: mirror.count }, (_, i) => { mirror.getMatrixAt(i, got); return got.elements[12] === -400 && Math.abs(got.elements[5] - Math.cos(1.38)) < 1e-3; }).includes(true));
 });
+
+test('Culler: prewarm prepara blocos antes do primeiro quadro e shadowOnScreen corta casters fora do volume do sol', () => {
+  const src = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial(), 64);
+  src.castShadow = true;
+  for (let i = 0; i < 64; i++) src.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i - 32) * 4, 1, 0));
+  const nearBox = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial());
+  nearBox.position.set(0, 1, 0); nearBox.castShadow = true;
+  const farBox = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial());
+  farBox.position.set(0, 1, -260); farBox.castShadow = true;
+  const root = new THREE.Group();
+  root.add(src, nearBox, farBox);
+  const cul = new Culler(root);
+  cul.prewarm();
+  assert.ok(cul.inst.every((e) => e.still >= 20), 'prewarm coloca malhas estaticas direto em blocos');
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 600);
+  cam.position.set(0, 10, 60); cam.lookAt(0, 0, -100); cam.updateMatrixWorld();
+  const sun = new THREE.OrthographicCamera(-40, 40, 40, -40, 1, 300);
+  sun.position.set(20, 80, 0); sun.lookAt(0, 0, 0); sun.updateMatrixWorld();
+  cul.update([cam], sun);
+  assert.equal(nearBox.castShadow, true, 'caster dentro do volume do sol mantem sombra');
+  assert.equal(farBox.castShadow, false, 'caster fora do volume do sol nao gasta passe de sombra');
+});

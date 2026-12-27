@@ -8,7 +8,7 @@ import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
 import { LeapSlow } from './render/leapslow.js';
-import { cineDetour, cineGround, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
+import { SUB, cineDetour, cineGround, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
@@ -37,6 +37,7 @@ import lab from '/sim/tracks/lab.js';
 import { HostNet } from './net.js';
 import { UI, qrSvg } from './ui.js';
 import { GameAudio } from './audio.js?v=2';
+import { baileProximity, baileZoneDistance } from './baile-audio.js';
 import { Keyboard } from './kbd.js';
 import { buildMapTrack } from '/sim/maptrack.js';
 
@@ -532,7 +533,7 @@ function nav(k, idx, fromPhone = false) {
     return;
   }
   audio.init();
-  audio.play('menu');
+  if (S.phase !== 'game') audio.play('menu');
   switch (S.phase) {
     case 'loading':
       if (k === 'back') cancelStart();
@@ -586,11 +587,11 @@ function nav(k, idx, fromPhone = false) {
       break;
     case 'game':
       // 1.1.3: menu de pausa (continuar, reiniciar a corrida, sair), navegado com cima/baixo e OK
-      if (k === 'back' && !S.paused) { S.paused = true; S.pauseSel = 0; ui.pause(S.pauseSel); audio.motors?.stop(); audio.setPaused(true); }
+      if (k === 'back' && !S.paused) { S.paused = true; S.pauseSel = 0; ui.pause(S.pauseSel); audio.motors?.stop(); audio.play('pause'); audio.setPaused(true); }
       else if (S.paused && (k === 'up' || k === 'down' || k === 'left' || k === 'right')) { S.pauseSel = (S.pauseSel + (k === 'up' || k === 'left' ? 2 : 1)) % 3; ui.pause(S.pauseSel); audio.play('menu'); }
       else if (S.paused && typeof k === 'string' && k.startsWith('pause:')) { S.pauseSel = Number(k.slice(6)) || 0; pausePick(); }
       else if (S.paused && k === 'ok') pausePick();
-      else if (S.paused && k === 'back') { S.paused = false; ui.clear(); audio.setPaused(false); }
+      else if (S.paused && k === 'back') { S.paused = false; ui.clear(); audio.setPaused(false); audio.play('resume'); }
       break;
     case 'results':
       if (k === 'ok' && S.champ && !S.champ.isLast) nextRace();
@@ -746,6 +747,8 @@ async function prepareGame(entry, opts, stage) {
     for (const geometry of geometries) geometry.dispose();
     for (const m of world.matClones || []) m.dispose();
   }
+  sc.resetQuality?.();
+  resolution(0);
   sc.applyTheme(track.theme);
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
@@ -803,9 +806,11 @@ async function prepareGame(entry, opts, stage) {
  *  altura da corrida. O que so nasceria na primeira vez que aparece na tela (textura, malha, shader, sombra) nasce aqui. */
 async function rehearse(tour, stage) {
   const g = S.game, cam = g.camera, text = 'Ensaiando a corrida…';
+  sc.setCutscene?.(tour);
   sc.fullDetail = tour; // modelos de perto em tudo durante o voo (render/cull.js); a volta e a corrida usam os normais
   if (tour) for (let t = 0; t < duration(g.track); t += SHOT) for (const k of [0, 0.25, 0.5, 0.75, 0.98]) { drawFlight(t + SHOT * k, performance.now()); if (!await stage(text)) return false; }
   g.track.tourShot = g.track.tourPlane = null;
+  sc.setCutscene?.(false);
   sc.fullDetail = false;
   const back = Math.hypot(cam.x - cam.ax, cam.z - cam.az), up = cam.y - cam.ay, n = Math.ceil(g.track.length / 60);
   for (let i = 0; i < n && !g.track.map; i++) {
@@ -832,7 +837,7 @@ async function rehearse(tour, stage) {
     audio.motors?.stop();
     ui.bannerClear(); ui.bannerEl.classList.remove('rehearsal'); ui.clearHud();
   }
-  if (tour) { sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
+  if (tour) { sc.setCutscene?.(true); sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
   const gl = sc.renderer.getContext();
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // espera a placa terminar a fila
   return true;
@@ -869,6 +874,8 @@ function beginCountdown() {
   const game = S.game;
   game.track.tourShot = null;
   game.track.tourPlane = null;
+  sc.setCutscene?.(false);
+  resolution(0);
   updateMovers(game.hazards?.movers || [], 0, null);
   kbd.takeFire();
   for (const d of S.devices.values()) d.fireQueued = false;
@@ -884,7 +891,7 @@ function beginCountdown() {
 /** Opcao escolhida no menu de pausa. */
 function pausePick() {
   const sel = S.pauseSel || 0;
-  if (sel === 0) { S.paused = false; ui.clear(); audio.setPaused(false); }
+  if (sel === 0) { S.paused = false; ui.clear(); audio.setPaused(false); audio.play('resume'); }
   else if (sel === 1) restartRace();
   else quitToLobby();
 }
@@ -963,7 +970,8 @@ function ranOver(h) {
   feed.ranOver(h.car);
   if (!onScreen(h.x, h.y, h.z)) return;
   fx.dust(h.x, h.z, [0.8, 0.74, 0.64], h.y + 0.6);
-  audio.play('scream');
+  audio.play('flight');
+  audio.play('scream', h.woman);
 }
 
 /** Explosoes do mesmo piloto em ate 3 s viram aviso de combo. */
@@ -1028,20 +1036,20 @@ function handleEvents(events) {
         cam.shake = Math.max(cam.shake, e.kind === 'cut' ? 1.6 : 3.4);
         break;
       }
-      case 'hit': vib(e.car, [250]); break;
+      case 'hit': audio.play('hit'); vib(e.car, [250]); break;
       case 'clawHit': if (e.what === 'prop') world?.hideScenery(e.prop, e.idx);
         fx.clang(e.x, e.z, e.y); audio.play('clawHit'); vib(e.target, [80, 40, 160]); vib(e.car, [40]); cam.shake = Math.max(cam.shake, 1.2); break;
-      case 'clawMiss': audio.play('clawDrop'); break;
+      case 'clawMiss': audio.play('clawMiss'); break;
       // 1.1.2: garra pega objeto/pessoa/bicho, leva no teto e arremessa
-      case 'clawLoad': audio.play('clawDrop'); vib(e.car, [30]); break;
-      case 'clawThrow': audio.hit('metal', 0.35); fx.dust(e.x, e.z, undefined, e.y - 2); vib(e.car, [60]); break;
-      case 'clawSmash': fx.clang(e.x, e.z, e.y); fx.sparks(e.x, e.z, 14, 0, 0, e.y); audio.hit(e.what === 'box' || e.what === 'prop' ? 'wood' : 'metal', 1); vib(e.target, [120, 60, 160]); cam.shake = Math.max(cam.shake, 1.2); break;
+      case 'clawLoad': audio.play('clawLoad'); vib(e.car, [30]); break;
+      case 'clawThrow': audio.play('clawThrow'); fx.dust(e.x, e.z, undefined, e.y - 2); vib(e.car, [60]); break;
+      case 'clawSmash': fx.clang(e.x, e.z, e.y); fx.sparks(e.x, e.z, 14, 0, 0, e.y); audio.play('clawSmash'); vib(e.target, [120, 60, 160]); cam.shake = Math.max(cam.shake, 1.2); break;
       case 'throwLand':
         if (e.what === 'critter') world?.living?.fling(e.critter, e.vx, 5, e.vz);
-        else { fx.dust(e.x, e.z, undefined, e.y); audio.hit(e.what === 'box' || ['hay', 'trough', 'hitchrail', 'tent'].includes(e.prop) ? 'wood' : 'metal', 0.6); }
+        else { fx.dust(e.x, e.z, undefined, e.y); audio.play('throwLand'); }
         break;
       case 'clawDrop': fx.clang(e.x, e.z, e.y); fx.dust(e.x, e.z, undefined, e.y); audio.play('clawDrop'); cam.shake = Math.max(cam.shake, 0.8); break;
-      case 'laser': fx.sparks(e.x1, e.z1, 14, 0, 0, e.y1); if (e.hit >= 0) cam.shake = Math.max(cam.shake, 1); break; // 1.5.0: o feixe e um so (o que voa, render/cars.js); aqui so a faisca do impacto
+      case 'laser': fx.sparks(e.x1, e.z1, 14, 0, 0, e.y1); if (e.hit >= 0) { audio.play('hit'); cam.shake = Math.max(cam.shake, 1); } break; // 1.5.0: o feixe e um so (o que voa, render/cars.js); aqui so a faisca do impacto
       case 'laserSwap': fx.warp(e.ax, e.az, e.ay); fx.warp(e.bx, e.bz, e.by); audio.play('laserSwap'); vib(e.car, [60]); vib(e.target, [60, 30, 60]); break;
       case 'blast': {
         if (e.kind === 'mine' || e.kind === 'missile' || e.kind === 'pump' || e.kind === 'barrel') fx.shockRing(e.x, e.z, e.radius, gnd(e.x, e.z));
@@ -1053,6 +1061,7 @@ function handleEvents(events) {
         break;
       }
       case 'sceneryHit': {
+        if (onScreen(e.x, gnd(e.x, e.z), e.z, 5)) audio.play('sceneryHit');
         world?.hideScenery(e.kind, e.idx);
         fx.leaves(e.x, e.z, 1.2, e.kind === 'rock', gnd(e.x, e.z));
         break;
@@ -1094,10 +1103,10 @@ function handleEvents(events) {
         cam.shake = Math.max(cam.shake, 3.4);
         break;
       }
-      case 'sceneryFreeze': world?.freezeScenery(e.kind, e.idx); break;
+      case 'sceneryFreeze': if (onScreen(e.x, gnd(e.x, e.z), e.z, 5)) audio.play('sceneryFreeze'); world?.freezeScenery(e.kind, e.idx); break;
       case 'sceneryReset': world?.restoreScenery(); break;
       case 'iceBurst': fx.frost(e.x, e.z, e.y, e.radius); audio.play('iceBurst'); cam.shake = Math.max(cam.shake, 0.6); break;
-      case 'freeze': vib(e.car, [60, 40, 60]); break;
+      case 'freeze': if (S.kinds.get(e.car) !== 'bot') audio.play('freeze'); vib(e.car, [60, 40, 60]); break;
       case 'unfreeze': {
         const c = g.carById(e.car);
         debris.iceShards(e.x, e.z, c ? c.vx : 0, c ? c.vz : 0, gnd(e.x, e.z));
@@ -1107,7 +1116,7 @@ function handleEvents(events) {
       case 'whompHit': {
         vib(e.car, [120]);
         const c = g.carById(e.car);
-        if (c) { fx.arcs(c.x, c.z, 10 + Math.round(e.force * 22), c.y); fx.flash(c.x, c.z, 0.35 + e.force * 0.5, c.y + 1.4, 0x6fc4ff); cam.shake = Math.max(cam.shake, 1 + e.force * 2); }
+        if (c) { if (onScreen(c.x, c.y, c.z)) audio.play('whompHit'); fx.arcs(c.x, c.z, 10 + Math.round(e.force * 22), c.y); fx.flash(c.x, c.z, 0.35 + e.force * 0.5, c.y + 1.4, 0x6fc4ff); cam.shake = Math.max(cam.shake, 1 + e.force * 2); }
         break;
       }
       case 'wall':
@@ -1125,7 +1134,7 @@ function handleEvents(events) {
         if (!onScreen(e.x, y0, e.z)) break; // pouso fora da tela: sem som nem tremor (bots longe batiam sem parar)
         for (let i = 0; i < 4 + Math.round(e.strength * 8); i++) fx.dust(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, undefined, y0);
         if (e.crash) fx.sparks(e.x, e.z, 14, 0, 0, y0);
-        audio.play('bump', e.strength);
+        audio.play('land', .3 + .7 * e.strength);
         cam.shake = Math.max(cam.shake, 0.3 + e.strength * 0.7);
         break;
       }
@@ -1133,12 +1142,12 @@ function handleEvents(events) {
         vib(e.car, [60, 30, 60]);
         if (!onScreen(e.x, yOf(e.car), e.z)) break;
         fx.dust(e.x, e.z, e.kind === 'snowball' || e.kind === 'penguin' ? [0.95, 0.97, 1] : [0.8, 0.66, 0.48], yOf(e.car));
-        audio.play(e.kind === 'horse' || e.kind === 'rider' ? 'herd' : e.kind === 'snowball' ? 'avalanche' : 'bump', 0.7);
+        audio.play(e.kind === 'horse' || e.kind === 'rider' ? 'herd' : e.kind === 'snowball' ? 'snowball' : e.kind === 'train' ? 'trainHit' : 'bump', 0.7);
         g.camera.shake = Math.max(g.camera.shake, e.kind === 'train' ? 1.2 : 0.5);
         break;
       case 'bump': vib(e.a, [30]); vib(e.b, [30]); if (onScreen(e.x, yOf(e.a), e.z)) { fx.sparks(e.x, e.z, 4, 0, 0, yOf(e.a)); audio.play('bump', e.strength); } break;
       case 'alarm': audio.play('alarm'); vib(e.car, [70, 40, 70]); break;
-      case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play('fall'); break;
+      case 'fall': if (e.cause !== 'chasm') fx.splash(e.x, e.z); audio.play(e.cause === 'chasm' ? 'chasm' : 'wet'); break;
       case 'hazard': { // perigo avisando ou disparando (sim/hazards.js)
         // onda e geiser: o som (e o tremor) so entram quando a camera realmente mostra o perigo
         // (todos os perigos: um desmoronamento fora da tela era uma batida periodica sem motivo aparente)
@@ -1151,13 +1160,13 @@ function handleEvents(events) {
           vib(e.car, [200, 50, 200]);
           if (!onScreen(e.x, g0, e.z, 6)) break;
           for (let i = 0; i < 6; i++) fx.dust(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, e.kind === 'herd' ? [0.8, 0.66, 0.48] : [0.96, 0.98, 1], g0);
-          audio.play(e.kind === 'herd' ? 'bump' : 'whomp', 0.8);
+          audio.play('hazardHit', 0.8);
           break;
         }
         fx.splash(e.x, e.z); vib(e.car, [300, 60, 300]); break;
       }
       case 'aim': { // cowboy mirando: brilho no cano
-        if (onScreen(e.x, e.y, e.z, 4)) fx.flash(e.x, e.z, 0.25, e.y, 0xfff2a0);
+        if (onScreen(e.x, e.y, e.z, 4)) { audio.play('aim'); fx.flash(e.x, e.z, 0.25, e.y, 0xfff2a0); }
         break;
       }
       case 'shot': { // tiro do cowboy: rastro, clarao no cano e poeira/faiscas no ponto atingido
@@ -1189,7 +1198,7 @@ function handleEvents(events) {
         const site = g.big.sites[e.i];
         const scene = { i: e.i, real: 0, simT: 0, realD: 0, simDur: cineSimDur(site) };
         if (S.cine && site.auto) S.cineNext = scene; else S.cine = scene; // sorteio durante outra cena espera a vez
-        audio.play('creak', 0.9);
+        audio.play(site.launch ? 'subRise' : 'bigArm', 0.9);
         S.game.camera.shake = Math.max(S.game.camera.shake, 0.8);
         feed.big?.(e, site);
         for (const d of S.devices.values()) d.buzz?.('big');
@@ -1206,11 +1215,12 @@ function handleEvents(events) {
         S.game.camera.shake = Math.max(S.game.camera.shake, 3.5);
         break;
       case 'bigRebuild':
+        if (S.phase === 'game') audio.play('bigRebuild');
         bigView?.rebuild();
         S.cine = S.cineNext = null;
         break;
       case 'bombArm': { // acao pequena: explosivo do cenario detonado a distancia (pavio curto com faisca)
-        if (onScreen(e.x, e.y + 2, e.z, 14)) audio.play('creak', 0.5);
+        if (onScreen(e.x, e.y + 2, e.z, 14)) audio.play('bombArm', 0.5);
         trapsView?.arm?.(e);
         feed.bomb(e);
         break;
@@ -1230,22 +1240,23 @@ function handleEvents(events) {
         }
         break;
       }
-      case 'style': { // ganhou estilo: so no mural do canto (1.1.1)
+      case 'style': { // ganhou estilo: sinal curto para jogadores locais
         // 1.1.1: sem placa sobre o carro nem no celular; a manobra aparece so no mural (feed)
+        if (S.kinds.get(e.car) !== 'bot') audio.play('style');
         feed.style(e);
         break;
       }
-      case 'barUp': if (S.kinds.get(e.car) !== 'bot') vib(e.car, [25, 30, 25]); break;
+      case 'barUp': if (S.kinds.get(e.car) !== 'bot') { audio.play('barUp'); vib(e.car, [25, 30, 25]); } break;
       case 'offWarn': // fora da pista: 3, 2, 1 no celular (e a camera de kart aparece para achar a volta)
-        if (e.left > 0) { vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
+        if (e.left > 0) { if (S.kinds.get(e.car) !== 'bot') audio.play('offWarn'); vib(e.car, [80]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left, off: true }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         syncPhones();
         break;
       case 'cutWarn': // fora do quadro: aviso no celular a cada segundo
-        if (e.left > 0) { vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
+        if (e.left > 0) { if (S.kinds.get(e.car) !== 'bot') audio.play('cutWarn'); vib(e.car, [60]); if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: e.left }); }
         else if (S.devices.has(e.car)) net.sendTo(e.car, { t: 'cutWarn', left: 0 });
         break;
-      case 'geyserHit': fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
+      case 'geyserHit': if (onScreen(e.x, yOf(e.car), e.z)) audio.play('geyserHit'); fx.splash(e.x, e.z); vib(e.car, [120, 40, 120]); break;
       case 'dead': {
         feed.dead(e);
         if (g.mode !== 'race' && e.pd != null) ui.showDelta(e.car, e.pd);
@@ -1256,10 +1267,10 @@ function handleEvents(events) {
       case 'finish': {
         const ord = ['1º', '2º', '3º', '4º', '5º', '6º', '7º', '8º'];
         ui.killfeed(`${nameOf(e.car)} terminou em ${ord[e.place - 1] || e.place + 'º'}`, hexOf(e.car));
-        if (S.kinds.get(e.car) !== 'bot') { audio.play('win'); vib(e.car, [80, 50, 160]); }
+        if (S.kinds.get(e.car) !== 'bot') { audio.play('finish'); vib(e.car, [80, 50, 160]); }
         break;
       }
-      case 'respawn': if (e.cause !== 'fall') vib(e.car, [40]); break;
+      case 'respawn': if (S.kinds.get(e.car) !== 'bot') audio.play('respawn'); if (e.cause !== 'fall') vib(e.car, [40]); break;
       case 'roundEnd': {
         world?.gantry?.off();
         for (const [id, dv] of Object.entries(e.delta)) ui.showDelta(Number(id), dv);
@@ -1328,6 +1339,8 @@ function warmShaders() {
     // lote de instancias vazio (destrocos, gente que ainda nao apareceu) nao e desenhado e so compilaria no meio da corrida
     if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) { empty.push(o); o.count = 1; }
   });
+  // pre-calcula esferas e blocos do Culler no carregamento (evita engasgo nos primeiros 20 quadros da intro)
+  sc.culler?.prewarm?.();
   const auto = sc.sun.shadow.autoUpdate;
   sc.sun.shadow.autoUpdate = true; sc.sun.shadow.needsUpdate = true;
   try {
@@ -1360,6 +1373,7 @@ function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   if (S.phase === 'loading') return;
   sc.fullDetail = S.phase === 'intro' || !!S.cine; // 4.0: introducao e cena de acao grande no modelo de perto (gancho da rw-desempenho; fora delas desliga)
+  sc.setCutscene?.(sc.fullDetail); // mantem ultra, sombras 2048 e maximo detalhe durante todas as cutscenes
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
@@ -1372,7 +1386,7 @@ function tick(dt, now, runAi = true) {
       fpsWin.sort((a, b) => a - b);
       const med = Math.round(1 / fpsWin[fpsWin.length >> 1]);
       fpsAcc = fpsN = 0; fpsWin.length = 0;
-      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0));
+      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused && !S.cine ? med : 0));
     }
   } else {
     fpsAcc = fpsN = 0; fpsWin.length = 0;
@@ -1443,6 +1457,7 @@ function tick(dt, now, runAi = true) {
     trapsView?.update(S.paused ? 0 : dt, now / 1000);
     if (world) {
       const broke = world.update(now / 1000, g.cars);
+      for (const h of broke.landings || []) if (onScreen(h.x, h.y, h.z)) audio.play('landing');
       for (const h of broke.hits || []) if (h.person) ranOver(h); else feed.animal(h.car);
       for (const b of broke) {
         feed.fence(b.car ?? -1);
@@ -1459,11 +1474,18 @@ function tick(dt, now, runAi = true) {
       world?.faz?.sync(g.routes);
       if (world?.eu) { world.eu.sync(g.routes); const k = nightOf(g); world.eu.mood = k; sc.setMood(k); }
       world?.setBigDown(g.big.sites.filter((s) => s.state === 'down').map((s) => s.i));
-      const funk = zone && !ended && g.cars.some(c => {
-        const f = g.track.wrapS(c.progress) / g.track.length;
-        return c.alive && f >= zone.from && f <= zone.to;
-      });
-      audio.setClub(!!(funk || world?.club?.occupied), !!funk);
+      let prox = 0;
+      if (zone && !ended) {
+        let minDist = Infinity;
+        for (const c of g.cars) {
+          if (!c.alive) continue;
+          const d = baileZoneDistance(g.track, zone, c.x, c.z);
+          if (d < minDist) minDist = d;
+        }
+        prox = baileProximity(minDist);
+      }
+      audio.setBaile(prox, !!(zone && !ended));
+      audio.setClub(!!world?.club?.occupied, false);
     } // Cidade Neon: o DJ toca enquanto algum carro estiver na balada
     if (!S.paused) audio.setCornfield(!!world?.farm?.occupied); // Farm Jump: faixa do milharal (pausar nao reinicia a faixa)
     if (!split || (split.spare && split.spare.h > g.cars.length * 31 + 16)) ui.updateHud(g);
@@ -1509,9 +1531,15 @@ function cineSlow() {
 function cineTick(dt) {
   const c = S.cine;
   if (!c) return;
+  const previous = c.simT;
   const st = bigView?.list[c.i];
   c.real += dt;
   c.simT = st ? st.t : c.simT + dt * cineRate(S.game?.big.sites[c.i], c.simT);
+  if (S.game?.big.sites[c.i].launch) {
+    if (previous < SUB.rise && c.simT >= SUB.rise) audio.play('hatch');
+    if (previous < SUB.hatch && c.simT >= SUB.hatch) audio.play('eject');
+    if (previous < SUB.ignite && c.simT >= SUB.ignite) audio.play('ignite');
+  }
   if (c.simT >= c.simDur) c.realD += dt;
   if (c.realD >= cineDetour(S.game?.big.sites[c.i])) { c.total = c.real; S.cine = S.cineNext || null; S.cineNext = null; }
 }
@@ -1532,6 +1560,12 @@ function cineCamera(g) {
   camLook.set(camLook.x + (cineV.lx - camLook.x) * w, camLook.y + (cineV.ly - camLook.y) * w, camLook.z + (cineV.lz - camLook.z) * w);
   cam.lookAt(camLook);
   cam.updateMatrixWorld();
+  // centraliza a sombra no ponto da cutscene (estrutura caindo / desvio), mantendo nitidez total
+  sc.aimSun?.(
+    g.camera.ax + (cineV.lx - g.camera.ax) * w,
+    g.camera.ay + (cineV.ly - g.camera.ay) * w,
+    g.camera.az + (cineV.lz - g.camera.az) * w,
+  );
 }
 
 /**

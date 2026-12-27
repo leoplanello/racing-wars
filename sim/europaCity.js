@@ -48,7 +48,11 @@ export function europaCity(track) {
     const b = { x, z, y: lo, base: hi - lo, yaw, w, depth, h: h + hi - lo, radius, kind, seed: hash(x, z) };
     buildings.push(b);
     (grid.get(key(x, z)) || grid.set(key(x, z), []).get(key(x, z))).push(b);
-    if (near.dist < 70) { const cr = Math.min(w, depth) / 4; for (const a of [-1, 1]) for (const q of [-1, 1]) { const [cx, cz] = at((a * w) / 4, (q * depth) / 4); colliders.push({ x: cx, z: cz, r: cr, top: lo + b.h, kind: 'facade', ref: b, dead: false, beh: SOLID }); } }
+    if (near.dist < 70) { // contorno inteiro da fachada: quatro circulos de canto deixavam o meio das faces aberto
+      const r = 1.1, ha = w / 2 - r, hb = depth / 2 - r, put = (p, q) => { const [cx, cz] = at(p, q); colliders.push({ x: cx, z: cz, r, top: lo + b.h, kind: 'facade', ref: b, dead: false, beh: SOLID }); };
+      for (let k = 0, n = Math.ceil((2 * ha) / 1.8); k <= n; k++) for (const e of [-hb, hb]) put(-ha + (2 * ha * k) / n, e);
+      for (let k = 1, n = Math.ceil((2 * hb) / 1.8); k < n; k++) for (const e of [-ha, ha]) put(e, -hb + (2 * hb * k) / n);
+    }
     return b;
   }
   const SIZE = { hotel: (v) => [17 + v * 7, 15, 17 + v * 8], palazzo: (v) => [12 + v * 6, 13, 11 + v * 7], enxaimel: (v) => [8 + v * 3, 10, 8 + v * 5], porto: (v) => [15 + v * 8, 13, 8 + v * 6] };

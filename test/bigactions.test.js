@@ -110,8 +110,8 @@ test('2.0: entulho em pilha fechada (sem vao para um carro); so quem esta embaix
   assert.ok(!deadC && c.alive, 'quem esta longe dos pedacos sobrevive');
 });
 
-test('1.1.3: bater no entulho rapido explode; devagar so raspa', () => {
-  for (const [sp, dies] of [[40, true], [8, false]]) {
+test('1.8.0: bater no entulho ja caido (rapido ou devagar) so raspa e nao explode; so morre se cair em cima', () => {
+  for (const sp of [40, 8]) {
     const g = mk(2);
     run(g, 5);
     const t = g.big.sites.find((s) => s.kind === 'tower');
@@ -123,11 +123,10 @@ test('1.1.3: bater no entulho rapido explode; devagar so raspa', () => {
     placeAt(g, b, r0.x - Math.cos(h) * (r0.r + 3), r0.z - Math.sin(h) * (r0.r + 3), h, sp);
     let dead = false;
     for (let k = 0; k < 120; k++) {
-      if (!dies) { b.vx = Math.cos(b.h) * sp; b.vz = Math.sin(b.h) * sp; } // devagar e insistindo contra o pedaco
       g.update(1 / 120);
       for (const e of g.drainEvents()) if (e.type === 'dead' && e.car === b.id) dead = true;
     }
-    assert.equal(dead || !b.alive, dies, `velocidade ${sp}: ${dies ? 'explode' : 'so raspa'}`);
+    assert.equal(dead || !b.alive, false, `velocidade ${sp}: bater no entulho nao deve explodir`);
   }
 });
 

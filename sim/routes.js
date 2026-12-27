@@ -93,21 +93,24 @@ export class Routes {
     if (ch) this.refresh();
   }
 
-  /** Trecho da pista onde ninguem deve nascer: alagado ou pulado por um desvio obrigatorio (de la so se sai pela agua ou pelo entulho). */
+  /** Trecho da pista onde ninguem deve nascer: alagado ou entre a boca e a saida de um desvio obrigatorio, desde o toque na acao grande.
+   *  So para o nascimento; a camera e a eliminacao usam `bypassed`, em que a pista volta a valer depois da estrutura. */
   closed(s) {
-    if (!this.on) return this.bypassed(s);
     const L = this.track.length, q = ((s % L) + L) % L;
     const lp = this.track.def.leap;
     if (lp && q > lp.from * L - 60 && q < lp.to * L + 30) return true; // ninguem nasce no salto nem no pe dele
-    return this.flooded(q) || this.track.branches.some((b) => b.route && this.exists(b) && q > b.sFrom - 6 && q < b.sTo);
+    return this.flooded(q) || this.track.branches.some((b) => this.isRoute(b) && q > b.sFrom - 6 && q < b.sTo);
   }
   /** Progresso para renascer: num trecho fechado, volta para antes da boca do desvio. */
   entry(p) {
-    if (!this.closed(p)) return p;
+    for (let k = 0; k < 6 && this.closed(p); k++) { const e = this.before(p); if (e === p) break; p = e; } // a boca de um desvio pode cair dentro de outro
+    return p;
+  }
+  before(p) {
     const L = this.track.length, q = ((p % L) + L) % L;
     const lp = this.track.def.leap;
     let best = lp && q > lp.from * L - 60 && q < lp.to * L + 30 ? p - (q - lp.from * L) - 110 : p;
-    for (const b of this.detours([])) if ( q > b.sFrom - 6 && q < b.sTo) best = Math.min(best, p - (q - b.sFrom) - 24);
+    for (const b of this.track.branches) if (this.isRoute(b) && q > b.sFrom - 6 && q < b.sTo) best = Math.min(best, p - (q - b.sFrom) - 24);
     return best;
   }
   /** O trecho da pista principal em `s` esta (ou vai ficar) debaixo d'agua? */

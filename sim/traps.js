@@ -401,8 +401,17 @@ export function buildSites(track) {
   const sites = [], doors = (track.branches || []).filter((b) => b.door);
   const T = track.terrain;
   const fields = track.fields || [];
-  const blocked = (x, z) => (T && T.contains(x, z) && (T.waterAt(x, z) || T.heightAt(x, z) < -0.3))
-    || (!def.routes && inCornfield(track, x, z)) || fields.some((f) => Math.abs(x - f.x) < f.w / 2 + 3 && Math.abs(z - f.z) < f.d / 2 + 3)
+  const sunZones = [
+    ...(def.living?.sunflowers || []),
+    ...(def.farm?.bands || []).filter((b) => b.kind === 'girassois'),
+  ];
+  const inSunflowers = (f) => {
+    const ff = ((f % 1) + 1) % 1;
+    return sunZones.some((z) => (z.from <= z.to ? ff >= z.from && ff <= z.to : ff >= z.from || ff <= z.to));
+  };
+  const blocked = (x, z, f) => (T && T.contains(x, z) && (T.waterAt(x, z) || T.heightAt(x, z) < -0.3))
+    || inCornfield(track, x, z) || (f !== undefined && inSunflowers(f))
+    || fields.some((fl) => Math.abs(x - fl.x) < fl.w / 2 + 3 && Math.abs(z - fl.z) < fl.d / 2 + 3)
     || track.chasmContains(x, z) || (track.branches?.length && track.branchAt(x, z, def.routes ? 1.5 : 4));
   fracs.forEach((spec, n) => {
     const at0 = typeof spec === 'number' ? spec : spec.at;
@@ -414,7 +423,7 @@ export function buildSites(track) {
         const kinds = def.trapKinds || KINDS_BY_TRACK[def.id] || ['tree'];
         const site = makeSite(track, at * L, side, sites.length, (typeof spec === 'object' && spec.kind) || kinds[sites.length % kinds.length]);
         if (spec.name) site.name = spec.name;
-        if (!track.def.routes || !track.BRIDGE[site.idx]) if (blocked(site.bx, site.bz) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
+        if (!track.def.routes || !track.BRIDGE[site.idx]) if (blocked(site.bx, site.bz, at) || site.circles.some((c) => T && T.contains(c.x, c.z) && T.waterAt(c.x, c.z))) continue;
         if (sites.some((o) => Math.abs(o.s - site.s) < 60)) continue;
         sites.push(site);
         return;

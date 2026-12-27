@@ -48,3 +48,5 @@ https://youtu.be/uiEocUSVRbE?t=137 (CC0 conforme a descrição), com fade de sa�
 Edição e mixagem de gravações do Sound produzidas para o Racing Wars, sons sintetizados
 do jogo e trechos das gravações creditadas acima (incluindo pneus, impactos e destruição).
 Cortes, combinações, variações de velocidade e volume. Índice em ../sound-index.js.
+
+1.7.4 — novos.mp3. Cliques mecânicos, trovão, toque de bronze e metais de vitória gerados com Sound. Mixagem com percussão sintetizada e sfx-metal-a.

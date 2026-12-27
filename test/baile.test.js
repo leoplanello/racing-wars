@@ -91,12 +91,12 @@ test('BailePlayer: filtro abafado + eco a distancia, crossfade continuo e troca 
   assert.ok(player.echoGain.gain.value > player.dryGain.gain.value, 'eco deve dominar sobre o sinal seco de longe');
   const echoFar = player.echoGain.gain.value;
 
-  // Dentro do baile: filtro totalmente aberto, menos eco e volume em 120% (3.0)
+  // Dentro do baile: filtro totalmente aberto, menos eco e volume mais alto
   player.setProximity(1, true);
   assert.ok(player.lpFilter.frequency.value > 17000, `LP perto deveria abrir, foi ${player.lpFilter.frequency.value}`);
   assert.ok(player.echoGain.gain.value < echoFar, 'eco deve diminuir ao entrar no baile');
   assert.equal(player.outBus.gain.value, BAILE_GAIN);
-  assert.equal(BAILE_GAIN, 3.0);
+  assert.equal(BAILE_GAIN, 4.6);
 
   // Avanca ate perto do fim da faixa: deve agendar crossfade de potencia constante para outra faixa
   const cur = player.current;

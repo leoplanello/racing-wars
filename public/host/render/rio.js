@@ -1,7 +1,7 @@
 // Rio de Janeiro: cidade, praia, Arcos, morro, laje do baile, mata, mirante e baía. A planta (o que é sólido) vem de
 // sim/cityBlocks.js; aqui só o desenho. Janelas e ondas do calçadão são textura; o que se repete é instanciado por setor.
 import * as THREE from 'three';
-import { arrowSpot, pulseArrow, routeArrow } from './arrows.js';
+import { arrowY, blockArrow, pulseArrow, routeArrow } from './arrows.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import { cityBlocks, powerLines } from '/sim/cityBlocks.js';
@@ -703,8 +703,7 @@ if (uChar > 0.0) {
   // seta virtual gigante em cada bloqueio da rota: aponta para onde o caminho segue
   const arrows = [], bsites = bigSites(track);
   for (const b of def.blocks) if (b.arrow) {
-    const l = Math.hypot(...b.dir), fx = b.dir[0] / l, fz = b.dir[1] / l, sg = b.arrow === 'R' ? 1 : -1, dx = -fz * sg, dz = fx * sg, first = !arrows.length;
-    const { x, z } = arrowSpot(track, city.buildings, b.at[0] - fx * 9 + dx * 5, b.at[1] - fz * 9 + dz * 5), s = track.nearest(x, z, -1, near).s, m = routeArrow(x, Math.max(gy(x, z), track.elevAt(s)) + 7.4, z, dx, dz, first ? 1.2 : 1);
+    const first = !arrows.length, a = blockArrow(track, b, city.buildings, 8), { x, z, dx, dz } = a, m = routeArrow(x, arrowY(track, a, gy, first ? 1.2 : 1), z, dx, dz, first ? 1.2 : 1); // na entrada da curva (render/arrows.js)
     m.userData.off = bsites.filter((t) => t.br && s > t.br.sFrom - 10 && s < t.br.sTo).map((t) => t.i); // trecho fechado quando a estrutura cai: a seta some
     root.add(m); arrows.push(m);
   }

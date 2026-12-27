@@ -86,7 +86,7 @@ export default {
   surfaces: [{ from: LIP + u(4), to: at(-133, -27), type: 8 }, { from: at(147, -27), to: at(357, -27), type: 8 }, { from: at(846, 522), to: at(590, 778), type: 2 }],
   unmarked: [{ from: LIP + u(4), to: at(-74, 0) }, { from: at(90, 0), to: at(416, 0) }], // a praia não tem pista: o asfalto segue reto na avenida; a rota sobe o meio-fio, cruza o calçadão e entra na areia
   cement: { from: at(262, 780), to: LIP + u(4) }, // a subida ao Cristo é de placas de cimento
-  climbEase: 0.35, botReverse: true, // ladeiras de verdade: o motor sente um terço da subida
+  climbEase: 0.35, // ladeiras de verdade: o motor sente um terço da subida
   // areia fofa: castiga quem pousa na trajetória da fileira externa sem corrigir, e a beira da praia no desvio do ônibus
   sandPatches: [
     ...[200, 214, 228].map((d) => ({ at: LIP + u(d), d: -12, r: 6 })),
@@ -122,7 +122,7 @@ export default {
     big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1, brief: true }),
     big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true, brief: true, view: { way: { cx: 868, cy: 30, cz: 168, lx: 880, ly: 2, lz: 172 } } }),
     big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1, brief: true, view: { way: { cx: 62, cy: 144, cz: 612, lx: 28, ly: 150, lz: 556 } } }),
-    big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190], fall: 0.45, brief: true, view: { hit: [360, 205, 490, 445, 98, 748], way: { cx: 815, cy: 18, cz: 520, lx: 700, ly: 22, lz: 517 } } }), // de onde sai o missil do submarino
+    big('laje', 'Baile funk', 430, 779, 9, 2, { side: 1, launch: [430, -190], fall: 0.45, brief: true, view: { hit: [360, 205, 490, 445, 98, 748], way: { cx: 815, cy: 18, cz: 520, lx: 700, ly: 22, lz: 517 } } }), // de onde sai o missil do submarino
   ],
   boxGroups: [at(20, 0), at(250, -46), at(500, 0), at(880, 40), at(850, 370), at(720, 535), at(560, 675), at(480, 779), at(20, 608), at(-180, 354), at(-455, 188)],
   boxes,

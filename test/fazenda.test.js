@@ -44,12 +44,12 @@ test('Fazenda: o voo sobre o acude dura de 4 a 6 s, mesmo quase parado, com nitr
 
 const S0 = [[0, 0], [-500, -284], [-215, -553], [0, -760], [655, -600], [1010, -305], [470, -72]].map(([x, z]) => track.nearest(x, z, -1, track.newNear()).s);
 
-test('Fazenda: 45 acoes pequenas nos sete setores, todas acionam e deixam passagem', () => {
+test('Fazenda: 37 acoes pequenas fora do milharal e dos girassois, todas acionam e deixam passagem', () => {
   const g = game(2), small = g.traps.sites.filter((s) => s.kind !== 'door'), count = S0.map(() => 0);
-  assert.equal(small.length, 45);
-  assert.equal(new Set(small.map((s) => s.name)).size, 45);
+  assert.equal(small.length, 37);
+  assert.equal(new Set(small.map((s) => s.name)).size, 37);
   for (const s of small) { let k = 0; while (k < 6 && s.s >= S0[k + 1]) k++; count[k]++; }
-  assert.deepEqual(count, [6, 8, 6, 8, 6, 4, 7]);
+  assert.deepEqual(count, [6, 8, 3, 8, 6, 2, 4]);
   for (const t of small) {
     g.traps.start(t, g, -1);
     for (let i = 0; i < 180; i++) g.traps.update(DT, g);

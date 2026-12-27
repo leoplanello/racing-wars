@@ -94,6 +94,10 @@ export const CARS = [
   { name: 'Muscle', path: 'M3 15V5h5v3l6-4h9l7 4 12 1 3 6Z' },
   { name: 'Buggy', path: 'M5 15V9h8l4-6h12l5 6 10 3v3ZM19 6l-2 4h12l-3-4Z' },
   { name: 'Van', path: 'M3 15V6l3-4h28l6 7 4 1 1 5Z' },
+  { name: 'Esportivo', path: 'M3 15v-5h3V7h3v3l7-5h11l8 5 9 2 1 3Z' },
+  { name: 'Jipe 4x4', path: 'M2 15V9h4V4h22l4 5h11l2 6Z' },
+  { name: 'Fórmula', path: 'M3 15V6h4v4h10l4-4h6l5 4 12 2 1 3Z' },
+  { name: 'Monster', path: 'M3 13V7h14l4-5h12l4 5h8v6Z' },
 ];
 export const cleanBody = (value) => (Number.isInteger(value) && value >= 0 && value < CARS.length ? value : null);
 export const carSvg = (i, hex) => `<svg viewBox="0 0 48 22" aria-hidden="true"><path d="${CARS[i].path}" fill="${hex}" fill-rule="evenodd" stroke="#fff" stroke-opacity=".6" stroke-linejoin="round"/><g fill="#15161b" stroke="#c9ced8" stroke-width="1.6"><circle cx="12" cy="16" r="4.4"/><circle cx="37" cy="16" r="4.4"/></g></svg>`;

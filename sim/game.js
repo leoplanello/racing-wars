@@ -32,9 +32,9 @@ export const RULES = {
   cutGrace: 1.0, // segundos apos o GO sem corte de camera
   cutWarn: 3, // fora da tela da TV: contagem 3, 2, 1 e explode
   cutDelay: 0.25, // fora da tela por menos que isso nao abre a contagem (piscada na borda)
-  cutBack: 0.4, cutIn: 0.95, // a contagem so some com o carro de volta DENTRO da tela (cutIn) por cutBack s
+  cutBack: 1, cutIn: 0.95, // a contagem para e so some com o carro de volta DENTRO da tela (cutIn) por cutBack s (com 0,4 o aviso piscava)
   farOut: 150, // u atras do lider: elimina na hora, mesmo num atalho
-  offWarn: 3, // fora da pista: contagem 3, 2, 1 para voltar (a camera da TV nao acompanha; o celular mostra o caminho)
+  offWarn: 6, // fora da pista: contagem de 6 a 1 para voltar (a camera da TV nao acompanha; o celular mostra o caminho)
   offMargin: 10, // fora da pista = alem da borda por mais que isso (u)
   offHard: 4, // longe demais (x CAR.offroadMax): explode na hora
   chasmFallMax: 3, // queda no precipicio: elimina ao sair do quadro ou, no maximo, apos esse tempo (s)
@@ -147,7 +147,7 @@ export class Game {
     return Math.max(0, out) / CAR.offroadMax;
   }
 
-  /** Fora da pista (terreno aberto, alem da borda): conta 3 s e nao puxa a camera. */
+  /** Fora da pista (terreno aberto, alem da borda): conta RULES.offWarn s e nao puxa a camera. */
   isOff(c) { return c.alive && c.state !== 'falling' && this.offroadRatio(c) * CAR.offroadMax > RULES.offMargin; }
   offTick(c, dt) {
     const before = c.offT || 0;
@@ -241,7 +241,7 @@ export class Game {
     this.round++;
     this.leaveWrecks();
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
-    this.items.reset();
+    this.items.reset({ keepMines: true });
     this.hazards?.update(0, null); // perigos voltam ao repouso
     // a destruicao (arvores, objetos, barris, cercas, estruturas) e a barra de estilo ficam ate o fim da partida
     this.traps?.settle();
@@ -756,7 +756,9 @@ export class Game {
         d -= Math.round(d / L) * L; c.routeP = c.progress + d;
       }
     }
-    if (this.onShortcut(c)) { c.place = 'shortcut'; return; }
+    const inSc = this.onShortcut(c);
+    c.inShortcut = inSc;
+    if (inSc) { c.place = 'shortcut'; return; }
     if (c.offT > 0 || this.isOff(c)) { c.place = 'off'; return; }
     const onBr = T.branches?.length && c.near && (this.routes.on ? this.routes.under(c, 3) : T.branchAt(c.x, c.z, 3, this._pl || (this._pl = {})));
     c.place = !(onBr && this.routes.isRoute(onBr.b)) && c.near && this.routes.bypassed(c.near.s) ? 'closed' : 'route';
@@ -766,13 +768,14 @@ export class Game {
   cutCheck(c, lead, dt) {
     const L = this.camera.leadCar;
     if (c.id === lead || !L || c.shield > 0) { this.cutClear(c); return; }
+    if (c.offT > 0) { c.cutT = c.outT = c.inT = 0; return; } // fora da pista vale so a contagem dela (RULES.offWarn); de volta, a da tela comeca do zero
     const gap = (L.routeP ?? L.progress) - (c.routeP ?? c.progress), seen = this.camera.onScreen(c);
     if (!seen && gap > RULES.farOut) { c.cutT = 0; this.explodeCar(c, 'cut'); return; }
-    if (c.place === 'shortcut') { this.cutClear(c); return; }
-    if (!seen) { c.inT = 0; c.outT = (c.outT || 0) + dt; if (c.cutT || c.outT > RULES.cutDelay) this.cutTick(c, dt); return; }
+    const safe = c.place === 'shortcut'; // atalho protege; passar raspando por um nao apaga o aviso na hora
+    if (!seen && !safe) { c.inT = 0; c.outT = (c.outT || 0) + dt; if (c.cutT || c.outT > RULES.cutDelay) this.cutTick(c, dt); return; }
     c.outT = 0;
     if (!c.cutT) return;
-    c.inT = this.camera.onScreen(c, RULES.cutIn) ? (c.inT || 0) + dt : 0; // na borda a contagem espera, sem zerar
+    c.inT = safe || this.camera.onScreen(c, RULES.cutIn) ? (c.inT || 0) + dt : 0; // na borda a contagem espera, sem zerar
     if (c.inT > RULES.cutBack) this.cutClear(c);
   }
 
@@ -780,8 +783,7 @@ export class Game {
   cutTick(c, dt) {
     const before = c.cutT || 0;
     c.cutT = before + dt;
-    if (c.offT > 0) ; // fora da pista: quem fala com o piloto e a contagem dela
-    else if (!before || Math.ceil(RULES.cutWarn - c.cutT) !== Math.ceil(RULES.cutWarn - before)) this.events.push({ type: 'cutWarn', car: c.id, left: Math.max(0, Math.ceil(RULES.cutWarn - c.cutT)) });
+    if (!before || Math.ceil(RULES.cutWarn - c.cutT) !== Math.ceil(RULES.cutWarn - before)) this.events.push({ type: 'cutWarn', car: c.id, left: Math.max(0, Math.ceil(RULES.cutWarn - c.cutT)) });
     if (c.cutT >= RULES.cutWarn) { c.cutT = 0; this.explodeCar(c, 'cut'); }
   }
   cutClear(c) {
@@ -924,8 +926,9 @@ export class Game {
     if (!c.alive) { c.deadT = (c.deadT || 0) + dt; return; } // carcaca/caiu: fica de fora ate o reinicio geral
     if (c.state === 'falling') { if (c.fall > 0.9) this.kill(c, c.fallCause === 'chasm' ? 'chasm' : 'fall'); return; }
     if (!c.near || c.locked) return;
-    // vigia de progresso: nao avancar `watchDist` em `watchTime` (preso, vai-e-vem em re, encaixado numa parede) = renasce
+    // vigia de progresso: nao avancar `watchDist` em `watchTime` (preso, vai-e-vem, encaixado numa parede) = renasce
     if (c.watchP === undefined) { c.watchP = c.progress; c.watchT = 0; }
+    if (c.offT > 0) { c.watchT = 0; c.watchP = c.progress; } // fora da pista: quem manda e a contagem de RULES.offWarn
     c.watchT = (c.watchT || 0) + dt;
     if (c.watchT >= RULES.watchTime) {
       const moved = c.progress - c.watchP;
@@ -946,7 +949,7 @@ export class Game {
       }
     }
     c.stuckT = c.speed < 2 && !c.finished ? (c.stuckT || 0) + dt : 0;
-    c.lostT = Math.abs(c.near.d) > hw + 30 && !this.onBranch(c) ? (c.lostT || 0) + dt : 0;
+    c.lostT = !(c.offT > 0) && Math.abs(c.near.d) > hw + 30 && !this.onBranch(c) ? (c.lostT || 0) + dt : 0;
     if (c.stuckT > RULES.stuckTime || c.lostT > RULES.lostTime) this.explodeStuck(c);
   }
 
@@ -970,7 +973,7 @@ export class Game {
     if (skip) {
       for (let k = 0; k < 4 && skip > 0; k++, skip -= RULES.skipStep / 2) {
         const q = this.track.pointAt(c.progress + skip), y = this.track.elevAt(c.progress + skip);
-        if (this.groundOk(q.x, q.z, y)) { prog = c.progress + skip; d = 0; at = null; list.length = 0; skip = -1; break; }
+        if (this.groundOk(q.x, q.z, y) && !this.routes.closed(c.progress + skip)) { prog = c.progress + skip; d = 0; at = null; list.length = 0; skip = -1; break; }
       }
       if (skip !== -1) skip = 0;
     }
@@ -1061,7 +1064,7 @@ export class Game {
       // renasce junto do pelotao (se renascesse onde morreu, a camera o cortaria de novo)
       const alive = this.cars.filter((o) => o.alive);
       let front = alive.length ? alive.reduce((m, o) => Math.max(m, o.progress), -1e9) - 8 : c.progress;
-      if (this.track.def.leap && this.routes.closed(front)) front = this.routes.entry(front); // com o pelotao no ar, nasce antes da rampa
+      front = this.routes.entry(front); // trecho fechado ou pelotao no ar: nasce antes da boca do desvio ou da rampa
       // varios renascendo juntos usam espacos da grade diferentes (nunca um dentro do outro)
       const slot = gridSlot(n++);
       placeCar(c, this.track, front - slot.back, this.gridSide(front - slot.back, slot.side));

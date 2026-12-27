@@ -851,13 +851,16 @@ test('terra aberta: sair da estrada e permitido, mas longe demais explode', () =
   game.frameCamera(true);
   game.step(DT);
   assert.equal(a.alive, true, 'fora da pista: contagem, nao explode na hora');
-  assert.ok(a.offT > 0, 'contagem 3, 2, 1 correndo');
-  for (let t = 0; t < RULES.offWarn + 0.2 && a.alive; t += DT) { a.vx = a.vz = 0; game.step(DT); }
-  assert.equal(a.alive, false, 'fora da pista por 3 s: explode');
+  assert.ok(a.offT > 0, 'contagem de 6 a 1 correndo');
+  assert.equal(RULES.offWarn, 6); assert.equal(RULES.cutWarn, 3, 'fora da tela da TV continua em 3 s');
+  for (let t = 0; t < 5.8; t += DT) { a.vx = 1; a.vz = 2; game.step(DT); }
+  assert.equal(a.alive, true, 'ainda da tempo de voltar aos 5,8 s');
+  for (let t = 0; t < 0.4 && a.alive; t += DT) { a.vx = a.vz = 0; game.step(DT); }
+  assert.equal(a.alive, false, 'fora da pista por 6 s: explode');
   assert.equal(a.state, 'wreck');
 });
 
-test('cenario solido: bater numa arvore para o carro e o empurra de volta', () => {
+test('cenario solido: bater numa arvore tira a velocidade do carro, sem atravessar', () => {
   const game = new Game(players(2), { track, cup: 'fast' });
   const sc = game.track.scenery;
   const tree = sc.trees.find((t) => sc.query(t.x, t.z, 14).filter((o) => Math.hypot(o.x - t.x, o.z - t.z) < 14).length === 1);
@@ -1359,12 +1362,12 @@ test('bots (Facil): quem fica mais de 5 s na frente alivia o ritmo; Medio nao', 
     }
     return slowSeen;
   };
-  const boost = DRAFT.boost;
-  DRAFT.boost = 0; // mede a regra do Facil; o vacuo junta o pelotao e muda quem abre vantagem
+  const boost = DRAFT.boost, pa = CAR.packAccel;
+  DRAFT.boost = 0; CAR.packAccel = 0.35; // mede so a regra do Facil sem interferencia de vacuo/catchup forte
   try {
     assert.equal(run('medium'), false, 'medio nunca segura o ritmo');
     assert.equal(run('easy'), true, 'facil segura o ritmo depois de passar do tempo na frente');
-  } finally { DRAFT.boost = boost; }
+  } finally { DRAFT.boost = boost; CAR.packAccel = pa; }
 });
 
 test('colisao: carro encostado na lateral/traseira de outro nao fica preso (escorrega e se solta)', () => {

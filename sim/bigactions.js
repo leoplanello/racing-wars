@@ -62,7 +62,7 @@ export const KINDS = {
   train: { place: 'side', style: 'slide', tall: 9, foot: [40, 8], charges: 3, lead: 1.4, fall: 1.2, d: 14, tilt: 0.3 },
   ship: { place: 'side', style: 'slide', tall: 24, foot: [60, 16], charges: 3, lead: 1.0, fall: 1.8, d: 22, tilt: 0.25 },
   // Fazenda (render/fazendaBig.js). `auto` na definicao = acontecimento sorteado (sim/luck.js), que piloto nenhum aciona
-  plane: { place: 'side', style: 'slide', tall: 6, foot: [12, 8], charges: 1, lead: 1.1, fall: 0.35, d: -10, blast: 9, tilt: 0.1 },
+  plane: { place: 'side', style: 'slide', tall: 5, foot: [9, 6], charges: 1, lead: 1.1, fall: 0.35, d: -10, blast: 9, tilt: 0.1, rows: 2, rScale: 0.58, spanFrac: 0.56 },
   grain: { place: 'side', style: 'tip', tall: 24, foot: [12, 12], charges: 3, fall: 1.5, d: 13, tilt: 1.1 },
   watertower: { place: 'side', style: 'tip', tall: 30, foot: [9, 9], charges: 4, fall: 1.5, d: 10, tilt: 1.2 },
   derail: { place: 'side', style: 'slide', tall: 6, foot: [30, 6], charges: 2, lead: 0.5, fall: 1.0, d: 6, tilt: 0.2 },
@@ -131,15 +131,17 @@ export function bigSites(track) {
       // escombros: pedacos espalhados pelo trecho, numa grade com sorteio fixo e vaos entre eles (so estruturas que caem na pista)
       const rubble = [];
       if (!bridge && !far) {
-        const R = RUBBLE, rows = d.free ? 0 : Math.max(1, Math.min(d.rows ?? R.rows, Math.floor((sTo - sFrom) / R.along) + 1));
+        const R = RUBBLE, rScale = d.rScale ?? K.rScale ?? 1, spanFrac = d.spanFrac ?? K.spanFrac ?? 1;
+        const rows = d.free ? 0 : Math.max(1, Math.min(d.rows ?? K.rows ?? R.rows, Math.floor((sTo - sFrom) / (R.along * rScale)) + 1));
         let n = 0;
         for (let row = 0; row < rows; row++) {
-          const sk = s + (row - (rows - 1) / 2) * R.along, q = track.pointAt(sk), h = track.HW[q.idx] + track.verge;
-          // a fileira cobre a largura inteira: o primeiro e o ultimo pedaco encostam na borda (a borda do circulo passa dela)
-          const cnt = Math.ceil((2 * h) / R.across) + 1, step = (2 * h) / (cnt - 1);
+          const sk = s + (row - (rows - 1) / 2) * (R.along * rScale), q = track.pointAt(sk), h = (track.HW[q.idx] + track.verge) * spanFrac;
+          // a fileira cobre a largura da estrutura: no aviao caido fica justa na fuselagem/asas
+          const stepAcross = R.across * rScale;
+          const cnt = Math.max(2, Math.ceil((2 * h) / stepAcross) + 1), step = (2 * h) / (cnt - 1);
           for (let c = 0; c < cnt; c++, n++) {
-            const r = R.rMin + (R.rMax - R.rMin) * hash(i * 7919 + 2, n);
-            const ja = (hash(i * 7919 + 3, n) - 0.5) * 2 * R.jitter, jd = (c === 0 || c === cnt - 1) ? 0 : (hash(i * 7919 + 4, n) - 0.5) * 2 * R.jitter;
+            const r = (R.rMin + (R.rMax - R.rMin) * hash(i * 7919 + 2, n)) * rScale;
+            const ja = (hash(i * 7919 + 3, n) - 0.5) * 2 * R.jitter * rScale, jd = (c === 0 || c === cnt - 1) ? 0 : (hash(i * 7919 + 4, n) - 0.5) * 2 * R.jitter * rScale;
             const dd = -h + c * step + jd, qq = track.pointAt(sk + ja);
             rubble.push({ x: qq.x + qq.nx * dd, z: qq.z + qq.nz * dd, r, y: track.elevAt(sk + ja), active: false, rubble: true, deadly: true, seed: hash(i * 7919 + 5, n), row });
           }
@@ -196,7 +198,7 @@ export class BigActions {
   blockedAt(p, m = 30) {
     const L = this.track.length, s = ((p % L) + L) % L;
     for (const t of this.sites) {
-      if (t.state === 'ready' || t.state === 'gone' || t.far || t.free) continue;
+      if (t.state === 'ready' || t.state === 'gone' || t.far || (t.free && t.state === 'down')) continue; // `free`: so fecha a rua enquanto passa
       const a = (t.br?.sync ? t.br.sFrom : t.sFrom) - m, b = t.sTo + 10;
       if ((s >= a && s <= b) || (s + L >= a && s + L <= b) || (s - L >= a && s - L <= b)) return true;
     }
@@ -291,15 +293,8 @@ export class BigActions {
         for (const car of game.cars) if (car.alive && car.state === 'run' && !car.air && this.onSpan(t, car)) this.hit(t, car, game);
       }
     }
-    // entulho atingido em alta velocidade (marcado em obstacleContact, sim/car.js): o carro explode
-    for (const car of game.cars) {
-      if (!car.rubbleHit) continue;
-      car.rubbleHit = 0;
-      if (car.alive && car.state !== 'falling') {
-        const t = this.sites.find((s) => s.state === 'down' && s.rubble.some((r) => Math.hypot(r.x - car.x, r.z - car.z) < r.r + 4));
-        game.explodeCar(car, 'big', t ? t.by : -1);
-      }
-    }
+    // entulho ja caido nao explode mais quem bate (morte apenas quando cai em cima em `under`)
+    for (const car of game.cars) car.rubbleHit = 0;
   }
 
   /** 4.0: a bomba da laje (Rio) mata na hora todo mundo na favela, o trecho `morro` de `def.districts` (e os atalhos que

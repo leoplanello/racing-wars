@@ -2,7 +2,7 @@
 # Atende em racing-wars.leoplanello.com e em leoplanello.com/racing-wars/ (o prefixo e removido
 # pelo Traefik; o app e independente de prefixo).
 #
-# Build (no servidor):  docker build -t racing-wars:1.7.1 .
+# Build (no servidor):  docker build -t racing-wars:1.7.2 .
 # Deploy:               docker stack deploy --resolve-image never -c deploy/stack.yml racing-wars
 # Antes de publicar:     node tools/check-live.mjs (o HEAD tem que conter o commit que esta no ar; se falhar, junte esse commit antes).
 #                        O mesmo commit vai para a main na hora, e a versao e o proximo numero livre depois do que esta no ar.
@@ -13,7 +13,7 @@ version: "3.8"
 
 services:
   app:
-    image: racing-wars:1.7.1
+    image: racing-wars:1.7.2
     environment:
       PORT: "3000"
       MAX_ROOMS: "200"

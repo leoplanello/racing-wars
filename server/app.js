@@ -25,6 +25,7 @@ const MIME = {
   '.jpeg': 'image/jpeg',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
+  '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg',
   '.vtt': 'text/vtt; charset=utf-8',
 };

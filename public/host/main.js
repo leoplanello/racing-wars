@@ -882,6 +882,9 @@ function beginCountdown() {
   ui.clear();
   ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';
+  const curTrack = TRACKS[S.trackIdx];
+  S.matchMeta = { mapa: curTrack?.name || curTrack?.id || 'Mapa', modo: game.mode === 'race' ? 'Corrida' : 'Sobrevivência', bots: S.bots.size, kbd: S.kbd !== null, startedAt: Date.now(), ended: false };
+  net.sendTelemetry({ ev: 'race_start', mapa: S.matchMeta.mapa, modo: S.matchMeta.modo, bots: S.matchMeta.bots, kbd: S.matchMeta.kbd });
   syncMutes();
   handleEvents(game.drainEvents());
   syncPhones();
@@ -897,7 +900,16 @@ function pausePick() {
 }
 
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
+function reportMatchEnd(motivo, vencedor = '') {
+  const m = S.matchMeta;
+  if (!m || m.ended) return;
+  m.ended = true;
+  const duracao = Math.max(0, Math.round((Date.now() - m.startedAt) / 1000));
+  net.sendTelemetry({ ev: 'race_end', mapa: m.mapa, duracao, motivo, vencedor, bots: m.bots, kbd: m.kbd });
+}
+
 function restartRace() {
+  reportMatchEnd('reiniciou');
   clearTimeout(S.resultsTimer);
   // 1.5.0: tudo volta ao comeco (cenario, placar, estilo, introducao) com a MESMA musica desde o inicio
   const track = S.game && !S.game.track.map ? S.game.track : null;
@@ -914,6 +926,7 @@ function restartRace() {
 }
 
 function quitToLobby(destination = 'lobby') {
+  reportMatchEnd('saiu');
   clearTimeout(S.resultsTimer);
   audio.setMusic(false);
   audio.motors?.stop();
@@ -1281,6 +1294,7 @@ function handleEvents(events) {
         break;
       }
       case 'matchEnd': {
+        reportMatchEnd('fim', nameOf(e.winner));
         audio.setMusic(false);
         audio.play('fanfare');
         ui.banner(`<div class="mid" style="color:${hexOf(e.winner)}">${icon('trophy')} ${nameOf(e.winner)} venceu!</div>`, 0);

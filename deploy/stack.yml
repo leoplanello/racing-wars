@@ -11,7 +11,7 @@ version: "3.8"
 
 services:
   app:
-    image: racing-wars:1.7.0
+    image: racing-wars:1.7.1
     environment:
       PORT: "3000"
       MAX_ROOMS: "200"

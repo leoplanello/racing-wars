@@ -864,11 +864,12 @@ export class GameAudio {
       name = 'lose'; // estrondo grave original sob o trovão
     }
     if (name === 'nitro') {
-      const played = this.effects?.play('nitro', 1.85);
-      // reforco de ignicao e turbina para o nitro se destacar sobre motor e musica
-      this.tone(170, 680, 0.55, 'sawtooth', played ? 0.24 : 0.5);
-      this.noise(t, 0.65, 1100, 4400, played ? 0.42 : 0.68, 'bandpass');
-      this.tone(95, 45, 0.3, 'sine', 0.45);
+      // explosao de fogo / chama (sem som sintetizado robotico/tech)
+      this.effects?.play('nitro', 1.9);
+      this.recPick(['barrel-a', 'barrel-b', 'explosion'], 0.55, 1.32, 0.85, 0);
+      this.tone(95, 32, 0.45, 'sine', 0.65);
+      this.noise(t, 0.85, 720, 130, 0.65, 'lowpass');
+      this.noise(t, 0.45, 1600, 420, 0.32, 'bandpass');
       return;
     }
     if (name !== 'scream' && name !== 'whomp' && this.effects?.play(name, arg ?? 1)) return;
@@ -890,7 +891,7 @@ export class GameAudio {
       case 'count': this.tone(78, 38, 0.5, 'sine', 0.75); this.noise(t, 0.35, 700, 60, 0.55); this.noise(t, 0.05, 3800, 1500, 0.12, 'highpass'); break; // golpe surdo
       case 'go': this.tone(60, 30, 0.9, 'sine', 0.85); this.noise(t, 0.9, 2600, 70, 0.7); [523, 1131, 1873].forEach((f) => this.tone(f, f * 0.995, 0.8, 'triangle', 0.07)); this.noise(t + 0.05, 0.8, 900, 6000, 0.2, 'bandpass'); break; // impacto + metal soando
       case 'pickup': this.noise(t, .06, 1800, 700, .25); this.noise(t + .065, .045, 3000, 900, .2); break;
-      case 'nitro': this.tone(200, 900, 0.6, 'sawtooth', 0.25); this.noise(t, 0.6, 1200, 4000, 0.3, 'bandpass'); break;
+      case 'nitro': this.tone(95, 32, 0.45, 'sine', 0.65); this.noise(t, 0.85, 720, 130, 0.72, 'lowpass'); this.noise(t, 0.45, 1600, 420, 0.35, 'bandpass'); break;
       case 'mine': this.tone(120, 55, .2, 'sine', .45); this.noise(t + .12, .09, 1600, 500, .3); break;
       case 'missile': this.noise(t, 0.5, 3000, 600, 0.45, 'bandpass'); this.tone(500, 220, 0.4, 'sawtooth', 0.15); break;
       case 'ice': this.tone(300, 900, 0.25, 'triangle', 0.3); this.noise(t, 0.35, 5000, 1500, 0.3, 'highpass'); break;

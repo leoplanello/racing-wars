@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
 import { arrowBoard } from './streetkit.js';
-import { signSpots } from './arrows.js';
+import { signSpots, arrowBuildings } from './arrows.js';
 import { onStreet } from '/sim/streetkit.js';
 import { buildSnowDetails } from './snow.js';
 import { buildRiverWildlife, buildExtraBiomeDetails } from './wildlife.js';
@@ -320,6 +320,7 @@ export function buildDetails(track, { low = false } = {}) {
 
   // ======================================================================== CURVAS FECHADAS: placas de seta por fora da curva (quebram: world.js)
   const signs = [];
+  const city = arrowBuildings(track), inBuilding = (x, z) => city.some((b) => { const ex = x - b.x, ez = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(ex * c + ez * n) < b.w / 2 + 1.5 && Math.abs(-ex * n + ez * c) < b.depth / 2 + 1.5; }); // predios do Rio e da Europa
   {
     const k = 6, curv = new Float32Array(N), turn = new Float32Array(N);
     for (let i = 0; i < N; i++) {
@@ -335,6 +336,8 @@ export function buildDetails(track, { low = false } = {}) {
       let j = i, gap = 0;
       while (j < N && gap < 6) { if (curv[j] >= thr && !BRIDGE[j]) gap = 0; else gap++; j++; }
       const len = j - i;
+      let swing = 0; for (let q = i; q < j; q++) { const a = q % N, b = (q + 1) % N; swing += Math.abs(Math.atan2(TXs[a] * TZs[b] - TZs[a] * TXs[b], TXs[a] * TXs[b] + TZs[a] * TZs[b])); }
+      if (swing < Math.PI / 9) { i = j; continue; } // curva suave (menos de 20 graus no trecho todo): sem placa
       const n = Math.max(2, Math.min(5, Math.floor((len * track.ds) / 12)));
       for (let m = 0; m < n; m++) {
         const kk = (i + Math.floor(((m + 0.5) / n) * len)) % N;
@@ -345,7 +348,7 @@ export function buildDetails(track, { low = false } = {}) {
         const x = X[kk] + NX[kk] * off, z = Z[kk] + NZ[kk] * off;
         const gz = gy(x, z);
         if (gz < ELEV[kk] - 1.5) continue; // beira de precipicio ou aterro alto: sem chao para a placa (ficava flutuando)
-        if (track.branchAt(x, z, 2.5) || onStreet(track, x, z, 1.5) || blocked(x, z, 1.5) || signSpots(track).some((s) => Math.hypot(s.x - x, s.z - z) < 14)) continue; // boca de desvio, objeto solido ou placa grande
+        if (track.branchAt(x, z, 2.5) || onStreet(track, x, z, 1.5) || blocked(x, z, 1.5) || signSpots(track).some((s) => Math.hypot(s.x - x, s.z - z) < 14) || inBuilding(x, z)) continue; // boca de desvio, objeto solido ou placa grande
         signs.push({ x, z, y: gz, yaw: Math.atan2(-TXs[kk], -TZs[kk]), dir: toN }); // frente da placa = -T
       }
       i = j;

@@ -3,14 +3,18 @@ import assert from 'node:assert/strict';
 import { chooseVoice, cues } from '../public/host/voice-cues.js';
 import { GameAudio } from '../public/host/audio.js';
 
-test('42 cortes, sem sobreposição, e Wilhelm em 7% da distribuição', () => {
-  assert.equal(cues.length, 42);
+test('Wilhelm em 7% de cada grupo, sem cruzar os cortes masculinos e femininos', () => {
+  assert.equal(cues.length, 40);
   for (const [i, [start, length]] of cues.entries()) {
     assert.ok(length > 0 && (!i || start >= cues[i-1][0] + cues[i-1][1]));
   }
-  const counts = Array(43).fill(0);
-  for (let i = 0; i < 4200; i++) counts[chooseVoice((i + .5) / 4200)]++;
-  assert.deepEqual(counts, [...Array(42).fill(93), 294]);
+  for (const woman of [true, false]) {
+    const size = woman ? 11 : 29;
+    const counts = Array(41).fill(0);
+    for (let i = 0; i < size * 100; i++) counts[chooseVoice((i + .5) / (size * 100), woman)]++;
+    assert.equal(counts.pop(), size * 7);
+    counts.forEach((n, i) => assert.equal(n, (i >= 29) === woman ? 93 : 0));
+  }
 });
 
 test('vários atropelamentos não empilham vozes e a bomba tem canal próprio', () => {

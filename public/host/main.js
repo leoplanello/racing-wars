@@ -964,7 +964,7 @@ function ranOver(h) {
   feed.ranOver(h.car);
   if (!onScreen(h.x, h.y, h.z)) return;
   fx.dust(h.x, h.z, [0.8, 0.74, 0.64], h.y + 0.6);
-  audio.play('scream');
+  audio.play('scream', h.woman);
 }
 
 /** Explosoes do mesmo piloto em ate 3 s viram aviso de combo. */

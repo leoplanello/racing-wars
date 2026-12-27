@@ -729,16 +729,16 @@ export class GameAudio {
     source.start(this.ctx.currentTime, start, duration);
   }
 
-  playScream(t) {
+  playScream(t, woman) {
     if (t < this.voiceUntil) return;
     const { pedestres, wilhelm } = this.samples || {};
-    if (!pedestres && !wilhelm) return;
-    const index = chooseVoice(Math.random());
-    if (wilhelm && (index === cues.length || !pedestres)) {
+    if (!pedestres) return;
+    const index = chooseVoice(wilhelm ? Math.random() : 0.07 + Math.random() * 0.93, woman);
+    if (index === cues.length) {
       this.playSample(wilhelm, 0.46);
       this.voiceUntil = t + wilhelm.duration + 0.12;
     } else {
-      const [start, length] = cues[index] || cues[Math.floor(Math.random() * cues.length)];
+      const [start, length] = cues[index];
       this.playSample(pedestres, 0.55, start / 24000, length / 24000);
       this.voiceUntil = t + length / 24000 + 0.12;
     }
@@ -867,7 +867,7 @@ export class GameAudio {
       case 'bell': this.tone(1320, 1320, 0.18, 'triangle', 0.16); this.tone(1980, 1980, 0.12, 'sine', 0.06); break; // sino da passagem de nivel
       case 'whistle': this.tone(560, 600, 1.1, 'square', 0.05); this.tone(700, 740, 1.1, 'sawtooth', 0.035); this.noise(t, 1.1, 2500, 2500, 0.05, 'bandpass'); break; // apito do trem
       case 'gallop': for (let k = 0; k < 4; k++) this.noise(t + k * 0.09, 0.05, 520, 140, 0.13 * (arg || 1)); break; // tropel de passagem
-      case 'scream': this.playScream(t); break;
+      case 'scream': this.playScream(t, arg); break;
       case 'penguin': this.tone(900, 1300, 0.09, 'square', 0.05); this.tone(1300, 800, 0.1, 'square', 0.04, 0.1); break;
       case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;

@@ -673,7 +673,7 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
     r.vy = (r.heavy ? 9 : 13) + sp * (r.heavy ? 0.28 : 0.42) + rng() * 7;
     r.wx = (rng() - 0.5) * 20; r.wy = (rng() - 0.5) * 20; r.wz = (rng() - 0.5) * 20;
     r.state = 'fly'; r.t = 0; r.landed = false; r._ti = -1;
-    hits.push({ car: c.id, x: r.x, y: r.y, z: r.z, person: !!r.person }); // pessoa ou bicho: o mural conta os dois
+    hits.push({ car: c.id, x: r.x, y: r.y, z: r.z, person: !!r.person, woman: r.person && r.lot.v % 2 === 1 }); // pessoa ou bicho: o mural conta os dois
   };
 
   let prevT = 0;
@@ -863,5 +863,5 @@ export function buildLivingWorld(track, parent, { low = false } = {}) {
   }
   function releaseAll() { for (const id of [...held.keys()]) fling(id); }
 
-  return { group, update, blast, hits, grab, hold, fling, releaseAll, endDance: people.endDance };
+  return { group, update, blast, hits, landings: people.landings, grab, hold, fling, releaseAll, endDance: people.endDance };
 }

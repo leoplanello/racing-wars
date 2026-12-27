@@ -4,11 +4,12 @@ const BAILE_URL = (f) => new URL(`./music/baile/${f}`, import.meta.url).href;
 
 export const BAILE_RADIUS = 250; // unidades de jogo em que o baile comeca a ser ouvido
 export const BAILE_XF = 1.8; // segundos de crossfade entre faixas (sem parar nem cair volume)
-const BAILE_GAIN = 2.5; // mesmo ganho base das musicas de partida (-15 LUFS)
+export const BAILE_GAIN = 3.0; // 120% do volume base das musicas de partida (2.5 -> 3.0, -15 LUFS)
 const LEAVE_RESET_S = 1.2; // tempo fora do raio antes de encerrar e sortear outra faixa na proxima chegada
-const LP_MIN = 260; // Hz: som bem abafado (grave) de longe
+const LP_MIN = 150; // Hz: som bem abafado (grave de paredao) de longe
 const LP_MAX = 18000; // Hz: som aberto e limpo dentro do baile
-const ECHO_LP = 900; // Hz: filtro abafado no eco de rua
+const ECHO_LP_MIN = 420; // Hz: eco abafado quando longe
+const ECHO_LP_MAX = 1400; // Hz: eco abrindo ao aproximar
 
 const zoneCache = new WeakMap();
 
@@ -92,34 +93,41 @@ export class BailePlayer {
     this.outBus.gain.value = 0;
     this.outBus.connect(dest);
 
+    // Dois low-pass em serie (24 dB/oitava): abafamento forte de longe sem vazar agudos
     this.lpFilter = ctx.createBiquadFilter();
     this.lpFilter.type = 'lowpass';
     this.lpFilter.frequency.value = LP_MIN;
     this.lpFilter.Q.value = 0.7;
 
+    this.lpFilter2 = ctx.createBiquadFilter();
+    this.lpFilter2.type = 'lowpass';
+    this.lpFilter2.frequency.value = LP_MIN;
+    this.lpFilter2.Q.value = 0.7;
+
     this.dryGain = ctx.createGain();
-    this.dryGain.gain.value = 0.8;
+    this.dryGain.gain.value = 0.25;
 
     this.inBus.connect(this.lpFilter);
-    this.lpFilter.connect(this.dryGain);
+    this.lpFilter.connect(this.lpFilter2);
+    this.lpFilter2.connect(this.dryGain);
     this.dryGain.connect(this.outBus);
 
-    // Eco de distancia: dois atrasos filtrados com realimentacao suave
+    // Eco de distancia: atrasos mais longos e filtrados dominando o som quando longe
     this.echoLp = ctx.createBiquadFilter();
     this.echoLp.type = 'lowpass';
-    this.echoLp.frequency.value = ECHO_LP;
+    this.echoLp.frequency.value = ECHO_LP_MIN;
     this.echoLp.Q.value = 0.6;
 
     this.delay1 = ctx.createDelay(1.0);
-    this.delay1.delayTime.value = 0.17;
+    this.delay1.delayTime.value = 0.24;
     this.delay2 = ctx.createDelay(1.0);
-    this.delay2.delayTime.value = 0.29;
+    this.delay2.delayTime.value = 0.41;
 
     this.echoFb = ctx.createGain();
-    this.echoFb.gain.value = 0.34;
+    this.echoFb.gain.value = 0.48;
 
     this.echoGain = ctx.createGain();
-    this.echoGain.gain.value = 0.55;
+    this.echoGain.gain.value = 1.05;
 
     this.inBus.connect(this.echoLp);
     this.echoLp.connect(this.delay1);
@@ -169,11 +177,16 @@ export class BailePlayer {
     const t = this.ctx.currentTime;
 
     this.outBus.gain.setTargetAtTime(p * BAILE_GAIN, t, 0.1);
-    const freq = LP_MIN * Math.pow(LP_MAX / LP_MIN, p);
+    // Curva quadratica: mantem o som bem abafado de longe e abre rapido ao chegar perto do paredao
+    const open = p * p;
+    const freq = LP_MIN * Math.pow(LP_MAX / LP_MIN, open);
     this.lpFilter.frequency.setTargetAtTime(freq, t, 0.1);
-    // De longe: mais eco e menos sinal seco; de perto: som direto limpo com pouco eco
-    const echoAmt = 0.07 + 0.58 * (1 - p);
-    const dryAmt = 0.72 + 0.28 * p;
+    this.lpFilter2.frequency.setTargetAtTime(freq, t, 0.1);
+    const echoFreq = ECHO_LP_MIN * Math.pow(ECHO_LP_MAX / ECHO_LP_MIN, p);
+    this.echoLp.frequency.setTargetAtTime(echoFreq, t, 0.1);
+    // De longe: eco abafado domina sobre o sinal seco; perto: som direto forte (120%) e limpo
+    const echoAmt = 0.05 + 1.05 * Math.pow(1 - p, 1.3);
+    const dryAmt = 0.25 + 0.75 * open;
     this.echoGain.gain.setTargetAtTime(echoAmt, t, 0.1);
     this.dryGain.gain.setTargetAtTime(dryAmt, t, 0.1);
 

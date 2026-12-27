@@ -184,7 +184,11 @@ export default {
       ppl([1050, -440], [1010, -330], 18, 'townsfolk', 2, 7), ppl([380, 0], [300, 70], 22, 'townsfolk', 2, 8, { act: 'cheer' }),
     ],
     chickens: [{ from: at(-300, 78), to: at(-420, 56), count: 26 }, { from: at(-438, -340), to: at(-340, -340), count: 24 }, { from: at(-330, -340), to: at(-215, -340), count: 16 }, { from: at(230, 70), to: at(180, 70), count: 10 }],
-    extra: [{ sp: 'dog', from: at(20, -760), to: at(262, -760), count: 7, d0: 1, d1: 5, walkR: 3 }, { sp: 'horse', from: at(-290, 76), to: at(-430, 50), count: 9, d0: 8, d1: 30, walkR: 3 }],
+    extra: [{ sp: 'dog', from: at(20, -760), to: at(262, -760), count: 7, d0: 1, d1: 5, walkR: 3 }, { sp: 'horse', from: at(-290, 76), to: at(-430, 50), count: 9, d0: 8, d1: 30, walkR: 3 },
+      // pasto, celeiro e curral cheios: estes andam, fogem e saem voando quando o carro bate
+      { sp: 'cow', from: at(-262, 74), to: at(-480, 20), count: 26, d0: 2, d1: 26, walkR: 3 }, { sp: 'cowB', from: at(-262, 74), to: at(-480, 20), count: 16, d0: 2, d1: 26, walkR: 3 }, { sp: 'longhorn', from: at(-280, 76), to: at(-470, 30), count: 10, d0: 4, d1: 30, walkR: 3 }, { sp: 'sheep', from: at(-280, 76), to: at(-460, 40), count: 16, d0: 2, d1: 22, walkR: 3 },
+      { sp: 'cow', from: at(-422, -340), to: at(-380, -340), count: 6, d0: 0, d1: 3, walkR: 1 }, { sp: 'horse', from: at(-422, -340), to: at(-380, -340), count: 5, d0: 0, d1: 3, walkR: 1 },
+      { sp: 'cow', from: at(-335, -340), to: at(-150, -375), count: 16, d0: 1, d1: 9, walkR: 2 }, { sp: 'pig', from: at(-335, -340), to: at(-150, -375), count: 18, d0: 1, d1: 8, walkR: 2.5 }, { sp: 'sheep', from: at(-330, -340), to: at(-150, -375), count: 12, d0: 1, d1: 9, walkR: 2.5 }, { sp: 'goat', from: at(-300, -340), to: at(-160, -370), count: 8, d0: 1, d1: 8, walkR: 2.5 }],
   },
   barrels: false, scenery: { trees: 0, rocks: 0, houses: 0 },
   objects: blockObjects(blocks),

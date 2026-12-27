@@ -47,6 +47,38 @@ test('viaduto: de baixo, o carro para no muro dos dois lados, de pe ou caido, e 
   assert.ok(hits >= 24, `so ${hits} de 32 chegaram ao muro`);
 });
 
+test('viaduto: com nitro, na diagonal, nas cabeceiras, espremido no muro ou empurrado, ninguem troca de lado', () => {
+  const scen = game(false).cars.length && track.scenery, near = track.newNear();
+  let n = 0;
+  for (const down of [false, true]) for (const sg of [-1, 1]) {
+    // do vale, de frente e na diagonal
+    for (let at = 0; at <= 104; at += 8) for (const a of [-1.2, -0.6, 0, 0.6, 1.2]) {
+      const p = track.pointAt(s0 + at), x = p.x + p.nx * sg * 19, z = p.z + p.nz * sg * 19;
+      if (scen.query(x, z, 8, []).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2.6)) continue; // dentro de uma casa
+      n++;
+      for (const q of drive(game(down), x, z, Math.atan2(-p.nz * sg, -p.nx * sg) + a, 60, 0.8)) if (q.s > s0 + 1 && q.s < s1 - 1) assert.ok(q.d * sg > 13, `vale, lado ${sg} em ${at} angulo ${a}: d ${q.d.toFixed(1)} y ${q.y.toFixed(1)}`);
+    }
+    // ja encostado no muro: a parede do tabuleiro nao puxa para cima
+    for (let at = 10; at <= 94; at += 12) {
+      const p = track.pointAt(s0 + at), x = p.x + p.nx * sg * 13.4, z = p.z + p.nz * sg * 13.4;
+      track.nearest(x, z, -1, near);
+      if (track.groundFromNear(near, {}, x, z).y > 4) continue;
+      n++;
+      for (const q of drive(game(down), x, z, Math.atan2(p.tz, p.tx), 5, 0.2)) assert.ok(q.d * sg > 12.9 && q.y < 4.5, `espremido, lado ${sg} em ${at}: d ${q.d.toFixed(1)} y ${q.y.toFixed(1)}`);
+    }
+  }
+  // empurrado de lado por outro carro a 60 u/s, em cima da ponte
+  for (const sg of [-1, 1]) for (const at of [4, 30, 60, 96]) {
+    const g = new Game([0, 1].map((id) => ({ id, name: 'A', color: id, isBot: false })), { track, seed: 3, mode: 'race' }), p = track.pointAt(s0 + at), b = g.cars[1], h = Math.atan2(p.nz * sg, p.nx * sg);
+    g.debug.noCut = true;
+    placeCar(b, track, s0 + at, sg * 4);
+    Object.assign(b, { x: p.x + p.nx * sg * 4, z: p.z + p.nz * sg * 4, h, locked: false, vx: Math.cos(h) * 60, vz: Math.sin(h) * 60 });
+    for (const q of drive(g, p.x + p.nx * sg * 10, p.z + p.nz * sg * 10, h + Math.PI / 2, 15, 1)) if (q.s > s0 && q.s < s1) assert.ok(q.d * sg < 12.5, `empurrado, lado ${sg} em ${at}: d ${q.d.toFixed(1)}`);
+    n++;
+  }
+  assert.ok(n > 90, `so ${n} casos`);
+});
+
 test('viaduto caido: quem entra no vao pela pista despenca', () => {
   const p = track.pointAt(s0 + 5), path = drive(game(true), p.x, p.z, Math.atan2(p.tz, p.tx), 35, 1.2);
   assert.ok(path.some((q) => q.state === 'falling'));

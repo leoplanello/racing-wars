@@ -119,38 +119,67 @@ test('arquivos versionados (_v/<ver>/) furam o cache a cada deploy', async () =>
   }
 });
 
-test('Leo Central: aviso de entrada e de saida por jogador; reconexao dentro do prazo nao avisa', async () => {
+test('Leo Central: aviso de sala, entrada, saida, mapa e dispositivos; reconexao dentro do prazo nao avisa', async () => {
   const avisos = [];
   const app = await start(0, { notify: (e) => avisos.push(e), notifyDelay: 60, leaveGrace: 300 });
   const socks = [];
   const abrir = async (headers) => { const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`, { headers }); socks.push(ws); await new Promise((r) => ws.on('open', r)); return ws; };
   const msg = (ws) => new Promise((r) => ws.once('message', (d) => r(JSON.parse(d.toString()))));
   try {
-    const host = await abrir();
+    const hostUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0';
+    const liviaUa = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1';
+    const leoUa = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) Chrome/130.0 Mobile';
+    const host = await abrir({ 'user-agent': hostUa, 'cf-ipcountry': 'BR' });
     let m = msg(host); host.send(JSON.stringify({ t: 'host' }));
     const code = (await m).code;
-    const pad = await abrir({ 'cf-ipcountry': 'BR' });
+    assert.deepEqual(avisos[0], { evento: 'sala_aberta', sala: code, pais: 'BR', ua: hostUa });
+
+    const pad = await abrir({ 'cf-ipcountry': 'BR', 'user-agent': liviaUa });
     m = msg(pad); pad.send(JSON.stringify({ t: 'join', room: code, clientId: 'c1', name: '' })); await m;
     pad.send(JSON.stringify({ t: 'profile', name: 'Livia', avatar: '' }));
     await new Promise((r) => setTimeout(r, 150));
-    assert.deepEqual(avisos, [{ nome: 'Livia', sala: code, jogadores: 1, pais: 'BR' }]);
+    assert.deepEqual(avisos[1], {
+      evento: 'entrou', nome: 'Livia', sala: code, jogadores: 1, pais: 'BR', ua: liviaUa,
+      lista: [{ nome: 'Livia', ua: liviaUa, pais: 'BR' }],
+    });
+
     pad.terminate();
-    const volta = await abrir();
+    const volta = await abrir({ 'cf-ipcountry': 'BR', 'user-agent': liviaUa });
     m = msg(volta); volta.send(JSON.stringify({ t: 'join', room: code, clientId: 'c1', name: 'Livia' })); await m;
-    const outro = await abrir();
+    const outro = await abrir({ 'user-agent': leoUa });
     m = msg(outro); outro.send(JSON.stringify({ t: 'join', room: code, clientId: 'c2', name: 'Leo' })); await m;
     await new Promise((r) => setTimeout(r, 150));
-    assert.deepEqual(avisos.slice(1), [{ nome: 'Leo', sala: code, jogadores: 2, pais: '' }]);
+    assert.equal(avisos[2].evento, 'entrou');
+    assert.equal(avisos[2].nome, 'Leo');
+    assert.equal(avisos[2].ua, leoUa);
+    assert.equal(avisos[2].lista.length, 2);
+
+    // Telemetria de inicio e fim de mapa enviada pelo host
+    host.send(JSON.stringify({ t: 'telemetry', data: { ev: 'race_start', mapa: 'Death Mountain', modo: 'Sobrevivência', bots: 2, kbd: false } }));
+    host.send(JSON.stringify({ t: 'telemetry', data: { ev: 'race_end', mapa: 'Death Mountain', duracao: 142, motivo: 'fim', vencedor: 'Livia', bots: 2, kbd: false } }));
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(avisos[3].evento, 'mapa_inicio');
+    assert.equal(avisos[3].mapa, 'Death Mountain');
+    assert.equal(avisos[3].hostUa, hostUa);
+    assert.equal(avisos[3].lista.length, 2);
+    assert.equal(avisos[4].evento, 'mapa_fim');
+    assert.equal(avisos[4].duracao, 142);
+    assert.equal(avisos[4].vencedor, 'Livia');
+
     outro.terminate();
     await new Promise((r) => setTimeout(r, 450));
-    const saida = avisos[2];
-    assert.equal(avisos.length, 3); // Livia reconectou dentro do prazo: sem aviso de saida
-    assert.deepEqual({ ...saida, minutos: undefined }, { evento: 'saiu', nome: 'Leo', sala: code, jogadores: 1, minutos: undefined });
+    const saida = avisos[5];
+    assert.equal(avisos.length, 6); // Livia reconectou dentro do prazo: sem aviso de saida
+    assert.equal(saida.evento, 'saiu');
+    assert.equal(saida.nome, 'Leo');
+    assert.equal(saida.ua, leoUa);
+    assert.equal(saida.jogadores, 1);
     assert.ok(saida.minutos >= 0 && saida.minutos < 0.1);
-    const denovo = await abrir();
+    const denovo = await abrir({ 'user-agent': leoUa });
     m = msg(denovo); denovo.send(JSON.stringify({ t: 'join', room: code, clientId: 'c2', name: 'Leo' })); await m;
     await new Promise((r) => setTimeout(r, 150));
-    assert.deepEqual(avisos[3], { nome: 'Leo', sala: code, jogadores: 2, pais: '' }); // voltou depois do prazo: entra de novo
+    assert.equal(avisos[6].evento, 'entrou');
+    assert.equal(avisos[6].nome, 'Leo');
   } finally {
     for (const w of socks) w.terminate();
     await app.close();

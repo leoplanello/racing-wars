@@ -18,6 +18,7 @@ import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
 import { splitRects } from '/shared/layout.js';
+import { sortMenu } from '/shared/menuorder.js';
 import { Championship, playlistFrom } from '/sim/champ.js';
 import { CAR, HULL, placeCar } from '/sim/car.js';
 import { makeBrain, think, DIFFICULTY_LABEL, DIFFICULTY_ORDER } from '/sim/ai.js';
@@ -128,7 +129,8 @@ async function loadRemoteTracks() {
 }
 
 /** Pistas visiveis no menu: a raiz (sem `group`) ou o conteudo da pasta aberta (`S.folder`). */
-const visibleTracks = () => TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)).sort((a, b) => (a.row || 0) - (b.row || 0) || !!a.folder - !!b.folder || (a.id === 'lab') - (b.id === 'lab') || (a.id === 'rio') - (b.id === 'rio')); // 1.2.6: primeiro a fileira com estilo, depois a sem
+// 1.2.6: primeiro a fileira com estilo, depois a sem; 2.x: Rio, Fazenda e Passo primeiro (shared/menuorder.js)
+const visibleTracks = () => sortMenu(TRACKS.filter((t) => (S.folder ? t.group === S.folder : !t.group)));
 /** Seleciona uma pista pelo id, abrindo a pasta dela se for o caso. */
 function selectTrack(id) {
   const i = TRACKS.findIndex((t) => t.id === id);
@@ -233,7 +235,7 @@ const S = {
   masterId: -1,
   cupIdx: 1,
   geysers: [],
-  trackIdx: Math.max(0, TRACKS.findIndex((t) => t.id === qs.get('track'))),
+  trackIdx: Math.max(0, TRACKS.findIndex((t) => t.id === (qs.get('track') || 'rio'))), // o Rio abre selecionado
   folder: null, // pasta aberta no seletor de circuitos (ex.: 'sonic')
   ips: [],
   ipIdx: 0,
@@ -882,6 +884,9 @@ function beginCountdown() {
   ui.clear();
   ui.initHud(game, S.names, S.avatars);
   S.phase = 'game';
+  const curTrack = TRACKS[S.trackIdx];
+  S.matchMeta = { mapa: curTrack?.name || curTrack?.id || 'Mapa', modo: game.mode === 'race' ? 'Corrida' : 'Sobrevivência', bots: S.bots.size, kbd: S.kbd !== null, startedAt: Date.now(), ended: false };
+  net.sendTelemetry({ ev: 'race_start', mapa: S.matchMeta.mapa, modo: S.matchMeta.modo, bots: S.matchMeta.bots, kbd: S.matchMeta.kbd });
   syncMutes();
   handleEvents(game.drainEvents());
   syncPhones();
@@ -897,7 +902,16 @@ function pausePick() {
 }
 
 /** 1.1.3: reinicia a corrida atual do zero (mesma pista; no campeonato, a mesma etapa). */
+function reportMatchEnd(motivo, vencedor = '') {
+  const m = S.matchMeta;
+  if (!m || m.ended) return;
+  m.ended = true;
+  const duracao = Math.max(0, Math.round((Date.now() - m.startedAt) / 1000));
+  net.sendTelemetry({ ev: 'race_end', mapa: m.mapa, duracao, motivo, vencedor, bots: m.bots, kbd: m.kbd });
+}
+
 function restartRace() {
+  reportMatchEnd('reiniciou');
   clearTimeout(S.resultsTimer);
   // 1.5.0: tudo volta ao comeco (cenario, placar, estilo, introducao) com a MESMA musica desde o inicio
   const track = S.game && !S.game.track.map ? S.game.track : null;
@@ -914,6 +928,7 @@ function restartRace() {
 }
 
 function quitToLobby(destination = 'lobby') {
+  reportMatchEnd('saiu');
   clearTimeout(S.resultsTimer);
   audio.setMusic(false);
   audio.motors?.stop();
@@ -1281,6 +1296,7 @@ function handleEvents(events) {
         break;
       }
       case 'matchEnd': {
+        reportMatchEnd('fim', nameOf(e.winner));
         audio.setMusic(false);
         audio.play('fanfare');
         ui.banner(`<div class="mid" style="color:${hexOf(e.winner)}">${icon('trophy')} ${nameOf(e.winner)} venceu!</div>`, 0);
@@ -1478,7 +1494,7 @@ function tick(dt, now, runAi = true) {
       if (zone && !ended) {
         let minDist = Infinity;
         for (const c of g.cars) {
-          if (!c.alive) continue;
+          if (!c.alive || !onScreen(c.x, c.y, c.z)) continue; // 1.7.1: so quem a TV mostra; antes qualquer carro perto do baile abafava a musica de todos
           const d = baileZoneDistance(g.track, zone, c.x, c.z);
           if (d < minDist) minDist = d;
         }
@@ -1751,6 +1767,7 @@ window.__tracks = TRACKS;
 window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
 window.__restart = restartRace; window.__net = net; window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
+window.__trackIdx = (id) => TRACKS.findIndex((t) => t.id === id); // testes (tools/check-phone3d.js: troca de pista na sala)
 window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)
 // carrega o motor 3D em segundo plano (ou na hora, em modo ?capture/?debug/?autostart)
 const boot3d = capture || qs.has('debug') || qs.has('autostart')

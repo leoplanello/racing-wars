@@ -256,9 +256,9 @@ export function alleyTexture() {
     const r = makeRng(77), W = 1024; g.fillStyle = '#8a6a4c'; g.fillRect(0, 0, W, W);
     const blob = (x, y, rad, fill, wob = 0.3) => { const pts = [], n = 14; for (let k = 0; k < n; k++) pts.push(rad * (1 - wob + r() * wob * 2)); for (const ox of [-W, 0, W]) for (const oy of [-W, 0, W]) { if (x + ox < -rad * 2 || x + ox > W + rad * 2 || y + oy < -rad * 2 || y + oy > W + rad * 2) continue; g.fillStyle = fill; g.beginPath(); pts.forEach((q, k) => { const a = (k / n) * Math.PI * 2; g.lineTo(x + ox + Math.cos(a) * q, y + oy + Math.sin(a) * q * 0.8); }); g.fill(); } };
     for (let k = 0; k < 260; k++) blob(r() * W, r() * W, 14 + r() * 60, `rgba(${90 + r() * 70},${66 + r() * 50},${44 + r() * 36},.22)`);
-    for (let k = 0; k < 5; k++) { const x = r() * W, y = r() * W, q = 90 + r() * 90; blob(x + 4, y + 5, q, 'rgba(50,34,22,.35)', 0.22); blob(x, y, q, `rgba(${142 + r() * 14},${126 + r() * 12},${106 + r() * 10},.8)`, 0.22); }
+    for (let k = 0; k < 5; k++) { const x = r() * W, y = r() * W, q = 90 + r() * 90; blob(x + 4, y + 5, q, 'rgba(50,34,22,.35)', 0.22); blob(x, y, q, `rgba(${142 + r() * 14},${126 + r() * 12},${106 + r() * 10},.4)`, 0.22); }
     for (const x of [300, 720]) for (let y = 0; y < W; y += 8) { g.fillStyle = 'rgba(62,42,28,.28)'; g.fillRect(x + Math.sin((y / W) * Math.PI * 2) * 26 + (r() - 0.5) * 8, y, 74 + r() * 14, 9); } // cimento que sobrou
-    for (let k = 0; k < 9; k++) { const x = r() * W, y = r() * W, q = 26 + r() * 40; blob(x, y, q * 1.3, 'rgba(160,130,98,.5)'); blob(x + 2, y + 3, q, '#3c2a1c', 0.22); blob(x + 4, y + 6, q * 0.78, r() < 0.5 ? '#6f8494' : '#54402c', 0.18); if (r() < 0.5) blob(x + q * 0.1, y - q * 0.05, q * 0.25, 'rgba(220,234,240,.6)'); } // buracos, alguns com poça
+    for (let k = 0; k < 6; k++) { const x = r() * W, y = r() * W, q = 26 + r() * 40; blob(x, y, q * 1.3, 'rgba(160,130,98,.35)'); blob(x + 2, y + 3, q, '#5a412c', 0.22); blob(x + 4, y + 6, q * 0.78, r() < 0.3 ? '#6a6a62' : '#66492f', 0.18); } // buracos, alguns com poça
     for (let k = 0; k < 2600; k++) { const c = 60 + r() * 150; g.fillStyle = `rgba(${c},${c * 0.88},${c * 0.74},.5)`; const q = 1.5 + r() * 4; g.fillRect(r() * W, r() * W, q, q); }
   });
 }
@@ -620,7 +620,7 @@ if (uChar > 0.0) {
   }
   {
     const bulbs = [], pads = [], cord = [];
-    for (let s = bz.from * L; s < bz.to * L; s += 13) { const p = track.pointAt(s), y = track.elevAt(s), w = track.edgeAt(p.idx) + 1; for (let q = -10; q <= 10; q++) bulbs.push({ x: p.x + (p.nx * q * w) / 10, z: p.z + (p.nz * q * w) / 10, y: y + 8.5 - 2.2 * (1 - (q / 10) ** 2), s: 0.09, c: bz.lights ? [0xffd23a, 0xff3fae, 0x35d8ff, 0x7dff5a][(q + 40) % 4] : 0xfff0cc }); for (const g of [-1, 1]) { const x = p.x + p.nx * g * w, z = p.z + p.nz * g * w, g0 = Math.min(y, gy(x, z)) - 0.5; pads.push({ x, z, y: g0, sx: 0.2, sy: y + 8.6 - g0, sz: 0.2, c: 0x33333a }); }
+    for (let s = bz.from * L; s < bz.to * L; s += 39) { const p = track.pointAt(s), y = track.elevAt(s), w = track.edgeAt(p.idx) + 1; for (let q = -10; q <= 10; q++) bulbs.push({ x: p.x + (p.nx * q * w) / 10, z: p.z + (p.nz * q * w) / 10, y: y + 8.5 - 2.2 * (1 - (q / 10) ** 2), s: 0.09, c: bz.lights ? [0xffd23a, 0xff3fae, 0x35d8ff, 0x7dff5a][(q + 40) % 4] : 0xfff0cc }); for (const g of [-1, 1]) { const x = p.x + p.nx * g * w, z = p.z + p.nz * g * w, g0 = Math.min(y, gy(x, z)) - 0.5; pads.push({ x, z, y: g0, sx: 0.2, sy: y + 8.6 - g0, sz: 0.2, c: 0x33333a }); }
       for (let q = -10; q < 10; q++) for (const j of [q, q + 1]) cord.push(p.x + (p.nx * j * w) / 10, y + 8.6 - 2.2 * (1 - (j / 10) ** 2), p.z + (p.nz * j * w) / 10); }
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cord, 3)); party.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x1c1a1a }))); // o cabo das lâmpadas
     inst(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbs, { cast: false, to: party }); inst(unit, new THREE.MeshStandardMaterial({ roughness: 0.7 }), pads, { cast: false, to: party });
@@ -721,7 +721,8 @@ if (uChar > 0.0) {
           poles.push({ x, z, y: g0, sy: y + 9.4 - g0, sx: 1, sz: 1 }); arms.push({ x, z, y: top - 0.25, yaw: Math.atan2(p.nz, p.nx), sx: 3.2, sy: 0.2, sz: 0.2 });
           huts.map((b) => [Math.hypot(b.x - x, b.z - z), b]).filter((h) => h[0] < 24 && h[1].y + h[1].h < top + 3).sort((a, b) => a[0] - b[0]).slice(0, 3).forEach(([l, b], k) => { const w = Math.min(b.w, b.depth) / 2; wire([x, top - 0.4 - k * 0.25, z], [b.x + ((x - b.x) / l) * w, b.y + b.h - 0.4, b.z + ((z - b.z) / l) * w], 0.7); });
         }
-        if (prev && !(prev.cut === false && q.cut) && Math.hypot(x - prev.x, z - prev.z) < 85) tops.forEach((t, k) => wire(prev.tops[k], t, Math.hypot(x - prev.x, z - prev.z) * 0.03));
+        const over = prev && [0.2, 0.35, 0.5, 0.65, 0.8].some((t) => { track.nearest(prev.x + (x - prev.x) * t, prev.z + (z - prev.z) * t, -1, near); return near.dist < track.edgeAt(near.idx); }); // na curva o vão longo passaria por cima dos carros
+        if (prev && !over && !(prev.cut === false && q.cut) && Math.hypot(x - prev.x, z - prev.z) < 85) tops.forEach((t, k) => wire(prev.tops[k], t, Math.hypot(x - prev.x, z - prev.z) * 0.03));
         prev = { x, z, tops, cut: q.trap ? q.cut : undefined };
       }
       const to = hill ? nets : root, post = cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));

@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { renderPage } from '../tools/page.js';
 
 test('importmap vem antes do modulepreload (senao /sim/ e /shared/ carregam sem versao)', () => {
@@ -9,12 +11,19 @@ test('importmap vem antes do modulepreload (senao /sim/ e /shared/ carregam sem 
   assert.ok(out.includes('./_v/v1/host/main.js'));
 });
 
-test('nenhum arquivo do navegador importa por caminho relativo para fora de public/ (404 em _v/<versao>/)', async () => {
-  const { readdirSync, readFileSync } = await import('node:fs'), root = new URL('../public/', import.meta.url), bad = [];
-  for (const f of readdirSync(root, { recursive: true })) {
-    if (!f.endsWith('.js') || /legacy\.js$/.test(f)) continue;
-    const at = new URL(f.replaceAll('\\', '/'), root);
-    for (const m of readFileSync(at, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"\n]*['"](\.[^'"]+)['"]/gm)) if (!new URL(m[1], at).href.startsWith(root.href)) bad.push(`${f}: ${m[1]}`);
+// 1.8.1: arrows.js importava '../../../sim/...' e o jogo inteiro parou de abrir no ar (404 em /_v/sim/)
+test('todo import de public/ para sim/ e shared/ cai no endereco versionado, na raiz e atras de prefixo', () => {
+  const pub = fileURLToPath(new URL('../public/', import.meta.url));
+  const files = readdirSync(pub, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js') && !/legacy\.js$/.test(f));
+  for (const page of ['https://x.test/', 'https://x.test/racing-wars/']) {
+    const { imports } = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(renderPage('<head></head>', './', undefined, 'v1'))[1]);
+    const map = Object.entries(imports).map(([k, v]) => [/^[./]/.test(k) ? new URL(k, page).href : k, new URL(v, page).href]).sort((a, b) => b[0].length - a[0].length);
+    let n = 0;
+    for (const f of files) for (const [, spec] of readFileSync(pub + f, 'utf8').matchAll(/(?:from|import\()\s*['"]([^'"]*\/(?:sim|shared)\/[^'"]+)['"]/g)) {
+      const url = new URL(spec, `${page}_v/v1/${f}`).href, hit = map.find(([k]) => url.startsWith(k));
+      assert.match(hit ? hit[1] + url.slice(hit[0].length) : url, new RegExp(`^${page}_v/v1/(sim|shared)/`), `${f}: ${spec}`);
+      n++;
+    }
+    assert.ok(n > 20);
   }
-  assert.deepEqual(bad, []);
 });

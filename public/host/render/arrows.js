@@ -34,6 +34,18 @@ export function routeArrow(x, y, z, dx, dz, s = 1, ahead = false) {
   m.userData = { noCull: true, x, y, z, dx: ahead ? 0 : dx / l, dy: ahead ? 1 : 0, dz: ahead ? 0 : dz / l, s };
   return m;
 }
+/** Pontos do chao embaixo da seta `a` (escala k), com o vaivem de `pulseArrow`; `drop` = do centro ate a ponta de baixo. */
+export function arrowFoot(a, k = 1) {
+  if (a.ahead) { const pts = []; for (let i = 0; i < 8; i++) pts.push([a.x + Math.cos(i * 0.785) * 5.6 * k, a.z + Math.sin(i * 0.785) * 5.6 * k]); pts.push([a.x, a.z]); return { pts, drop: 8 * k + 2 }; }
+  const l = Math.hypot(a.dx, a.dz) || 1, ux = a.dx / l, uz = a.dz / l, pts = [];
+  for (let u = -8.6 * k; u <= 9.8 * k + 2; u += 2) pts.push([a.x + ux * u, a.z + uz * u]);
+  return { pts, drop: 5.6 * k };
+}
+/** Altura da seta: 7,4 u acima da rua, ou mais, para a ponta de baixo passar 1,2 u acima do chao mais alto embaixo dela (morro, barranco). */
+export function arrowY(track, a, gy, k = 1) {
+  const e = track.elevAt(a.s), h = (x, z) => Math.max(gy(x, z), e), { pts, drop } = arrowFoot(a, k);
+  return Math.max(h(a.x, a.z) + 7.4, Math.max(...pts.map(([x, z]) => h(x, z))) + drop + 1.2);
+}
 /** Vai e volta no sentido que aponta. */
 export function pulseArrow(m, t) {
   if (!m.visible) return;
@@ -86,6 +98,28 @@ export function blockTurn(track, b) {
   const o = track.pointAt(e + 6);
   return { s0, ox: o.tx, oz: o.tz };
 }
+/** Placa grande de curva (def.signs): a curva fechada mais perto da marca do mapa, a placa no comeco dela, do lado de fora,
+ *  de frente para quem chega. null = so curva suave por perto (menos de 30 graus: sem placa). Devolve { x, z, s, dir, arrow, turn }. */
+export function signSpot(track, at, buildings = arrowBuildings(track)) {
+  const p = { x: 0, z: 0 }, q = { x: 0, z: 0 }, bend = (t) => { track.pointAt(t - 2, p); track.pointAt(t + 2, q); return p.tx * q.tx + p.tz * q.tz < 0.9997; };
+  const head = (t) => { track.pointAt(t, p); return Math.atan2(p.tz, p.tx); }, s1 = track.nearest(at[0], at[1], -1, track.newNear()).s;
+  let best = null;
+  for (let t = s1 - 40; t < s1 + 120; t++) {
+    if (!bend(t) || bend(t - 1)) continue; // comeco de um trecho em curva
+    let e = t, k = 0; for (; k < 260 && bend(e + 1); k++) e++;
+    let d = head(e + 4) - head(t - 4); d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (!best || Math.abs(d) > Math.abs(best.turn)) best = { s0: t, turn: d };
+    t = e;
+  }
+  if (!best || Math.abs(best.turn) < Math.PI / 6) return null;
+  const s = track.wrapS(best.s0), c = track.pointAt(s), side = best.turn > 0 ? -1 : 1; // fora da curva (a curva vira para +n quando o rumo cresce)
+  let x = c.x, z = c.z;
+  for (const off of [track.edgeAt(c.idx) + 4.5, track.edgeAt(c.idx) + 2.5]) { x = c.x + c.nx * side * off; z = c.z + c.nz * side * off; if (!buildings.some((b) => inBox(b, x, z, 4))) break; } // a placa tem 7,9 u de largura: a borda dela fica fora da pista
+  const a = track.pointAt(s - 20); // de frente para quem vem pela reta de chegada
+  return { x, z, s, dir: [a.tx, a.tz], arrow: best.turn > 0 ? 'R' : 'L', turn: best.turn };
+}
+/** As placas grandes do mapa no lugar da regra (as de curva suave saem). */
+export const signSpots = (track) => (track._signs ||= (track.def.signs || []).map((g) => signSpot(track, g.at)).filter(Boolean));
 /** Seta do bloqueio `b` com seta (def.blocks). */
 export const blockArrow = (track, b, buildings, r) => { const t = blockTurn(track, b); return turnArrow(track, t.s0, t.ox, t.oz, buildings, r); };
 /** Onde o desvio `br` ja se separou da pista: o primeiro ponto dele fora da rua principal. */

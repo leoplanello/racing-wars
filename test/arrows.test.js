@@ -8,7 +8,7 @@ import { buildTrack } from '../sim/track.js';
 import { bigSites } from '../sim/bigactions.js';
 import { cityBlocks } from '../sim/cityBlocks.js';
 import { europaCity } from '../sim/europaCity.js';
-import { blockArrow, branchArrow } from '../public/host/render/arrows.js';
+import { blockArrow, branchArrow, arrowFoot, arrowY, signSpots } from '../public/host/render/arrows.js';
 
 const IDS = readdirSync(new URL('../sim/tracks/', import.meta.url)).filter((f) => f.endsWith('.js') && !/v1\.js$/.test(f)).map((f) => f.replace('.js', ''));
 const CITY = { rio: cityBlocks, europa: europaCity };
@@ -67,11 +67,27 @@ for (const id of IDS) {
         if (o && Math.abs(o.tx * p.nx + o.tz * p.nz) > 0.8 && a.dx * o.tx + a.dz * o.tz < Math.cos((40 * Math.PI) / 180)) why.push('longe da direcao da saida');
       }
       if (bld.some((b) => inside(b, a.x, a.z))) why.push('dentro de um predio');
+      // a seta inteira (com o vaivem) fora de parede e acima do chao: a altura sai de arrowY, como nos renders
+      const k = 1.2, gy = (x, z) => (track.terrain ? track.terrain.heightAt(x, z) : 0), y = arrowY(track, a, gy, k), { pts, drop } = arrowFoot(a, k);
+      if (pts.some(([x, z]) => Math.max(gy(x, z), track.elevAt(a.s)) > y - drop - 1)) why.push('ponta dentro do chao');
+      if (pts.some(([x, z]) => bld.some((b) => inside(b, x, z)))) why.push('ponta dentro de um predio');
       for (const d of [30, 50, 70]) {
         const c = track.pointAt(a.s - d), n = Math.ceil(Math.hypot(a.x - c.x, a.z - c.z) / 2);
         for (let k = 1; k < n; k++) if (bld.some((b) => inside(b, c.x + ((a.x - c.x) * k) / n, c.z + ((a.z - c.z) * k) / n))) { why.push(`um predio tapa a seta ${d} u antes`); break; }
       }
       if (why.length) bad.push(`${what}: ${why.join(', ')}`);
+    }
+    // placas grandes de curva (def.signs): no comeco de uma curva fechada, do lado de fora, de frente para quem chega, fora da pista
+    for (const g of signSpots(track)) {
+      const why = [], p = track.pointAt(g.s), lat = (g.x - p.x) * p.nx + (g.z - p.z) * p.nz, a = track.pointAt(g.s - 20), h = (u) => { const q = track.pointAt(u); return Math.atan2(q.tz, q.tx); };
+      let turn = h(g.s + 40) - h(g.s - 4); turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      if (Math.abs(turn) < Math.PI / 9) why.push(`a curva so comeca depois: ${Math.round((turn * 180) / Math.PI)} graus nos 40 u seguintes`);
+      if (Math.sign(turn) * lat > 0) why.push('do lado de dentro da curva');
+      if (Math.abs(lat) - 4 < track.edgeAt(p.idx) - 0.5) why.push('a placa entra na pista');
+      if ((g.arrow === 'R') !== turn > 0) why.push('seta para o lado errado');
+      if (g.dir[0] * a.tx + g.dir[1] * a.tz < 0.98) why.push('de lado para quem chega');
+      if (bld.some((b) => inside(b, g.x, g.z))) why.push('dentro de um predio');
+      if (why.length) bad.push(`placa ${g.arrow} ${Math.round(g.x)},${Math.round(g.z)}: ${why.join(', ')}`);
     }
     assert.deepEqual(bad, []);
   });

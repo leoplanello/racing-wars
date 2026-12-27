@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
 import { arrowBoard } from './streetkit.js';
+import { signSpots } from './arrows.js';
 import { onStreet } from '/sim/streetkit.js';
 import { buildSnowDetails } from './snow.js';
 import { buildRiverWildlife, buildExtraBiomeDetails } from './wildlife.js';
@@ -344,7 +345,7 @@ export function buildDetails(track, { low = false } = {}) {
         const x = X[kk] + NX[kk] * off, z = Z[kk] + NZ[kk] * off;
         const gz = gy(x, z);
         if (gz < ELEV[kk] - 1.5) continue; // beira de precipicio ou aterro alto: sem chao para a placa (ficava flutuando)
-        if (track.branchAt(x, z, 2.5) || onStreet(track, x, z, 1.5) || blocked(x, z, 1.5) || (track.def.signs || []).some((s) => Math.hypot(s.at[0] - x, s.at[1] - z) < 14)) continue; // boca de desvio, objeto solido ou placa grande
+        if (track.branchAt(x, z, 2.5) || onStreet(track, x, z, 1.5) || blocked(x, z, 1.5) || signSpots(track).some((s) => Math.hypot(s.x - x, s.z - z) < 14)) continue; // boca de desvio, objeto solido ou placa grande
         signs.push({ x, z, y: gz, yaw: Math.atan2(-TXs[kk], -TZs[kk]), dir: toN }); // frente da placa = -T
       }
       i = j;

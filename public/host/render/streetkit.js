@@ -16,7 +16,7 @@ import { asphaltTexture, sidewalkTexture } from './textures.js';
 import { colored } from './colored.js';
 import { busModel } from './rio.js';
 import { hayTrailer, painted, pickup, semi, tractor } from './farmMachines.js';
-import { arrowGeo } from './arrows.js';
+import { arrowGeo, signSpots } from './arrows.js';
 import { bigSites } from '/sim/bigactions.js';
 
 // ------------------------------------------------------------------ texturas
@@ -550,8 +550,8 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     };
     for (const b of def.blocks || []) place(blockParts(b, rng), b.at, b.dir);
     const near = track.newNear(), smat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true });
-    for (const s of def.signs || []) {
-      const at = track.nearest(s.at[0], s.at[1], -1, near).s, shut = bigSites(track).filter((b) => b.br && at > b.br.sFrom - 5 && at < b.br.sTo), own = geos.length;
+    for (const g of signSpots(track)) { // render/arrows.js: no comeco da curva, do lado de fora, de frente para quem chega
+      const s = { at: [g.x, g.z], dir: g.dir, arrow: g.arrow }, at = g.s, shut = bigSites(track).filter((b) => b.br && at > b.br.sFrom - 5 && at < b.br.sTo), own = geos.length;
       place(turnSign(s.arrow === 'R' ? 1 : -1).map((g) => g.scale(SIGN_SCALE, SIGN_SCALE, SIGN_SCALE)), s.at, s.dir);
       const m = new THREE.InstancedMesh(mergeGeometries(geos.splice(own)), smat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = !low; root.add(m);
       signs.push({ x: s.at[0], z: s.at[1], y: gy(s.at[0], s.at[1]), mesh: m, slot: 0, r: 4.5 }); // r: a placa tem 7,9 u de largura

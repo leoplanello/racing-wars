@@ -512,6 +512,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     put(r, r.ry);
   }
   /** Atropelada ou jogada: voa girando, quica e termina deitada (de costas ou de brucos), girando suave ate o chao. */
+  const landings = [];
   function fly(r, dt, time) {
     if (!r.flying) { r.flying = true; r.landed = false; r.ph = time; anim(r, ACT.fly, true); }
     r.t += dt;
@@ -523,6 +524,7 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
     const g = floorAt(r, r.x, r.z);
     const land = () => {
       if (r.landed) return;
+      if (r.vy < -2) landings.push({ x: r.x, y: r.y, z: r.z });
       r.landed = true; r.settle = 0; r.face = rng() < 0.6 ? 1 : -1; r.ph = time;
       r.q0 = (r.q0 || new THREE.Quaternion()).setFromEuler(E.set(r.rx, r.ry, r.rz));
       anim(r, ACT.down, true);
@@ -669,5 +671,5 @@ export function buildPeople(track, { liv, gy, atFrac, rng, low, mkRag, registerS
       r.sp.dirty = true;
     }
   }
-  return { crossers, update, count: all.length, endDance };
+  return { crossers, update, landings, count: all.length, endDance };
 }

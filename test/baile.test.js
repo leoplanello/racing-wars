@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import rio from '../sim/tracks/rio.js';
 import { buildTrack } from '../sim/track.js';
-import { BAILE_RADIUS, BAILE_XF, BailePlayer, baileProximity, baileZoneDistance, pickNextBaile } from '../public/host/baile-audio.js';
+import { BAILE_GAIN, BAILE_RADIUS, BAILE_XF, BailePlayer, baileProximity, baileZoneDistance, pickNextBaile } from '../public/host/baile-audio.js';
 
 function fakeCtx() {
   const mkParam = (v = 0) => {
@@ -83,17 +83,20 @@ test('BailePlayer: filtro abafado + eco a distancia, crossfade continuo e troca 
   const player = new BailePlayer(ctx, dest, { autoLoad: false });
   player.setBuffers([{ id: 0, duration: 30 }, { id: 1, duration: 28 }, { id: 2, duration: 26 }, { id: 3, duration: 32 }]);
 
-  // Aproximacao distante: som abafado (low-pass baixo) e mais eco
+  // Aproximacao distante: som bem abafado (24 dB/oit) e eco dominante sobre o seco
   player.setProximity(0.15, true);
   assert.equal(player.playing, true);
   const firstIdx = player.currentIndex;
-  assert.ok(player.lpFilter.frequency.value < 600, `LP longe deveria ser abafado, foi ${player.lpFilter.frequency.value}`);
+  assert.ok(player.lpFilter.frequency.value < 220, `LP longe deveria ser bem abafado, foi ${player.lpFilter.frequency.value}`);
+  assert.ok(player.echoGain.gain.value > player.dryGain.gain.value, 'eco deve dominar sobre o sinal seco de longe');
   const echoFar = player.echoGain.gain.value;
 
-  // Dentro do baile: filtro totalmente aberto e menos eco
+  // Dentro do baile: filtro totalmente aberto, menos eco e volume em 120% (3.0)
   player.setProximity(1, true);
   assert.ok(player.lpFilter.frequency.value > 17000, `LP perto deveria abrir, foi ${player.lpFilter.frequency.value}`);
   assert.ok(player.echoGain.gain.value < echoFar, 'eco deve diminuir ao entrar no baile');
+  assert.equal(player.outBus.gain.value, BAILE_GAIN);
+  assert.equal(BAILE_GAIN, 3.0);
 
   // Avanca ate perto do fim da faixa: deve agendar crossfade de potencia constante para outra faixa
   const cur = player.current;

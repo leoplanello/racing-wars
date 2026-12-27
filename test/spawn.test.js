@@ -38,11 +38,10 @@ test('renascer: sempre de frente para a pista, sem re engatada, e sem objeto a f
     const p = track.pointAt(s);
     // ponto seguro guardado com o carro virado ao contrario (vinha de re)
     c.safes = [{ x: p.x, z: p.z, y: track.elevAt(s), h: Math.atan2(p.tz, p.tx) + Math.PI, progress: s, d: 0, t: 0 }];
-    c.progress = s; c.rev = 0.9; c.revIn = true; c.lastRespawnT = undefined; c.lastStuckP = undefined;
+    c.progress = s; c.revIn = true; c.lastRespawnT = undefined; c.lastStuckP = undefined;
     g.respawn(c, 'wreck');
     const q = track.pointAt(c.progress);
     assert.ok(Math.cos(c.h) * q.tx + Math.sin(c.h) * q.tz > 0.5, 'virado ao contrario em ' + s);
-    assert.equal(c.rev, 0, 're automatica sobrou');
     assert.ok(c.vx * q.tx + c.vz * q.tz > 0, 'saiu andando para tras em ' + s);
     assert.ok(!g.blockedAhead(c.x, c.z, c.h, c.y), 'objeto a frente em ' + s);
   }

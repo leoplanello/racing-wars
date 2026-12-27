@@ -2,6 +2,7 @@
 import qrcode from 'qrcode';
 import { COLORS, ITEM_ICON, cleanAvatar, CARS, carSvg } from '/shared/protocol.js';
 import { icon, avatarSvg, ICONS } from '/shared/icons.js';
+import { RULES } from '/sim/game.js';
 
 // dicas da tela de carregamento: [icone, titulo, texto]
 const TIPS = [
@@ -10,7 +11,7 @@ const TIPS = [
   ['blast', 'Barris e dinamite', 'O ícone de explosão sobre um barril, um posto ou uma caixa de dinamite quer dizer que dá para detonar. Gaste 1 ponto quando o rival passar do lado.'],
   ['star', 'Ação grande', 'Com 3 pontos dá para mudar a pista até o fim da partida, como explodir uma ponte e obrigar todo mundo a pegar o desvio.'],
   ['skull', 'Eliminar dá ponto', 'Explodir um rival com um poder ou empurrar ele para o rio, o precipício ou o mato também vale ponto de estilo.'],
-  ['warning', 'Saiu da pista?', 'Você tem 3 segundos para voltar. O celular mostra a câmera do seu carro para você achar o caminho.'],
+  ['warning', 'Saiu da pista?', 'Você tem 6 segundos para voltar. O celular mostra a câmera do seu carro para você achar o caminho.'],
   ['monitor', 'Olhe para a TV', 'Tudo que importa aparece na tela grande. O celular vibra quando você pega poder, é atingido ou está saindo do quadro.'],
   ['video', 'Ficou para trás?', 'Quem sai do quadro da câmera tem 4 segundos para voltar antes de explodir. O líder nunca é cortado.'],
   ['missile', 'Míssil', 'Vai reto para a frente. Mire num rival alinhado com você.'],
@@ -495,8 +496,8 @@ export class UI {
       if (!c.alive || c.hidden) { d.style.display = 'none'; continue; }
       // perigo: o carro esta perto de ficar para tras (borda de baixo) ou de sair pelos lados
       const r = game.state === 'RACING' ? Math.max(cam.edgeRatio(c.x, c.z, c.y), game.offroadRatio(c)) : 0;
-      // fora do quadro (3 s) ou fora da pista (3 s): contagem ate explodir
-      const left = c.offT > 0 ? String(Math.max(1, Math.ceil(3 - c.offT))) : c.cutT > 0 ? String(Math.max(1, Math.ceil(3 - c.cutT))) : '';
+      // fora do quadro (3 s) ou fora da pista (6 s): contagem ate explodir
+      const left = c.offT > 0 ? String(Math.max(1, Math.ceil(RULES.offWarn - c.offT))) : c.cutT > 0 ? String(Math.max(1, Math.ceil(3 - c.cutT))) : '';
       if (d.textContent !== left) d.textContent = left;
       d.classList.toggle('count', !!left);
       if (r > 0.72 || left) {

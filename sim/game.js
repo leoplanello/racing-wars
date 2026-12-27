@@ -34,7 +34,7 @@ export const RULES = {
   cutDelay: 0.25, // fora da tela por menos que isso nao abre a contagem (piscada na borda)
   cutBack: 0.4, cutIn: 0.95, // a contagem so some com o carro de volta DENTRO da tela (cutIn) por cutBack s
   farOut: 150, // u atras do lider: elimina na hora, mesmo num atalho
-  offWarn: 3, // fora da pista: contagem 3, 2, 1 para voltar (a camera da TV nao acompanha; o celular mostra o caminho)
+  offWarn: 6, // fora da pista: contagem de 6 a 1 para voltar (a camera da TV nao acompanha; o celular mostra o caminho)
   offMargin: 10, // fora da pista = alem da borda por mais que isso (u)
   offHard: 4, // longe demais (x CAR.offroadMax): explode na hora
   chasmFallMax: 3, // queda no precipicio: elimina ao sair do quadro ou, no maximo, apos esse tempo (s)
@@ -147,7 +147,7 @@ export class Game {
     return Math.max(0, out) / CAR.offroadMax;
   }
 
-  /** Fora da pista (terreno aberto, alem da borda): conta 3 s e nao puxa a camera. */
+  /** Fora da pista (terreno aberto, alem da borda): conta RULES.offWarn s e nao puxa a camera. */
   isOff(c) { return c.alive && c.state !== 'falling' && this.offroadRatio(c) * CAR.offroadMax > RULES.offMargin; }
   offTick(c, dt) {
     const before = c.offT || 0;
@@ -924,8 +924,9 @@ export class Game {
     if (!c.alive) { c.deadT = (c.deadT || 0) + dt; return; } // carcaca/caiu: fica de fora ate o reinicio geral
     if (c.state === 'falling') { if (c.fall > 0.9) this.kill(c, c.fallCause === 'chasm' ? 'chasm' : 'fall'); return; }
     if (!c.near || c.locked) return;
-    // vigia de progresso: nao avancar `watchDist` em `watchTime` (preso, vai-e-vem em re, encaixado numa parede) = renasce
+    // vigia de progresso: nao avancar `watchDist` em `watchTime` (preso, vai-e-vem, encaixado numa parede) = renasce
     if (c.watchP === undefined) { c.watchP = c.progress; c.watchT = 0; }
+    if (c.offT > 0) { c.watchT = 0; c.watchP = c.progress; } // fora da pista: quem manda e a contagem de RULES.offWarn
     c.watchT = (c.watchT || 0) + dt;
     if (c.watchT >= RULES.watchTime) {
       const moved = c.progress - c.watchP;
@@ -946,7 +947,7 @@ export class Game {
       }
     }
     c.stuckT = c.speed < 2 && !c.finished ? (c.stuckT || 0) + dt : 0;
-    c.lostT = Math.abs(c.near.d) > hw + 30 && !this.onBranch(c) ? (c.lostT || 0) + dt : 0;
+    c.lostT = !(c.offT > 0) && Math.abs(c.near.d) > hw + 30 && !this.onBranch(c) ? (c.lostT || 0) + dt : 0;
     if (c.stuckT > RULES.stuckTime || c.lostT > RULES.lostTime) this.explodeStuck(c);
   }
 

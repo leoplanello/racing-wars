@@ -1,3 +1,4 @@
+import { cues, chooseVoice } from './voice-cues.js';
 import { Motors, SampleVoices, LOOPS } from './motors.js';
 import { BailePlayer } from './baile-audio.js';
 const SOUND_URL = (name) => new URL(`./sounds/${name}.wav`, import.meta.url).href;
@@ -126,6 +127,14 @@ export class GameAudio {
         this.motors = new SampleVoices(ctx, this.sfx, Object.fromEntries(names.map((n, i) => [n, bufs[i]])), this.noiseBuf);
       }).catch(() => {});
     // efeitos gravados (0.9.1, Mixkit): explosao, mina, metal, batida, sirene, arvore; sem o arquivo fica o som gerado
+    this.samples = {};
+    for (const file of ['pedestres.mp3', 'wilhelm.ogg', 'nuclear.mp3']) {
+      fetch(new URL(`./sounds/${file}`, import.meta.url).href)
+        .then(r => { if (!r.ok) throw Error(file); return r.arrayBuffer(); })
+        .then(data => ctx.decodeAudioData(data))
+        .then(buffer => { this.samples[file.split('.')[0]] = buffer; })
+        .catch(() => {}); // Mantém os efeitos de reserva em navegadores incompatíveis.
+    }
     this.rec = {}; this.recLast = {};
     for (const n of ['explosion', 'mine', 'metal', 'crash', 'siren', 'creak', 'snap', 'car-a', 'car-b', 'missile-a', 'missile-b', 'mine-b', 'barrel-a', 'barrel-b', 'tree-hit', 'metal-a', 'metal-b', 'wall-a', 'wall-b', 'fence-a', 'fence-b', 'glass', 'can', 'collapse']) {
       fetch(new URL(`./sounds/sfx-${n}.mp3`, import.meta.url).href).then((r) => (r.ok ? r.arrayBuffer() : null))
@@ -711,8 +720,41 @@ export class GameAudio {
    * Explosao por tipo (1.0.1), cada um com variacoes gravadas: 'car' (carro), 'missile', 'mine', 'barrel', 'pump' (posto,
    * com desabamento), 'dynamite', 'charge' (carga no tronco da arvore). Sem gravacao cai no estrondo gerado.
    */
+  playSample(buffer, volume, start = 0, duration = buffer.duration) {
+    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(this.sfx);
+    source.start(this.ctx.currentTime, start, duration);
+  }
+
+  playScream(t) {
+    if (t < this.voiceUntil) return;
+    const { pedestres, wilhelm } = this.samples || {};
+    if (!pedestres && !wilhelm) return;
+    const index = chooseVoice(Math.random());
+    if (wilhelm && (index === cues.length || !pedestres)) {
+      this.playSample(wilhelm, 0.46);
+      this.voiceUntil = t + wilhelm.duration + 0.12;
+    } else {
+      const [start, length] = cues[index] || cues[Math.floor(Math.random() * cues.length)];
+      this.playSample(pedestres, 0.55, start / 24000, length / 24000);
+      this.voiceUntil = t + length / 24000 + 0.12;
+    }
+  }
+
   boom(kind = 'car') {
     if (!this.ctx) return;
+    // A bomba não disputa as dez vagas de batidas e explosões comuns.
+    if (kind === 'nuke' && this.samples?.nuclear) {
+      const t = this.ctx.currentTime;
+      if (t < this.nuclearUntil) return;
+      this.nuclearUntil = t + this.samples.nuclear.duration;
+      this.duck(0.15);
+      this.playSample(this.samples.nuclear, 0.72);
+      return;
+    }
     const sub = () => this.tone(80, 26, 0.5, 'sine', 0.5); // grave por baixo de todas
     const ok = {
       car: () => this.recPick(['explosion', 'car-a', 'car-b'], 0.95, 1, 3.2),
@@ -825,14 +867,7 @@ export class GameAudio {
       case 'bell': this.tone(1320, 1320, 0.18, 'triangle', 0.16); this.tone(1980, 1980, 0.12, 'sine', 0.06); break; // sino da passagem de nivel
       case 'whistle': this.tone(560, 600, 1.1, 'square', 0.05); this.tone(700, 740, 1.1, 'sawtooth', 0.035); this.noise(t, 1.1, 2500, 2500, 0.05, 'bandpass'); break; // apito do trem
       case 'gallop': for (let k = 0; k < 4; k++) this.noise(t + k * 0.09, 0.05, 520, 140, 0.13 * (arg || 1)); break; // tropel de passagem
-      case 'scream': { // atropelamento: baque e um gritinho de desenho animado, cada vez num tom
-        if (t - (this.lastScream || 0) < 0.12) break;
-        this.lastScream = t;
-        const f = 420 + Math.random() * 520;
-        this.noise(t, 0.09, 420, 110, 0.35);
-        this.tone(f, f * 1.7, 0.12, 'triangle', 0.13); this.tone(f * 1.7, f * 0.7, 0.38, 'triangle', 0.12, 0.12);
-        break;
-      }
+      case 'scream': this.playScream(t); break;
       case 'penguin': this.tone(900, 1300, 0.09, 'square', 0.05); this.tone(1300, 800, 0.1, 'square', 0.04, 0.1); break;
       case 'menu': this.tone(700, 900, 0.06, 'triangle', 0.25); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;

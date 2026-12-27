@@ -36,3 +36,10 @@ Músicas de partida (../music/, fora do git; uso privado). Baixadas do YouTube e
 08 Le Castle Vania, John Wick Medley (IBvf7KUEZ78)
 09 Le Castle Vania, Blood Code (qQEoevHhhbU)
 10 Shots Fired (JpwTx4G2EAM)
+
+pedestres.mp3 — 42 cortes do arquivo Qu_60-A7LKI.webm fornecido por Leonardo.
+LEGO Batman: The Videogame All Death Sounds, https://youtu.be/Qu_60-A7LKI
+Alfred (8), Batman (17), Bruce (5), Robin (12). Volume ajustado, sem falas adicionais.
+wilhelm.ogg — gravação original, https://commons.wikimedia.org/wiki/File:Wilhelm_Scream.ogg
+nuclear.mp3 — trecho da seção de ondas de choque, Parolärm, Explosions & Bombs,
+https://youtu.be/uiEocUSVRbE?t=137 (CC0 conforme a descrição), com fade de saída.

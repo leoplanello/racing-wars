@@ -1,8 +1,6 @@
 // Setas da rota oficial (1.5.0): um modelo so para todos os mapas, flutuando acima da rua e apontando para onde a corrida segue.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cityBlocks } from '../../../sim/cityBlocks.js';
-import { europaCity } from '../../../sim/europaCity.js';
 
 let geo = null;
 /** Geometria pronta e guardada: quem for deformar usa clone(). */
@@ -59,7 +57,8 @@ export function pulseArrow(m, t) {
 // de `sight` u antes (o tempo de reagir a 48 u/s); se um predio tapa ou ocupa o lugar, recua pela mesma rua, nunca pula de trecho.
 export const ARROW = { lead: 8, side: 5, back: 24, minTurn: 0.8, sight: [30, 50, 70] };
 /** Predios que tapam ou ocupam o lugar das setas: os mesmos que a TV desenha (Rio e Europa). */
-export const arrowBuildings = (track) => (track.def.id === 'rio' ? cityBlocks(track).buildings : track.def.id === 'europa' ? europaCity(track).buildings : []);
+// a planta ja foi montada por buildScenery; importar sim/ daqui por caminho relativo da 404 no servidor (_v/<versao>/)
+export const arrowBuildings = (track) => (['rio', 'europa'].includes(track.def.id) && track._city?.buildings || []);
 const inBox = (b, px, pz, r) => { const ex = px - b.x, ez = pz - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(ex * c + ez * n) < b.w / 2 + r && Math.abs(-ex * n + ez * c) < b.depth / 2 + r; };
 /** O segmento (ax, az)-(bx, bz) atravessa algum predio? (planta; altura ignorada, o que e o lado seguro) */
 export function blocked(buildings, ax, az, bx, bz) {

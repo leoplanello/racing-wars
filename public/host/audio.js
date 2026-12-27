@@ -103,8 +103,13 @@ export class GameAudio {
 
   applyMute() {
     if (!this.ctx) return;
-    this.music.gain.value = this.mute.music || this.paused ? 0 : MUSIC_GAIN;
-    this.sfx.gain.value = this.mute.sfx ? 0 : 0.7;
+    // 1.7.1: cancela a volta agendada por um estrondo (duck); sem isso o mudo durava so ate o fim dela
+    const t = this.ctx.currentTime;
+    for (const [g, v] of [[this.music.gain, this.mute.music || this.paused ? 0 : MUSIC_GAIN], [this.sfx.gain, this.mute.sfx ? 0 : 0.7]]) {
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(v, t);
+    }
+    this.duckEnd = 0;
   }
 
   init() {
@@ -354,6 +359,10 @@ export class GameAudio {
   duck(k = 0.5) {
     if (!this.ctx || this.paused || this.mute.music) return;
     const t = this.ctx.currentTime, g = this.music.gain;
+    // 1.7.1: estrondos seguidos nao empilham: dentro de 1 s do ultimo so um mais forte aprofunda; antes cada um cancelava
+    // a volta do anterior e a musica ficava pela metade enquanto durassem as explosoes
+    if (t < (this.duckEnd || 0) && k >= this.duckK) return;
+    this.duckK = k; this.duckEnd = t + 1;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
     g.setTargetAtTime(MUSIC_GAIN * k, t, 0.03);
@@ -492,7 +501,7 @@ export class GameAudio {
     this.baile?.setProximity(p, active);
     const t = this.ctx.currentTime;
     if (!this.cornOn && !this.clubOn) {
-      this.riffBus.gain.setTargetAtTime(1 - p, t, 0.12);
+      this.riffBus.gain.setTargetAtTime(Math.cos(p * Math.PI / 2), t, 0.12); // potencia constante: no meio do caminho o som total nao cai pela metade
     }
     if (!this.baile?.ready) {
       this.setClub(p > 0.02, true);
@@ -563,6 +572,10 @@ export class GameAudio {
   tick() {
     if (!this.ctx) return;
     const ctx = this.ctx;
+    // 1.7.1: a TV nao recebe toque (os celulares mandam pela rede): se o navegador suspender o som (PC que dormiu, saida de
+    // som trocada, 'interrupted'), ninguem chamava resume e a musica ficava muda ate alguem tocar na tela
+    if (ctx.state === 'running') this.ran = true;
+    else if (this.ran && ctx.state !== 'closed' && !(Date.now() < this.resumeAt)) { this.resumeAt = Date.now() + 1000; ctx.resume?.()?.catch?.(() => {}); }
     if (!this.musicOn) { this.nextT = ctx.currentTime + 0.1; this.setCornfield(false); this.setClub(false); this.setBaile(0, false); return; }
     if (this.paused) { this.nextT = ctx.currentTime + 0.1; this.clubNext = this.cornNext = ctx.currentTime + 0.1; return; } // pausado: riff, balada e orgao esperam
     this.baile?.tick();

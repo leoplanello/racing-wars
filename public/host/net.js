@@ -110,4 +110,7 @@ export class HostNet {
   sendAll(data) {
     if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'all', data }));
   }
+  sendTelemetry(data) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ t: 'telemetry', data }));
+  }
 }

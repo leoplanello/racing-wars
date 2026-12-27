@@ -114,10 +114,24 @@ export function start(port = 3000, opts = {}) {
   const notifyDelay = opts.notifyDelay ?? NOTIFY_DELAY_MS;
   const leaveGrace = opts.leaveGrace ?? LEAVE_GRACE_MS;
   const conectados = (r) => { let n = 0; for (const x of r.devices.values()) if (x.ws) n++; return n; };
+  const listaJogadores = (r, includeKbd = false) => {
+    const out = [];
+    for (const x of r.devices.values()) if (x.ws) out.push({ nome: x.name, ua: x.ua || '', pais: x.country || '' });
+    if (includeKbd) out.push({ nome: 'Teclado (Host)', ua: r.hostUa || '', pais: r.hostCountry || '' });
+    return out;
+  };
   function avisarEntrada(r, d, country) {
     d.desde = Date.now();
     d.saiu = false;
-    const t = setTimeout(() => notify({ nome: d.name, sala: r.code, jogadores: Math.max(conectados(r), 1), pais: country }), notifyDelay);
+    const t = setTimeout(() => notify({
+      evento: 'entrou',
+      nome: d.name,
+      sala: r.code,
+      jogadores: Math.max(conectados(r), 1),
+      pais: country,
+      ua: d.ua || '',
+      lista: listaJogadores(r),
+    }), notifyDelay);
     t.unref?.();
   }
   const rooms = new Map();
@@ -226,6 +240,7 @@ export function start(port = 3000, opts = {}) {
   wss.on('connection', (ws, req) => {
     const ip = clientIp(req);
     const country = /^[A-Z]{2}$/.test(String(req.headers['cf-ipcountry'] || '')) ? req.headers['cf-ipcountry'] : '';
+    const ua = String(req.headers['user-agent'] || '').slice(0, 300);
     ws.isAlive = true;
     ws.on('pong', () => (ws.isAlive = true));
     const since = Date.now();
@@ -257,10 +272,13 @@ export function start(port = 3000, opts = {}) {
             ws.close();
             return;
           }
-          r = { code: m.code && !rooms.has(m.code) && /^[A-Z]{4}$/.test(m.code) ? m.code : newCode(), host: null, devices: new Map(), masterId: -1 };
+          r = { code: m.code && !rooms.has(m.code) && /^[A-Z]{4}$/.test(m.code) ? m.code : newCode(), host: null, hostUa: ua, hostCountry: country, openedAt: Date.now(), races: 0, activeRace: null, devices: new Map(), masterId: -1 };
           rooms.set(r.code, r);
+          notify({ evento: 'sala_aberta', sala: r.code, pais: country, ua });
         }
         r.host = ws;
+        r.hostUa = ua || r.hostUa;
+        r.hostCountry = country || r.hostCountry;
         r.hostGone = 0;
         room = r;
         isHost = true;
@@ -295,9 +313,11 @@ export function start(port = 3000, opts = {}) {
             r.devices.delete(id);
             send(r.host, { t: 'disconnect', id, gone: true });
           }
-          d = { id, clientId, name, avatar: '', ws: null, joinedAt: Date.now(), leftAt: 0, saiu: true };
+          d = { id, clientId, name, avatar: '', ws: null, ua, country, joinedAt: Date.now(), leftAt: 0, saiu: true };
           r.devices.set(id, d);
         }
+        if (ua) d.ua = ua;
+        if (country) d.country = country;
         if (name) d.name = name;
         d.paint = cleanPaint(m.paint);
         d.body = cleanBody(m.body);
@@ -325,6 +345,39 @@ export function start(port = 3000, opts = {}) {
           if (d) send(d.ws, m.data);
         } else if (m.t === 'all') {
           for (const d of room.devices.values()) if (d.ws) send(d.ws, m.data);
+        } else if (m.t === 'telemetry' && m.data && typeof m.data === 'object') {
+          const d = m.data;
+          if (d.ev === 'race_start') {
+            room.activeRace = { mapa: String(d.mapa || '').slice(0, 48), startedAt: Date.now(), bots: Number(d.bots) || 0, kbd: !!d.kbd };
+            notify({
+              evento: 'mapa_inicio',
+              sala: room.code,
+              mapa: room.activeRace.mapa,
+              modo: String(d.modo || '').slice(0, 24),
+              bots: room.activeRace.bots,
+              hostUa: room.hostUa || '',
+              lista: listaJogadores(room, room.activeRace.kbd),
+            });
+          } else if (d.ev === 'race_end') {
+            room.races = (room.races || 0) + 1;
+            const duracao = Number.isFinite(d.duracao) && d.duracao >= 0
+              ? Math.round(d.duracao)
+              : (room.activeRace ? Math.max(0, Math.round((Date.now() - room.activeRace.startedAt) / 1000)) : 0);
+            const mapa = String(d.mapa || room.activeRace?.mapa || '').slice(0, 48);
+            const kbd = d.kbd !== undefined ? !!d.kbd : !!room.activeRace?.kbd;
+            room.activeRace = null;
+            notify({
+              evento: 'mapa_fim',
+              sala: room.code,
+              mapa,
+              duracao,
+              motivo: String(d.motivo || 'fim').slice(0, 16),
+              vencedor: String(d.vencedor || '').slice(0, 24),
+              bots: Number(d.bots) || 0,
+              hostUa: room.hostUa || '',
+              lista: listaJogadores(room, kbd),
+            });
+          }
         }
       } else if (dev) {
         if (m.t === 'ping') return send(ws, { t: 'pong', ts: m.ts });
@@ -366,7 +419,16 @@ export function start(port = 3000, opts = {}) {
         d.saida = setTimeout(() => {
           if (d.ws || d.saiu) return;
           d.saiu = true;
-          notify({ evento: 'saiu', nome: d.name, sala: r.code, jogadores: conectados(r), minutos: (d.leftAt - d.desde) / 60000 });
+          notify({
+            evento: 'saiu',
+            nome: d.name,
+            sala: r.code,
+            jogadores: conectados(r),
+            minutos: (d.leftAt - d.desde) / 60000,
+            ua: d.ua || '',
+            pais: d.country || '',
+            lista: listaJogadores(r),
+          });
         }, leaveGrace);
         d.saida.unref?.();
       }
@@ -394,6 +456,22 @@ export function start(port = 3000, opts = {}) {
         }
       }
       if (!r.host && r.hostGone && now - r.hostGone > 10 * 60 * 1000) {
+        if (r.activeRace) {
+          r.races = (r.races || 0) + 1;
+          notify({
+            evento: 'mapa_fim',
+            sala: r.code,
+            mapa: r.activeRace.mapa,
+            duracao: Math.max(0, Math.round((r.hostGone - r.activeRace.startedAt) / 1000)),
+            motivo: 'saiu',
+            vencedor: '',
+            bots: r.activeRace.bots,
+            hostUa: r.hostUa || '',
+            lista: listaJogadores(r, r.activeRace.kbd),
+          });
+          r.activeRace = null;
+        }
+        notify({ evento: 'sala_fechada', sala: r.code, ua: r.hostUa || '', minutos: (r.hostGone - r.openedAt) / 60000, partidas: r.races || 0 });
         // a sala acabou: quem ainda estiver preso nela volta para a tela de entrar
         for (const d of r.devices.values()) send(d.ws, { t: 'err', reason: 'noroom' });
         rooms.delete(code);

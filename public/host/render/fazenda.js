@@ -280,7 +280,7 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     if (b.open) continue; // campo aberto
     along(b, 2.4, (q) => { // cerca de madeira onde ha parede
       if (q.d < 1.5 || ['estufa', 'garagem', 'oficina'].includes(b.cover) && Object.values(PASS).some(([a, c, d, e]) => q.x > a - 1 && q.x < d + 1 && q.z > c - 1 && q.z < e + 1)) return;
-      for (const s of [-1, 1]) if (q.w & (s > 0 ? 2 : 1)) { const o = side(q, s * (b.hw + 1.2)); if (roadD(o.x, o.z) > 0.6) (b.soft ? soft : rails).push({ ...o, y: gy(o.x, o.z), c: b.soft ? WHITE : 0xb08a5c }); }
+      for (const s of [-1, 1]) if (q.w & (s > 0 ? 2 : 1)) { const o = side(q, s * (b.hw + 1.2)); if (roadD(o.x, o.z) > 0.6) (b.soft || !b.deck ? soft : rails).push({ ...o, y: gy(o.x, o.z), c: b.soft ? WHITE : 0xb08a5c }); }
     });
   }
   const railGeo = join([P(box(0.24, 1.6, 0.24), 0xffffff, 0, 0.7, 0), P(box(2.5, 0.2, 0.1), 0xffffff, 0, 1.3, 0.12), P(box(2.5, 0.2, 0.1), 0xf0f0f0, 0, 0.75, 0.12)]);

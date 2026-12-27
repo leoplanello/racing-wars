@@ -13,14 +13,14 @@ const R = makeRoute([
 const at = R.at, u = (d) => d / R.length;
 const near = (x, z) => R.points.reduce((b, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(R.points[b][0] - x, R.points[b][1] - z) ? i : b), 0);
 
-// ---- salto do acude: o labio fica no alto da encosta; voo de ~4,8 s com subida igual para todos (sim/car.js, `leap`)
+// ---- salto do acude para os girassois: rampa grande com arco limpo e caixas alcancaveis no voo (sim/car.js, `leap`)
 const LIP = at(826, -225), TOP = 30, SHORE = 5, GAP = 212, LEAP = { from: LIP, to: LIP + u(GAP), speed: 48, cap: 60, vy: 19, g: 10 };
-const airY = (d) => TOP + LEAP.vy * (d / 50) - (LEAP.g / 2) * (d / 50) ** 2;
+const airY = (d) => { const t = d / LEAP.speed; return TOP + LEAP.vy * t - (LEAP.g / 2) * t * t; };
 
 // Estado das acoes grandes, na ordem de `bigActions`. As cinco primeiras sao dos pilotos; as outras, do sorteio (sim/luck.js).
 const AVIAO = 0, SILO = 1, TORRE = 2, VAGOES = 3, PONTE = 4, BOIADA = 5, COLHEDORAS = 6, CARRETA = 7, IRRIGACAO = 8, TREM = 9;
-const route = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 7, sync: true, grade: true, route: true, ...more });
-const cut = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 5, sync: true, grade: true, ...more });
+const route = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 7, sync: true, grade: true, route: true, soft: !more?.deck, ...more });
+const cut = (name, a, b, via, more) => ({ name, from: at(...a), to: at(...b), via, hw: 5, sync: true, grade: true, soft: !more?.deck, ...more });
 const deck = (y) => ({ deck: true, grade: false, top: y });
 // `soft`: a cerca branca do desvio quebra e deixa passar (sem parede invisivel)
 const DAM = [[738, -436, 18], [796, -470, 50], [860, -480, 80], [924, -470, 50], [985, -440, 40], [1036, -402, 26]]; // crista da barragem: atalho com a ponte de pe, rota com ela no chao
@@ -79,16 +79,16 @@ const traps = [
   TR('Porteira lateral', -96, 0, 'farmgate', -1), TR('Aspersor', -300, 74, 'sprinkler', -1), TR('Fardo de feno', -370, 72, 'haybale', 1), TR('Balanço de pneu', -432, 50, 'tireswing', -1), TR('Mangueira de irrigação', -500, -72, 'hosereel', 1), TR('Estacas de flores', -500, -200, 'stakes', 1),
   // celeiro e curral
   TR('Pilha de feno', -500, -290, 'haystack', -1), TR('Sacos de ração', -440, -340, 'feedsacks', 1), TR('Talha do celeiro', -376, -340, 'hoist', 1), TR('Compressor', -290, -340, 'compressor', 1), TR('Barris', -222, -340, 'casks', 1), TR('Bebedouro', -160, -378, 'trough', 1), TR('Portão do curral', -130, -450, 'farmgate', -1), TR('Carrinho de ferramentas', -172, -520, 'toolcart', 1),
-  // silos e milharal
-  TR('Funil', -262, -560, 'hopper', 1), TR('Correia', -392, -560, 'conveyor', -1), TR('Carreta de grãos', -478, -630, 'graincart', 1), TR('Pivô de irrigação', -350, -802, 'pivot', 1), TR('Embarcadouro', -190, -828, 'chute', -1), TR('Moinho', -70, -806, 'millpump', -1),
+  // silos (sem acoes de estilo dentro do milharal)
+  TR('Funil', -262, -560, 'hopper', 1), TR('Correia', -392, -560, 'conveyor', -1), TR('Moinho', -70, -806, 'millpump', -1),
   // rua principal e ferrovia
   TR('Letreiro da oficina', 26, -760, 'shopsign', 1), TR('Hidrante', 92, -760, 'hydrant', 1), TR('Caixas de fruta', 160, -760, 'crates', -1), TR('Toldo da lanchonete', 236, -758, 'awning', 1), TR('Carrinho da oficina', 275, -700, 'cart', -1), TR('Paletes', 288, -613, 'pallets', 1), TR('Porta do vagão', 424, -600, 'wagondoor', 1), TR('Painel de preços', 526, -600, 'pricesign', -1),
   // ponte e encosta
   TR('Cancela de manutenção', 692, -598, 'barrier', 1), TR('Válvula', 752, -530, 'valve', 1), TR('Troncos', 852, -520, 'logs', -1), TR('Prancha articulada', 940, -520, 'tiltbed', 1), TR('Carga de cascalho', 1052, -440, 'rocks', 1), TR('Galhos', 960, -284, 'branches', -1),
-  // salto do acude: na subida e no pouso (ninguem precisa desviar no ar)
-  TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1), TR('Caixa-d\'água', 560, -110, 'tanktower', -1), TR('Roda de pás', 494, -82, 'paddle', 1),
-  // girassois e chegada
-  TR('Carroça de abóboras', 416, -36, 'pumpkins', 1), TR('Pulverizador', 366, 14, 'sprayer', -1), TR('Caixas de sementes', 316, 62, 'seedboxes', 1), TR('Pilha de tábuas', 236, 70, 'pallets', -1), TR('Portão de serviço', 164, 62, 'farmgate', 1), TR('Cata-vento', 112, 10, 'petals', -1), TR('Reboque de pneus', 40, 0, 'tires', 1),
+  // salto do acude: apenas na subida (sem acoes de estilo no meio dos girassois)
+  TR('Bomba do píer', 1000, -310, 'pump', 1), TR('Guincho', 900, -258, 'winch', 1),
+  // chegada (depois dos girassois)
+  TR('Pilha de tábuas', 236, 70, 'pallets', -1), TR('Portão de serviço', 164, 62, 'farmgate', 1), TR('Cata-vento', 112, 10, 'petals', -1), TR('Reboque de pneus', 40, 0, 'tires', 1),
 ];
 
 // Lavouras: tabuleiros de `w` x `d` que cabem na area, longe da pista, dos desvios, das ruas e dos trilhos (x = 442)
@@ -137,7 +137,6 @@ export default {
   unmarked: [{ from: at(-262, 74), to: at(-500, -292) }, { from: LIP + u(170), to: at(420, -46) }, { from: at(-462, -606), to: at(-140, -825) }],
   climbEase: 0.35, routes: true, luck: true, leap: LEAP,
   landing: { from: LIP, to: at(440, -58), limit: 60 },
-  walls: [{ from: at(-428, -340), to: at(-352, -340), style: 'none' }],
   bridges: [{ from: at(800, -520), to: at(960, -520), overpass: true, surface: 1 }],
   riverHalf: 13, bridgeDepth: -3, bridgeWater: false, deckHeight: 0, bridgeDeathCause: 'fall',
   profile: [
@@ -160,7 +159,7 @@ export default {
   },
   farm: { cornfield: { from: at(-440, -572), to: at(-150, -826), width: 86, high: 0.7, trail: 2.3 }, bands: BANDS, fields, only: true, face: [0, 0, 95, 62, -20] },
   boxGroups: [at(-60, 0), at(-340, 74), at(-500, -230), at(-270, -340), at(-330, -560), at(-420, -785), at(60, -760), at(300, -600), at(682, -600), at(1050, -450), at(400, -20), at(200, 70)],
-  boxes: [40, 80, 120, 160, 196].flatMap((d, i) => [[6, 0], [-6, 18]].map(([lat, s]) => ({ at: [LIP + u(d + s), lat], h: airY(d + s) - 1, outer: i % 2 }))),
+  boxes: [36, 74, 114, 154, 192].flatMap((d, i) => [[3.8, 0], [-3.8, 16]].map(([lat, s]) => ({ at: [LIP + u(d + s), lat], y: airY(d + s) + 0.8, h: 1, outer: i % 2 }))),
   sandPatches: [[-28, -7], [-16, -10], [-4, -6], [8, -10], [20, -7]].map(([s, d]) => ({ at: at(266, 70) + u(s), d: -d, r: 7.5, event: IRRIGACAO })),
   streets, blocks, traps, branches,
   bigActions: [

@@ -131,20 +131,29 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .scanmsg { position: absolute; left: 16px; right: 16px; top: calc(46% + min(32vw, 28vh) + 22px); text-align: center; font-weight: 800; font-size: 15px; color: #fff; text-shadow: 0 2px 6px #000; min-height: 1.2em; }
 #scanclose { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); border: 2px solid #ffffff55; border-radius: 999px; background: #000a; color: #fff; font: 900 17px var(--font); padding: 12px 28px; cursor: pointer; }
 
-#prof { overflow-y: auto; justify-content: safe center; padding-top: max(12px, env(safe-area-inset-top)); }
+#prof { overflow-y: auto; justify-content: safe center; padding-top: max(12px, env(safe-area-inset-top)); gap: 12px; }
 #prof > * { flex-shrink: 0; }
-.carpick { display: grid; gap: 6px; font-weight: 800; text-align: center; }
-#carbody { display: flex; gap: 8px; }
-#carbody button { width: 74px; padding: 7px 5px 5px; border: 2px solid #ffffff40; border-radius: 12px; background: #25314b; color: #fff; font: 800 12px var(--font); }
-#carbody button.sel { border-color: #ffd60a; background: #3a4a70; }
+.garage-stage { position: relative; width: min(380px, 88vw); height: clamp(135px, 34vh, 210px); border-radius: 18px; background: radial-gradient(circle at 50% 42%, #243456 0%, #101728 72%, #080b14 100%); border: 2px solid #ffffff26; overflow: hidden; box-shadow: inset 0 0 36px #000a; }
+#garage3d { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+#garage-fb { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; }
+#garage-fb svg { width: 78%; max-height: 80%; }
+.garage-badge { position: absolute; left: 10px; right: 10px; bottom: 7px; display: flex; justify-content: space-between; align-items: baseline; pointer-events: none; font-size: 13px; font-weight: 800; text-shadow: 0 2px 4px #000b; }
+.garage-badge small { font-size: 10px; opacity: .7; text-transform: uppercase; letter-spacing: 1px; }
+.garage-side { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(440px, 94vw); }
+.carpick { display: grid; gap: 6px; font-weight: 800; text-align: center; width: 100%; }
+#carbody { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
+#carbody button { padding: 6px 4px 5px; border: 2px solid #ffffff38; border-radius: 12px; background: #25314b; color: #fff; font: 800 11px var(--font); cursor: pointer; }
+#carbody button.sel { border-color: #ffd60a; background: #3a4a70; box-shadow: 0 0 0 2px #ffd60a44; }
 #carbody svg { display: block; width: 100%; }
-.carpaint { display: flex; align-items: center; gap: 10px; font-weight: 800; }
-#sample { width: 34px; height: 21px; border: 2px solid #fff9; border-radius: 7px; }
-#carpaint { font: 700 16px var(--font); color: white; background: #25314b; padding: 9px; border: 1px solid #ffffff52; border-radius: 10px; }
-@media (max-height: 450px) and (min-width: 660px) {
-  #prof { display: grid; grid-template-columns: auto auto; align-content: safe center; gap: 12px 24px; justify-items: center; }
-  #emojis { grid-column: 2; grid-row: 1 / 5; grid-template-columns: repeat(6, 1fr); }
-  #carbody button { width: 66px; }
+.carpaint-wrap { display: grid; gap: 6px; font-weight: 800; text-align: center; width: 100%; }
+#paintgrid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; width: 100%; }
+#paintgrid button { aspect-ratio: 1; border-radius: 50%; border: 2px solid #ffffff44; padding: 0; cursor: pointer; box-shadow: inset 0 2px 4px #ffffff44, 0 2px 4px #0006; }
+#paintgrid button.sel { border-color: #fff; transform: scale(1.16); box-shadow: 0 0 0 3px #ffd60a, 0 2px 8px #000a; }
+@media (orientation: landscape) and (min-width: 620px) {
+  #prof { flex-direction: row; align-items: center; justify-content: center; gap: 18px; padding: calc(40px + env(safe-area-inset-top)) 16px 12px; }
+  .garage-stage { width: min(38vw, 340px); height: min(72vh, 260px); }
+  .garage-side { width: min(54vw, 440px); max-height: 82vh; overflow-y: auto; padding-right: 4px; }
+  #emojis { grid-template-columns: repeat(8, 1fr); }
   #prof #pname { width: 190px; }
 }
 

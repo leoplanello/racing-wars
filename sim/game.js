@@ -241,7 +241,7 @@ export class Game {
     this.round++;
     this.leaveWrecks();
     const cars = order ? order.map((id) => this.carById(id)) : this.cars.slice();
-    this.items.reset();
+    this.items.reset({ keepMines: true });
     this.hazards?.update(0, null); // perigos voltam ao repouso
     // a destruicao (arvores, objetos, barris, cercas, estruturas) e a barra de estilo ficam ate o fim da partida
     this.traps?.settle();
@@ -756,7 +756,9 @@ export class Game {
         d -= Math.round(d / L) * L; c.routeP = c.progress + d;
       }
     }
-    if (this.onShortcut(c)) { c.place = 'shortcut'; return; }
+    const inSc = this.onShortcut(c);
+    c.inShortcut = inSc;
+    if (inSc) { c.place = 'shortcut'; return; }
     if (c.offT > 0 || this.isOff(c)) { c.place = 'off'; return; }
     const onBr = T.branches?.length && c.near && (this.routes.on ? this.routes.under(c, 3) : T.branchAt(c.x, c.z, 3, this._pl || (this._pl = {})));
     c.place = !(onBr && this.routes.isRoute(onBr.b)) && c.near && this.routes.bypassed(c.near.s) ? 'closed' : 'route';

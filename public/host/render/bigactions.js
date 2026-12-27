@@ -1079,8 +1079,8 @@ function poseSub(sub, t) {
 // 4.0: cogumelo da bomba, no tamanho de uma bomba de verdade perto do morro (~170 u): clarao, bola de fogo que sobe, coluna,
 // chapeu em anel que abre e enrola com fogo por dentro, anel de condensacao, onda de poeira varrendo a favela e poeira na base.
 // Sem nevoa (fog: false): a nuvem aparece de qualquer ponto do mapa. Fica no ceu ~2 min. Os materiais nascem no carregamento.
-// 1.7.1: gigante durante a cena (que acaba ~6 s depois do impacto); com a corrida de volta se desfaz em 10 s e nao sobra nada no ceu
-const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 6.5, fade: 10 };
+// 1.7.1: gigante durante a cena (que acaba ~6 s depois do impacto); com a corrida de volta se desfaz rapido e nao sobra nada no ceu
+const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 6.2, fade: 3.8 };
 class Nuke {
   constructor(group, s) {
     const geo = new THREE.IcosahedronGeometry(1, 2);

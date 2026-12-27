@@ -56,14 +56,15 @@ export const CAR = {
   frontDrive: 0.25, // 4x4: fracao da forca do motor que vai para o eixo dianteiro (o resto, para o traseiro)
   steerCurve: 1, // <1 deixa o volante mais sensivel perto do centro (|s|^curve)
   // pelotao junto (car.catchup, sim/game.js): longe do meio do pelotao, quem esta atras acelera mais e quem esta na frente, menos
-  packAccel: 0.35, packAccelLead: 0.25, // fracao da aceleracao
+  packAccel: 0.50, packAccelLead: 0.25, // fracao da aceleracao (quem fica para tras acelera mais rapido)
   packSpeed: 0.14, packSpeedLead: 0.03, // fracao da velocidade final
+  shortcutSpeed: 1.18, shortcutAccel: 1.25, // atalho mais rapido
   alphaSatF: 0.16, // rad: deriva em que o pneu dianteiro satura
   alphaSatR: 0.1, // traseiro mais "duro" (menor = desliza menos): carro estavel (subesterca no limite)
   wallE: 0.22,
   // raspagem: parede ou objeto so tira a velocidade contra ele; o nariz sai virando e o carro segue para a frente
-  scrapeLoss: 0.08, // fracao da batida perdida ao longo da parede
-  scrapeTurn: 4, // rad/s: giro maximo do nariz para longe da parede
+  scrapeLoss: 0.05, // fracao da batida perdida ao longo da parede (raspagem mais lisa)
+  scrapeTurn: 4.0, // rad/s: giro maximo do nariz para longe da parede (sem imbicar de frente)
   scrapeSlide: 14, scrapePush: 60, // de frente: desliza de lado ate esta velocidade (u/s), com esta aceleracao
   scrapeGrip: 0.9, // aderencia que os pneus perdem de frente para a parede (senao eles freiam o deslizamento)
   carE: 0.45,
@@ -527,16 +528,18 @@ function driveStep(car, surf, dt, boost, ease = 1) {
   // controle de cruzeiro -> forca de tracao na roda traseira
   const pk = car.catchup, pull = 1 + pk * (pk > 0 ? CAR.packAccel : CAR.packAccelLead), pace = 1 + pk * (pk > 0 ? CAR.packSpeed : CAR.packSpeedLead);
   const thr = car.throttle ?? 1;
-  let target = CAR.cruise * (1 + 0.35 * boost) * SURF_SPEED[surf] * (pk < 0 ? Math.min(pace, thr) : pace * thr); // bot que ja alivia o ritmo na frente (sim/ai.js, `rubber`) nao soma os dois
+  const surfMult = car.inShortcut ? Math.max(SURF_SPEED[surf], SURF_SPEED[0]) : SURF_SPEED[surf];
+  let target = CAR.cruise * (1 + 0.35 * boost) * surfMult * (pk < 0 ? Math.min(pace, thr) : pace * thr); // bot que ja alivia o ritmo na frente (sim/ai.js, `rubber`) nao soma os dois
   let cap = CAR.engineCap;
+  if (car.inShortcut && !(car.boost > 0)) { target *= CAR.shortcutSpeed; cap *= CAR.shortcutAccel; }
   if (car.boost > 0) { car.boost -= dt; target = CAR.boostSpeed; cap = CAR.boostCap; }
   if (braking) target = noRev ? 0 : -CAR.reverseSpeed; // vence ate o nitro; na largada so freia
-  if (car.onVerge) target *= 0.8;
+  if (car.onVerge && !car.inShortcut) target *= 0.8;
   if (car.buried > 0) { target *= 0.45; cap *= 0.6; }
   if (car.draft > 0 && target > 0 && !(car.boost > 0)) { target *= 1 + DRAFT.boost * car.draft; cap *= 1 + DRAFT.boost * car.draft; } // vacuo
   let fx_drive = CAR.kp * (target - u);
   fx_drive = Math.max(-CAR.brakeCap * revK, Math.min(cap, fx_drive));
-  if (fx_drive > 0 && !(car.boost > 0)) fx_drive *= pull;
+  if (fx_drive > 0 && !(car.boost > 0)) fx_drive *= pull * (car.inShortcut ? CAR.shortcutAccel : 1);
   // limite de tracao: a roda traseira nao passa do atrito disponivel (patina)
   // 4x4: cada eixo recebe sua parte e so passa do atrito dele
   const kF = CAR.frontDrive;
@@ -846,9 +849,8 @@ export function obstacleContact(car, obstacles, events) {
       }
       if (o.log && o.r <= 0.9 && !o.deadly && (car.hopT > 0 || (sp0 > CAR.hopSpeed && car.state === 'run'))) { hopOver(car, o, cx, cz, sp0, events); continue; }
       if (solidCircleContact(car, o.x, o.z, o.r, (o.y || 0) + o.r * 1.4, cx, cz, R, 0.3, 0.3, events, 'rock') && o.deadly) {
-        // 1.1.3: entulho de acao grande: rapido explode (sim/bigactions.js trata a marca); devagar so raspa (e pode embalar raspando)
-        if (sp0 > RUBBLE_KILL && !(car.rubbleT > 0)) car.rubbleHit = 1;
-        else car.rubbleT = 0.3;
+        // entulho de acao grande: so bloqueia/raspa; quem morre e apenas quem estava embaixo na queda
+        car.rubbleT = 0.3;
       }
     }
   }

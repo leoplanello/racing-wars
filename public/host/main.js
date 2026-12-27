@@ -71,7 +71,7 @@ const TRACKS = [
   { id: 'farm', icon: 'wheat', name: 'Farm Jump', desc: 'Estrada de terra entre lavouras ao meio-dia (~3 min por volta): quatro rampas de salto, morros suaves, ponte sobre o açude e o terreiro com celeiro, silos e moinho.', def: farm },
   { id: 'ice', icon: 'snow', name: 'Geleira', desc: 'Serra nevada: lago congelado e geleira de gelo liso (o carro desliza), ponte sobre o desfiladeiro, precipícios e rampas de salto.', def: ice },
   { id: 'water', icon: 'wave', name: 'Water Hill', desc: 'Orla tropical (~2 min por volta): praias largas com ondas gigantes que varrem a areia, penhasco do farol sem grade, píer estreito, corredor de contêineres no porto, vila de pescadores e mangue.', def: water },
-  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, laje do baile e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
+  { id: 'rio', icon: 'wave', name: 'Rio de Janeiro', desc: 'Copacabana, Arcos da Lapa, morro, baile funk e o salto do mirante do Corcovado até a praia (~1,6 min por volta).', def: rio },
   { id: 'europa', icon: 'bridge', name: 'Europa', desc: 'Hotéis, ponte de pedra, mercado, catedral, castelo, vinhedos, estação e porto, do entardecer à noite. As destruições mudam o caminho (~2,3 min por volta).', def: europa },
   { id: 'fazenda', icon: 'wheat', name: 'Fazenda', desc: 'Fazenda americana no verão: celeiro por dentro, milharal, cidade com ferrovia, ponte de madeira e um salto por cima do açude. As destruições mudam o caminho (~1,8 min por volta).', def: fazenda },
   { id: 'lab', icon: 'edit', name: 'Campo de Provas', desc: 'Pista de testes: anda livre (sem corte, sem eliminacao, corrida infinita), com todos os objetos, carros, pessoas, bichos, perigos e acoes grandes. F3 mostra as teclas.', def: lab },
@@ -955,7 +955,15 @@ function trafficLight(n) {
 }
 
 const nameOf = (id) => S.names.get(id) || 'Piloto';
-const hexOf = (id) => COLORS[id]?.hex ?? '#ffd650'; // sem piloto (placa do Campo de Provas): amarelo
+const paintOf = (id) => {
+  const c = S.game?.carById?.(id);
+  if (c) return c.paint ?? c.color;
+  const d = S.devices.get(id);
+  if (d) return d.paint ?? id;
+  if (S.kbd === id) return S.kbdPaint ?? id;
+  return id;
+};
+const hexOf = (id) => COLORS[paintOf(id)]?.hex ?? '#ffd650'; // sem piloto (placa do Campo de Provas): amarelo
 const feed = createFeed({ post: (t, c) => ui.killfeed(t, c), nameOf, hexOf, game: () => S.game });
 
 const gtmp = { y: 0, nx: 0, ny: 1, nz: 0 };
@@ -1315,7 +1323,7 @@ function showResults() {
   const g = S.game;
   if (!g) return;
   if (g.mode === 'race') { showRaceResults(g); return; }
-  const rows = g.cars.map((c) => ({ color: c.color, name: nameOf(c.id), points: g.points.get(c.id), prog: c.progress, win: c.id === g.winner }));
+  const rows = g.cars.map((c) => ({ color: c.paint ?? c.color, name: nameOf(c.id), points: g.points.get(c.id), prog: c.progress, win: c.id === g.winner }));
   rows.sort((a, b) => (b.win - a.win) || (b.points - a.points) || (b.prog - a.prog));
   ui.bannerClear();
   S.phase = 'results';
@@ -1327,8 +1335,8 @@ function showResults() {
 /** Resultado de uma corrida: colocacao, tempo e pontos; com campeonato, a classificacao acumulada. */
 function showRaceResults(g) {
   const champ = S.champ;
-  const race = g.results.map((r) => ({ color: g.carById(r.id).color, name: nameOf(r.id), place: r.place, time: r.finished && r.time != null ? fmtTime(r.time) : 'não terminou', points: r.points }));
-  const total = champ && champ.tracks.length > 1 ? champ.standings().map((r) => ({ color: g.carById(r.id).color, name: nameOf(r.id), points: r.points, place: r.place })) : null;
+  const race = g.results.map((r) => { const c = g.carById(r.id); return { color: c.paint ?? c.color, name: nameOf(r.id), place: r.place, time: r.finished && r.time != null ? fmtTime(r.time) : 'não terminou', points: r.points }; });
+  const total = champ && champ.tracks.length > 1 ? champ.standings().map((r) => { const c = g.carById(r.id); return { color: c.paint ?? c.color, name: nameOf(r.id), points: r.points, place: r.place }; }) : null;
   const track = TRACKS.find((t) => t.id === (champ ? champ.trackId : TRACKS[S.trackIdx].id));
   ui.bannerClear();
   S.phase = 'results';

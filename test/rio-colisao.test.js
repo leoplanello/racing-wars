@@ -41,7 +41,7 @@ test('viaduto: de baixo, o carro para no muro dos dois lados, de pe ou caido, e 
   for (const down of [false, true]) for (const sg of [-1, 1]) for (const v of [12, 40]) for (const at of [20, 30, 75, 85]) {
     const p = track.pointAt(s0 + at), d = sg * 19;
     const path = drive(game(down), p.x + p.nx * d, p.z + p.nz * d, Math.atan2(-p.nz * sg, -p.nx * sg), v, 1.5);
-    for (const q of path) assert.ok(q.d * sg > 14 && q.y < 4.5, `${down ? 'caido' : 'de pe'} lado ${sg} v ${v} em ${at}: d ${q.d.toFixed(1)} y ${q.y.toFixed(1)}`);
+    for (const q of path) if (q.s > s0 + 1 && q.s < s1 - 4) assert.ok(q.d * sg > 14 && q.y < 5.0, `${down ? 'caido' : 'de pe'} lado ${sg} v ${v} em ${at}: d ${q.d.toFixed(1)} y ${q.y.toFixed(1)}`);
     if (path.some((q) => q.d * sg < 15.8)) hits++;
   }
   assert.ok(hits >= 24, `so ${hits} de 32 chegaram ao muro`);

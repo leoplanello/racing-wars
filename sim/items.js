@@ -179,9 +179,10 @@ export class Items {
     });
   }
 
-  reset() {
+  reset({ keepMines = false } = {}) {
     for (const b of this.boxes) { b.active = true; b.timer = 0; }
-    this.mines.length = 0;
+    if (!keepMines) this.mines.length = 0;
+    else for (const m of this.mines) m.armed = true;
     this.missiles.length = 0;
     this.shocks.length = 0;
     this.mortars.length = 0;
@@ -208,7 +209,7 @@ export class Items {
       }
       for (const c of cars) {
         if (!c.alive || c.state === 'falling' || c.item) continue;
-        if (b.h && (!c.air || Math.abs(c.y - (b.gy + b.h)) > 3)) continue; // caixa suspensa: so no ar, na altura do salto
+        if (b.h && (!c.air || Math.abs(c.y - (b.gy + b.h)) > 4.5)) continue; // caixa suspensa: so no ar, na altura do salto
         const dx = c.x - b.x, dz = c.z - b.z;
         if (dx * dx + dz * dz < POWER.boxRadius * POWER.boxRadius) {
           c.item = this.randomItem();

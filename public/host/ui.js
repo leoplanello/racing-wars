@@ -226,7 +226,7 @@ export class UI {
     const slots = o.slots.map((s, i) => {
       if (!s) return `<div class="slot" style="--c:${COLORS[i].hex}"><span class="dot" style="opacity:.25"></span><span style="opacity:.4">livre</span></div>`;
       const tag = icon(s.kind === 'phone' ? (s.master ? 'crown' : 'phone') : s.kind === 'bot' ? 'bot' : 'keyboard');
-      return `<div class="slot on" style="--c:${COLORS[i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}<span class="sname">${esc(s.name)}</span><span class="scar" title="${CARS[s.body ?? i % CARS.length].name} · ${COLORS[s.paint ?? i].name}">${carSvg(s.body ?? i % CARS.length, COLORS[s.paint ?? i].hex)}</span><span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
+      return `<div class="slot on" style="--c:${COLORS[s.paint ?? i].hex}">${avatarHtml(s.avatar) || '<span class="dot"></span>'}<span class="sname">${esc(s.name)}</span><span class="scar" title="${CARS[s.body ?? i % CARS.length].name} · ${COLORS[s.paint ?? i].name}">${carSvg(s.body ?? i % CARS.length, COLORS[s.paint ?? i].hex)}</span><span class="tag">${tag}${s.connected === false ? ' · off' : ''}</span></div>`;
     }).join('');
     const cells = [...String(o.code)].map((ch) => `<span>${esc(ch)}</span>`).join('');
     this.screen.innerHTML = `<div class="scr lobbyscr">
@@ -378,7 +378,7 @@ export class UI {
     for (const c of game.cars) {
       const el = document.createElement('div');
       el.className = 'card-p';
-      el.style.setProperty('--c', COLORS[c.color].hex);
+      el.style.setProperty('--c', COLORS[c.paint ?? c.color].hex);
       const ticks = Array.from({ length: 20 }, () => '<i></i>').join('');
       el.innerHTML = `<div class="av">${avatarHtml(avatars.get(c.id)) || GLYPH[c.color % 8]}</div><div class="bd"><div class="l1"><span class="nm">${esc(names.get(c.id) || 'Piloto')}</span><span class="rk"></span><span class="sty" title="Pontos de estilo"><i></i><i></i><i></i></span><span class="it"></span></div><div class="bar">${ticks}</div></div>`;
       top.appendChild(el);
@@ -394,7 +394,7 @@ export class UI {
       this.labelEls.set(c.id, null); // sem nametags sobre os carros
       const d = document.createElement('div');
       d.className = 'danger';
-      d.style.color = d.style.borderColor = COLORS[c.color].hex;
+      d.style.color = d.style.borderColor = COLORS[c.paint ?? c.color].hex;
       d.style.display = 'none';
       this.labelsEl.appendChild(d);
       this.dangerEls.set(c.id, d);
@@ -566,7 +566,7 @@ export class UI {
         const car = game.carById(c.id);
         const el = document.createElement('div');
         el.className = 'vp';
-        el.style.cssText = `left:${c.rect.x}px;top:${c.rect.y}px;width:${c.rect.w}px;height:${c.rect.h}px;--c:${COLORS[car ? car.color : c.id].hex}`;
+        el.style.cssText = `left:${c.rect.x}px;top:${c.rect.y}px;width:${c.rect.w}px;height:${c.rect.h}px;--c:${COLORS[car ? (car.paint ?? car.color) : c.id].hex}`;
         el.innerHTML = '<div class="vp-top"><span class="vp-name"></span><span class="vp-lap"></span></div><div class="vp-rank"></div><div class="vp-item"></div><div class="vp-pts"></div><div class="vp-warn">' + icon('warning') + ' VOLTE PARA O PELOTÃO!</div>';
         this.vpRoot.appendChild(el);
         this.vpEls.set(c.id, { el, name: el.querySelector('.vp-name'), lap: el.querySelector('.vp-lap'), rank: el.querySelector('.vp-rank'), item: el.querySelector('.vp-item'), pts: el.querySelector('.vp-pts'), warn: el.querySelector('.vp-warn') });

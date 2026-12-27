@@ -512,7 +512,7 @@ export class GameAudio {
     }
     if (!this.baile?.ready) {
       this.setClub(p > 0.02, true);
-      if (this.clubOn && this.funk) this.clubBus.gain.setTargetAtTime(p * 1.6, t, 0.12);
+      if (this.clubOn && this.funk) this.clubBus.gain.setTargetAtTime(p * 2.5, t, 0.12);
     }
   }
 
@@ -523,7 +523,7 @@ export class GameAudio {
     if (on) this.funk = funk;
     const t = this.ctx.currentTime;
     this.riffBus.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.25 : 0.9);
-    this.clubBus.gain.setTargetAtTime(on ? 1.6 : 0, t, on ? 0.3 : 0.6);
+    this.clubBus.gain.setTargetAtTime(on ? (funk ? 2.5 : 1.6) : 0, t, on ? 0.3 : 0.6);
     if (on && !(this.clubUntil > t)) { this.clubNext = t + 0.05; this.clubStep = 0; }
     if (!on) this.clubUntil = t + 3;
   }
@@ -863,7 +863,15 @@ export class GameAudio {
       this.effects?.play(name);
       name = 'lose'; // estrondo grave original sob o trovão
     }
-    if (name !== 'scream' && this.effects?.play(name, arg ?? 1)) return;
+    if (name === 'nitro') {
+      const played = this.effects?.play('nitro', 1.85);
+      // reforco de ignicao e turbina para o nitro se destacar sobre motor e musica
+      this.tone(170, 680, 0.55, 'sawtooth', played ? 0.24 : 0.5);
+      this.noise(t, 0.65, 1100, 4400, played ? 0.42 : 0.68, 'bandpass');
+      this.tone(95, 45, 0.3, 'sine', 0.45);
+      return;
+    }
+    if (name !== 'scream' && name !== 'whomp' && this.effects?.play(name, arg ?? 1)) return;
     // Enquanto os arquivos chegam, mantém os sinais que já existiam.
     name = fallback[name] || name;
     const jit = () => 0.92 + Math.random() * 0.16;

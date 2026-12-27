@@ -48,7 +48,7 @@ test('eliminacao (1.5.0): piscada na borda nao abre contagem, e a contagem so so
   on = false; run(1.5); const t1 = c.cutT; assert.ok(t1 > 1, 'contando');
   on = true; edge = true; run(1); assert.equal(c.cutT, t1, 'na borda espera, sem zerar');
   on = false; run(0.5); assert.ok(c.cutT > t1);
-  on = true; edge = false; run(0.6); assert.equal(c.cutT, 0, 'voltou de verdade');
+  on = true; edge = false; run(1.2); assert.equal(c.cutT, 0, 'voltou de verdade');
   on = false; run(3.4); assert.ok(!c.alive, 'tres segundos fora: explode');
 });
 

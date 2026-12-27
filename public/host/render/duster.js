@@ -2,7 +2,7 @@
 // baixo por cima dos carros, no sentido da corrida, solta o po e volta por fora. `a` = distancia ao longo da rua das flores (norte = -z).
 const X = -500, R = 70, S0 = -170, N0 = 400; // rua das flores, raio das voltas, onde a reta comeca e onde ela termina
 export const FIELD = { a0: 22, a1: 296 }; // comeco e fim das flores
-const LOW = 9.5, HIGH = 40, CRUISE = 52, SPAN = 4; // altura sobre os carros, altura da espera, velocidade e folga da asa para nao tapar os carros
+const LOW = 6.2, HIGH = 24, CRUISE = 52, SPAN = 2.2; // voo bem baixo e visivel na camera da TV sobre as flores
 const LEAVE = -87; // o lider esta aqui (u antes das flores) quando o aviao sai da espera
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * clamp(k, 0, 1), soft = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
@@ -31,9 +31,9 @@ export function flyDuster(p, dt, lead, cam) {
     if (p.a > FIELD.a1) v = 60;
     p.a += v * dt;
     want = p.a < 0 ? mix(HIGH, LOW, soft((p.a - S0) / -S0)) : p.a > 250 ? mix(LOW, HIGH + 4, soft((p.a - 250) / 110)) : LOW;
-    if (cam && lead && p.a < 250) { // entra por cima da imagem: nunca fica entre a camera e os carros
+    if (cam && lead && p.a < 250) { // entra visivel na camera sem tapar o carro de perto
       const nose = FIELD.a0 + lead.d + 10;
-      if (p.a < nose) want = Math.max(want, cam.h * clamp((nose - p.a) / Math.max(10, nose - cam.a), 0, 1.15) + SPAN);
+      if (p.a < nose) want = Math.max(want, Math.min(LOW + 5, cam.h * clamp((nose - p.a) / Math.max(10, nose - cam.a), 0, 0.65) + SPAN));
     }
     if (p.a >= N0) { p.mode = 'top'; p.th = 0; }
   } else if (p.mode === 'top') {

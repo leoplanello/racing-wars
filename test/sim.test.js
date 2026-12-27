@@ -1362,12 +1362,12 @@ test('bots (Facil): quem fica mais de 5 s na frente alivia o ritmo; Medio nao', 
     }
     return slowSeen;
   };
-  const boost = DRAFT.boost;
-  DRAFT.boost = 0; // mede a regra do Facil; o vacuo junta o pelotao e muda quem abre vantagem
+  const boost = DRAFT.boost, pa = CAR.packAccel;
+  DRAFT.boost = 0; CAR.packAccel = 0.35; // mede so a regra do Facil sem interferencia de vacuo/catchup forte
   try {
     assert.equal(run('medium'), false, 'medio nunca segura o ritmo');
     assert.equal(run('easy'), true, 'facil segura o ritmo depois de passar do tempo na frente');
-  } finally { DRAFT.boost = boost; }
+  } finally { DRAFT.boost = boost; CAR.packAccel = pa; }
 });
 
 test('colisao: carro encostado na lateral/traseira de outro nao fica preso (escorrega e se solta)', () => {

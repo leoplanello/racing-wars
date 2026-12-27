@@ -166,7 +166,9 @@ const decor = roadsideDecor({
 objects.push(...decorObjects(decor));
 
 Object.assign(def, {
-  streets, blocks, signs, decor, objects,
+  streets, blocks, signs, decor,
+  // sim/scenery.js multiplica objects[].x/z pela escala; blocos, casas e construcoes ja estao em mundo, entao dividimos por S
+  objects: objects.map((o) => ({ ...o, x: o.x / S, z: o.z / S })),
   brakePlan: true,
   ruralRoad: true, // terra de estrada com trilhas de pneu e asfalto gasto (render/streetkit.js) no lugar da terra de pista
   wallStyle: 'none', // estrada de serra: sem cerca dos dois lados...

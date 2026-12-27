@@ -219,9 +219,10 @@ class Structure {
         list.forEach((r, j) => {
           const sd = r.seed ?? 0.5, flat = site.kind === 'containers' ? 0.75 : 0.55 + sd * 0.25;
           const gy = Math.max(ground(r.x, r.z), r.y ?? -1e9);
-          // laje (caixa): meia largura 0,78r x 0,62r, a diagonal fica dentro do circulo que bate; bloco: dodecaedro de raio r
+          // 1.6.6: o pedaco desenhado cobre o circulo que bate (antes a laje tinha meia largura 0,62r e o carro batia no ar ao lado
+          // dela). Laje: meia largura 0,88r nos dois sentidos; bloco: dodecaedro com as faces a ~0,9r do centro
           const slab = gi === 0, hh = slab ? r.r * flat * 0.62 : r.r * flat * 1.1 * 0.45;
-          const scl = slab ? new THREE.Vector3(r.r * 1.56, r.r * flat * 1.24, r.r * 1.24) : new THREE.Vector3(r.r * 1.02, r.r * flat * 1.1, r.r * 0.96);
+          const scl = slab ? new THREE.Vector3(r.r * 1.76, r.r * flat * 1.24, r.r * 1.76) : new THREE.Vector3(r.r * 1.15, r.r * flat * 1.1, r.r * 1.12);
           const rot = slab ? tmpE.set((sd - 0.5) * 0.5, sd * 6.28, (sd - 0.5) * 0.4) : tmpE.set(sd * 2.1, sd * 6.28, (sd - 0.5) * 0.6);
           im.setColorAt(j, dusty(tmpC.setHex(this.pal[Math.floor(sd * 997) % this.pal.length]), site, sd));
           im.setMatrixAt(j, ZERO);

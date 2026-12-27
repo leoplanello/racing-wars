@@ -747,6 +747,8 @@ async function prepareGame(entry, opts, stage) {
     for (const geometry of geometries) geometry.dispose();
     for (const m of world.matClones || []) m.dispose();
   }
+  sc.resetQuality?.();
+  resolution(0);
   sc.applyTheme(track.theme);
   if (track.map && track.map.d.skyTex) sc.setSkyImage(`${REMOTE_BASE}tex/t_SKY${track.map.d.sky}.png`);
   world = track.map ? buildMapWorld(track, { base: REMOTE_BASE }) : buildWorld(track, quality);
@@ -804,9 +806,11 @@ async function prepareGame(entry, opts, stage) {
  *  altura da corrida. O que so nasceria na primeira vez que aparece na tela (textura, malha, shader, sombra) nasce aqui. */
 async function rehearse(tour, stage) {
   const g = S.game, cam = g.camera, text = 'Ensaiando a corrida…';
+  sc.setCutscene?.(tour);
   sc.fullDetail = tour; // modelos de perto em tudo durante o voo (render/cull.js); a volta e a corrida usam os normais
   if (tour) for (let t = 0; t < duration(g.track); t += SHOT) for (const k of [0, 0.25, 0.5, 0.75, 0.98]) { drawFlight(t + SHOT * k, performance.now()); if (!await stage(text)) return false; }
   g.track.tourShot = g.track.tourPlane = null;
+  sc.setCutscene?.(false);
   sc.fullDetail = false;
   const back = Math.hypot(cam.x - cam.ax, cam.z - cam.az), up = cam.y - cam.ay, n = Math.ceil(g.track.length / 60);
   for (let i = 0; i < n && !g.track.map; i++) {
@@ -833,7 +837,7 @@ async function rehearse(tour, stage) {
     audio.motors?.stop();
     ui.bannerClear(); ui.bannerEl.classList.remove('rehearsal'); ui.clearHud();
   }
-  if (tour) { sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
+  if (tour) { sc.setCutscene?.(true); sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
   const gl = sc.renderer.getContext();
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // espera a placa terminar a fila
   return true;
@@ -870,6 +874,8 @@ function beginCountdown() {
   const game = S.game;
   game.track.tourShot = null;
   game.track.tourPlane = null;
+  sc.setCutscene?.(false);
+  resolution(0);
   updateMovers(game.hazards?.movers || [], 0, null);
   kbd.takeFire();
   for (const d of S.devices.values()) d.fireQueued = false;
@@ -1333,6 +1339,8 @@ function warmShaders() {
     // lote de instancias vazio (destrocos, gente que ainda nao apareceu) nao e desenhado e so compilaria no meio da corrida
     if (o.isInstancedMesh && o.count === 0 && o.instanceMatrix.count > 0) { empty.push(o); o.count = 1; }
   });
+  // pre-calcula esferas e blocos do Culler no carregamento (evita engasgo nos primeiros 20 quadros da intro)
+  sc.culler?.prewarm?.();
   const auto = sc.sun.shadow.autoUpdate;
   sc.sun.shadow.autoUpdate = true; sc.sun.shadow.needsUpdate = true;
   try {
@@ -1365,6 +1373,7 @@ function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   if (S.phase === 'loading') return;
   sc.fullDetail = S.phase === 'intro' || !!S.cine; // 4.0: introducao e cena de acao grande no modelo de perto (gancho da rw-desempenho; fora delas desliga)
+  sc.setCutscene?.(sc.fullDetail); // mantem ultra, sombras 2048 e maximo detalhe durante todas as cutscenes
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
@@ -1377,7 +1386,7 @@ function tick(dt, now, runAi = true) {
       fpsWin.sort((a, b) => a - b);
       const med = Math.round(1 / fpsWin[fpsWin.length >> 1]);
       fpsAcc = fpsN = 0; fpsWin.length = 0;
-      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused ? med : 0));
+      sc.adjustResolution(resolution(S.phase === 'game' && !S.paused && !S.cine ? med : 0));
     }
   } else {
     fpsAcc = fpsN = 0; fpsWin.length = 0;
@@ -1551,6 +1560,12 @@ function cineCamera(g) {
   camLook.set(camLook.x + (cineV.lx - camLook.x) * w, camLook.y + (cineV.ly - camLook.y) * w, camLook.z + (cineV.lz - camLook.z) * w);
   cam.lookAt(camLook);
   cam.updateMatrixWorld();
+  // centraliza a sombra no ponto da cutscene (estrutura caindo / desvio), mantendo nitidez total
+  sc.aimSun?.(
+    g.camera.ax + (cineV.lx - g.camera.ax) * w,
+    g.camera.ay + (cineV.ly - g.camera.ay) * w,
+    g.camera.az + (cineV.lz - g.camera.az) * w,
+  );
 }
 
 /**

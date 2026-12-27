@@ -369,16 +369,40 @@ export function createScene(canvas, quality = 'high') {
   let detailStep = 0;
   // Degraus de corte, do mais barato de perder ao mais caro. A resolucao nunca entra: fica sempre na maxima do aparelho.
   const ladder = [[1, 0], [1, 1], [2, 1], [2, 2], [3, 3], [4, 3]].map(([d, sh]) => [d, Math.min(sh, shadowSteps.length - 1)]);
-  let rung = 0;
+  let rung = 0, savedRung = 0, cutsceneOn = false;
+  function applyRung(r) {
+    const [d, sh] = r ? ladder[r - 1] : [0, 0];
+    detailStep = d;
+    setShadowStep(sh);
+  }
+  /** Restaura qualidade maxima (ultra, sombra 2048 e detalhe completo) ao iniciar nova pista. */
+  function resetQuality() {
+    cutsceneOn = false;
+    rung = 0;
+    savedRung = 0;
+    applyRung(0);
+  }
+  /** Trava ultra com sombras e maximo detalhe durante cutscenes (introducao e acoes grandes). */
+  function setCutscene(on) {
+    on = !!on;
+    if (on === cutsceneOn) return;
+    cutsceneOn = on;
+    if (on) {
+      savedRung = rung;
+      rung = 0;
+      applyRung(0);
+    } else {
+      rung = savedRung;
+      applyRung(rung);
+    }
+  }
   /** Qualidade maxima por padrao; so corta o que o aparelho nao aguenta (detalhe miudo e sombra), um degrau por vez, e devolve com folga. */
   function adjustResolution(delta) {
-    if (capture || !delta) return false;
+    if (capture || cutsceneOn || !delta) return false;
     const next = delta > 0 ? rung - 1 : rung + 1;
     if (next < 0 || next > ladder.length) return false;
     rung = next;
-    const [d, sh] = rung ? ladder[rung - 1] : [0, 0];
-    detailStep = d;
-    setShadowStep(sh);
+    applyRung(rung);
     return true;
   }
 
@@ -674,5 +698,5 @@ export function createScene(canvas, quality = 'high') {
   function farBack() { for (const o of hidFar) o.visible = true; hidFar.length = 0; }
   /** Teto da resolucao interna (camera do celular: escolhido no teste antes da largada e fixo na corrida). */
   function setMaxDpr(v) { maxDpr = v; resize(); }
-  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get batcher() { return batcher; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, aimSun: (x, y, z) => aimSun(x, y, z, sun.shadow.camera.right), applyTheme, setMood, setSkyImage, toScreen, render, adjustResolution, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
+  return { THREE, renderer, scene, camera, sun, size, setMaxDpr, forgetWorld, setWorld, get culler() { return culler; }, get batcher() { return batcher; }, get noFar() { return noFar; }, set noFar(v) { noFar = v; }, resize, frame, aimSun: (x, y, z) => aimSun(x, y, z, sun.shadow.camera.right), applyTheme, setMood, setSkyImage, toScreen, render, adjustResolution, resetQuality, setCutscene, renderViews, toScreenView, setSunShadow, quality, shadows, get shadowStep() { return shadowStep; }, get detailStep() { return detailStep; }, get dpr() { return renderer.getPixelRatio(); }, get viewCams() { return viewCams; }, splitSharedMaterials };
 }

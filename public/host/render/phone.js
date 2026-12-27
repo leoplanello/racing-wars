@@ -11,6 +11,7 @@ import { KartCamera, kartFovV } from '/sim/camera.js';
 import { CAR } from '/sim/car.js';
 import { decodeViewState } from '/shared/protocol.js';
 import { Hazards } from '/sim/hazards.js';
+import { phoneHzGame } from '/sim/phonegame.js';
 import { Traps } from '/sim/traps.js';
 import { CLAW } from '/sim/items.js';
 import { buildTraps } from './traps.js';
@@ -53,13 +54,21 @@ export function createPhoneView(canvas, opts = {}) {
   const hiddenProps = new Set(), heldCritters = new Map(); // garra: objeto pego some do cenario; bicho/pessoa preso (id da TV -> id daqui)
   // perigos: o celular roda a mesma simulacao (mesma semente, relogio do computador); sem carros, so o visual
   let hz = null, hzSeed = null, traps = null, trapsView = null, hostT = 0, hostAt = 0, lapBest = 0;
-  const hzGame = { cars: [], events: [], state: 'RACING', time: 0, kill() {}, explodeCar() {} };
+  const hzGame = phoneHzGame();
   const frames = []; // duracao dos quadros (ms) para o teste de FPS
+  // 1.6.5: um erro num perigo ou enfeite nao derruba o desenho: essa parte para, avisa uma vez (opts.onWarn) e o resto segue.
+  // Volta a tentar na pista ou corrida nova (setRace). So erro no quadro em si (camera, render) chega ao onError.
+  const broken = new Set();
+  const part = (name, fn) => {
+    if (broken.has(name)) return;
+    try { fn(); } catch (e) { broken.add(name); console.warn('camera de kart: ' + name + ' parou:', e); opts.onWarn?.(name + ': ' + (e && e.message)); }
+  };
   // acao grande: as mesmas estruturas e a mesma cena da TV (render/bigactions.js, render/cine.js)
   let bigView = null, cine = null, routes = null, routesKey = '', mood = -1, moodTo = 0;
   const cineV = {};
 
   function setRace(info) {
+    broken.clear(); // pista ou corrida nova: as partes que pararam tentam de novo
     if (!DEFS[info.track]) throw new Error('pista sem camera no celular: ' + info.track);
     me = info.me;
     if (info.track !== trackId) {
@@ -189,7 +198,7 @@ export function createPhoneView(canvas, opts = {}) {
       let cam = { x: kc.x, y: kc.vy, z: kc.z };
       if (bigView) {
         const slow = cine && cine.realD <= 0 ? cineRate(bigSites(track)[cine.i], bigView.list[cine.i]?.t ?? 0) : 1;
-        bigView.update(dt * slow, { fx, debris: null });
+        part('acao grande', () => bigView.update(dt * slow, { fx, debris: null }));
         if (cine) {
           const st = bigView.list[cine.i], site = bigSites(track)[cine.i];
           cine.real += dt;
@@ -205,23 +214,23 @@ export function createPhoneView(canvas, opts = {}) {
           }
         }
       }
-      actors.update(game, now / 1000, dt);
-      holdCritters(now / 1000);
-      if (routes) {
+      part('bonecos', () => actors.update(game, now / 1000, dt));
+      part('garra', () => holdCritters(now / 1000));
+      if (routes) part('rotas', () => {
         if (routes.floodT >= 0) { routes.setFlood(routes.floodT + dt); track.water = routes.level; routes.lift(); }
         if (Math.abs(moodTo - mood) > 0.002) { mood = mood < 0 ? moodTo : mood + (moodTo - mood) * Math.min(1, dt); if (world.eu) world.eu.mood = mood; sc.setMood(mood); }
         (world.eu || world.faz).sync(routes);
-      }
-      world.update(now / 1000, game.cars);
-      if (hz) {
+      });
+      part('cenario', () => world.update(now / 1000, game.cars));
+      if (hz) part('perigos', () => {
         const t = hostT + Math.min(0.25, (now - hostAt) / 1000);
         if (t < (hz.lastT ?? 0)) hz.update(0, null); // rodada nova
         hz.lapBest = lapBest; hzGame.time = t; hzGame.events.length = 0;
         hz.update(t, hzGame);
         world.hazards?.update(game, now / 1000, fx);
-      }
-      trapsView?.update(dt, now / 1000);
-      fx.update(dt, sc.renderer.domElement.height / (2 * Math.tan((kartFovV(sc.size.w / sc.size.h, 1) * Math.PI) / 360)));
+      });
+      if (trapsView) part('acoes pequenas', () => trapsView.update(dt, now / 1000));
+      part('efeitos', () => fx.update(dt, sc.renderer.domElement.height / (2 * Math.tan((kartFovV(sc.size.w / sc.size.h, 1) * Math.PI) / 360))));
       sc.setSunShadow(true);
       sc.renderViews([{ id: me, rect: { x: 0, y: 0, w: sc.size.w, h: sc.size.h }, fov: kartFovV(sc.size.w / sc.size.h, 1), x: cam.x, y: cam.y, z: cam.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, sunAt: { x: mine.x, y: mine.y || 0, z: mine.z } }]);
     }

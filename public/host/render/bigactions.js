@@ -1078,7 +1078,8 @@ function poseSub(sub, t) {
 // 4.0: cogumelo da bomba, no tamanho de uma bomba de verdade perto do morro (~170 u): clarao, bola de fogo que sobe, coluna,
 // chapeu em anel que abre e enrola com fogo por dentro, anel de condensacao, onda de poeira varrendo a favela e poeira na base.
 // Sem nevoa (fog: false): a nuvem aparece de qualquer ponto do mapa. Fica no ceu ~2 min. Os materiais nascem no carregamento.
-const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 130, fade: 40 };
+// 1.7.1: gigante durante a cena (que acaba ~6 s depois do impacto); com a corrida de volta se desfaz em 10 s e nao sobra nada no ceu
+const NK = { top: 600, cap: 300, smoke: 340, fire: 70, stay: 6.5, fade: 10 };
 class Nuke {
   constructor(group, s) {
     const geo = new THREE.IcosahedronGeometry(1, 2);
@@ -1113,6 +1114,7 @@ class Nuke {
     this.tau = tau;
     const e = (k) => 1 - Math.exp(-tau / k);
     const H = 40 + (NK.top - 40) * e(2.4), Rc = 30 + (NK.cap - 30) * e(2.6), Rt = Rc * 0.26, Rs = 14 + 30 * e(2), fade = tau < NK.stay ? 1 : Math.max(0, 1 - (tau - NK.stay) / NK.fade);
+    if (fade <= 0) { this.hide(); return; } // sumiu: nuvem, coluna, brasa e anel zerados
     const heat = Math.max(0, 1 - tau / 7), grow = Math.min(1, tau / 0.5), m = tmpM;
     this.puffs.forEach((p, i) => {
       let x, y, z, r, hot = heat;
@@ -1129,7 +1131,7 @@ class Nuke {
       } else { // poeira da base, subindo em volta do pe da coluna
         const g = e(2.5); r = (18 + 34 * g) * p.sz; const rr = 20 + 70 * g * p.sd; x = Math.cos(p.a) * rr; z = Math.sin(p.a) * rr; y = r * 0.4 + p.sd * 20 * g; hot *= 0.25;
       }
-      r *= grow * (0.3 + 0.7 * fade);
+      r *= grow * fade * (2 - fade); // encolhe ate sumir
       const flat = p.part === 4 ? 0.5 : p.part === 1 || p.part === 2 ? 0.62 : 0.85; // chapeu e onda achatados
       m.compose(tmpV.set(this.x + x, this.y + y, this.z + z), tmpQ.setFromEuler(tmpE.set(0, p.a + tau * 0.05, 0)), tmpW.set(r, r * flat, r));
       this.smoke.setMatrixAt(i, m);
@@ -1148,7 +1150,7 @@ class Nuke {
       } else { // brasa dentro do tubo do chapeu, mais ao fundo que a fumaca
         const roll = sd * 6.28 + tau * 0.55, rr = Rc * 0.62 + Math.cos(roll) * Rt * 0.55; px = Math.cos(a) * rr; pz = Math.sin(a) * rr; py = H + Math.sin(roll) * Rt * 0.45; r = Rt * 0.5 * (0.6 + sd * 0.5);
       }
-      r *= heat > 0 ? Math.min(1, heat * 1.8) * grow : 0;
+      r *= heat > 0 ? Math.min(1, heat * 1.8) * grow * fade : 0;
       m.compose(tmpV.set(this.x + px, this.y + py, this.z + pz), tmpQ.identity(), tmpW.setScalar(r));
       this.fire.setMatrixAt(i, m);
       this.fire.setColorAt(i, tmpC.setRGB(1, 0.75 + ball * 0.25, 0.35 + ball * 0.6));

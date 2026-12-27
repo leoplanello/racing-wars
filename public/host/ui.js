@@ -13,7 +13,7 @@ const TIPS = [
   ['skull', 'Eliminar dá ponto', 'Explodir um rival com um poder ou empurrar ele para o rio, o precipício ou o mato também vale ponto de estilo.'],
   ['warning', 'Saiu da pista?', 'Você tem 6 segundos para voltar. O celular mostra a câmera do seu carro para você achar o caminho.'],
   ['monitor', 'Olhe para a TV', 'Tudo que importa aparece na tela grande. O celular vibra quando você pega poder, é atingido ou está saindo do quadro.'],
-  ['video', 'Ficou para trás?', 'Quem sai do quadro da câmera tem 4 segundos para voltar antes de explodir. O líder nunca é cortado.'],
+  ['video', 'Ficou para trás?', 'Quem sai do quadro da câmera tem 3 segundos para voltar antes de explodir. O líder nunca é cortado.'],
   ['missile', 'Míssil', 'Vai reto para a frente. Mire num rival alinhado com você.'],
   ['mine', 'Mina', 'Fica no chão atrás de você. Cuidado para não passar por cima da própria mina.'],
   ['nitro', 'Nitro', 'Um empurrão de velocidade. Use numa reta e o rastro de fogo queima quem vem atrás.'],

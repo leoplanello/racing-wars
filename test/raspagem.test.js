@@ -64,3 +64,15 @@ test('fora da pista e fora da tela, com o pelotao indo embora: 6 s para voltar; 
   assert.ok(Math.abs(off - RULES.offWarn) < 0.3, 'fora da pista durou ' + off.toFixed(1));
   assert.ok(on > 2.5 && on < 5.8, 'de volta a pista aos 2 s, fora da tela, durou ' + on.toFixed(1));
 });
+
+test('aviso de fora da tela nao pisca: quem volta por meio segundo segue na mesma contagem', () => {
+  const g = new Game([0, 1].map((i) => ({ id: i, name: 'p' + i, color: i })), { track: buildTrack(farm), seed: 2 }), c = g.cars[0];
+  g.camera.leadCar = g.cars[1]; g.cars[1].routeP = c.routeP = 0; c.shield = 0; c.offT = 0; c.alive = true;
+  let seen = false; g.camera.onScreen = () => seen;
+  const run = (s, place = 'route') => { c.place = place; for (let t = 0; t < s; t += DT) g.cutCheck(c, 1, DT); return g.drainEvents().filter((e) => e.type === 'cutWarn').map((e) => e.left); };
+  g.drainEvents(); run(2); const at = c.cutT; assert.ok(at > 0.5, 'contando');
+  seen = true; assert.deepEqual(run(0.5), []); assert.equal(c.cutT, at, 'na tela a contagem para');
+  seen = false; assert.deepEqual(run(0.5, 'shortcut'), []); assert.equal(c.cutT, at, 'no atalho tambem');
+  run(0.1); assert.ok(c.cutT > at, 'saiu de novo: continua de onde parou');
+  seen = true; assert.deepEqual(run(1.2), [-1], 'de volta de vez: some uma vez so'); assert.equal(c.cutT, 0);
+});

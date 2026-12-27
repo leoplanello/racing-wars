@@ -32,7 +32,7 @@ export const RULES = {
   cutGrace: 1.0, // segundos apos o GO sem corte de camera
   cutWarn: 3, // fora da tela da TV: contagem 3, 2, 1 e explode
   cutDelay: 0.25, // fora da tela por menos que isso nao abre a contagem (piscada na borda)
-  cutBack: 0.4, cutIn: 0.95, // a contagem so some com o carro de volta DENTRO da tela (cutIn) por cutBack s
+  cutBack: 1, cutIn: 0.95, // a contagem para e so some com o carro de volta DENTRO da tela (cutIn) por cutBack s (com 0,4 o aviso piscava)
   farOut: 150, // u atras do lider: elimina na hora, mesmo num atalho
   offWarn: 6, // fora da pista: contagem de 6 a 1 para voltar (a camera da TV nao acompanha; o celular mostra o caminho)
   offMargin: 10, // fora da pista = alem da borda por mais que isso (u)
@@ -769,11 +769,11 @@ export class Game {
     if (c.offT > 0) { c.cutT = c.outT = c.inT = 0; return; } // fora da pista vale so a contagem dela (RULES.offWarn); de volta, a da tela comeca do zero
     const gap = (L.routeP ?? L.progress) - (c.routeP ?? c.progress), seen = this.camera.onScreen(c);
     if (!seen && gap > RULES.farOut) { c.cutT = 0; this.explodeCar(c, 'cut'); return; }
-    if (c.place === 'shortcut') { this.cutClear(c); return; }
-    if (!seen) { c.inT = 0; c.outT = (c.outT || 0) + dt; if (c.cutT || c.outT > RULES.cutDelay) this.cutTick(c, dt); return; }
+    const safe = c.place === 'shortcut'; // atalho protege; passar raspando por um nao apaga o aviso na hora
+    if (!seen && !safe) { c.inT = 0; c.outT = (c.outT || 0) + dt; if (c.cutT || c.outT > RULES.cutDelay) this.cutTick(c, dt); return; }
     c.outT = 0;
     if (!c.cutT) return;
-    c.inT = this.camera.onScreen(c, RULES.cutIn) ? (c.inT || 0) + dt : 0; // na borda a contagem espera, sem zerar
+    c.inT = safe || this.camera.onScreen(c, RULES.cutIn) ? (c.inT || 0) + dt : 0; // na borda a contagem espera, sem zerar
     if (c.inT > RULES.cutBack) this.cutClear(c);
   }
 

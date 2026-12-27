@@ -4,6 +4,8 @@
 #
 # Build (no servidor):  docker build -t racing-wars:1.6.9 .
 # Deploy:               docker stack deploy --resolve-image never -c deploy/stack.yml racing-wars
+# Antes de publicar:     node tools/check-live.mjs (o HEAD tem que conter o commit que esta no ar; se falhar, junte esse commit antes).
+#                        O mesmo commit vai para a main na hora, e a versao e o proximo numero livre depois do que esta no ar.
 #
 # replicas: 1 de proposito. As salas ficam na memoria do processo; mais de uma replica
 # separaria host e celulares em instancias diferentes.

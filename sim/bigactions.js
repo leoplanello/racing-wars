@@ -91,7 +91,7 @@ export const RUBBLE = {
   along: 3.4, across: 3.4, // passo da grade (ao longo da pista e na largura): menor que 2 * rMin, os pedacos se encostam
   jitter: 0.35, // deslocamento sorteado de cada pedaco dentro da celula (u)
   rows: 4, // fileiras ao longo da pista (a pilha tem ~4 x 3,4 = 13,6 u de fundo), centradas na estrutura
-  killSpeed: RUBBLE_KILL, // u/s: acima disso, bater num pedaco explode o carro (sim/car.js)
+  get killSpeed() { return RUBBLE_KILL; }, // (lido so no uso: car.js e a cidade do Rio se importam em ciclo) u/s: acima disso, bater num pedaco explode o carro (sim/car.js)
   under: 1.2, // folga (u) alem do raio: quem estiver embaixo de um pedaco quando a estrutura cai explode
 };
 // sorteio fixo por estrutura e pedaco (mesmo resultado na TV, no celular e na simulacao)

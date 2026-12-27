@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { arrowSpot, pulseArrow, routeArrow } from './arrows.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
-import { cityBlocks } from '/sim/cityBlocks.js';
+import { cityBlocks, powerLines } from '/sim/cityBlocks.js';
 import { bigSites } from '/sim/bigactions.js';
 import { buildSites } from '/sim/traps.js';
 import { colored } from './colored.js';
@@ -497,6 +497,16 @@ if (uChar > 0.0) {
     inst(unit, charred(new THREE.MeshLambertMaterial()), city.rails.filter((r) => r.kind === 'laje').map((r) => ({ ...r, y: r.y - 0.4, sx: 2.5, sy: 1.5, sz: 0.45, c: pick([0xc9744e, 0xd98a62, 0xbdb3a6], frac(r.x * 0.31)) })));
   }
 
+  { // viaduto: muro com pilastras e cornija do vale ao tabuleiro (fica de pe quando o vao cai) e guarda-corpo das cabeceiras
+    const wall = [], rail = [], side = (o, d) => ({ x: o.x + Math.sin(o.yaw) * -o.side * d, z: o.z + Math.cos(o.yaw) * o.side * d, yaw: o.yaw });
+    city.viaduct.forEach((o, i) => {
+      const k = i >> 1, h = o.y - 0.62 - o.ground;
+      if (h > 0.3) { wall.push({ ...side(o, 0), y: o.ground - 1, sx: 1.16, sy: h + 1, sz: 1.3, c: k % 2 ? 0xa39b8d : 0xa8a092 }, { ...side(o, 0.1), y: o.y - 1.1, sx: 1.16, sy: 0.45, sz: 1.5, c: 0xbab2a4 }); if (k % 8 === 0) wall.push({ ...side(o, 0.15), y: o.ground - 1, sx: 1.5, sy: h + 0.9, sz: 1.6, c: 0xc4bcae }); }
+      if (!o.falls) { rail.push({ ...side(o, -0.6), y: o.y + 1.09, sx: 1.16, sy: 0.22, sz: 0.25, c: 0x4b545c }, { ...side(o, -0.3), y: o.y - 0.6, sx: 1.16, sy: 0.62, sz: 1.2, c: 0x9a948c }); if (k % 4 === 0) rail.push({ ...side(o, -0.6), y: o.y, sx: 0.35, sy: 1.3, sz: 0.35, c: 0x4b545c }); }
+    });
+    inst(unit, new THREE.MeshLambertMaterial(), [...wall, ...rail], { size: 400 });
+  }
+
   // ---------------------------------------------------------------- calçadão, praia e mar
   const shore = def.terrain.ocean.shore, shoreZ = (x) => { let k = 1; while (k < shore.length - 1 && shore[k][0] < x) k++; const [a, b] = [shore[k - 1], shore[k]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); };
   {
@@ -516,7 +526,7 @@ if (uChar > 0.0) {
   const slots = new Map(), keep = (list, at) => list.forEach((p, i) => { if (!at[i]) return; const { mesh, slot } = at[i], m = new THREE.Matrix4(); mesh.getMatrixAt(slot, m); if (!slots.has(p.idx)) slots.set(p.idx, []); slots.get(p.idx).push({ mesh, slot, m }); });
   const palms = [], lamps = [], umb = [], tents = [], kiosks = [], parked = [], taxis = [];
   for (const p of track.scenery.props) if (p.type === 'orlapalm') palms.push(p); else if (p.type === 'orlalamp') lamps.push(p); // posicao e colisao em sim/scenery.js
-  for (let x = -110; x < 1100; x += 74) if (free(x, -24, 4)) kiosks.push({ x, z: -24, y: gy(x, -24), c: pick([0x2a8a6a, 0xd8482e, 0x2f6fb8], frac(x * 0.013)) });
+  for (const k of city.kiosks) kiosks.push({ ...k, c: pick([0x2a8a6a, 0xd8482e, 0x2f6fb8], frac(k.x * 0.013)) });
   for (let x = -340; x < 1050; x += 6.5) for (let z = shoreZ(x) + 14; z < -30; z += 7) {
     const px = x + (rng() - 0.5) * 5, pz = z + (rng() - 0.5) * 5; if (rng() < 0.42 || !free(px, pz, 0.5)) continue;
     if (rng() < 0.05) tents.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.6 }); else umb.push({ x: px, z: pz, y: gy(px, pz), yaw: rng() * 0.8 - 0.4, rz: (rng() - 0.5) * 0.12, s: 0.95 + rng() * 0.2, c: pick([0xe23c2e, 0x2560c4, 0xf4b72a, 0xe23c2e, 0x1f9a5c, 0xff7a3a], rng()) });
@@ -584,11 +594,11 @@ if (uChar > 0.0) {
         const m = mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshStandardMaterial({ map: name, side: THREE.DoubleSide }), q.x + q.tx * f * 0.8, q.y + 7, q.z + q.tz * f * 0.8, q.yaw + (f < 0 ? Math.PI / 2 : -Math.PI / 2), g); m.castShadow = false;
       }
     } else if (b.cover === 'tunel') {
-      const rg = new THREE.Group(), rock = []; root.add(rg);
-      along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 2.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), rock);
-      const arch = []; along(b, 5, (q, k) => { if (q.out && k % 5 === 0) /* vaos: a TV ve os carros */ for (let j = 0; j < 5; j++) { const a = (j / 4) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 1.6), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), arch, { to: rg });
+      const rg = new THREE.Group(), rock = [], offRoad = (o) => { track.nearest(o.x, o.z, -1, near); return near.dist > track.edgeAt(near.idx) + 4; }; root.add(rg); // offRoad: na boca, nenhuma rocha em cima da rua
+      along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 5.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), rock.filter(offRoad));
+      const arch = []; along(b, 5, (q, k) => { if (q.out && k % 5 === 0) /* vaos: a TV ve os carros */ for (let j = 0; j < 7; j++) { const a = (j / 6) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 5.4), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), arch.filter(offRoad), { to: rg });
     } else if (b.cover === 'escada') { // degraus de azulejo colorido (Escadaria Selarón)
       along(b, 1.3, (q, k) => { if (!q.out) return; out.push({ ...sideAt(q, 0, -0.42), sx: 0.7, sy: 0.55, sz: b.hw * 2, c: pick([0xc9302a, 0xf2c12e, 0x2a8a5a, 0x2f66b4, 0xe8e0d0, 0xc9302a], frac(k * 0.381)) }); if (k % 3 === 0) for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 0.5), -0.3), sx: 4, sy: 1.5, sz: 0.6, c: 0xb8302a }); });
     }
@@ -700,20 +710,12 @@ if (uChar > 0.0) {
   }
   // rede elétrica do morro e da serra: postes de concreto em fila, fio de poste em poste e ramal até as casas; entulho no beco
   {
-    const m = def.districts[2], junk = [], lampRange = (f) => buildSites(track).filter((t) => t.kind === 'pole' && t.s > f[0] && t.s < f[1]);
+    const m = def.districts[2], junk = [];
     let pts, poles, arms; const wire = (a, b, sag) => { for (let k = 0; k < 8; k++) for (const j of [k, k + 1]) { const t = j / 8; pts.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * sag, a[2] + (b[2] - a[2]) * t); } };
-    const inHouse = (x, z) => city.buildings.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c + dz * n) < b.w / 2 + 0.5 && Math.abs(-dx * n + dz * c) < b.depth / 2 + 0.5; });
-    for (const [f0, f1, sg] of [[m.from, def.baile.from, -1], [def.districts[3].from, track.nearest(-372, 278, -1, near).s / L, -1]]) {
-      const own = lampRange([f0 * L, f1 * L]).filter((t) => { const p = track.pointAt(t.s); return ((t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz) * sg > 0; }), nodes = [];
-      for (let s = Math.ceil((f0 * L) / 26) * 26 + 13; s < f1 * L; s += 26) if (!own.some((t) => Math.abs(t.s - s) < 34)) nodes.push({ s });
-      for (const t of own) for (const o of [-22, 22]) nodes.push({ s: t.s + o, trap: t, cut: o > 0 }); // os vizinhos do poste que cai já existem: a rede emenda neles
-      nodes.sort((p, q) => p.s - q.s);
+    for (const { hill, nodes } of powerLines(track)) {
       let prev = null; pts = []; poles = []; arms = [];
       for (const q of nodes) {
-        const p = track.pointAt(q.s), e = track.edgeAt(p.idx), y = track.elevAt(q.s);
-        let d = q.trap ? e + 4 : [4, 2.6, 1.5].map((o) => e + o).find((o) => { const x = p.x + p.nx * o * sg, z = p.z + p.nz * o * sg; return !inHouse(x, z) && !track.branchAt(x, z, 1) && !track.bigSites?.some((b) => Math.hypot(b.x - x, b.z - z) < 13); });
-        if (d === undefined) continue; // sem lugar: o fio passa direto para o poste seguinte
-        const x = p.x + p.nx * d * sg, z = p.z + p.nz * d * sg, top = y + (q.trap ? Math.max(10, q.trap.len + 1.5) - 1.65 : 8.6), tops = [-1.4, 0, 1.4].map((o) => [x + p.nx * o, top, z + p.nz * o]);
+        const { p, x, z, y } = q, top = y + (q.trap ? Math.max(10, q.trap.len + 1.5) - 1.65 : 8.6), tops = [-1.4, 0, 1.4].map((o) => [x + p.nx * o, top, z + p.nz * o]);
         if (!q.trap) {
           const g0 = Math.min(gy(x, z), y) - 0.6;
           poles.push({ x, z, y: g0, sy: y + 9.4 - g0, sx: 1, sz: 1 }); arms.push({ x, z, y: top - 0.25, yaw: Math.atan2(p.nz, p.nx), sx: 3.2, sy: 0.2, sz: 0.2 });
@@ -722,7 +724,7 @@ if (uChar > 0.0) {
         if (prev && !(prev.cut === false && q.cut) && Math.hypot(x - prev.x, z - prev.z) < 85) tops.forEach((t, k) => wire(prev.tops[k], t, Math.hypot(x - prev.x, z - prev.z) * 0.03));
         prev = { x, z, tops, cut: q.trap ? q.cut : undefined };
       }
-      const hill = f0 === m.from, to = hill ? nets : root, post = cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const to = hill ? nets : root, post = cyl(0.2, 0.3, 1, 8).translate(0, 0.5, 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       to.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1a1a })));
       inst(post, new THREE.MeshLambertMaterial({ color: 0xa9a49a }), poles, { to }); inst(unit, new THREE.MeshLambertMaterial({ color: 0x6b5a48 }), arms, { cast: false, to });
       if (hill) inst(post, swept(new THREE.MeshLambertMaterial({ color: 0x2a2522 }), true), poles.map((o) => ({ ...o, sy: o.sy * (0.35 + frac(o.x) * 0.6), rx: (frac(o.x * 7) - 0.5) * 0.9, rz: (frac(o.z * 7) - 0.5) * 0.9 })), { to: ruins }); // tortos e queimados

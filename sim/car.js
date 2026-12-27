@@ -619,7 +619,7 @@ function wallContact(car, track, i, hw, events) {
   const ad = Math.abs(nc.d);
   if (ad <= maxD) return;
   const pen = ad - maxD;
-  if (pen > 6 && track.def.openLand) return; // ja esta fora da pista em area aberta: nao bloqueia nem puxa por parede invisivel
+  if (pen > (track.def.bridgeSides ? 2.4 : 6) && track.def.openLand) return; // ja esta fora da pista em area aberta: nao bloqueia nem puxa por parede invisivel (`bridgeSides`: a lateral da ponte tem colisor proprio)
   car.contact = true;
   const sg = nc.d > 0 ? 1 : -1;
   const nx = nc.nx * sg, nz = nc.nz * sg; // normal para fora da pista

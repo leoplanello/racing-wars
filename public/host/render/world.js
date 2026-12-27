@@ -877,7 +877,7 @@ export function buildWorld(track, quality = 'high', opts = {}) {
     for (const r of runs) {
       if (r.cls === 'unmarked') continue; // trecho aberto sem cerca de metal (guiado pelo cenario)
       const isBridge = !!BRIDGE[r.a];
-      if (isBridge && (eu || faz || BIGB[r.a])) continue; // ponte de acao grande: guarda-corpo proprio
+      if (isBridge && (eu || faz || rio || BIGB[r.a])) continue; // ponte de acao grande: guarda-corpo proprio (no Rio a trelica seguia rua afora, sem colisao)
       for (const sg of [-1, 1]) {
         let flip = 1;
         for (let i = r.a; i < r.b; i += seg) {

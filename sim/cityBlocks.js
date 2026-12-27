@@ -1,5 +1,7 @@
 // Planta da cidade do Rio: prédios, casas, árvores e carros parados. A física, a TV, o editor e o celular leem daqui.
 import { onStreet } from './streetkit.js';
+import { bigSites } from './bigactions.js';
+import { buildSites } from './traps.js';
 
 const hash = (a, b) => { let h = (Math.imul(Math.round(a * 8), 374761393) + Math.imul(Math.round(b * 8), 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -99,12 +101,16 @@ export function cityBlocks(track) {
   }
 
   // paredes da galeria, da garagem e do túnel: sólidas onde o desenho as mostra (render/rio.js usa os mesmos afastamentos)
-  const WALL = { galeria: 1.4, garagem: 0.9, tunel: 2.2 }, wn = track.newNear();
-  for (const b of track.branches) if (WALL[b.cover]) for (let l = 0; l <= b.len; l += 2.4) {
+  const WALL = { galeria: 1.4, garagem: 0.9, tunel: 2.2, escada: 0.5 }, wn = track.newNear(); // escada: a mureta vermelha, baixa
+  for (const b of track.branches) if (WALL[b.cover]) for (let l = 0; l <= b.len; l += 1.1) {
     const q = track.branchPoint(b, l / b.len, {});
     track.nearest(q.x, q.z, -1, wn);
     if (wn.dist < track.edgeAt(wn.idx) + b.hw + 1) continue; // boca aberta para a rua
-    for (const e of [-1, 1]) { const d = e * (b.hw + WALL[b.cover] + 1); colliders.push({ x: q.x - q.tz * d, z: q.z + q.tx * d, r: 1.3, top: ground(q.x, q.z) + 5, kind: 'facade', ref: b, dead: false, beh: { immune: true } }); }
+    for (const e of [-1, 1]) {
+      const d = e * (b.hw + WALL[b.cover] + 0.3), o = e * (b.hw + 5.2);
+      if (b.cover === 'tunel') { track.nearest(q.x - q.tz * o, q.z + q.tx * o, -1, wn); if (wn.dist < track.edgeAt(wn.idx) + 4) continue; } // na boca nao ha rocha do lado da rua
+      colliders.push({ x: q.x - q.tz * d, z: q.z + q.tx * d, r: 0.6, top: ground(q.x, q.z) + (b.cover === 'escada' ? 1.2 : 5), kind: 'facade', ref: b, dead: false, beh: { immune: true } });
+    }
   }
 
   const zoneOf = (f) => track.def.districts.find((d) => (d.from < d.to ? f >= d.from && f <= d.to : f >= d.from || f <= d.to))?.kind;
@@ -221,6 +227,65 @@ export function cityBlocks(track) {
     }
     if (far && r.b - r.a > 110) traffic.push(r);
   }
+  // ---- o que a TV desenha ao alcance do carro e segura o carro: pilares, fachadas inteiras, quiosques, postes, troncos
+  const put = (x, z, r, top, ref = {}) => colliders.push({ x, z, r, top, kind: 'facade', ref, dead: false, beh: { immune: true } });
+  /** Retangulo cheio na beirada: circulos encostados por dentro da parede, sem passar dela. */
+  const outline = (x, z, yaw, w, d, top, ref, r = 1.1) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw), a = w / 2 - r, b = d / 2 - r, at = (p, q) => put(x + p * c - q * s, z + p * s + q * c, r, top, ref);
+    for (let k = 0, n = Math.ceil((2 * a) / 1.8); k <= n; k++) for (const e of [-b, b]) at(-a + (2 * a * k) / n, e);
+    for (let k = 1, n = Math.ceil((2 * b) / 1.8); k < n; k++) for (const e of [-a, a]) at(e, -b + (2 * b * k) / n);
+  };
+  const REACH = 40; // u alem da borda: mais longe que isso o carro ja explodiu ou voltou para a pista
+  const reach = (x, z, m = 0) => { track.nearest(x, z, -1, near); return near.dist < track.edgeAt(near.idx) + REACH + m || !!track.branchAt(x, z, 8 + m); };
+  for (const b of buildings) if (reach(b.x, b.z, b.radius)) outline(b.x, b.z, b.yaw, b.w, b.depth, b.y + b.h, b); // os quatro circulos do lote deixavam as quinas e o meio da fachada abertos
+  for (const t of trees) if (reach(t.x, t.z)) put(t.x, t.z, 0.4, t.y + 6, t);
+  const kiosks = [];
+  for (let x = -110; x < 1100; x += 74) { track.nearest(x, -24, -1, near); if (near.dist > track.edgeAt(near.idx) + 4 && !track.branchAt(x, -24, 4)) { const o = { x, z: -24, y: ground(x, -24) }; kiosks.push(o); outline(x, -24, 0, 3.6, 2.6, o.y + 3.2, o); } }
+  // Arcos da Lapa: um pilar entre cada dois vaos e os dois macicos das pontas (vaos em render/rio.js)
+  for (const s of [-1, 1]) for (const o of [14.65, ...[0, 1, 2, 3, 4, 5, 6].map((k) => 26.5 + k * 12), 110.5, 114.2]) for (const q of [-1.35, 0, 1.35]) put(lp.x + lp.nx * o * s + lp.tx * q, lp.z + lp.nz * o * s + lp.tz * q, o < 20 ? 1.6 : 1.8, 30);
+  { // Palace: corpo e colunas da entrada
+    const x = pp.x + pp.nx * palace.d, z = pp.z + pp.nz * palace.d, yaw = Math.atan2(pp.tz, pp.tx);
+    outline(x, z, yaw, 98, 25, 40);
+    for (const [a, q, w, d] of [[0, -1.6, 30, 25], [-44, -1.2, 14, 26], [44, -1.2, 14, 26]]) outline(x + pp.tx * a + pp.nx * q, z + pp.tz * a + pp.nz * q, yaw, w, d, 40); // corpo central e torreoes, um pouco a frente
+    for (let k = -16; k <= 16; k += 4) put(x + pp.tx * k - pp.nx * 18, z + pp.tz * k - pp.nz * 18, 0.5, 8);
+  }
+  { // Cristo: degraus do pedestal e balaustrada da praca, aberta para a estrada
+    const x = cp.x + cp.nx * cr.d, z = cp.z + cp.nz * cr.d, y = ground(x, z), R = 23;
+    put(x, z, 12, y + 60);
+    for (let k = 0; k < 150; k++) { const a = (k / 150) * Math.PI * 2, px = x + Math.cos(a) * R, pz = z + Math.sin(a) * R; track.nearest(px, pz, -1, near); if (near.dist >= track.edgeAt(near.idx) + 5) put(px, pz, 0.5, y + 1.5); }
+  }
+  { const g = track.pointAt(9), o = track.edgeAt(0) + 2.5; for (const s of [-1, 1]) put(g.x + g.nx * o * s, g.z + g.nz * o * s, 0.9, track.elevAt(9) + 10); } // pernas do portico da largada
+  for (const [x, z] of [[152, -10.7], [153, 12]]) car(x, z, Math.PI / 2); // fecham as pontas do bloqueio do onibus, que segurava o carro sem nada desenhado
+  // viaduto: muro de concreto do vale ate o tabuleiro, dos dois lados. Sem ele, quem entrava embaixo aparecia em cima da ponte
+  const viaduct = [];
+  for (const b of track.def.bridges || []) {
+    const cut = (track.def.bigActions || []).find((a) => a.kind === 'bridge'), s0 = b.from * L, s1 = b.to * L;
+    for (let s = s0; s <= s1; s += 1.1) for (const side of [-1, 1]) {
+      const p = track.pointAt(s), d = side * (track.edgeAt(p.idx) + 0.9), x = p.x + p.nx * d, z = p.z + p.nz * d, y = track.elevAt(s), falls = s > cut.from * L && s < cut.to * L, o = { x, z, y, ground: ground(x, z), yaw: Math.atan2(p.tz, p.tx), side, s: s - s0, falls };
+      viaduct.push(o); put(x, z, 0.7, falls ? y - 0.4 : y + 1.3, o); // no trecho que cai, a parte de cima some com o tabuleiro
+    }
+  }
   delete track._bigFoot;
-  return (track._city = { buildings, trees, cars, rails, colliders, blocks, roads, plots, street, traffic, green, onGrid, HW });
+  track._city = { buildings, trees, cars, rails, colliders, blocks, roads, plots, street, traffic, green, onGrid, HW, kiosks, viaduct };
+  for (const l of powerLines(track)) for (const n of l.nodes) put(n.x, n.z, 0.35, n.y + 9, n);
+  return track._city;
+}
+
+/** Postes da rede eletrica do morro e da serra: [{ hill, nodes: [{ s, x, z, y, p, trap, cut }] }]. `trap`: vizinho do poste que cai, desenhado por render/traps.js. */
+export function powerLines(track) {
+  if (track._power) return track._power;
+  const { def, length: L } = track, city = track._city, m = def.districts[2], big = bigSites(track), traps = buildSites(track).filter((t) => t.kind === 'pole');
+  const inHouse = (x, z) => city.buildings.some((b) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(dx * c + dz * n) < b.w / 2 + 0.5 && Math.abs(-dx * n + dz * c) < b.depth / 2 + 0.5; });
+  return (track._power = [[m.from, def.baile.from], [def.districts[3].from, track.nearest(-372, 278, -1, track.newNear()).s / L]].map(([f0, f1], i) => {
+    const sg = -1, nodes = [], own = traps.filter((t) => { const p = track.pointAt(t.s); return t.s > f0 * L && t.s < f1 * L && ((t.bx - p.x) * p.nx + (t.bz - p.z) * p.nz) * sg > 0; });
+    for (let s = Math.ceil((f0 * L) / 26) * 26 + 13; s < f1 * L; s += 26) if (!own.some((t) => Math.abs(t.s - s) < 34)) nodes.push({ s });
+    for (const t of own) for (const o of [-22, 22]) nodes.push({ s: t.s + o, trap: t, cut: o > 0 }); // os vizinhos do poste que cai ja existem: a rede emenda neles
+    nodes.sort((p, q) => p.s - q.s);
+    for (const q of nodes) {
+      const p = track.pointAt(q.s), e = track.edgeAt(p.idx);
+      const d = q.trap ? e + 4 : [4, 2.6, 1.5].map((o) => e + o).find((o) => { const x = p.x + p.nx * o * sg, z = p.z + p.nz * o * sg; return !inHouse(x, z) && !track.branchAt(x, z, 1) && !big.some((b) => Math.hypot(b.x - x, b.z - z) < 13); });
+      if (d !== undefined) Object.assign(q, { p, x: p.x + p.nx * d * sg, z: p.z + p.nz * d * sg, y: track.elevAt(q.s) });
+    }
+    return { hill: i === 0, nodes: nodes.filter((q) => q.p) }; // sem lugar: o fio passa direto para o poste seguinte
+  }));
 }

@@ -704,7 +704,7 @@ if (uChar > 0.0) {
   const arrows = [], bsites = bigSites(track);
   for (const b of def.blocks) if (b.arrow) {
     const first = !arrows.length, a = blockArrow(track, b, city.buildings, 8), { x, z, dx, dz } = a, m = routeArrow(x, arrowY(track, a, gy, first ? 1.2 : 1), z, dx, dz, first ? 1.2 : 1); // na entrada da curva (render/arrows.js)
-    m.userData.off = bsites.filter((t) => t.br && s > t.br.sFrom - 10 && s < t.br.sTo).map((t) => t.i); // trecho fechado quando a estrutura cai: a seta some
+    m.userData.off = bsites.filter((t) => t.br && a.s > t.br.sFrom - 10 && a.s < t.br.sTo).map((t) => t.i); // trecho fechado quando a estrutura cai: a seta some
     root.add(m); arrows.push(m);
   }
   // rede elétrica do morro e da serra: postes de concreto em fila, fio de poste em poste e ramal até as casas; entulho no beco

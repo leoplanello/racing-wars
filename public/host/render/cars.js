@@ -325,7 +325,7 @@ export class Actors {
     game.items.boxes.forEach((b, i) => {
       const v = this.boxes[i];
       if (!v) return;
-      v.g.visible = b.active;
+      v.g.visible = b.active && !(game.track.tourShot && b.h > 0); // caixas do meio do salto: na introducao, sem carro voando, pareciam soltas no ceu
       v.g.position.set(b.x, v.y + (v.isCase ? 0.72 : 1.2), b.z); // no chao, parado (nada de girar no ar)
       v.g.rotation.y = v.yaw;
     });

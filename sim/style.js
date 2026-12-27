@@ -6,7 +6,7 @@
 
 export const STYLE = {
   max: 3,
-  drift: { slip: 2.7, speed: 24, rate: 0.3, min: 0.9 }, // derrapando: 0,3 ponto/s; placa quando dura >= min s
+  drift: { slip: 2, speed: 24, rate: 0.3, min: 0.9 }, // derrapando: 0,3 ponto/s; placa quando dura >= min s
   air: { rate: 0.5, min: 0.5 }, // no ar: 0,5 ponto/s; placa no pouso quando voou >= min s
   kill: 1, // eliminou com explosao (missil, mina, arvore, barril aceso pelo piloto)
   ram: 1, // eliminou empurrando: o rival morre ate `ramWindow` s depois da batida

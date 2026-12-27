@@ -215,7 +215,7 @@ function readTouches() {
   S.held = { L, R };
   S.rev = L && R; // freia na hora e, parado, da re (sim/car.js); no comeco vale a ultima seta tocada, para a troca rapida nao perder a curva
   if (L && !S.wasL) S.last = -1; if (R && !S.wasR) S.last = 1; S.wasL = L; S.wasR = R;
-  // direcao direta: a suavizacao fica so na simulacao (CAR.steerRate); rampa aqui so atrasava
+  // direcao direta: a suavizacao fica so na simulacao (CAR.steerIn); rampa aqui so atrasava
   S.steer = S.rev ? S.last : (R ? 1 : 0) - (L ? 1 : 0);
   S.fire = A;
   $('btnL').classList.toggle('pressed', L);
@@ -638,7 +638,7 @@ function loadPhone3d() {
 function view3d(m) {
   // sem 3D (aparelho sem WebGL, ?no3d) a borda vermelha continua avisando
   document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
-  document.body.classList.toggle('cine', !!m.v3d?.cine);
+  document.body.classList.toggle('cine', !!m.v3d?.cine && m.mode !== 'dead'); // morto fica escuro mesmo na cena de cinema (a acao grande que matou abre a cena)
   const want = !!m.v3d && !V.failed && (m.mode === 'drive' || m.mode === 'dead' || m.mode === 'wait' || m.mode === 'menu');
   if (!want) { if (V.view || V.on) view3dOff(); return; }
   if (V.retryT) return; // caiu ha pouco: espera a nova tentativa

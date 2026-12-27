@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { start } from '../server/app.js';
-import { SHOT } from '../public/host/intro.js';
+import { SHOT, SHOTS } from '../public/host/intro.js';
 
 const pup = process.env.PUPPETEER_CORE || 'C:/nvm4w/nodejs/node_modules/hyperframes/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
 const { default: puppeteer } = await import(fs.existsSync(pup) ? pathToFileURL(pup).href : 'puppeteer-core');
@@ -47,7 +47,7 @@ try {
     await page.waitForFunction(() => window.__rw.phase === 'loading' && !document.querySelector('#loader').hidden);
     if (dir && id === 'test') await page.screenshot({path: dir + '/loader.png'});
     await page.waitForFunction(() => window.__rw.phase === 'intro');
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < SHOTS[id].length; i++) {
       await page.waitForFunction(i => window.__rw.game.track.tourShot?.index === i && window.__rw.game.track.tourShot.t >= .38, {}, i);
       assert.equal(errors.length,0);
       const status = await page.evaluate(() => {

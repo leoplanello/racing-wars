@@ -183,7 +183,7 @@ function jersey(x, z, len = 3) {
 /** Placa de seta avulsa em todas as pistas: o tamanho vem daqui (a camera da TV fica alta e longe), a posicao do mapa. */
 const SIGN_SCALE = 2.2;
 /** Placa de seta (1.5.0): painel escuro de moldura branca com a mesma seta laranja da rota (dir +1 = direita de quem chega). */
-function arrowBoard(x, z, dir, { w = 7, h = 2.4, y = 1.6, posts = true } = {}) {
+export function arrowBoard(x, z, dir, { w = 7, h = 2.4, y = 1.6, posts = true } = {}) {
   const parts = [P(box(w + 0.3, h + 0.3, 0.1), 0xf4f4f0, 0, y + h / 2, -0.03), P(box(w, h, 0.12), 0x1d1d1f, 0, y + h / 2, 0)];
   if (posts) for (const s of [-1, 1]) parts.push(P(box(0.14, y + h, 0.14), 0x8a8f96, s * w * 0.35, (y + h) / 2, -0.12));
   const a = arrowGeo().clone().scale(w / 16.5, h / 11.5, 0.12);
@@ -329,16 +329,17 @@ function blockParts(b, rng) {
   return out;
 }
 
-/** Modelos das construcoes miudas (def.decor): frente em +z local (para a rua). */
-function decorGeo(kind) {
+/** Modelos das construcoes miudas (def.decor): frente em +z local (para a rua). `lite`: a versao de longe, com cilindros de menos lados e sem as nervuras do zinco. */
+function decorGeo(kind, lite = false) {
+  const sides = (n) => (lite ? Math.ceil(n / 2) : n);
   const wood = 0x8a6a46, dark = 0x5e4630;
   if (kind === 'shed') { // galpao aberto: esteios, telhado de zinco caido para tras, parede do fundo, fardos e lenha dentro
     const parts = [];
     for (const x of [-5, 0, 5]) for (const z of [-3, 3]) parts.push(P(box(0.35, z > 0 ? 4.2 : 3.4, 0.35), dark, x, z > 0 ? 2.1 : 1.7, z));
     parts.push(P(box(11.6, 0.18, 7.8), 0x8f979e, 0, 3.85, 0, -0.11, 0, 0)); // zinco
-    for (let k = 0; k < 10; k++) parts.push(P(box(0.08, 0.06, 7.8), 0x737b82, -5.4 + k * 1.2, 3.95, 0, -0.11, 0, 0));
+    for (let k = 0; k < 10 && !lite; k++) parts.push(P(box(0.08, 0.06, 7.8), 0x737b82, -5.4 + k * 1.2, 3.95, 0, -0.11, 0, 0));
     parts.push(P(box(10.4, 3.2, 0.2), 0x9a7650, 0, 1.6, -3.1)); // parede do fundo
-    parts.push(P(cyl(0.9, 0.9, 1.4, 12), 0xd6b25a, -2.5, 0.9, -1, 0, 0, Math.PI / 2), P(cyl(0.9, 0.9, 1.4, 12), 0xd6b25a, -2.5, 2.5, -1.2, 0, 0, Math.PI / 2));
+    parts.push(P(cyl(0.9, 0.9, 1.4, sides(12)), 0xd6b25a, -2.5, 0.9, -1, 0, 0, Math.PI / 2), P(cyl(0.9, 0.9, 1.4, sides(12)), 0xd6b25a, -2.5, 2.5, -1.2, 0, 0, Math.PI / 2));
     parts.push(P(box(2.6, 1.1, 1.6), 0x3a6fb0, 2.6, 0.55, -1.2)); // caixa de ferramentas / maquina
     return mergeGeometries(parts);
   }
@@ -356,12 +357,12 @@ function decorGeo(kind) {
     const parts = [];
     for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) parts.push(P(box(0.3, 6, 0.3), dark, x, 3, z));
     for (const y of [1.8, 4.0]) { parts.push(P(box(3.4, 0.16, 0.16), wood, 0, y, 1.6), P(box(3.4, 0.16, 0.16), wood, 0, y, -1.6), P(box(0.16, 0.16, 3.4), wood, 1.6, y, 0), P(box(0.16, 0.16, 3.4), wood, -1.6, y, 0)); }
-    parts.push(P(box(4.2, 0.3, 4.2), wood, 0, 6.1, 0), P(cyl(1.9, 1.7, 2.6, 14), 0x2f6fb5, 0, 7.55, 0), P(cyl(1.95, 1.95, 0.3, 14), 0x2a5f9c, 0, 8.9, 0));
+    parts.push(P(box(4.2, 0.3, 4.2), wood, 0, 6.1, 0), P(cyl(1.9, 1.7, 2.6, sides(14)), 0x2f6fb5, 0, 7.55, 0), P(cyl(1.95, 1.95, 0.3, sides(14)), 0x2a5f9c, 0, 8.9, 0));
     return mergeGeometries(parts);
   }
   // pilha de lenha
   const parts = [];
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 6 - r; k++) parts.push(P(cyl(0.3, 0.3, 1.6, 7), k % 2 ? 0x7a5634 : 0x8c6440, -1.5 + k * 0.62 + r * 0.31, 0.3 + r * 0.52, 0, Math.PI / 2, 0, 0));
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 6 - r; k++) parts.push(P(cyl(0.3, 0.3, 1.6, sides(7)), k % 2 ? 0x7a5634 : 0x8c6440, -1.5 + k * 0.62 + r * 0.31, 0.3 + r * 0.52, 0, Math.PI / 2, 0, 0));
   parts.push(P(box(0.14, 1.8, 0.14), dark, -2, 0.9, 0), P(box(0.14, 1.8, 0.14), dark, 2, 0.9, 0));
   return mergeGeometries(parts);
 }
@@ -371,7 +372,7 @@ function decorGeo(kind) {
 export function buildStreetKit(track, parent, { low = false } = {}) {
   const root = new THREE.Group();
   parent.add(root);
-  const def = track.def, T = track.terrain, rng = makeRng(4049);
+  const def = track.def, T = track.terrain, rng = makeRng(4049), signs = []; // signs: placas avulsas, que quebram (world.js)
   const gy = (x, z) => (T ? T.heightAt(x, z) : 0);
   const { N, X, Z, NX, NZ, HW, ELEV, UNMARKED, BRIDGE } = track;
   // grade da rota: distancia ate a linha central e meia largura ali
@@ -552,7 +553,9 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     for (const s of def.signs || []) {
       const at = track.nearest(s.at[0], s.at[1], -1, near).s, shut = bigSites(track).filter((b) => b.br && at > b.br.sFrom - 5 && at < b.br.sTo), own = geos.length;
       place(turnSign(s.arrow === 'R' ? 1 : -1).map((g) => g.scale(SIGN_SCALE, SIGN_SCALE, SIGN_SCALE)), s.at, s.dir);
-      if (shut.length) { const m = add(mergeGeometries(geos.splice(own)), smat); m.userData.shut = shut.map((b) => b.i); } // trecho que fecha: a placa some quando a estrutura cai (render/bigactions.js)
+      const m = new THREE.InstancedMesh(mergeGeometries(geos.splice(own)), smat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.castShadow = !low; root.add(m);
+      signs.push({ x: s.at[0], z: s.at[1], y: gy(s.at[0], s.at[1]), mesh: m, slot: 0, r: 4.5 }); // r: a placa tem 7,9 u de largura
+      if (shut.length) { m.userData.shut = shut.map((b) => b.i); } // trecho que fecha: a placa some quando a estrutura cai (render/bigactions.js)
     }
     if (geos.length) {
       const m = add(mergeGeometries(geos.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, flatShading: true }));
@@ -568,6 +571,7 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     const vmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
     for (const [kind, list] of Object.entries(by)) {
       const im = new THREE.InstancedMesh(decorGeo(kind), vmat, list.length);
+      if (list.length >= 20 && kind !== 'shack') im.userData.farGeos = [[decorGeo(kind, true), 200]]; // poucas pecas: a chamada a mais custaria mais que os triangulos; o casebre e so caixas
       list.forEach((o, i) => {
         const [w, d] = [6, 6], y = Math.min(gy(o.x, o.z), gy(o.x + w / 2, o.z + d / 2), gy(o.x - w / 2, o.z - d / 2)) - 0.1;
         e.set(0, -o.yaw + Math.PI / 2, 0); q.setFromEuler(e); // frente (+z local) para a rua
@@ -666,5 +670,5 @@ export function buildStreetKit(track, parent, { low = false } = {}) {
     if (lineW.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lineW, 3)); root.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x8c8c86, transparent: true, opacity: 0.7 }))); }
     if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); root.add(new THREE.LineSegments(g, lineMat)); }
   }
-  return { group: root };
+  return { group: root, signs };
 }

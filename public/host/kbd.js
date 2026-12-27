@@ -13,6 +13,8 @@ export class Keyboard {
   constructor() {
     this.left = false;
     this.right = false;
+    this.last = 0; // ultima seta apertada
+    this.tap = 0;
     this.fireQueued = false;
     this.trapQueued = false;
     this.onNav = null; // (k) => void
@@ -34,8 +36,8 @@ export class Keyboard {
         }
         return;
       }
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { this.left = true; this.onNav?.('left'); }
-      else if (k === 'ArrowRight' || k === 'd' || k === 'D') { this.right = true; this.onNav?.('right'); }
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { this.left = true; this.last = this.tap = -1; this.onNav?.('left'); }
+      else if (k === 'ArrowRight' || k === 'd' || k === 'D') { this.right = true; this.last = this.tap = 1; this.onNav?.('right'); }
       else if (k === 'ArrowUp' || k === 'w' || k === 'W') this.onNav?.('up');
       else if (k === 'ArrowDown' || k === 's' || k === 'S') this.onNav?.('down');
       else if (k === 'Enter') this.onNav?.('ok');
@@ -52,7 +54,8 @@ export class Keyboard {
     addEventListener('blur', () => { this.left = this.right = false; });
   }
   get rev() { return this.left && this.right; } // as duas setas juntas = re
-  get steer() { return this.rev ? 0 : (this.right ? 1 : 0) - (this.left ? 1 : 0); }
+  get steer() { return this.rev ? this.last : (this.right ? 1 : 0) - (this.left ? 1 : 0); } // cruzadas, vale a ultima: igual ao celular (pad.js)
+  takeSteer() { const s = this.steer || this.tap; this.tap = 0; return s; } // toque mais curto que um quadro da tela tambem conta
   takeFire() { const f = this.fireQueued; this.fireQueued = false; return f; }
   takeTrap() { const f = this.trapQueued; this.trapQueued = false; return f; }
 }

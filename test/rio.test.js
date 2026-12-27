@@ -13,17 +13,17 @@ import rio from '../sim/tracks/rio.js';
 const bots = (n) => Array.from({ length: n }, (_, i) => ({ id: i, name: 'P' + i, color: i, isBot: true }));
 const zoneOf = (f) => rio.districts.find((d) => (d.from < d.to ? f >= d.from && f <= d.to : f >= d.from || f <= d.to))?.kind;
 
-test('Rio: bots completam 3 voltas de 85 a 115 s', () => {
+test('Rio: bots completam 3 voltas de 90 a 124 s', () => {
   const g = new Game(bots(3), { track: buildTrack({ ...rio, laps: 9 }), seed: 5 }), L = g.track.length, rng = makeRng(7), br = g.cars.map(() => makeBrain(rng, 0.7)), laps = g.cars.map(() => []);
   g.debug.noCut = true;
-  for (let t = 0; t < 360 && !laps.some((l) => l.length >= 3); t += 1 / 60) {
+  for (let t = 0; t < 400 && !laps.some((l) => l.length >= 3); t += 1 / 60) {
     for (const c of g.cars) if (c.alive && c.near) c.bar = 0, g.setInput(c.id, think(br[c.id], c, g, 1 / 60).steer, false);
     g.update(1 / 60); g.drainEvents();
     for (const c of g.cars) if (c.progress / L >= laps[c.id].length + 1) laps[c.id].push(t);
   }
   const best = laps.find((l) => l.length >= 3);
   assert.ok(best, 'ninguém completou 3 voltas: ' + JSON.stringify(laps));
-  for (let k = 0; k < 3; k++) { const s = best[k] - (best[k - 1] || 3); assert.ok(s > 85 && s < 115, `volta ${k + 1}: ${s.toFixed(1)} s`); }
+  for (let k = 0; k < 3; k++) { const s = best[k] - (best[k - 1] || 3); assert.ok(s > 90 && s < 124, `volta ${k + 1}: ${s.toFixed(1)} s`); }
 });
 
 test('Rio: 31 ações pequenas com nome, no trecho certo, caem e deixam passagem', () => {

@@ -735,7 +735,7 @@ test('duas setas: freiam na hora em qualquer velocidade, ate com nitro, e segura
     car.boost = boost; car.revIn = true; car.revPad = pad; car.steer = pad ? 1 : 0; // o celular segue mandando a ultima seta tocada
     const v1 = braked(car, 0.5);
     assert.ok(v1 < v - 8, `${tag}: em 0,5 s so caiu para ${v1.toFixed(1)}`);
-    if (pad) assert.ok(Math.abs(car.w) < 1, `${tag}: freia sem virar, giro ${car.w.toFixed(2)}`);
+    if (pad) assert.ok(Math.abs(car.w) < 0.3, `${tag}: freia sem virar, giro ${car.w.toFixed(2)}`);
     let low = 0, h = car.h;
     for (let k = 0; k < 35 && low > -8; k++) low = Math.min(low, braked(car, 0.1));
     assert.ok(low <= -8, `${tag}: nao entrou em re, ${low.toFixed(1)}`);

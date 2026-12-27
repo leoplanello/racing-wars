@@ -1,6 +1,6 @@
 import { icon } from '/shared/icons.js';
 import { createFeed } from './feed.js';
-import { flight, frameTour, DURATION, hasTour } from './intro.js';
+import { flight, frameTour, duration, hasTour, SHOT } from './intro.js';
 import { updateMovers } from '/sim/movers.js';
 import { resolutionControl } from './render/resolution.js';
 import { bounce } from './render/collide.js';
@@ -8,11 +8,12 @@ import { buildTraps } from './render/traps.js';
 import { buildLabSigns } from './render/lab.js';
 import { BigView } from './render/bigactions.js';
 import { LeapSlow } from './render/leapslow.js';
-import { cineDetour, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
+import { cineDetour, cineGround, cineLeft, cinePose, cineRate, cineWeight, cineSimDur } from './render/cine.js';
 // Host: orquestra menus, rede, simulacao e render.
 import { encodeViewState } from '/shared/protocol.js';
 import { newKartOff, kartOffStep } from '/sim/kartshow.js';
-import { COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
+import { BOMB_NAMES } from '/sim/traps.js';
+import { lateInput, COLORS, ITEM_LABEL, MAX_PLAYERS, BTN_FIRE, BTN_AWAY, BTN_REV, BTN_TRAP, cleanPaint, cleanBody, CARS, cleanAvatar } from '/shared/protocol.js';
 import { buildTrack } from '/sim/track.js';
 import { Game, WRECKS } from '/sim/game.js';
 import { CAMERA, KartCamera, kartFovV } from '/sim/camera.js';
@@ -295,6 +296,7 @@ const net = new HostNet({
   onConnect: (m) => {
     let d = S.devices.get(m.id);
     if (!d) { d = { id: m.id, name: '', connected: true, steer: 0, fireHeld: false, fireQueued: false, away: false, rev: false, rtt: 0, sent: '' }; S.devices.set(m.id, d); }
+    d.seq = undefined; // o celular que recarrega recomeca a contagem
     d.connected = true; d.name = m.name || d.name; d.paint = cleanPaint(m.paint); d.body = cleanBody(m.body); d.avatar = cleanAvatar(m.avatar ?? d.avatar); d.sent = '';
     if (S.bots.has(m.id)) { S.bots.delete(m.id); addBot(); }
     if (S.kbd === m.id) { S.kbd = null; const c = freeColor(); if (c >= 0) S.kbd = c; }
@@ -312,6 +314,9 @@ const net = new HostNet({
   onInput: (r) => {
     const d = S.devices.get(r.id);
     if (!d) return;
+    if (lateInput(r.seq, d.seq)) return;
+    d.seq = r.seq;
+    if (r.steer && r.steer !== d.steer) d.tap = r.steer; // toque mais curto que um quadro da tela tambem conta
     d.steer = r.steer;
     const fire = !!(r.buttons & BTN_FIRE);
     if (fire && !d.fireHeld) d.fireQueued = true;
@@ -395,8 +400,8 @@ function syncPhone(d) {
 }
 /** Legenda da acao que o botao dispara agora (2 a 3 palavras): `short` da frente de acoes; sem ele, o nome do lugar. */
 function actName(g, c) {
-  const t = g.big.canTrigger(c) ? g.big.siteAhead(c) : g.traps.canTrigger(c) ? g.traps.targetAhead(c)?.t : null;
-  const n = t && (t.short || t.name);
+  const a = !g.big.canTrigger(c) && g.traps.canTrigger(c) ? g.traps.targetAhead(c) : null;
+  const n = g.big.canTrigger(c) ? g.big.siteAhead(c)?.name : a?.t ? a.t.name : a?.p ? BOMB_NAMES[a.p.type] || 'Explosivo' : '';
   return n ? String(n).split(/\s+/).slice(0, 3).join(' ') : '';
 }
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
@@ -705,6 +710,7 @@ async function prepareGame(entry, opts, stage) {
     const def = (dbg.on && editor.trackOverride(entry.id)) || entry.def; // debug: pista editada
     track = buildTrack(def);
   }
+  const music = capture ? null : audio.prepareTrack(track.def.music); // em paralelo com a montagem
   const cup = CUPS[S.cupIdx].id;
   // pistas do SRB2Kart sao corridas (voltas, colocacao, renasce); as locais seguem na sobrevivencia
   const mode = entry.race ? 'race' : 'survival';
@@ -775,11 +781,13 @@ async function prepareGame(entry, opts, stage) {
   if (!await stage('Preparando luzes e sombras…')) return;
   sc.frame(game.camera);
   warmShaders();
+  const tour = !capture && !opts.skipIntro && hasTour(entry.id);
+  if (!capture) { if (!await rehearse(tour, stage) || !await stage('Afinando a música…')) return; await music; }
   if (!await stage('Tudo pronto!')) return;
   if (!capture) { await ui.artDone(); if (!await stage('Tudo pronto!')) return; } // a destruicao chega ao fim antes de abrir a pista
   ui.clear();
   audio.setMusic(true, track.def.music);
-  if (!capture && !opts.skipIntro && hasTour(entry.id)) {
+  if (tour) {
     S.phase = 'intro';
     tourTime = 0;
     tourCut = -1;
@@ -791,24 +799,70 @@ async function prepareGame(entry, opts, stage) {
   beginCountdown();
 }
 
-function showFlight(dt, now) {
-  const g = S.game;
-  const shot = flight(g.track, tourTime);
+/** Ensaia atras da tela de carregamento tudo o que a camera vai ver: cada tomada da introducao, a contagem e a volta inteira na
+ *  altura da corrida. O que so nasceria na primeira vez que aparece na tela (textura, malha, shader, sombra) nasce aqui. */
+async function rehearse(tour, stage) {
+  const g = S.game, cam = g.camera, text = 'Ensaiando a corrida…';
+  sc.fullDetail = tour; // modelos de perto em tudo durante o voo (render/cull.js); a volta e a corrida usam os normais
+  if (tour) for (let t = 0; t < duration(g.track); t += SHOT) for (const k of [0, 0.25, 0.5, 0.75, 0.98]) { drawFlight(t + SHOT * k, performance.now()); if (!await stage(text)) return false; }
+  g.track.tourShot = g.track.tourPlane = null;
+  sc.fullDetail = false;
+  const back = Math.hypot(cam.x - cam.ax, cam.z - cam.az), up = cam.y - cam.ay, n = Math.ceil(g.track.length / 60);
+  for (let i = 0; i < n && !g.track.map; i++) {
+    const s = (i / n) * g.track.length, p = g.track.pointAt(s), y = g.track.elevAt(s), x = p.x - p.tx * back, z = p.z - p.tz * back, yaw = Math.atan2(p.tz, p.tx);
+    sc.frame(Object.assign(Object.create(cam), { x, y: y + up, z, vx: x, vy: y + up, vz: z, ax: p.x, ay: y, az: p.z, yaw, ryaw: yaw }));
+    sc.render();
+    if (!await stage(text)) return false;
+  }
+  // o primeiro quadro da contagem inteiro, sem o tempo andar: simulacao, bots, placar, efeitos e semaforo tambem nasciam na tela
+  const { timer, countN } = g, early = g.drainEvents(); // os eventos da abertura ficam para a contagem de verdade
+  g.countN = 0;
+  ui.initHud(g, S.names, S.avatars);
+  ui.bannerEl.classList.add('rehearsal'); // quase invisivel, por cima do carregamento: escondido atras dele, o navegador nao o pintaria
+  ui.banner(trafficLight(3));
+  try {
+    for (let i = 0; i < 3; i++) {
+      g.step(1 / 120);
+      S.phase = 'game';
+      try { tick(0, performance.now()); } finally { S.phase = 'loading'; }
+      if (!await stage(text)) return false;
+    }
+  } finally {
+    g.timer = timer; g.countN = countN; g.events.push(...early);
+    audio.motors?.stop();
+    ui.bannerClear(); ui.bannerEl.classList.remove('rehearsal'); ui.clearHud();
+  }
+  if (tour) { sc.fullDetail = true; drawFlight(0, performance.now()); } // a troca das listas fica fora do primeiro quadro do voo
+  const gl = sc.renderer.getContext();
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // espera a placa terminar a fila
+  return true;
+}
+
+/** Desenha a introducao no instante `t`, sem avancar nada. */
+function drawFlight(t, now) {
+  const g = S.game, shot = flight(g.track, t);
   g.track.tourShot = shot;
   g.track.hzLive = g.hazards;
-  updateMovers(g.hazards?.movers || [], tourTime - DURATION, null);
+  updateMovers(g.hazards?.movers || [], t - duration(g.track), null);
   actors.update(g, now / 1000, 0);
   world.update(now / 1000, []);
   world.hazards?.update(g, now / 1000, null);
   frameTour(sc, g, shot);
+  sc.render();
+  return shot;
+}
+
+function showFlight(dt, now) {
+  const g = S.game;
+  if (window.__tourAt >= 0) tourTime = window.__tourAt; // tools/shot-intro.mjs: para a introducao num instante
+  const shot = drawFlight(tourTime, now), total = duration(g.track);
   if (tourCut !== shot.index) {
     tourCut = shot.index;
     ui.tourCut(shot);
   }
-  sc.render();
   if (!document.hidden) tourTime += dt;
-  audio.syncGo(DURATION - tourTime + g.timer); // musica: o tempo forte cai no VAI (a contagem vem depois da intro)
-  if (tourTime >= DURATION) beginCountdown();
+  audio.syncGo(total - tourTime + g.timer); // musica: o tempo forte cai no VAI (a contagem vem depois da intro)
+  if (tourTime >= total) beginCountdown();
 }
 
 function beginCountdown() {
@@ -1146,6 +1200,7 @@ function handleEvents(events) {
         S.game.camera.shake = Math.max(S.game.camera.shake, e.last ? 3 : 1.8);
         break;
       case 'bigCollapse':
+        if (g.big.sites[e.i]?.launch) { audio.boom('nuke'); S.game.camera.shake = Math.max(S.game.camera.shake, 6); break; } // 4.0: bomba da laje
         audio.boom('collapse');
         audio.hit(e.kind === 'bridge' ? 'wood' : 'metal', 1);
         S.game.camera.shake = Math.max(S.game.camera.shake, 3.5);
@@ -1304,6 +1359,7 @@ function frame(now) {
 function tick(dt, now, runAi = true) {
   if (!sc) return; // motor 3D ainda carregando em segundo plano (splash/lobby nao usam o canvas)
   if (S.phase === 'loading') return;
+  sc.fullDetail = S.phase === 'intro' || !!S.cine; // 4.0: introducao e cena de acao grande no modelo de perto (gancho da rw-desempenho; fora delas desliga)
   if (S.phase === 'intro') { showFlight(dt, now); return; }
   // Mede o intervalo real entre quadros. O dt da simulacao tem teto de 50 ms.
   const elapsed = (now - last) / 1000;
@@ -1345,12 +1401,12 @@ function tick(dt, now, runAi = true) {
           }
           if (kind === 'kbd') kbd.takeFire(); else { const d = S.devices.get(c.id); if (d) d.fireQueued = false; }
         } else if (kind === 'kbd') {
-          g.setInput(c.id, kbd.steer, kbd.takeFire(), kbd.rev, kbd.takeTrap());
+          g.setInput(c.id, kbd.takeSteer(), kbd.takeFire(), kbd.rev, kbd.takeTrap(), true);
         } else {
           const d = S.devices.get(c.id);
           if (d) {
-            g.setInput(c.id, d.connected && !d.away ? d.steer : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued, true);
-            d.trapQueued = false;
+            g.setInput(c.id, d.connected && !d.away ? d.steer || d.tap || 0 : 0, d.fireQueued, d.connected && !d.away && d.rev, d.trapQueued, true);
+            d.trapQueued = false; d.tap = 0;
             d.fireQueued = false;
           }
         }
@@ -1365,7 +1421,7 @@ function tick(dt, now, runAi = true) {
       const TS = dbg.timeScale * cineSlow() * (S.cine ? 1 : leapSlow.rate(g, dt)); // camera lenta da acao grande e do salto do Rio (na acao, so a destruicao anda: a corrida fica congelada)
       g.frozen = !!S.cine; // 4.0: carros totalmente parados na cena inteira, inclusive na parte do desvio
       g.update(dt * TS);
-      if (g.state === 'COUNTDOWN' && TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
+      if (g.state === 'COUNTDOWN' && dt * TS > 0 && !g.frozen) audio.syncGo((g.timer - g.acc) / TS); // musica: o tempo forte cai no VAI
       for (let n = dbg.takeStep(); n > 0; n--) g.update(1 / 60); // freeze: avanca so quando pedido
       const ev = g.drainEvents();
       if (ev.length) { handleEvents(ev); syncPhones(); }
@@ -1467,7 +1523,7 @@ function cineCamera(g) {
   const site = g.big.sites[c.i];
   const est = c.real + cineLeft(site, c.simT) + Math.max(0, cineDetour(site) - c.realD); // duracao total prevista
   const w = cineWeight(c.real, est);
-  cinePose(site, c.simT, c.realD, cineV);
+  cinePose(site, c.simT, c.realD, cineV); cineGround(cineV, g.track.terrain?.contains ? (x, z) => (g.track.terrain.contains(x, z) ? g.track.terrain.heightAt(x, z) : null) : null);
   const cam = sc.camera;
   camLook ||= cam.position.clone(); camDir ||= cam.position.clone();
   cam.getWorldDirection(camDir);
@@ -1658,7 +1714,7 @@ ui.splash();
 window.__rw = S; // depuracao
 window.__goto = goto;
 window.__tracks = TRACKS;
-if (dbg?.on || qs.has('debug')) window.__audio = audio;
+window.__audio = audio;
 // As ferramentas de simulação acessam a largada diretamente.
 window.__restart = restartRace; window.__net = net; window.__start = (opts = {}) => startGame({ skipIntro: true, ...opts });
 window.__addBot = () => { if (participants().length < MAX_PLAYERS) addBot(); }; // testes (tools/check-phone3d.js)

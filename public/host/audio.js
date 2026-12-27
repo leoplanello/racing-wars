@@ -217,7 +217,7 @@ export class GameAudio {
     // 1.2: a faixa sorteada para de verdade e guarda o ponto; na volta, recomeca dali (e a sincronia segue valendo)
     // a contagem para junto: o VAI previsto anda o tempo da pausa
     if (p) this.pausedT = t;
-    else if (this.cue && this.pausedT != null) { const d = t - this.pausedT; this.cue.goT += d; this.cue.ests = this.cue.ests.map(([a, b]) => [a + d, b + d]); }
+    else if (this.cue && this.pausedT != null) { const d = t - this.pausedT; this.cue.goT += d; this.cue.ests = this.cue.ests.map(([a, b]) => [a + d, b + d]); this.cue.hist = this.cue.hist.map(([a, b]) => [a + d, b]); }
     if (p && this.trackSrc) {
       this.pausedAt = this.trackPos(t + 0.08);
       this.fadeOut(this.trackSrc, t, 0.08);
@@ -297,14 +297,21 @@ export class GameAudio {
     const dt = now - (this.lastSync ?? -1);
     this.lastSync = now;
     if (dt > 0.004 && dt < 0.1) this.frameDt = (this.frameDt ?? 1 / 60) * 0.9 + dt * 0.1; // media dos quadros
-    const est = now + remaining + Math.min(0.03, (this.frameDt ?? 1 / 60) / 2);
-    if (!this.cue) this.cue = { target: null, fixT: -1, ests: [] };
+    // 4.0: velocidade do jogo nos ultimos 0,5 s. Abaixo de 20 FPS cada quadro avanca no maximo 50 ms e a contagem anda
+    // mais devagar que o relogio: o VAI cai em agora + falta / velocidade
+    if (!this.cue) this.cue = { target: null, fixT: -1, ests: [], hist: [] };
+    const h = this.cue.hist;
+    if (h.length && h[h.length - 1][1] - remaining > 0.5) { h.length = 0; this.cue.ests.length = 0; this.cue.fixes = 0; } // intro pulada
+    h.push([now, remaining]);
+    while (h.length > 2 && now - h[1][0] >= 0.5) h.shift();
+    let rate = h.length > 1 && now - h[0][0] > 0.2 ? (h[0][1] - remaining) / (now - h[0][0]) : 1;
+    rate = rate > 0.92 ? 1 : Math.max(0.2, rate);
+    const est = now + remaining / rate + Math.min(0.03, (this.frameDt ?? 1 / 60) / 2);
     const e = this.cue.ests;
     e.push([now, est]);
     if (e.length > 9) e.shift();
     this.cue.goT = e.map((q) => q[1]).sort((x, y) => x - y)[e.length >> 1];
-    // tempo real: nos ultimos quadros a previsao ficou parada. Abaixo de 20 FPS o jogo anda mais devagar que o relogio
-    // (cada quadro avanca no maximo 50 ms), o VAI foge sem parar e a faixa era arrastada a cada correcao: ai ela segue livre
+    // so corrige com a previsao parada nos ultimos quadros: engasgo, intro pulada e FPS oscilando ficam de fora ate assentar
     const span = now - e[0][0], steady = e.length >= 5 && Math.abs(est - e[0][1]) < 0.1 * span + 0.03;
     const m = this.track?.meta;
     if (!m?.sync) return; // ainda carregando (resumeTrack entra no ponto certo) ou index.json antigo
@@ -312,6 +319,9 @@ export class GameAudio {
     if (!this.trackSrc) { if (steady || remaining < 0.5 || span > 2) this.resumeTrack(); return; }
     const goT = this.cue.goT, err = loopDiff(this.trackPos(goT), this.cue.target, m.loopStart, m.loopEnd);
     if (!steady || Math.abs(err) <= SYNC_TOL || now - this.cue.fixT < 0.5 || remaining < 0.1) return;
+    // no maximo duas correcoes por largada (FPS oscilando nunca assenta); a intro pulada zera a conta (abaixo)
+    if ((this.cue.fixes || 0) >= 2) return;
+    this.cue.fixes = (this.cue.fixes || 0) + 1;
     const when = now + 0.03;
     this.cue.fixT = now;
     this.playAt(entryPoint(this.cue.target, goT - when, m.loopStart, m.loopEnd), when, Math.abs(err) < 0.08 ? 0.04 : 0.3);
@@ -373,9 +383,21 @@ export class GameAudio {
     return { track, ready: () => (ready ||= bytes.then(decode)) }; // decodifica uma vez so (o ArrayBuffer e consumido)
   }
 
-  /** Deixa a proxima faixa pronta: quando a lista chega e logo depois de cada partida comecar. */
+  /** Deixa a primeira faixa pronta quando a lista chega. As seguintes vem no carregamento de cada partida (prepareTrack): decodificar
+   *  e gravar a emenda durante a introducao travava. */
   preloadNext() {
     if (this.ctx && this.tracks.length && !this.next) this.next = this.loadTrack(this.pickTrack());
+  }
+
+  /** Busca e decodifica ja a faixa que startTrack(file) vai tocar: decodificar com a corrida na tela travava. */
+  async prepareTrack(file = '') {
+    if (!this.ctx || !this.tracks?.length) return;
+    const own = file && this.tracks.find((x) => x.file === file);
+    if (!this.again || (own && this.again.track !== own)) {
+      if (own) this.again = this.loadTrack(own);
+      else { this.again = this.next || this.loadTrack(this.pickTrack()); this.next = null; }
+    }
+    await Promise.race([this.again.ready(), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}); // rede lenta nao segura a corrida
   }
 
   /**
@@ -399,7 +421,6 @@ export class GameAudio {
       if (token !== this.trackToken) return;
       this.track = { meta, buffer };
       this.firstGo = true; // a primeira largada desta faixa cai no tempo forte `go`
-      this.preloadNext(); // a da proxima partida
       this.resumeTrack(); // pausado: espera a volta
     } catch (error) {
       console.warn('musica', next.track.file, error);
@@ -680,8 +701,10 @@ export class GameAudio {
       dynamite: () => this.recPick(['mine-b', 'barrel-a'], 1, 0.95, 3),
       charge: () => this.recPick(['missile-a', 'mine-b'], 0.55, 1.15, 1.4),
       collapse: () => this.recPlay('collapse', 0.95, 0.85, 4.2) && (this.recPick(['barrel-a', 'barrel-b'], 0.5, 0.7, 3, 0) || true), // estrutura inteira caindo
+      // 4.0: bomba da laje: estrondo grave e longo, ronco que fica e o eco da onda de choque chegando depois
+      nuke: () => this.recPlay('explosion', 1, 0.5, 6) && (this.recPlay('collapse', 1, 0.55, 7, 0) || true) && (this.tone(48, 16, 7, 'sine', 0.95) || true) && (this.noise(this.ctx.currentTime, 8, 700, 35, 0.8) || true) && (this.tone(70, 22, 3, 'sine', 0.6, 1.4) || true),
     }[kind]?.();
-    this.duck(kind === 'charge' ? 0.75 : 0.5);
+    this.duck(kind === 'charge' ? 0.75 : kind === 'nuke' ? 0.15 : 0.5);
     if (ok) { sub(); return; }
     this.play('explode', kind === 'missile' || kind === 'pump' || kind === 'barrel' ? 2 : kind === 'mine' ? 0.5 : kind === 'charge' ? 0.45 : 1);
   }

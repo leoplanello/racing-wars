@@ -25,10 +25,10 @@ const shore = [[-1100, -260], [-760, -170], [-600, -112], [-470, -100], [-200, -
 const branches = [
   { name: 'Galeria do Palace', from: at(470, 0), to: at(772, 0), via: [[532, 68, 40], [706, 68, 40]], hw: 7.5, cover: 'galeria' },
   { name: 'Garagem subterrânea', from: at(880, 92), to: at(880, 428), via: [[880, 150], [880, 370]], hw: 7.5, dip: 5, dipFrom: 62, cover: 'garagem' },
-  { name: 'Casas em chamas', from: at(775, 528), to: at(112, 624), via: [[640, 503, 70], [440, 482, 70], [300, 520, 70], [205, 592, 50]], hw: 7.5, cover: 'casas' },
+  { name: 'Casas em chamas', from: at(775, 528), to: at(112, 624), via: [[640, 503, 70], [440, 482, 70], [300, 520, 70], [205, 592, 50]], hw: 8.5, cover: 'casas' },
   { name: 'Túnel de manutenção', from: at(78, 615), to: at(-120, 372), via: [[24, 580, 45], [34, 428, 60]], hw: 7, flush: true, cover: 'tunel' },
 ].map((b) => ({ ...b, grade: true, sync: true, gate: true, botChance: 0 }));
-branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[640, 699, 32], [640, 753, 32]], hw: 6.5, grade: true, flush: true, sync: true, botChance: 0.55, cover: 'escada' });
+branches.push({ name: 'Escadaria', from: at(585, 673), to: at(560, 778), via: [[640, 699, 32], [640, 753, 32]], hw: 7.5, grade: true, flush: true, sync: true, botChance: 0.55, cover: 'escada' });
 
 // Ruas que continuam depois de cada curva, com o motivo do desvio atravessado nelas.
 const streets = [
@@ -38,7 +38,7 @@ const streets = [
   { pts: [[880, 480], [880, 760]], hw: 10, surf: 'asphalt', name: 'Rua do Riachuelo' },
   { pts: [[760, 210], [560, 210], [560, 60]], hw: 7, surf: 'asphalt', name: 'Rua da Glória' },
   { pts: [[930, 260], [1160, 260]], hw: 7, surf: 'asphalt', name: 'Avenida Mem de Sá' },
-  { pts: [[300, 95], [1160, 95]], hw: 7, surf: 'asphalt', name: 'Rua Barata Ribeiro' },
+  { pts: [[300, 95], [770, 95]], hw: 7, surf: 'asphalt', name: 'Rua Barata Ribeiro' },
   { pts: [[-60, 95], [240, 95]], hw: 7, surf: 'asphalt', name: 'Rua Barata Ribeiro' },
 ];
 const blocks = [
@@ -69,8 +69,8 @@ const traps = [
 
 const big = (kind, name, x, z, half, branch, more = {}) => ({ kind, name, from: at(x, z) - u(half), to: at(x, z) + u(half), branch, ...more });
 // Altura do voo, do lábio ao pouso, para pendurar as duas fileiras de caixas na trajetória.
-const airY = (d) => { const t = (d + 7) / 40; return TOP + RISE + LEAP.vy * t - (LEAP.g / 2) * t * t; };
-const boxes = [30, 76, 118, 158, 188].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
+const airY = (d) => { const t = (d + 8) / 37.8; return TOP + RISE + LEAP.vy * t - (LEAP.g / 2) * t * t; };
+const boxes = [28, 72, 112, 150, 179].flatMap((d) => [[5.5, 0], [-9, 1]].map(([lat, outer]) => ({ at: [LIP + u(d), lat], h: airY(d) - 1.5, outer })));
 
 export default {
   id: 'rio', name: 'Rio de Janeiro', scale: 1, halfWidth: 12, verge: 2,
@@ -78,8 +78,8 @@ export default {
   points: R.points,
   widths: [
     { from: at(840, 0), to: at(880, 60), hw: 11 }, { from: at(880, 100), to: at(880, 480), hw: 10 },
-    { from: at(850, 522), to: at(640, 778), hw: 5 },
-    { from: at(590, 778), to: at(262, 780), hw: 13 }, { from: at(225, 730), to: at(-496, 60), hw: 8.5 },
+    { from: at(850, 522), to: at(640, 778), hw: 7 },
+    { from: at(590, 778), to: at(262, 780), hw: 13 }, { from: at(225, 730), to: at(-496, 60), hw: 10.5 },
     { from: at(-490, -30), to: LIP, hw: 10 }, { from: LIP + u(4), to: at(-160, -46), hw: 17, blend: 12 },
   ],
   dirtVerge: false,
@@ -120,7 +120,7 @@ export default {
   // view: enquadramentos próprios da cena: `hit` = [câmera, alvo] da fase 1, `way` = entrada do desvio (câmera em cy + 8)
   bigActions: [
     big('worksite', 'Prédio em obras', 618, 0, 9, 0, { side: 1, brief: true }),
-    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true, brief: true, view: { way: { cx: 877, cy: 5, cz: 134, lx: 880, ly: 3, lz: 190 } } }),
+    big('bridge', 'Viaduto da Lapa', 805, 265, 36, 1, { street: true, brief: true, view: { way: { cx: 868, cy: 30, cz: 168, lx: 880, ly: 2, lz: 172 } } }),
     big('landslide', 'Encosta do Corcovado', -124, 560, 8, 3, { side: -1, brief: true, view: { way: { cx: 62, cy: 144, cz: 612, lx: 28, ly: 150, lz: 556 } } }),
     big('laje', 'Laje do baile', 430, 779, 9, 2, { side: 1, launch: [430, -190], fall: 0.45, brief: true, view: { hit: [360, 205, 490, 445, 98, 748], way: { cx: 815, cy: 18, cz: 520, lx: 700, ly: 22, lz: 517 } } }), // de onde sai o missil do submarino
   ],
@@ -163,6 +163,9 @@ export default {
     { from: at(496, 779), to: at(476, 779), count: 110, outfit: 'dancer', d0: -13, d1: -0.4, act: 'dance', street: true }, { from: at(476, 779), to: at(425, 779), count: 400, outfit: 'dancer', d0: -16, d1: -0.4, act: 'dance', street: true }, // ombro a ombro em volta da caminhonete
     // mirante e chegada
     { from: at(-499, 60), to: at(-497, 0), count: 45, outfit: 'tourist', d0: 1.5, d1: 11, side: 1, act: 'cheer' }, { from: at(60, 610), to: at(-480, 160), count: 26, outfit: 'tourist', d0: 0.6, d1: 3 },
+    // orla e avenida mais cheias; no fim da lista para o sorteio dos outros não mudar
+    { from: at(395, 0), to: at(850, 0), count: 80, outfit: 'resident', d0: 1, d1: 9, side: 1 }, { from: at(395, 0), to: at(850, 0), count: 80, outfit: 'tourist', d0: 1, d1: 13, side: -1 },
+    { from: at(395, 0), to: at(850, 0), count: 80, outfit: 'bather', d0: 14, d1: 40, side: -1 }, { from: at(395, 0), to: at(850, 0), count: 80, outfit: 'resident', d0: 1, d1: 9, side: 1 },
   ] },
   theme: {
     kind: 'rio', sky: ['#2f7fcb', '#8fc6ea', '#efe2cd'], fog: [0xe6dccb, 520, 3400], hemi: [0xdcecff, 0xb89a74, 1.15],

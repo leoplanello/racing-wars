@@ -134,11 +134,18 @@ export class GameAudio {
     this.master.connect(this.limiter); this.limiter.connect(ctx.destination);
     this.sfx = ctx.createGain(); this.sfx.gain.value = 0.7; this.sfx.connect(this.master);
     this.music = ctx.createGain(); this.music.gain.value = MUSIC_GAIN; this.music.connect(this.master);
-    // ruido branco reutilizavel
-    const len = ctx.sampleRate * 1.5;
+    // ruido branco e ruido quente (marrom + branco, 2.5 s) reutilizaveis para foguete/turbo
+    const len = Math.floor(ctx.sampleRate * 2.5);
     this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = this.noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.warmNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0), dw = this.warmNoiseBuf.getChannelData(0);
+    let lastW = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      d[i] = w;
+      lastW = (lastW + 0.14 * w) / 1.14;
+      dw[i] = Math.max(-1, Math.min(1, lastW * 1.9 + w * 0.45));
+    }
     this.motors = new Motors(ctx, this.sfx, this.noiseBuf);
     // gravacoes reais (0.7.0): troca as vozes quando os loops do Jeep e do pneu terminam de carregar; sem eles fica o antigo
     const names = [...LOOPS.map(([n]) => n), 'tires'];
@@ -854,6 +861,38 @@ export class GameAudio {
     if (!ok) this.play(mat === 'metal' ? 'bump' : 'wall', s);
   }
 
+  /** Rugido organico com curva de filtro (usado no Nitro Foguete + Turbo). */
+  roar(buf, t, dur, f0, fPeak, f1, peakAt, vol, type = 'lowpass', q = 0.9) {
+    const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(40, fPeak), t + peakAt);
+    f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.06, peakAt));
+    g.gain.setValueAtTime(vol * 0.9, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.sfx);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+
+  /** Assobio organico de turbina automotiva (ar pressurizado em bandpass estreito, sem oscilador robotico). */
+  turboSpool(t, dur, f0, fPeak, f1, vol, q = 9) {
+    const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(fPeak, t + dur * 0.45);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.14);
+    g.gain.setValueAtTime(vol * 0.85, t + dur * 0.65);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.sfx);
+    s.start(t); s.stop(t + dur + 0.05);
+  }
+
   play(name, arg) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -863,16 +902,22 @@ export class GameAudio {
       this.effects?.play(name);
       name = 'lose'; // estrondo grave original sob o trovão
     }
+    // 1.8.0: sons organicos sem timbre robotico/tech (whomp antigo, nitro foguete+turbo 1, mina assobio 1 e auditoria limpa)
     if (name === 'nitro') {
-      // explosao de fogo / chama (sem som sintetizado robotico/tech)
-      this.effects?.play('nitro', 1.9);
-      this.recPick(['barrel-a', 'barrel-b', 'explosion'], 0.55, 1.32, 0.85, 0);
-      this.tone(95, 32, 0.45, 'sine', 0.65);
-      this.noise(t, 0.85, 720, 130, 0.65, 'lowpass');
-      this.noise(t, 0.45, 1600, 420, 0.32, 'bandpass');
+      this.tone(110, 36, 0.42, 'sine', 0.85);
+      this.roar(this.warmNoiseBuf, t, 1.8, 280, 820, 210, 0.16, 1.15, 'lowpass', 0.85);
+      this.roar(this.noiseBuf, t + 0.02, 1.5, 900, 1900, 520, 0.2, 0.42, 'bandpass', 0.8);
+      this.turboSpool(t, 1.65, 1300, 3600, 2100, 0.55, 8.5);
+      this.turboSpool(t + 0.02, 1.55, 2200, 5200, 3000, 0.22, 12);
       return;
     }
-    if (name !== 'scream' && name !== 'whomp' && this.effects?.play(name, arg ?? 1)) return;
+    if (name === 'mine') {
+      this.tone(1650, 780, 0.22, 'sine', 0.42);
+      this.roar(this.noiseBuf, t, 0.2, 1900, 1400, 950, 0.04, 0.14, 'bandpass', 6);
+      return;
+    }
+    const organic = new Set(['scream', 'whomp', 'whompHit', 'laser', 'laserSwap', 'claw', 'style', 'barUp', 'respawn']);
+    if (!organic.has(name) && this.effects?.play(name, arg ?? 1)) return;
     // Enquanto os arquivos chegam, mantém os sinais que já existiam.
     name = fallback[name] || name;
     const jit = () => 0.92 + Math.random() * 0.16;
@@ -883,7 +928,7 @@ export class GameAudio {
         break;
       case 'wall': if ((arg || 0) > 0.55 && this.recPick(['crash', 'wall-b', 'wall-a'], Math.min(1, arg), 1, 1.8)) return; break;
       case 'bump': if ((arg || 0) > 0.35 && this.recPick(['metal', 'metal-a', 'metal-b'], 0.15 + arg * 0.55, 1.1)) return; break;
-      case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.tone(300, 900, 0.5, 'sawtooth', 0.08, 0.08); return; } break;
+      case 'clawHit': if (this.recPlay('metal', 0.9, 0.85)) { this.noise(t, 0.14, 1800, 450, 0.25, 'bandpass'); return; } break;
       case 'creak': if (this.recPlay('creak', 0.9, 0.75)) return; break;
       case 'treeFall': if (this.recPlay('snap', 1, 0.8)) { this.recPlay('tree-hit', 0.9, 0.75); this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t, 0.7, 1800, 80, 0.6); return; } break;
     }
@@ -891,20 +936,22 @@ export class GameAudio {
       case 'count': this.tone(78, 38, 0.5, 'sine', 0.75); this.noise(t, 0.35, 700, 60, 0.55); this.noise(t, 0.05, 3800, 1500, 0.12, 'highpass'); break; // golpe surdo
       case 'go': this.tone(60, 30, 0.9, 'sine', 0.85); this.noise(t, 0.9, 2600, 70, 0.7); [523, 1131, 1873].forEach((f) => this.tone(f, f * 0.995, 0.8, 'triangle', 0.07)); this.noise(t + 0.05, 0.8, 900, 6000, 0.2, 'bandpass'); break; // impacto + metal soando
       case 'pickup': this.noise(t, .06, 1800, 700, .25); this.noise(t + .065, .045, 3000, 900, .2); break;
-      case 'nitro': this.tone(95, 32, 0.45, 'sine', 0.65); this.noise(t, 0.85, 720, 130, 0.72, 'lowpass'); this.noise(t, 0.45, 1600, 420, 0.35, 'bandpass'); break;
-      case 'mine': this.tone(120, 55, .2, 'sine', .45); this.noise(t + .12, .09, 1600, 500, .3); break;
-      case 'missile': this.noise(t, 0.5, 3000, 600, 0.45, 'bandpass'); this.tone(500, 220, 0.4, 'sawtooth', 0.15); break;
+      case 'missile': this.noise(t, 0.5, 2400, 500, 0.45, 'bandpass'); this.tone(180, 70, 0.38, 'sine', 0.3); break;
       case 'ice': this.tone(300, 900, 0.25, 'triangle', 0.3); this.noise(t, 0.35, 5000, 1500, 0.3, 'highpass'); break;
       case 'iceBurst': this.noise(t, 0.5, 6000, 800, 0.5, 'highpass'); [1800, 2400, 3000].forEach((x, i) => this.tone(x, x * 0.5, 0.25, 'triangle', 0.18, i * 0.04)); break;
       case 'shatter': this.noise(t, 0.3, 7000, 1500, 0.45, 'highpass'); this.tone(2200, 700, 0.15, 'triangle', 0.2); break;
-      case 'claw': this.noise(t, 0.25, 900, 2500, 0.35, 'bandpass'); this.tone(160, 90, 0.12, 'square', 0.3); this.tone(600, 1400, 0.35, 'sawtooth', 0.08, 0.05); break;
-      case 'clawHit': this.tone(1150, 420, 0.25, 'triangle', 0.35); this.tone(1720, 640, 0.2, 'triangle', 0.2); this.noise(t, 0.12, 4000, 900, 0.4, 'bandpass'); this.tone(300, 900, 0.55, 'sawtooth', 0.1, 0.08); break;
-      case 'clawDrop': this.tone(140, 60, 0.18, 'square', 0.3); this.noise(t, 0.2, 1500, 200, 0.35); break;
-      case 'laser': this.tone(2600, 220, 0.32, 'sawtooth', 0.22); this.tone(1300, 160, 0.4, 'sine', 0.3); this.noise(t, 0.15, 6000, 2000, 0.2, 'highpass'); break;
-      case 'laserSwap': this.tone(180, 1500, 0.35, 'sine', 0.3, 0.05); this.tone(1500, 180, 0.35, 'triangle', 0.18, 0.05); break;
+      case 'claw': this.noise(t, 0.24, 900, 2600, 0.42, 'bandpass'); this.noise(t, 0.08, 3200, 1200, 0.25, 'highpass'); this.tone(150, 75, 0.14, 'sine', 0.35); break;
+      case 'clawHit': this.noise(t, 0.14, 3200, 850, 0.45, 'bandpass'); this.tone(180, 65, 0.2, 'sine', 0.4); break;
+      case 'clawDrop': this.tone(140, 55, 0.18, 'sine', 0.35); this.noise(t, 0.2, 1500, 200, 0.35); break;
+      case 'laser': this.roar(this.noiseBuf, t, 0.22, 2800, 1600, 480, 0.04, 0.55, 'bandpass', 2.0); this.noise(t, 0.12, 4200, 1400, 0.3, 'highpass'); break;
+      case 'laserSwap': this.roar(this.noiseBuf, t, 0.32, 320, 2200, 800, 0.14, 0.5, 'bandpass', 1.4); this.roar(this.noiseBuf, t + 0.08, 0.28, 2000, 1100, 360, 0.08, 0.4, 'bandpass', 1.4); break;
       case 'oil': this.noise(t, 0.35, 500, 160, 0.5, 'bandpass'); this.tone(240, 70, 0.3, 'sine', 0.3); this.tone(180, 60, 0.18, 'sine', 0.25, 0.16); break; // glub da poca
       case 'slip': this.noise(t, 0.45, 2600, 1300, 0.22, 'bandpass'); this.tone(620, 260, 0.4, 'sine', 0.14); break;
       case 'whomp': this.tone(180, 30, 0.7, 'sine', 0.8); this.noise(t, 0.5, 900, 80, 0.5); break;
+      case 'whompHit': this.tone(150, 38, 0.28, 'sine', 0.7); this.noise(t, 0.22, 850, 120, 0.45, 'lowpass'); break;
+      case 'style': this.tone(587, 587, 0.14, 'triangle', 0.22); this.tone(880, 880, 0.18, 'sine', 0.16, 0.04); this.noise(t, 0.04, 2400, 900, 0.12, 'bandpass'); break;
+      case 'barUp': this.tone(523, 523, 0.2, 'triangle', 0.22); this.tone(659, 659, 0.22, 'triangle', 0.2, 0.06); this.tone(784, 784, 0.28, 'sine', 0.22, 0.12); break;
+      case 'respawn': this.tone(140, 52, 0.28, 'sine', 0.45); this.roar(this.noiseBuf, t, 0.3, 1200, 500, 180, 0.06, 0.3, 'lowpass', 0.8); break;
       case 'explode': { // estrondo grave, bola de fogo, estilhacos caindo e eco
         const big = arg > 1 ? 1.35 : 1;
         this.tone(95, 24, 0.9 * big, 'sine', 0.95);
@@ -917,7 +964,7 @@ export class GameAudio {
       case 'wall': this.crash(t, arg || 0.4); break;
       case 'bump': this.crash(t, 0.25 + 0.5 * (arg || 0), true); break;
       case 'fall': this.tone(700, 70, 0.9, 'sine', 0.3); this.noise(t + 0.8, 0.4, 1800, 200, 0.4); break;
-      case 'cut': this.tone(400, 60, 0.4, 'sawtooth', 0.3); this.noise(t, 0.5, 2500, 100, 0.6); break;
+      case 'cut': this.tone(160, 40, 0.4, 'sine', 0.55); this.noise(t, 0.5, 1800, 100, 0.6); break;
       case 'win': this.tone(520, 520, .5, 'sine', .24); break; // toque único do sobrevivente
       case 'lose': this.tone(90, 25, 1.4, 'sine', 0.7); this.noise(t, 1.2, 500, 40, 0.5); break; // estrondo que cai
       case 'fanfare': [0, 0.42, 0.84].forEach((d, i) => { this.tone(62 - i * 6, 30, 0.7, 'sine', 0.7, d); this.noise(t + d, 0.6, 2200, 70, 0.55); }); this.noise(t + 0.84, 2.2, 8000, 3000, 0.2, 'highpass'); break; // tres impactos e prato
@@ -926,11 +973,11 @@ export class GameAudio {
       case 'wave': this.noise(t, 2.2, 2200, 250, 0.75); this.noise(t + 0.15, 1.6, 600, 120, 0.5); break;
       case 'geyserWarn': this.noise(t, 1.3, 180, 700, 0.3); this.tone(70, 110, 1.2, 'sine', 0.18); break;
       case 'geyser': this.noise(t, 1.6, 900, 4200, 0.6); this.noise(t + 0.1, 1.2, 3000, 1200, 0.35, 'highpass'); break;
-      case 'creak': this.noise(t, 0.9, 260, 140, 0.35); this.tone(110, 70, 0.9, 'sawtooth', 0.12); this.tone(160, 95, 0.7, 'triangle', 0.1); break; // tronco rangendo
+      case 'creak': this.noise(t, 0.9, 260, 140, 0.35); this.tone(110, 70, 0.9, 'triangle', 0.14); this.tone(160, 95, 0.7, 'triangle', 0.1); break; // tronco rangendo
       case 'treeFall': this.noise(t, 0.7, 1800, 80, 0.85); this.tone(62, 28, 0.7, 'sine', 0.75); this.noise(t + 0.05, 0.25, 5000, 1800, 0.3, 'highpass'); break; // arvore batendo no chao
       case 'rockWarn': this.noise(t, 1.2, 180, 90, 0.5); this.tone(60, 45, 1.2, 'sine', 0.4); break;
       case 'rock': this.noise(t, 1.4, 900, 60, 0.8); this.tone(70, 30, 0.9, 'sine', 0.6); break;
-      case 'lavaWarn': this.tone(45, 70, 1.4, 'sawtooth', 0.25); this.noise(t, 1.4, 120, 400, 0.45); break;
+      case 'lavaWarn': this.tone(45, 70, 1.4, 'sine', 0.3); this.noise(t, 1.4, 120, 400, 0.45); break;
       case 'lava': this.noise(t, 1.1, 2600, 90, 0.85); this.tone(90, 28, 0.8, 'sine', 0.7); this.noise(t + 0.2, 1.5, 4000, 1500, 0.25, 'highpass'); break;
       case 'snap': { // destrutivel quebrando: estalo curto e agudo (madeira/plastico), sem grave; no maximo 1 a cada 150 ms
         if (t - (this.lastSnap || 0) < 0.15) break;
@@ -939,17 +986,17 @@ export class GameAudio {
         this.tone(900 + Math.random() * 500, 500, 0.05, 'triangle', 0.08);
         break;
       }
-      case 'gunshot': this.noise(t, 0.09, 5000, 900, 0.32 * (arg || 1)); this.tone(220, 60, 0.12, 'square', 0.12 * (arg || 1)); this.noise(t + 0.1, 0.5, 1400, 300, 0.08, 'bandpass'); break; // estampido + eco
+      case 'gunshot': this.noise(t, 0.09, 5000, 900, 0.35 * (arg || 1)); this.tone(180, 48, 0.12, 'sine', 0.22 * (arg || 1)); this.noise(t + 0.1, 0.5, 1400, 300, 0.08, 'bandpass'); break; // estampido + eco
       case 'twister': this.noise(t, 1.4, 300, 2600, 0.35, 'bandpass'); this.noise(t + 0.3, 1.0, 2600, 500, 0.2, 'bandpass'); break;
       case 'herdWarn': for (let k = 0; k < 8; k++) this.noise(t + k * 0.16, 0.06, 500, 150, 0.22 + k * 0.02); break; // galope chegando
-      case 'herd': for (let k = 0; k < 14; k++) this.noise(t + k * 0.11, 0.07, 600, 160, 0.38); this.tone(330, 260, 0.5, 'sawtooth', 0.05, 0.2); break; // tropel + relincho
+      case 'herd': for (let k = 0; k < 14; k++) this.noise(t + k * 0.11, 0.07, 600, 160, 0.38); this.tone(330, 260, 0.5, 'triangle', 0.07, 0.2); break; // tropel + relincho
       case 'avalancheWarn': this.noise(t, 1.6, 120, 60, 0.5); this.tone(50, 40, 1.4, 'sine', 0.35); break;
       case 'avalanche': this.noise(t, 2.2, 1600, 120, 0.7); this.tone(60, 30, 1.2, 'sine', 0.5); break;
       case 'bell': this.tone(1320, 1320, 0.18, 'triangle', 0.16); this.tone(1980, 1980, 0.12, 'sine', 0.06); break; // sino da passagem de nivel
-      case 'whistle': this.tone(560, 600, 1.1, 'square', 0.05); this.tone(700, 740, 1.1, 'sawtooth', 0.035); this.noise(t, 1.1, 2500, 2500, 0.05, 'bandpass'); break; // apito do trem
+      case 'whistle': this.tone(560, 600, 1.1, 'triangle', 0.07); this.tone(700, 740, 1.1, 'sine', 0.05); this.noise(t, 1.1, 2500, 2500, 0.06, 'bandpass'); break; // apito do trem
       case 'gallop': for (let k = 0; k < 4; k++) this.noise(t + k * 0.09, 0.05, 520, 140, 0.13 * (arg || 1)); break; // tropel de passagem
       case 'scream': this.playScream(t, arg); break;
-      case 'penguin': this.tone(900, 1300, 0.09, 'square', 0.05); this.tone(1300, 800, 0.1, 'square', 0.04, 0.1); break;
+      case 'penguin': this.tone(900, 1300, 0.09, 'triangle', 0.07); this.tone(1300, 800, 0.1, 'triangle', 0.06, 0.1); break;
       case 'menu': this.noise(t, .045, 1100, 320, .13); break;
       case 'join': this.tone(500, 900, 0.14, 'triangle', 0.3); break;
     }

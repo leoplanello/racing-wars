@@ -344,7 +344,7 @@ export function buildTerrain(track) {
           if (d < far[c]) { far[c] = d; ty[c] = b.y[k]; }
         }
     });
-    for (let c = 0; c < H.length; c++) if (far[c] < rad && !ROAD[c]) { H[c] += (ty[c] - H[c]) * (1 - smooth(b.hw + 5, rad, far[c])); if (far[c] < b.hw + 8) CORR[c] = 1; }
+    for (let c = 0; c < H.length; c++) if (far[c] < rad && !ROAD[c]) { H[c] += (ty[c] - H[c]) * (1 - smooth(b.hw + 5, rad, far[c])) * (track.def.routes ? 1 : smooth(flat, flat + 5, RD[c])); /* na beira manda a pista: o mato cobria o acostamento */ if (far[c] < b.hw + 8) CORR[c] = 1; }
     if (deckY) b.y = deckY;
   }
 

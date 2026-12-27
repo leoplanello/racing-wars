@@ -536,8 +536,9 @@ export function buildTraps(game, parent, hooks = {}) {
     }
     if (t.kind === 'marquee') { // marquise do teatro: a laje iluminada se solta da fachada e despenca na rua
       const P = parts(), hb = 7;
-      P.add(box(9, 10, 1), M.plaster, t.bx - dir.x * 0.8, gy + 5, t.bz - dir.z * 0.8, yT);
-      for (const a of [-3, 0, 3]) { P.add(box(1.7, 3, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 1.7, t.bz + tan.z * a - dir.z * 0.25, yT); P.add(box(1.3, 1.8, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 8.4, t.bz + tan.z * a - dir.z * 0.25, yT); }
+      if (track.theme?.kind === 'rio') for (const a of [-1.1, 1.1]) P.add(box(0.4, hb, 0.4), M.steelDark, t.bx + tan.x * a, gy + hb / 2, t.bz + tan.z * a, yT); // a fachada é a do sobrado: aqui só os pés
+      else P.add(box(9, 10, 1), M.plaster, t.bx - dir.x * 0.8, gy + 5, t.bz - dir.z * 0.8, yT);
+      if (track.theme?.kind !== 'rio') for (const a of [-3, 0, 3]) { P.add(box(1.7, 3, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 1.7, t.bz + tan.z * a - dir.z * 0.25, yT); P.add(box(1.3, 1.8, 0.2), M.glass, t.bx + tan.x * a - dir.x * 0.25, gy + 8.4, t.bz + tan.z * a - dir.z * 0.25, yT); }
       g.add(P.build());
       const tank = new THREE.Group(), S = parts();
       S.add(box(8.4, 0.9, 3.2), M.pvc, 0, 0, 0, yT); S.add(box(8.5, 0.16, 3.3), M.steelDark, 0, 0.5, 0, yT); S.add(new THREE.PlaneGeometry(8, 1.4), M.canvas, dir.x * 1.64, 1.1, dir.z * 1.64, yT);

@@ -78,7 +78,7 @@ export default {
   points: R.points,
   widths: [
     { from: at(840, 0), to: at(880, 60), hw: 11 }, { from: at(880, 100), to: at(880, 480), hw: 10 },
-    { from: at(850, 522), to: at(640, 778), hw: 7 },
+    { from: at(850, 522), to: at(640, 778), hw: 9.5 }, // ladeira: estreita à vista, com folga para dois carros lado a lado
     { from: at(590, 778), to: at(262, 780), hw: 13 }, { from: at(225, 730), to: at(-496, 60), hw: 10.5 },
     { from: at(-490, -30), to: LIP, hw: 10 }, { from: LIP + u(4), to: at(-160, -46), hw: 17, blend: 12 },
   ],

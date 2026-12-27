@@ -30,9 +30,18 @@ export function cityBlocks(track) {
   track._bigFoot.push({ x: cp.x + cp.nx * cr.d, z: cp.z + cp.nz * cr.d, r: 24 });
 
   // por onde a câmera da TV passa, atrás do pelotão: nada mais alto que a linha de visão ali
-  const eye = [];
-  for (let s = 0; s < L; s += 5) { const p = track.pointAt(s); for (const b of [10, 17, 24, 31, 38, 45]) for (const o of [-5, 5]) eye.push([p.x - p.tx * b + p.nx * o, p.z - p.tz * b + p.nz * o, track.elevAt(s) + Math.min(13, Math.max(1, b - 25))]); }
-  const blocks = (x, z, r, top) => eye.some((e) => Math.abs(e[0] - x) < r + 2 && Math.abs(e[1] - z) < r + 2 && top > e[2] && Math.hypot(e[0] - x, e[1] - z) < r + 2);
+  const eye = new Map(), look = (x, z, y) => { const k = key(x, z), l = eye.get(k); l ? l.push([x, z, y]) : eye.set(k, [[x, z, y]]); };
+  for (let s = 0; s < L; s += 5) { const p = track.pointAt(s); for (const b of [10, 17, 24, 31, 38, 45]) for (const o of [-5, 5]) look(p.x - p.tx * b + p.nx * o, p.z - p.tz * b + p.nz * o, track.elevAt(s) + Math.min(13, Math.max(1, b - 25))); }
+  // e da câmera até a pista à frente: a curva aparece SIGHT u antes de chegar
+  const SIGHT = 100;
+  for (let s = 0; s < L; s += 5) {
+    const c = track.pointAt((s - 16 + L) % L), cx = c.x, cz = c.z, cy = track.elevAt((s - 16 + L) % L) + 13;
+    for (let k = 30; k <= SIGHT; k += 10) {
+      const q = track.pointAt((s + k) % L), y = track.elevAt((s + k) % L) + 1, D = Math.hypot(q.x - cx, q.z - cz);
+      for (let r = 12; r < D; r += 6) { const f = r / D, x = cx + (q.x - cx) * f, z = cz + (q.z - cz) * f; track.nearest(x, z, -1, near); if (near.dist > track.edgeAt(near.idx)) look(x, z, cy + (y - cy) * f); }
+    }
+  }
+  const blocks = (x, z, r, top) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (eye.get(key(x + a * G, z + b * G))?.some((e) => top > e[2] && Math.hypot(e[0] - x, e[1] - z) < r + 2)) return true; return false; };
 
   // malha de ruas do bairro: avenidas paralelas à praia (z) e transversais (x), só onde o chão é plano e a rota deixa
   const HW = 5.5, AV = [95, 152, 210, 260, 315, 370, 425], ST = Array.from({ length: 23 }, (_, k) => -298 + k * 66), roads = [];
@@ -66,6 +75,7 @@ export function cityBlocks(track) {
     let lo = Infinity, hi = -Infinity;
     for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) { const y = ground(...at((a * w) / 2, (b * depth) / 2)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     if (lo < -0.5 || hi - lo > (kind === 'casa' ? 12 : 5)) return null;
+    if (kind === 'casa' && blocks(x, z, radius, hi + h)) h = 3.2; // na frente da curva, casa térrea
     if ((kind !== 'predio' || row) && blocks(x, z, radius, hi + h + (kind === 'sobrado' ? 3 : 0))) return null;
     const b = { x, z, y: lo, base: hi - lo, yaw, w, depth, h: h + hi - lo, radius, kind, seed: hash(x, z), ...row };
     buildings.push(b);

@@ -198,7 +198,7 @@ export function createPhoneView(canvas, opts = {}) {
       let cam = { x: kc.x, y: kc.vy, z: kc.z };
       if (bigView) {
         const slow = cine && cine.realD <= 0 ? cineRate(bigSites(track)[cine.i], bigView.list[cine.i]?.t ?? 0) : 1;
-        part('acao grande', () => bigView.update(dt * slow, { fx, debris: null }));
+        part('acao grande', () => bigView.update(dt * slow, { fx, debris: null, cars: game.cars }));
         if (cine) {
           const st = bigView.list[cine.i], site = bigSites(track)[cine.i];
           cine.real += dt;

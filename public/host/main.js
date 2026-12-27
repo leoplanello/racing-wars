@@ -1457,7 +1457,7 @@ function tick(dt, now, runAi = true) {
       if (ev.length) { handleEvents(ev); syncPhones(); }
       feed.tick(g, dt * TS);
       ambient(g, dt * TS);
-      bigView?.update(dt * TS, { fx, debris });
+      bigView?.update(dt * TS, { fx, debris, cars: g.cars, cam: sc.camera.position });
       cineTick(dt);
     }
     sc.frame(g.camera);

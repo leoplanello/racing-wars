@@ -12,6 +12,7 @@ const NORTH = Math.PI, SOUTH = 0, EAST = -Math.PI / 2, WEST = Math.PI / 2; // pa
 export const PASS = {
   celeiro: [-428, -373, -344, -305], oficina: [90, -741, 152, -711], estufa: [-471, -118, -457, -28], garagem: [128, 14, 172, 42],
 };
+export const ROUND = new Set(['silo', 'moinho', 'coreto']); // planta redonda: o contorno retangular viraria parede invisivel nas quinas
 // [tipo, x, z, largura, fundo, altura, frente, cor]
 export const LANDMARKS = [
   // sede, estabulo e galpoes da fazenda
@@ -53,9 +54,13 @@ export function fazendaPlan(track) {
     if (!must && (hi - lo > 4 || buildings.some((o) => Math.hypot(o.x - x, o.z - z) < (o.w + w) / 2 * 0.98 && Math.hypot(o.x - x, o.z - z) < o.radius + radius) || passes.some(([a, b, e, f]) => x > a - w && x < e + w && z > b - w && z < f + w))) return null;
     const o = { kind, x, z, y: hi, foot: hi - lo + 0.6, w, d, h, yaw, tone, radius, seed: hash(x, z) };
     buildings.push(o);
-    if (roadD(x, z) < 90) { // circulos cobrindo a planta
-      const m = Math.min(w, d), nw = Math.max(1, Math.round((w / m) * 2 - 1)), nd = Math.max(1, Math.round((d / m) * 2 - 1));
-      for (let i = 0; i < nw; i++) for (let j = 0; j < nd; j++) { const q = at(nw > 1 ? (i / (nw - 1) - 0.5) * (w - m) : 0, nd > 1 ? (j / (nd - 1) - 0.5) * (d - m) : 0); solid(q[0], q[1], m / 2, hi + h, o); }
+    if (roadD(x, z) < 90) {
+      if (ROUND.has(kind)) solid(x, z, Math.min(w, d) / 2, hi + h, o);
+      else { // contorno inteiro, como no Rio e na Europa: circulos cobrindo a planta deixavam as quinas abertas
+        const r = 1.1, a = w / 2 - r, b = d / 2 - r, put = (p, q) => solid(...at(p, q), r, hi + h, o);
+        for (let k = 0, n = Math.ceil((2 * a) / 1.8); k <= n; k++) for (const e of [-b, b]) put(-a + (2 * a * k) / n, e);
+        for (let k = 1, n = Math.ceil((2 * b) / 1.8); k < n; k++) for (const e of [-a, a]) put(e, -b + (2 * b * k) / n);
+      }
     }
     return o;
   }

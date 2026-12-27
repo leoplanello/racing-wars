@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '/sim/rng.js';
 import * as TX from './textures.js';
 import { tractor } from './farmMachines.js';
+import { farField } from './farField.js';
 import { animalGeo, animalMaterial, animalTint, APOSE } from './animals.js';
 
 // ------------------------------------------------------------------ texturas (canvas)
@@ -726,7 +727,7 @@ function cornfield(track, group, { low, rng, gy }) {
   mat.map.anisotropy = 1;
   const tint = new THREE.Color();
   return crushField(group, stalks, {
-    geo, mat, low, gy, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 7, still: true }),
+    geo, mat, low, gy, far: { cell: step, row: step, card: 1.7, dist: 250 }, bits: [0xd9b85c, 0x6f9530, 0x6f9530], ...(cf.trail && { half: cf.trail, back: 7, still: true }),
     color: (st) => { const band = Math.sin(st.x * 0.18 + Math.sin(st.z * 0.12) * 2 + st.z * 0.06); return tint.setHSL(0.11 + rng() * 0.13, 0.5, 0.56 + rng() * 0.18 + band * 0.15); },
     zone: (c) => { const f = c.near.idx / N; return f >= cf.from - 0.004 && f <= cf.to + 0.004 && Math.abs(c.near.d) <= cf.width; },
   });
@@ -734,9 +735,10 @@ function cornfield(track, group, { low, rng, gy }) {
 
 /**
  * Plantas instanciadas { x, y, z, yaw, h, s } que cada carro derruba ao tocar e que ficam no chao (milho, flores, girassois).
+ * `far`: de longe, os setores intactos viram uma malha so (farField.js).
  * `half`/`back`: meia largura do rastro e quanto ele alcanca atras do carro; `zone(c)`: o carro esta na lavoura?
  */
-export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK, still = false }) {
+export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone, half = HALF_W, back = BACK, still = false, far = null }) {
   const im = new THREE.InstancedMesh(geo, mat, stalks.length);
   const tint = new THREE.Color();
   const q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -752,13 +754,16 @@ export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone
   stalks.forEach((st, i) => {
     st.mesh = im; st.slot = i;
     place(st, 0);
-    im.setColorAt(i, color(st));
+    const c = color(st);
+    if (far) st.tint = c.clone();
+    im.setColorAt(i, c);
   });
   // A planta inclinada pode ultrapassar o limite do setor em ate 6 unidades.
   tileInstances(group, im, 48, (i, mesh, slot) => {
     stalks[i].mesh = mesh;
     stalks[i].slot = slot;
   }, 6, 170);
+  if (far) group.add(farField(stalks, mat, gy, far));
   // grade espacial
   const grid = new Map();
   const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
@@ -820,6 +825,7 @@ export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone
             st.state = 1; st.t0 = t; st.dx = sp > 1 ? c.vx / sp : hx; st.dz = sp > 1 ? c.vz / sp : hz;
             st.fallTo = 1.37 + Math.random() * 0.08;
             falling.add(i); touched.push(i);
+            st.mesh.userData.down = true; // o rastro aparece tambem de longe
             spawn(st, sp);
           }
         }
@@ -856,7 +862,7 @@ export function crushField(group, stalks, { geo, mat, low, gy, bits, color, zone
       falling.clear();
       for (const i of touched) {
         const st = stalks[i];
-        st.state = 0;
+        st.state = 0; st.mesh.userData.down = false;
         place(st, 0);
         dirty.add(st.mesh);
       }

@@ -52,7 +52,7 @@ try {
   await pad.screenshot({ path: `tmp/pad-${track}.png` }); await host.screenshot({ path: `tmp/tvhud-${track}.png` });
   // joga o carro do piloto para fora da pista (30 u alem da borda) e segura la
   const t0 = Date.now();
-  await host.evaluate((i) => { window.__offHold = setInterval(() => { const g = window.__rw.game, c = g.carById(i); if (!c?.alive || !c.near) return; const p = g.track.pointAt(c.near.s); const w = g.track.edgeAt(c.near.idx) + 30; c.x = p.x + p.nx * w; c.z = p.z + p.nz * w; c.vx = c.vz = 0; if (c.offT > 0 && !window.__offAt) window.__offAt = Date.now(); window.__offDbg = { d: c.near.d, r: g.offroadRatio(c), off: g.isOff(c), offT: c.offT, cutT: c.cutT }; }, 30); }, id);
+  await host.evaluate((i) => { window.__offHold = setInterval(() => { const g = window.__rw.game, c = g.carById(i); if (!c?.alive || !c.near) return; const p = g.track.pointAt(c.near.s); const w = g.track.edgeAt(c.near.idx) + 30; c.x = p.x + p.nx * w; c.z = p.z + p.nz * w; c.vx = p.tx * 4; c.vz = p.tz * 4; if (c.offT > 0 && !window.__offAt) window.__offAt = Date.now(); window.__offDbg = { d: c.near.d, r: g.offroadRatio(c), off: g.isOff(c), offT: c.offT, cutT: c.cutT }; }, 30); }, id);
   await new Promise((r) => setTimeout(r, 600)); console.log('  dbg:', JSON.stringify(await host.evaluate(() => window.__offDbg)));
   await pad.waitForFunction(() => window.__v3d.shown, { timeout: 4000 }).catch(() => {});
   const b = await pad.evaluate(() => ({ shown: window.__v3d.shown, warn: document.getElementById('cutwarn').textContent }));

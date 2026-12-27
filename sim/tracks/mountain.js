@@ -5,7 +5,7 @@
 // ate a largada. As rampas de salto ficam sempre em reta: o carro decola reto e pousa na estrada.
 // A volta e horaria; a espiral curva a esquerda. O relevo (`terrain`) e a altura do piso (`profile`) sao coerentes: a estrada fica
 // em cima da montanha (ver sim/terrain.js).
-import { blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+import { blockObjects, roadsideDecor, decorObjects, toMapUnits } from '../streetkit.js';
 import { makeRng } from '../rng.js';
 
 const def = {
@@ -166,7 +166,8 @@ const decor = roadsideDecor({
 objects.push(...decorObjects(decor));
 
 Object.assign(def, {
-  streets, blocks, signs, decor, objects,
+  streets, blocks, signs, decor,
+  objects: toMapUnits(objects, S), // blocos, casas e construcoes ja estao em mundo (sim/streetkit.js)
   brakePlan: true,
   ruralRoad: true, // terra de estrada com trilhas de pneu e asfalto gasto (render/streetkit.js) no lugar da terra de pista
   wallStyle: 'none', // estrada de serra: sem cerca dos dois lados...

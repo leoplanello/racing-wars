@@ -5,7 +5,7 @@
 const SC = 0.74; // fator de compactacao em relacao ao tracado original (2.5 -> 1.85)
 const scPt = (p) => [Math.round(p[0] * SC), Math.round(p[1] * SC)];
 
-import { blockObjects, roadsideDecor, decorObjects } from '../streetkit.js';
+import { blockObjects, roadsideDecor, decorObjects, toMapUnits } from '../streetkit.js';
 
 const def = {
   id: 'ice',
@@ -214,7 +214,7 @@ Object.assign(def, {
     { at: [-291, 412], dir: [0.75, -0.66], arrow: 'L' },
     { at: [-55, -1064], dir: [0.7, 0.71], arrow: 'R' },
   ],
-  objects: [...(def.objects || []), ...blockObjects(blocks), ...decorObjects(decor)],
+  objects: [...(def.objects || []), ...toMapUnits([...blockObjects(blocks), ...decorObjects(decor)], def.scale)],
   // 2.0: estrada de neve batida marcada na volta toda; sem estrada so onde a rota sai da estrada fechada e corta pela neve
   unmarked: [{ from: 0.0453, to: 0.1013 }, { from: 0.2157, to: 0.268 }, { from: 0.749, to: 0.805 }, { from: 0.9469, to: 0.9772 }],
   wallStyle: 'none', // sem cerca de pista: balizas e montes de neve na beira

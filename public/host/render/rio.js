@@ -597,8 +597,8 @@ if (uChar > 0.0) {
       const rg = new THREE.Group(), rock = [], offRoad = (o) => { track.nearest(o.x, o.z, -1, near); return near.dist > track.edgeAt(near.idx) + 4; }; root.add(rg); // offRoad: na boca, nenhuma rocha em cima da rua
       along(b, 5, (q, k) => { if (!q.out) return; for (const s of [-1, 1]) rock.push({ ...sideAt(q, s * (b.hw + 5.2), 0), yaw: k * 1.7 + s, sx: 3.6, sy: 3.4 + frac(k * 0.37) * 1.4, sz: 3.6, c: 0x7a6a60 }); if (k % 2) for (const s of [-1, 1]) lights.push({ ...sideAt(q, s * (b.hw - 0.4), 2.6), sx: 1.2, sy: 0.25, sz: 0.25 }); });
       inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), rock.filter(offRoad));
-      const arch = []; along(b, 5, (q, k) => { if (q.out && k % 5 === 0) /* vaos: a TV ve os carros */ for (let j = 0; j < 7; j++) { const a = (j / 6) * Math.PI; arch.push({ ...sideAt(q, Math.cos(a) * (b.hw + 5.4), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } });
-      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), arch.filter(offRoad), { to: rg });
+      const arch = []; along(b, 5, (q, k) => { if (!q.out || k % 5 !== 1) return; /* vaos: a TV ve os carros */ const ring = []; for (let j = 0; j < 7; j++) { const a = (j / 6) * Math.PI; ring.push({ ...sideAt(q, Math.cos(a) * (b.hw + 5.4), 1.5 + Math.sin(a) * 6.4), yaw: k + j, sx: 3.9, sy: 2.6, sz: 4.2, c: 0x84746a }); } if (ring.every(offRoad)) arch.push(...ring); });
+      inst(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), arch, { to: rg });
     } else if (b.cover === 'escada') { // degraus de azulejo colorido (Escadaria Selarón)
       along(b, 1.3, (q, k) => { if (!q.out) return; out.push({ ...sideAt(q, 0, -0.42), sx: 0.7, sy: 0.55, sz: b.hw * 2, c: pick([0xc9302a, 0xf2c12e, 0x2a8a5a, 0x2f66b4, 0xe8e0d0, 0xc9302a], frac(k * 0.381)) }); if (k % 3 === 0) for (const s of [-1, 1]) out.push({ ...sideAt(q, s * (b.hw + 0.5), -0.3), sx: 4, sy: 1.5, sz: 0.6, c: 0xb8302a }); });
     }

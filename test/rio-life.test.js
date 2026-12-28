@@ -29,12 +29,28 @@ test('as quatro acoes grandes do Rio tem cena curta e mostram o desvio', () => {
   for (const s of sites) { assert.ok(s.brief && s.detour && s.br, s.name); assert.ok(s.dur < (s.launch ? 6.5 : 4.2), `${s.name} ${s.dur}`); } // 4.0 item 19: o missil tem a cena mais longa
 });
 
-test('4.0 item 19: o missil sai da orla perto do submarino e tambem ao lado da favela', async () => {
+test('o missil do baile funk so pode ser acionado perto do submarino', async () => {
   const { BigActions } = await import('../sim/bigactions.js');
+  const { Game } = await import('../sim/game.js');
   const track = buildTrack(rio), big = new BigActions(track), laje = big.sites.find((s) => s.launch);
   const near = {};
   const carAt = (s) => { const p = track.pointAt(s); track.nearest(p.x, p.z, -1, near); return { alive: true, bar: 3, x: p.x, z: p.z, near: { ...near }, progress: s }; };
-  assert.equal(big.siteAhead(carAt(355)), laje, 'orla, perto do submarino');
-  assert.equal(big.siteAhead(carAt(laje.sFrom - 400)), laje, 'antes da favela, mais longe que o alcance comum');
-  assert.equal(big.siteAhead(carAt(laje.sFrom + 30)), laje, 'ao lado da laje');
+  assert.equal(big.siteAhead(carAt(355)), laje, 'orla, perto do submarino: pode acionar');
+  assert.notEqual(big.siteAhead(carAt(laje.sFrom - 400)), laje, 'antes da favela: longe do submarino, nao aciona');
+  assert.notEqual(big.siteAhead(carAt(laje.sFrom + 30)), laje, 'ao lado da laje na favela: longe do submarino, nao aciona');
+
+  // tambem com a camera pronta mirando na laje da favela: nao aciona sem estar perto do submarino
+  const g = new Game([{ id: 0, name: 'P0', color: 0 }], { track, seed: 1 });
+  const c = g.cars[0];
+  const pFavela = track.pointAt(laje.sFrom - 30);
+  c.x = pFavela.x; c.z = pFavela.z; c.y = track.elevAt(laje.sFrom - 30); c.progress = laje.sFrom - 30; c.bar = 3; c.alive = true;
+  track.nearest(c.x, c.z, -1, c.near);
+  g.frameCamera(true);
+  assert.notEqual(g.big.bestSite(c, g), laje, 'na favela com a laje na tela nao aciona o missil');
+
+  const pOrla = track.pointAt(355);
+  c.x = pOrla.x; c.z = pOrla.z; c.y = track.elevAt(355); c.progress = 355; c.bar = 3;
+  track.nearest(c.x, c.z, -1, c.near);
+  g.frameCamera(true);
+  assert.equal(g.big.bestSite(c, g)?.kind, 'laje', 'perto do submarino na orla aciona o missil');
 });

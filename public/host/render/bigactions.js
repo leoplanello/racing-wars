@@ -1203,9 +1203,9 @@ export class BigView {
         icon.visible = false;
         const overRoad = s.bridge || s.over;
         const pt = overRoad ? track.pointAt(s.s) : null;
-        const ix = overRoad ? pt.x : s.x;
-        const iz = overRoad ? pt.z : s.z;
-        const iy = overRoad ? track.elevAt(s.s) + 10.5 : Math.max(s.y, ground(s.x, s.z)) + Math.min(s.tall, 24) + 5.5;
+        const ix = s.launch ? s.launch[0] : overRoad ? pt.x : s.x;
+        const iz = s.launch ? s.launch[1] : overRoad ? pt.z : s.z;
+        const iy = s.launch ? 14 : overRoad ? track.elevAt(s.s) + 10.5 : Math.max(s.y, ground(s.x, s.z)) + Math.min(s.tall, 24) + 5.5;
         icon.position.set(ix, iy, iz);
         icon.userData.baseY = iy;
         parent.add(icon);
@@ -1230,15 +1230,11 @@ export class BigView {
     const g = ctx?.game;
     const bigReady = new Set(), bigPrimary = new Set();
     if (g?.big && g.camera?.ready) {
-      let anyCan = false;
       for (const c of g.cars) {
         if (!c.alive || (c.bar || 0) < BIG.cost) continue;
-        anyCan = true;
         const best = g.big.bestSite(c, g);
         if (best) bigPrimary.add(best.i);
-      }
-      if (anyCan) {
-        for (const s of g.big.visibleSites(g.camera)) bigReady.add(s.i);
+        for (const s of g.big.visibleSites(g.camera, c)) bigReady.add(s.i);
       }
     }
     for (const o of this.signs) o.visible = !o.userData.shut.some((i) => this.list[i]?.down);

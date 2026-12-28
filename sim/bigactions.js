@@ -213,11 +213,13 @@ export class BigActions {
     let best = null, bd = Infinity;
     for (const t of this.sites) {
       if (t.state !== 'ready' || t.far || t.auto) continue;
+      if (t.launch) {
+        // o missil do baile funk so pode ser acionado perto do submarino (orla)
+        if (Math.hypot(car.x - t.launch[0], car.z - t.launch[1]) < 320 && !best) { best = t; bd = 0; }
+        continue;
+      }
       let ds = t.sFrom - s0;
       if (ds < -40) ds += L;
-      // 4.0 (item 19): o missil sai de qualquer ponto perto do submarino (orla) ou da favela, inclusive ao lado da laje
-      const near = t.launch && (Math.hypot(car.x - t.launch[0], car.z - t.launch[1]) < 320 || (ds >= -80 && ds <= 600));
-      if (near && !best) { best = t; bd = Math.max(0, ds); continue; }
       if (ds >= BIG.reachMin - 40 && ds <= BIG.reachMax && ds < bd) { bd = ds; best = t; }
     }
     return best || this.sites.find((t) => t.far && t.state === 'ready') || null; // a barragem responde de qualquer setor
@@ -234,6 +236,11 @@ export class BigActions {
         if (car) out.push(t);
         continue;
       }
+      if (t.launch) {
+        // o missil do baile funk so pode ser acionado perto do submarino (nunca pela visibilidade da laje na favela)
+        if (car && Math.hypot(car.x - t.launch[0], car.z - t.launch[1]) < 320) out.push(t);
+        continue;
+      }
       let seen = false;
       if (camera?.ready) {
         const pt = this.track.pointAt(t.s);
@@ -241,12 +248,7 @@ export class BigActions {
         seen = camera.pointOnScreen(t.x, t.y + Math.min(t.tall * 0.45, 14), t.z, 1.06)
           || camera.pointOnScreen(pt.x, py + 3, pt.z, 1.04);
       }
-      if (seen) { out.push(t); continue; }
-      if (t.launch && car?.near) {
-        let ds = t.sFrom - s0;
-        if (ds < -40) ds += L;
-        if (Math.hypot(car.x - t.launch[0], car.z - t.launch[1]) < 320 || (ds >= -80 && ds <= 600)) out.push(t);
-      }
+      if (seen) out.push(t);
     }
     return out;
   }
@@ -271,7 +273,8 @@ export class BigActions {
       if (bestRival) return bestRival;
       let bestSelf = null, bsd = Infinity;
       for (const t of onScr) {
-        const d = Math.hypot(car.x - t.x, car.z - t.z);
+        const tx = t.launch ? t.launch[0] : t.x, tz = t.launch ? t.launch[1] : t.z;
+        const d = Math.hypot(car.x - tx, car.z - tz);
         if (d < bsd) { bsd = d; bestSelf = t; }
       }
       return bestSelf;

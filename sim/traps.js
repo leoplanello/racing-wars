@@ -205,6 +205,7 @@ const KINDS_BY_TRACK = {
 export class Traps {
   constructor(track) {
     this.track = track;
+    this.game = null;
     this.sites = track.map || track.def?.noStyle ? [] : buildSites(track);
     this.reset();
   }
@@ -260,7 +261,7 @@ export class Traps {
     return best ? { p: best, ds: bd } : null;
   }
 
-  /** O que a acao pequena acionaria agora: a arvore ou o explosivo mais perto a frente. */
+  /** O que a acao pequena acionaria a frente (usado pela camera em poiAhead e como fallback sem camera). */
   targetAhead(car) {
     const t = this.siteAhead(car), b = this.bombAhead(car);
     if (!t && !b) return null;
@@ -272,14 +273,70 @@ export class Traps {
     return dt <= b.ds ? { kind: 'tree', t } : { kind: 'bomb', p: b.p };
   }
 
-  canTrigger(car) { return car.alive && (car.bar || 0) >= TRAP.cost && !!this.targetAhead(car); }
+  /** Todas as acoes pequenas e atalhos visiveis na tela da TV (frente, lado ou tras). */
+  visibleTargets(camera) {
+    if (!camera?.ready) return [];
+    const out = [];
+    for (const t of this.sites) {
+      if (t.state !== 'idle' || this.off(t)) continue;
+      if (camera.pointOnScreen(t.bx, t.y + 3, t.bz, 1.04) || camera.pointOnScreen(t.mx, t.y + 2, t.mz, 1.04)) {
+        out.push({ kind: t.br ? 'shortcut' : 'tree', t, x: t.bx, z: t.bz });
+      }
+    }
+    const sc = this.track.scenery;
+    if (sc?.pumps?.length) {
+      const nr = this._nr || (this._nr = {});
+      for (const p of sc.pumps) {
+        if (p.lit || p.burnt || p.dead) continue;
+        if (p._s === undefined) { this.track.nearest(p.x, p.z, -1, nr); p._s = nr.s; p._d = Math.abs(nr.d) - this.track.HW[nr.idx]; }
+        if (p._d > 14) continue;
+        if (camera.pointOnScreen(p.x, (p.y || 0) + 2, p.z, 1.04)) {
+          out.push({ kind: 'bomb', p, x: p.x, z: p.z });
+        }
+      }
+    }
+    return out;
+  }
 
-  /** Piloto aciona pela barra: derruba a arvore ou detona o explosivo a frente. */
-  trigger(car, game) {
-    const g = (car.bar || 0) >= TRAP.cost ? this.targetAhead(car) : null;
+  /** Alvo prioritario na tela para `car`: destrutivo mais perto de um rival (< 42 u); senao, qualquer alvo (incl. atalho) mais perto do proprio carro. */
+  bestTarget(car, game = this.game) {
+    const cam = game?.camera;
+    if (!cam?.ready) {
+      const g = this.targetAhead(car);
+      if (!g) return null;
+      return g.kind === 'tree' && g.t.br ? { kind: 'shortcut', t: g.t } : g;
+    }
+    const list = this.visibleTargets(cam);
+    if (!list.length) return null;
+    const cars = game.cars || [];
+    let bestRival = null, brd = 42;
+    for (const item of list) {
+      if (item.kind === 'shortcut') continue;
+      const tx = item.kind === 'tree' ? item.t.mx : item.x;
+      const tz = item.kind === 'tree' ? item.t.mz : item.z;
+      for (const o of cars) {
+        if (o === car || !o.alive || o.state !== 'run') continue;
+        const d = Math.hypot(o.x - tx, o.z - tz);
+        if (d < brd) { brd = d; bestRival = item; }
+      }
+    }
+    if (bestRival) return bestRival;
+    let bestSelf = null, bsd = Infinity;
+    for (const item of list) {
+      const d = Math.hypot(car.x - item.x, car.z - item.z);
+      if (d < bsd) { bsd = d; bestSelf = item; }
+    }
+    return bestSelf;
+  }
+
+  canTrigger(car, game = this.game) { return car.alive && (car.bar || 0) >= TRAP.cost && !!this.bestTarget(car, game); }
+
+  /** Piloto aciona pela barra: derruba a arvore, abre o atalho ou detona o explosivo na tela. */
+  trigger(car, game = this.game) {
+    const g = (car.bar || 0) >= TRAP.cost ? this.bestTarget(car, game) : null;
     if (!g) return false;
     car.bar -= TRAP.cost;
-    if (g.kind === 'tree') this.start(g.t, game, car.id);
+    if (g.kind === 'tree' || g.kind === 'shortcut') this.start(g.t, game, car.id);
     else this.detonate(g.p, game, car.id);
     return true;
   }

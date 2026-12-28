@@ -222,7 +222,15 @@ function applyState(m) {
     const nosty = !!m.nosty;
     if (u.nosty !== nosty) { u.nosty = nosty; document.body.classList.toggle('nosty', nosty); invalidateZones(); } // pista sem estilo: sem o botao do meio
     const trapOn = !!m.trap;
-    if (u.trapOn !== trapOn) { u.trapOn = trapOn; $('trapbtn').classList.toggle('ready', trapOn); } // arvore ao alcance e barra cheia: botao aceso
+    const trapCat = m.trap === 'big' ? 'big' : m.trap === 'shortcut' ? 'shortcut' : m.trap ? 'small' : '';
+    if (u.trapOn !== trapOn || u.trapCat !== trapCat) {
+      u.trapOn = trapOn; u.trapCat = trapCat;
+      const tb = $('trapbtn');
+      tb.classList.toggle('ready', trapOn);
+      tb.classList.toggle('t-big', trapCat === 'big');
+      tb.classList.toggle('t-shortcut', trapCat === 'shortcut');
+      tb.classList.toggle('t-small', trapCat === 'small');
+    }
     // anel do botao especial: 3 pontos de estilo, cada terco enche aos poucos
     const b = Math.max(0, Math.min(3, m.bar || 0));
     if (S.ringB !== b) {
@@ -231,9 +239,9 @@ function applyState(m) {
       for (const c of $('trapbtn').querySelectorAll('.rf')) { const f = Math.max(0, Math.min(1, b - +c.dataset.k)); c.setAttribute('stroke-dasharray', `${(L * f).toFixed(1)} 999`); c.style.opacity = f > 0.02 ? 1 : 0; }
       $('trapn').textContent = Math.floor(b) + '/3';
     }
-    const thint = m.trap ? (m.act || (m.trap === 'big' ? 'DERRUBAR!' : 'TOQUE!')) : 'ESTILO';
+    const thint = m.trap ? (m.act || (m.trap === 'big' ? 'DERRUBAR!' : m.trap === 'shortcut' ? 'ATALHO!' : 'TOQUE!')) : 'ESTILO';
     if (u.thint !== thint) { u.thint = thint; $('traphint').textContent = thint; } // legenda da acao (Plano 4.0)
-    const tk = m.trap === 'tree' ? 'tree' : m.trap === 'big' ? 'bridge' : 'blast'; // o que o botao vai acionar: arvore ou explosivo
+    const tk = m.trap === 'shortcut' ? 'shortcut' : m.trap === 'tree' ? 'tree' : m.trap === 'big' ? 'demolish' : 'blast'; // o que o botao vai acionar: atalho, arvore, grande ou explosivo
     if ($('trapico').dataset.k !== tk) { $('trapico').dataset.k = tk; $('trapico').innerHTML = icon(tk); }
     S.mode = 'drive';
     if (entering) { invalidateZones(); showPause(); homeSync(); }

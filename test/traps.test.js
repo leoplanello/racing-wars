@@ -30,6 +30,7 @@ test('armadilhas: barra cheia aciona, avisa ~1 s, quem esta embaixo explode e o 
   // vitima embaixo do tronco: no meio do caminho do tronco
   const mid = t.circles[Math.floor(t.circles.length / 2)];
   v.x = mid.x; v.z = mid.z;
+  g.frameCamera(true);
   g.traps.bombAhead = () => null; // so a arvore (barris tem o proprio teste)
   assert.ok(g.traps.canTrigger(a));
   g.useAction(a);
@@ -100,7 +101,9 @@ test('acao pequena: detona o explosivo a frente (pavio curto) e a explosao elimi
   g.traps.siteAhead = () => null; // so o barril
   placeCar(a, track, (nr.s - 60 + L) % L, 0); a.bar = 1; a.item = null;
   v.x = p.x + 1.5; v.z = p.z; v.y = p.y; v.vx = v.vz = 0; v.shield = 0;
+  g.frameCamera(true);
   assert.equal(g.traps.targetAhead(a)?.kind, 'bomb');
+  assert.equal(g.traps.bestTarget(a, g)?.kind, 'bomb');
   g.useAction(a);
   assert.ok(g.drainEvents().some((e) => e.type === 'bombArm' && e.by === a.id), 'armou o barril');
   assert.ok(p.lit && v.alive, 'pavio aceso, ainda da para fugir');
@@ -109,4 +112,43 @@ test('acao pequena: detona o explosivo a frente (pavio curto) e a explosao elimi
   assert.equal(v.alive, false, 'quem estava do lado explodiu');
   assert.equal(dead?.by, a.id, 'eliminacao conta para quem detonou');
   p.burnt = p.dead = p.lit = false; for (const c of p.cols) c.dead = false; // a pista e compartilhada entre testes
+});
+
+test('ativacao na tela: pode acionar armadilha que o carro ja passou enquanto ela ainda esta visivel', () => {
+  const g = new Game(players(2), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const t = g.traps.sites[0], a = g.cars[0], v = g.cars[1];
+  // carro `a` ja passou da arvore `t`; rival `v` vem atras, mantendo `t` no quadro da TV
+  placeCar(a, track, t.s + 18, 0); a.bar = 1; a.item = null; a.vx = a.vz = 0;
+  placeCar(v, track, t.s - 12, 0); v.vx = v.vz = 0;
+  g.frameCamera(true);
+  assert.ok(g.camera.pointOnScreen(t.bx, t.y + 3, t.bz, 1.04) || g.camera.pointOnScreen(t.mx, t.y + 2, t.mz, 1.04), 'arvore visivel atras do carro');
+  assert.equal(g.traps.siteAhead(a), null, 'ja passou, nao esta a frente');
+  assert.ok(g.traps.canTrigger(a), 'continua ativavel por estar na tela');
+  const best = g.traps.bestTarget(a, g);
+  assert.equal(best?.t, t, 'prioriza a arvore visivel perto do rival');
+  assert.ok(g.traps.trigger(a, g), 'acionou a arvore atras do carro');
+  assert.equal(t.state, 'down');
+});
+
+test('ativacao na tela: nao aciona armadilha fora da tela e classifica porta como shortcut', () => {
+  const g = new Game(players(1), { track, cup: 'fast', seed: 1 });
+  racing(g);
+  const a = g.cars[0];
+  const t = g.traps.sites[0];
+  // coloca o carro do outro lado da pista, longe de todas as armadilhas visiveis se camera apontar para longe
+  placeCar(a, track, (t.s + track.length * 0.5) % track.length, 0); a.bar = 1; a.item = null;
+  g.frameCamera(true);
+  const vis = g.traps.visibleTargets(g.camera);
+  assert.ok(!vis.some((x) => x.t === t), 'armadilha do outro lado da pista nao aparece na tela');
+
+  // porta de atalho (`t.br`) devolve kind === 'shortcut'
+  const door = g.traps.sites[0];
+  const prevBr = door.br;
+  door.br = track.branches[0] || { door: 'Atalho' };
+  placeCar(a, track, door.s - 25, 0); a.bar = 1;
+  g.frameCamera(true);
+  const visDoor = g.traps.visibleTargets(g.camera).find((x) => x.t === door);
+  assert.equal(visDoor?.kind, 'shortcut', 'porta de atalho recebe categoria shortcut');
+  door.br = prevBr;
 });

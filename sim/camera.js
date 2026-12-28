@@ -732,13 +732,20 @@ export class ChaseCamera {
       this.glide = { x: old.x - this.vx, y: old.y - this.vy, z: old.z - this.vz, yaw: wrap(old.yaw - this.ryaw), pitch: old.pitch - this.rpitch, fov: old.fov - this.rfov };
       this.view(0);
     }
+    this.ready = true;
+  }
+
+  /** Um ponto do mundo (x, y, z) aparece na TV (pose de render)? `m`: 1 = borda da tela. */
+  pointOnScreen(x, y, z, m = 1.02) {
+    if (!this.ready) return false;
+    const o = this._os || (this._os = { nx: 0, ny: 0, d: 0 });
+    this.projectView(x, y, z, o);
+    return o.d > 0.1 && Math.abs(o.nx) <= m && Math.abs(o.ny) <= m;
   }
 
   /** O carro aparece na TV (pose de render)? `m`: 1 = borda da tela. */
   onScreen(c, m = 1) {
-    const o = this._os || (this._os = { nx: 0, ny: 0, d: 0 });
-    this.projectView(c.x, (c.y || 0) + CAMERA.carY, c.z, o);
-    return o.d > 0.1 && Math.abs(o.nx) <= m && Math.abs(o.ny) <= m;
+    return this.pointOnScreen(c.x, (c.y || 0) + CAMERA.carY, c.z, m);
   }
 
   /** Quao perto do corte esta o ponto (>1 = sera destruido). Pela frente nunca passa de 0. */

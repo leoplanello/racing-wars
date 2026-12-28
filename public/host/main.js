@@ -374,7 +374,7 @@ function phoneView(id) {
   }
   if (S.phase === 'game' && S.game) {
     const c = S.game.carById(id);
-    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.targetAhead(c).kind : false, act: actName(S.game, c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
+    if (c) return { ...base, mode: S.paused && isMaster ? 'menu' : c.alive ? 'drive' : 'dead', item: c.item ? ITEM_LABEL[c.item] + '|' + c.item : null, bar: Math.floor((c.bar || 0) * 8) / 8, nosty: !!S.game.track.def?.noStyle, trap: S.game.big.canTrigger(c) ? 'big' : S.game.traps.canTrigger(c) ? S.game.traps.bestTarget(c, S.game).kind : false, act: actName(S.game, c), pts: S.game.points.get(id), title: S.paused ? 'Jogo pausado' : '' };
     return { ...base, mode: 'wait', title: 'Aguardando a próxima partida' };
   }
   if (S.phase === 'loading' || S.phase === 'intro') {
@@ -404,8 +404,8 @@ function syncPhone(d) {
 }
 /** Legenda da acao que o botao dispara agora (2 a 3 palavras): `short` da frente de acoes; sem ele, o nome do lugar. */
 function actName(g, c) {
-  const a = !g.big.canTrigger(c) && g.traps.canTrigger(c) ? g.traps.targetAhead(c) : null;
-  const n = g.big.canTrigger(c) ? g.big.siteAhead(c)?.name : a?.t ? a.t.name : a?.p ? BOMB_NAMES[a.p.type] || 'Explosivo' : '';
+  const a = !g.big.canTrigger(c) && g.traps.canTrigger(c) ? g.traps.bestTarget(c, g) : null;
+  const n = g.big.canTrigger(c) ? g.big.bestSite(c, g)?.name : a?.t ? a.t.name : a?.p ? BOMB_NAMES[a.p.type] || 'Explosivo' : '';
   return n ? String(n).split(/\s+/).slice(0, 3).join(' ') : '';
 }
 function syncPhones() { for (const d of S.devices.values()) syncPhone(d); }
@@ -1477,7 +1477,7 @@ function tick(dt, now, runAi = true) {
       if (ev.length) { handleEvents(ev); syncPhones(); }
       feed.tick(g, dt * TS);
       ambient(g, dt * TS);
-      bigView?.update(dt * TS, { fx, debris, cars: g.cars, cam: sc.camera.position });
+      bigView?.update(dt * TS, { fx, debris, cars: g.cars, cam: sc.camera.position, game: g });
       cineTick(dt);
     }
     sc.frame(g.camera);

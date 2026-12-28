@@ -186,6 +186,7 @@ function gateOf(track, br) {
 export class BigActions {
   constructor(track) {
     this.track = track;
+    this.game = null;
     // estado por partida (a pista pode ser a mesma de outra partida): copias com os escombros proprios
     this.sites = bigSites(track).map((d) => ({ ...d, rubble: d.rubble.map((r) => ({ ...r })), state: 'ready', t: 0, k: 0, by: -1 }));
     this._obs = this.sites.flatMap((t) => t.gate);
@@ -222,10 +223,66 @@ export class BigActions {
     return best || this.sites.find((t) => t.far && t.state === 'ready') || null; // a barragem responde de qualquer setor
   }
 
-  canTrigger(car) { return car.alive && (car.bar || 0) >= BIG.cost && !!this.siteAhead(car); }
+  /** Estruturas prontas visiveis na tela da TV (mais remotas `far` e missil `launch` se `car` estiver no alcance). */
+  visibleSites(camera, car = null) {
+    const out = [];
+    const L = this.track.length;
+    const s0 = car?.near ? ((car.progress % L) + L) % L : -1;
+    for (const t of this.sites) {
+      if (t.state !== 'ready' || t.auto) continue;
+      if (t.far) {
+        if (car) out.push(t);
+        continue;
+      }
+      let seen = false;
+      if (camera?.ready) {
+        const pt = this.track.pointAt(t.s);
+        const py = this.track.elevAt(t.s);
+        seen = camera.pointOnScreen(t.x, t.y + Math.min(t.tall * 0.45, 14), t.z, 1.06)
+          || camera.pointOnScreen(pt.x, py + 3, pt.z, 1.04);
+      }
+      if (seen) { out.push(t); continue; }
+      if (t.launch && car?.near) {
+        let ds = t.sFrom - s0;
+        if (ds < -40) ds += L;
+        if (Math.hypot(car.x - t.launch[0], car.z - t.launch[1]) < 320 || (ds >= -80 && ds <= 600)) out.push(t);
+      }
+    }
+    return out;
+  }
 
-  trigger(car, game) {
-    const t = (car.bar || 0) >= BIG.cost ? this.siteAhead(car) : null;
+  /** Estrutura prioritaria na tela para `car`: na tela mais perto de rival (< 70 u), senao mais perto de `car`; por ultimo remota (`far`). */
+  bestSite(car, game = this.game) {
+    const cam = game?.camera;
+    if (!cam?.ready) return this.siteAhead(car);
+    const list = this.visibleSites(cam, car);
+    if (!list.length) return null;
+    const onScr = list.filter((t) => !t.far);
+    if (onScr.length) {
+      const cars = game.cars || [];
+      let bestRival = null, brd = 70;
+      for (const t of onScr) {
+        for (const o of cars) {
+          if (o === car || !o.alive || o.state !== 'run') continue;
+          const d = Math.hypot(o.x - t.x, o.z - t.z);
+          if (d < brd) { brd = d; bestRival = t; }
+        }
+      }
+      if (bestRival) return bestRival;
+      let bestSelf = null, bsd = Infinity;
+      for (const t of onScr) {
+        const d = Math.hypot(car.x - t.x, car.z - t.z);
+        if (d < bsd) { bsd = d; bestSelf = t; }
+      }
+      return bestSelf;
+    }
+    return list[0];
+  }
+
+  canTrigger(car, game = this.game) { return car.alive && (car.bar || 0) >= BIG.cost && !!this.bestSite(car, game); }
+
+  trigger(car, game = this.game) {
+    const t = (car.bar || 0) >= BIG.cost ? this.bestSite(car, game) : null;
     if (!t) return false;
     car.bar -= BIG.cost;
     this.arm(t, game, car.id);

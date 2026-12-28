@@ -2,13 +2,13 @@
 // quando o obstaculo some. Plano 2.0: quedas com efeito proprio (a arvore gira ao tombar, o poste arrebenta os fios,
 // a fachada solta tijolos, o guindaste balanca antes de soltar), tipos novos para os mapas reais e barris em cadeia
 // com tampas, chapas, fogo e fumaca (FX.barrelBlast). Os pedacos voam pelo FX da pagina (TV ou celular).
-import { iconImage } from '/shared/icons.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leafyCrownGeometry } from './world.js';
 import { FX } from './fx.js';
 import { europaTrap } from './europaTraps.js';
 import { FAZENDA_MODEL, FAZENDA_OWN } from './fazendaTraps.js';
+import { makeStyleIconMaterial, animateStyleIcon } from './styleIcons.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hash = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -24,20 +24,6 @@ function shadowTexture() {
   x.beginPath(); x.ellipse(205, 32, 44, 22, 0, 0, Math.PI * 2); x.fill(); // copa
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** Icone sobre o que da para derrubar: circulo ambar com o desenho. */
-function iconTexture(name = 'tree') {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = 'rgba(12,12,12,.78)'; x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fill();
-  x.lineWidth = 8; x.strokeStyle = '#ffb000'; x.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  const img = iconImage(name, '#ffb000'); // desenho SVG (sem emoji): entra quando a imagem carrega
-  img.onload = () => { x.drawImage(img, 28, 26, 72, 72); t.needsUpdate = true; };
   return t;
 }
 
@@ -292,8 +278,9 @@ export function buildTraps(game, parent, hooks = {}) {
   const valveGeo = mergeGeometries([cyl(0.08, 0.08, 0.2, 6).translate(0, 1.45, 0), new THREE.TorusGeometry(0.22, 0.04, 4, 10).rotateX(Math.PI / 2).translate(0, 1.38, 0)]);
   const crateGeo = box(1.2, 0.7, 0.8);
   const fruitGeo = box(1.05, 0.22, 0.65).translate(0, 0.42, 0);
-  const iconMat = new THREE.SpriteMaterial({ map: iconTexture(), depthTest: false, transparent: true });
-  const iconBlast = new THREE.SpriteMaterial({ map: iconTexture('blast'), depthTest: false, transparent: true });
+  const iconMat = makeStyleIconMaterial('small', 'tree');
+  const iconBlast = makeStyleIconMaterial('small', 'blast');
+  const iconShortcut = makeStyleIconMaterial('shortcut', 'shortcut');
   const blastMat = iconBlast;
   const bombIcons = new Map();
   const M4 = new THREE.Matrix4(), S3 = new THREE.Vector3(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
@@ -313,7 +300,7 @@ export function buildTraps(game, parent, hooks = {}) {
     }
     const kindT = t.kind || 'tree';
     if (europe || (track.def.id === 'fazenda' && (kindT === 'door' || FAZENDA_MODEL[kindT]))) {
-      const icon = new THREE.Sprite(iconBlast); icon.scale.setScalar(4.2); icon.renderOrder = 5; icon.visible = false; parent.add(icon);
+      const icon = new THREE.Sprite(t.br ? iconShortcut : iconBlast); icon.scale.setScalar(4.4); icon.renderOrder = 5; icon.visible = false; parent.add(icon);
       items.push(europaTrap(t, gy, icon, { parent, groundY, hooks, fxOf, own: europe ? null : FAZENDA_OWN })); continue;
     }
     if (!TOMB.has(kindT)) { items.push(specialTrap(t, gy)); continue; }
@@ -384,8 +371,8 @@ export function buildTraps(game, parent, hooks = {}) {
     const dir = new THREE.Vector3(lx, 0, lz).normalize();
     const rest = Math.PI / 2 + Math.atan2(BREAK, H - BREAK); // deitado: a ponta encosta no chao, o pe apoiado no toco
     const axis = new THREE.Vector3(dir.z, 0, -dir.x); // gira em torno da base quebrada, de pe para a pista
-    const icon = new THREE.Sprite(kindT === 'tree' ? iconMat : iconBlast);
-    icon.scale.setScalar(4.2);
+    const icon = new THREE.Sprite(t.br ? iconShortcut : kindT === 'tree' ? iconMat : iconBlast);
+    icon.scale.setScalar(4.4);
     icon.position.set(t.bx, gy + H + 4, t.bz);
     icon.renderOrder = 5;
     icon.userData.h0 = H + 4;
@@ -449,8 +436,8 @@ export function buildTraps(game, parent, hooks = {}) {
     const c0 = t.circles[0], c1 = t.circles[t.circles.length - 1];
     const dir = new THREE.Vector3(c1.x - c0.x, 0, c1.z - c0.z).normalize(), tan = new THREE.Vector3(-dir.z, 0, dir.x);
     const yT = -Math.atan2(tan.z, tan.x), yD = -Math.atan2(dir.z, dir.x);
-    const icon = new THREE.Sprite(iconBlast);
-    icon.scale.setScalar(4.2); icon.renderOrder = 5; icon.visible = false;
+    const icon = new THREE.Sprite(t.br ? iconShortcut : iconBlast);
+    icon.scale.setScalar(4.4); icon.renderOrder = 5; icon.visible = false;
     parent.add(icon);
     const base = { t, icon, gy, dir, tan, prev: 'idle', pivot: { position: { y: gy } } };
     icon.position.set(t.bx, gy + 6, t.bz); icon.userData.h0 = 6;
@@ -802,22 +789,38 @@ export function buildTraps(game, parent, hooks = {}) {
         if (p.burnt && !was && fx && dt > 0) fx.barrelBlast(p.x, p.z, p.y ?? groundY(p.x, p.z));
         barrelWas.set(p, p.burnt);
       }
-      // icone: aparece no objeto que algum piloto humano (ou bot) ja pode derrubar
-      const ready = new Set(), bombs = new Set();
-      for (const c of game.cars) if (c.alive && (c.bar || 0) >= 1) { const g = game.traps.targetAhead(c); if (g?.kind === 'tree') ready.add(g.t); else if (g) bombs.add(g.p); }
-      // explosivos (barril, bomba, dinamite) que alguem ja pode detonar: icone de explosao em cima; os armados piscam
+      // icones: aparecem em TODAS as acoes visiveis na tela quando algum piloto vivo tem >= 1 ponto (destaque extra no alvo prioritario)
+      const ready = new Set(), bombs = new Set(), primaryT = new Set(), primaryB = new Set();
+      let anyCan = false;
+      for (const c of game.cars) {
+        if (!c.alive || (c.bar || 0) < 1) continue;
+        anyCan = true;
+        const g = game.traps.bestTarget ? game.traps.bestTarget(c, game) : game.traps.targetAhead(c);
+        if (g?.t) primaryT.add(g.t); else if (g?.p) primaryB.add(g.p);
+      }
+      if (anyCan) {
+        if (game.camera?.ready && game.traps.visibleTargets) {
+          for (const g of game.traps.visibleTargets(game.camera)) {
+            if (g.t) ready.add(g.t); else if (g.p) bombs.add(g.p);
+          }
+        } else {
+          for (const t of primaryT) ready.add(t);
+          for (const p of primaryB) bombs.add(p);
+        }
+      }
+      // explosivos (barril, bomba, dinamite) visiveis na tela que alguem pode detonar; os armados piscam
       for (const [p, sp] of bombIcons) if (!bombs.has(p) && !p.lit) { sp.visible = false; }
       for (const p of bombs) {
         let sp = bombIcons.get(p);
-        if (!sp) { sp = new THREE.Sprite(blastMat); sp.scale.setScalar(3.6); sp.renderOrder = 5; parent.add(sp); bombIcons.set(p, sp); }
+        if (!sp) { sp = new THREE.Sprite(blastMat); sp.scale.setScalar(3.9); sp.renderOrder = 5; parent.add(sp); bombIcons.set(p, sp); }
         sp.visible = true; sp.material = blastMat;
-        sp.position.set(p.x, p.y + 5 + Math.sin(time * 4) * 0.35, p.z);
+        sp.position.set(p.x, p.y + 5, p.z);
+        animateStyleIcon(sp, p.y + 5, 3.9, time, { primary: primaryB.has(p) });
       }
-      for (const [p, sp] of bombIcons) if (p.lit) { sp.visible = Math.sin(time * 30) > 0; sp.material = blastMat; sp.scale.setScalar(4.4); sp.position.set(p.x, p.y + 4.2, p.z); }
-      else if (sp.scale.x !== 3.6) sp.scale.setScalar(3.6);
+      for (const [p, sp] of bombIcons) if (p.lit) { sp.visible = Math.sin(time * 30) > 0; sp.material = blastMat; sp.scale.setScalar(4.6); sp.position.set(p.x, p.y + 4.2, p.z); }
       for (const it of items) {
         it.icon.visible = ready.has(it.t);
-        if (it.icon.visible) it.icon.position.y = it.pivot.position.y + it.icon.userData.h0 + Math.sin(time * 4) * 0.4;
+        if (it.icon.visible) animateStyleIcon(it.icon, it.pivot.position.y + it.icon.userData.h0, 4.4, time, { primary: primaryT.has(it.t) });
         if (it.update) { it.update(dt, time); it.prev = it.t.state; continue; }
         if (it.special) { updateSpecial(it, dt, time); it.prev = it.t.state; continue; }
         const st = it.t.state;

@@ -108,6 +108,7 @@ export class Game {
     this.big = new BigActions(this.track); // acoes grandes (3 pontos): o estado dura a partida toda
     this.routes = new Routes(this.track); // desvios abertos e nivel da agua (Europa)
     this.routes.sites = this.big.sites; this.traps.routes = this.routes;
+    this.traps.game = this; this.big.game = this;
     this.luck = this.track.def.luck ? new Luck(this.track, opts.seed ?? 1234) : null; // acontecimentos sorteados (Fazenda)
     this.camera = new ChaseCamera(opts.aspect || 16 / 9);
     this.camera.track = this.track;

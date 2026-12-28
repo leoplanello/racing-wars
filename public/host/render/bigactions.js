@@ -12,6 +12,7 @@ import { missileAt, SUB } from './cine.js';
 import { arrowY, branchArrow, pulseArrow, routeArrow } from './arrows.js';
 import { archUnder, clockTex } from './europaMarks.js';
 import { farmScene } from './fazendaBig.js';
+import { makeStyleIconMaterial, animateStyleIcon } from './styleIcons.js';
 
 const G = 26; // gravidade das pecas (u/s^2)
 let WATER_Y = -1.1; // nivel da agua desenhada (render/world.js); a Europa tem o rio em -4
@@ -1187,12 +1188,29 @@ export class BigView {
   constructor(track, parent, ground) {
     this.list = [];
     const sites = bigSites(track);
+    const bigIconMat = makeStyleIconMaterial('big', 'demolish');
     this.signs = []; // placas de curva em trecho que fecha (render/streetkit.js)
     parent.traverse((o) => { if (o.userData.shut) this.signs.push(o); });
     for (const s of sites) {
       const st = track.def.id === 'fazenda' ? farmScene(s, track, ground, this.list) : new Structure(s, track, ground);
       parent.add(st.group);
       this.list.push(st);
+      // Icone 3D vermelho de acao grande sobre a estrutura (ignora eventos automaticos da sorte)
+      if (!s.auto && !s.far) {
+        const icon = new THREE.Sprite(bigIconMat);
+        icon.scale.setScalar(6.4);
+        icon.renderOrder = 6;
+        icon.visible = false;
+        const overRoad = s.bridge || s.over;
+        const pt = overRoad ? track.pointAt(s.s) : null;
+        const ix = overRoad ? pt.x : s.x;
+        const iz = overRoad ? pt.z : s.z;
+        const iy = overRoad ? track.elevAt(s.s) + 10.5 : Math.max(s.y, ground(s.x, s.z)) + Math.min(s.tall, 24) + 5.5;
+        icon.position.set(ix, iy, iz);
+        icon.userData.baseY = iy;
+        parent.add(icon);
+        st.icon = icon;
+      }
       // Farm 2.0: com a estrutura no chao, seta gigante na bifurcacao, acima da estrada fechada, apontando para o desvio (aparece so depois da queda; some no rebuild)
       if (s.br && !s.br.route) { // rota obrigatoria (Europa, Fazenda): o proprio mapa desenha a seta dela
         const a = branchArrow(track, s.br), m = routeArrow(a.x, arrowY(track, a, ground, 1.1), a.z, a.dx, a.dz, 1.1, a.ahead); // na boca do desvio (render/arrows.js)
@@ -1208,9 +1226,29 @@ export class BigView {
   /** Avanca as demolicoes; devolve [{i, type, ...}] para o som. */
   update(dt, ctx) {
     let out = null;
+    const now = performance.now() / 1000;
+    const g = ctx?.game;
+    const bigReady = new Set(), bigPrimary = new Set();
+    if (g?.big && g.camera?.ready) {
+      let anyCan = false;
+      for (const c of g.cars) {
+        if (!c.alive || (c.bar || 0) < BIG.cost) continue;
+        anyCan = true;
+        const best = g.big.bestSite(c, g);
+        if (best) bigPrimary.add(best.i);
+      }
+      if (anyCan) {
+        for (const s of g.big.visibleSites(g.camera)) bigReady.add(s.i);
+      }
+    }
     for (const o of this.signs) o.visible = !o.userData.shut.some((i) => this.list[i]?.down);
     for (const st of this.list) {
-      if (st.arrow) { st.arrow.visible = st.down; pulseArrow(st.arrow, performance.now() / 1000); }
+      if (st.icon) {
+        const show = !st.down && bigReady.has(st.site.i);
+        st.icon.visible = show;
+        if (show) animateStyleIcon(st.icon, st.icon.userData.baseY, 6.4, now, { big: true, primary: bigPrimary.has(st.site.i) });
+      }
+      if (st.arrow) { st.arrow.visible = st.down; pulseArrow(st.arrow, now); }
       const ev = st.advance(dt, ctx);
       if (ev?.length) for (const e of ev) (out ||= []).push({ i: st.site.i, ...e });
     }

@@ -16,7 +16,8 @@ export class HostNet {
     this.code = null;
     this.rec = { id: 0, steer: 0, buttons: 0, seq: 0 };
     this.retry = 0;
-    this.peers = new Map(); // deviceId -> { pc, chain }
+    this.rtcGen = 0;
+    this.peers = new Map(); // deviceId -> { pc, chain, gen }
   }
 
   connect() {
@@ -63,18 +64,19 @@ export class HostNet {
     ws.onerror = () => ws.close();
   }
 
-  /** Canal direto celular -> tela (sem passar pelo servidor): canal 'input' dedicado a 4 bytes + canal 'view' para 3D. */
+  /** Canal direto celular -> tela (sem passar pelo servidor): canais negociados id 0 ('input') e id 1 ('view'). */
   rtcOpen(id, attempt = 0) {
     if (typeof RTCPeerConnection === 'undefined') return;
     this.rtcClose(id);
-    const pc = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2 });
-    const peer = { pc, chain: Promise.resolve(), dc: null, viewDc: null, remoteSet: false, pendingCands: [], retryT: 0, attempt };
+    const gen = ++this.rtcGen;
+    const pc = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2, bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
+    const peer = { pc, gen, chain: Promise.resolve(), dc: null, viewDc: null, remoteSet: false, pendingCands: [], retryT: 0, attempt };
     this.peers.set(id, peer);
-    const dc = pc.createDataChannel('input', { ordered: false, maxRetransmits: 0 });
+    // negotiated: true elimina a corrida do ondatachannel em Android/Samsung/Xiaomi e abre 1 RTT mais rapido
+    const dc = pc.createDataChannel('input', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     dc.binaryType = 'arraybuffer';
     peer.dc = dc;
-    // Canal separado para estado 3D (host -> celular): rajadas de mundo nunca disputam fila SCTP com comandos de direcao
-    const viewDc = pc.createDataChannel('view', { ordered: false, maxRetransmits: 0 });
+    const viewDc = pc.createDataChannel('view', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     viewDc.binaryType = 'arraybuffer';
     peer.viewDc = viewDc;
     const pkt = new Uint8Array(5);
@@ -104,15 +106,15 @@ export class HostNet {
       if (this.peers.get(id) !== peer) return;
       if (st === 'failed' || st === 'disconnected' || st === 'closed') scheduleRetry();
     };
-    pc.onicecandidate = (e) => e.candidate && this.sendTo(id, { t: 'rtc', cand: e.candidate.toJSON() });
+    pc.onicecandidate = (e) => e.candidate && this.sendTo(id, { t: 'rtc', gen, cand: e.candidate.toJSON() });
     pc.createOffer()
       .then((o) => pc.setLocalDescription(o))
-      .then(() => this.sendTo(id, { t: 'rtc', sdp: pc.localDescription.toJSON() }))
+      .then(() => this.sendTo(id, { t: 'rtc', gen, sdp: pc.localDescription.toJSON() }))
       .catch(() => scheduleRetry());
   }
   rtcSignal(id, m) {
     const peer = this.peers.get(id);
-    if (!peer) return;
+    if (!peer || (m.gen && m.gen !== peer.gen)) return;
     // Guarda candidatos que chegarem antes da resposta SDP (muito comum em celulares Android)
     if (m.cand && !peer.remoteSet) { peer.pendingCands.push(m.cand); return; }
     peer.chain = peer.chain.then(async () => {

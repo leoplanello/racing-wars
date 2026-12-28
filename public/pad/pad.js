@@ -165,7 +165,14 @@ function connect() {
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
         { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
         break;
-      case 'pong': S.pongAt = performance.now(); if (S.live) saveRoom(); S.rtt = Math.round(performance.now() - m.ts); $('ping').style.color = S.dc ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b'; send({ t: 'rtt', ms: S.rtt }); break;
+      case 'pong':
+        S.pongAt = performance.now();
+        if (S.live) saveRoom();
+        S.rtt = Math.round(performance.now() - m.ts);
+        $('ping').style.color = S.dc && S.iceOk ? '#4dff88' : S.rtt < 60 ? '#4dff88' : S.rtt < 140 ? '#ffd60a' : '#ff6b6b';
+        $('ping').lastChild.textContent = S.dc && S.iceOk ? ' P2P' : ` servidor ${S.rtt}ms`;
+        send({ t: 'rtt', ms: S.rtt });
+        break;
       case 'rtc': onRtc(m); break;
       case 'vs': V.view?.push(Uint8Array.from(atob(m.b), (c) => c.charCodeAt(0)).buffer); break; // sem canal direto: o estado vem pelo servidor
       case 'w': V.view?.world(m); break;
@@ -489,50 +496,90 @@ const ICE = [
 ];
 let rtcChain = Promise.resolve();
 let rtcPendingCands = [];
+let rtcGen = 0, rtcDiagT = 0;
+function candKind(c) {
+  const s = c?.candidate || '';
+  const m = s.match(/typ (\w+)/);
+  if (!m) return '?';
+  if (m[1] === 'host' && s.includes('.local')) return 'mdns';
+  return m[1];
+}
 function onRtc(m) {
-  if (m.cand && (!S.pc || !S.pc.remoteDescription)) {
-    rtcPendingCands.push(m.cand);
-    return;
+  if (m.cand) {
+    if (m.gen && rtcGen && m.gen !== rtcGen) return;
+    if (!S.pc || !S.pc.remoteDescription) { rtcPendingCands.push(m); return; }
   }
   rtcChain = rtcChain.then(async () => {
     if (m.sdp) {
+      clearTimeout(rtcDiagT);
       S.pc?.close();
       S.dc = null;
-      const pc = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2 });
+      rtcGen = m.gen || (rtcGen + 1);
+      const gen = rtcGen;
+      const pc = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2, bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' });
       S.pc = pc;
       S.iceOk = false;
+      const locKinds = new Set(), remKinds = new Set();
       const syncLink = () => {
         if (S.pc !== pc) return;
         const st = pc.iceConnectionState;
         S.iceOk = st === 'connected' || st === 'completed' || st === 'checking' || st === 'new';
         if (st === 'disconnected' || st === 'failed' || st === 'closed') { S.dc = null; S.iceOk = false; }
-        $('ping').lastChild.textContent = S.dc && S.iceOk ? ' P2P' : ' servidor';
+        $('ping').lastChild.textContent = S.dc && S.iceOk ? ' P2P' : (S.rtt ? ` servidor ${S.rtt}ms` : ' servidor');
       };
-      pc.oniceconnectionstatechange = syncLink;
-      pc.onconnectionstatechange = syncLink;
-      pc.onicecandidate = (e) => e.candidate && send({ t: 'rtc', cand: e.candidate.toJSON() });
-      pc.ondatachannel = (e) => {
-        const dc = e.channel;
+      const bindInput = (dc) => {
         dc.binaryType = 'arraybuffer';
-        if (dc.label !== 'view') {
-          const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; if (S.dc) S.iceOk = true; syncLink(); } };
-          dc.onopen = dc.onclose = mark;
-        }
-        dc.onmessage = (ev) => { // estado da corrida (camera de kart): carros em binario, poderes/carcacas/arvores em JSON
+        const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; if (S.dc) { S.iceOk = true; clearTimeout(rtcDiagT); } syncLink(); } };
+        dc.onopen = dc.onclose = mark;
+        dc.onmessage = (ev) => {
+          S.lastPktAt = performance.now();
+          if (!V.view) return;
+          if (typeof ev.data !== 'string') V.view.push(ev.data);
+          else { try { const msg = JSON.parse(ev.data); if (msg.t === 'w') V.view.world(msg); } catch {} }
+        };
+        if (dc.readyState === 'open') mark(); // em Android/Samsung o canal pode ja chegar aberto
+      };
+      const bindView = (dc) => {
+        dc.binaryType = 'arraybuffer';
+        dc.onmessage = (ev) => {
           S.lastPktAt = performance.now();
           if (!V.view) return;
           if (typeof ev.data !== 'string') V.view.push(ev.data);
           else { try { const msg = JSON.parse(ev.data); if (msg.t === 'w') V.view.world(msg); } catch {} }
         };
       };
+      // Canais negociados (id 0 input, id 1 view): abre sem esperar ondatachannel
+      bindInput(pc.createDataChannel('input', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }));
+      bindView(pc.createDataChannel('view', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 }));
+      // Fallback caso o host antigo abra canal nao-negociado
+      pc.ondatachannel = (e) => { if (e.channel.label === 'view') bindView(e.channel); else bindInput(e.channel); };
+      pc.oniceconnectionstatechange = syncLink;
+      pc.onconnectionstatechange = syncLink;
+      pc.onicecandidate = (e) => {
+        if (!e.candidate) return;
+        locKinds.add(candKind(e.candidate));
+        send({ t: 'rtc', gen, cand: e.candidate.toJSON() });
+      };
       await pc.setRemoteDescription(m.sdp);
-      while (rtcPendingCands.length) {
-        const c = rtcPendingCands.shift();
-        try { await pc.addIceCandidate(c); } catch {}
+      const keep = rtcPendingCands.filter((x) => !x.gen || x.gen === gen);
+      rtcPendingCands = [];
+      for (const x of keep) {
+        remKinds.add(candKind(x.cand));
+        try { await pc.addIceCandidate(x.cand); } catch {}
       }
       await pc.setLocalDescription(await pc.createAnswer());
-      send({ t: 'rtc', sdp: pc.localDescription.toJSON() });
-    } else if (m.cand && S.pc) await S.pc.addIceCandidate(m.cand);
+      send({ t: 'rtc', gen, sdp: pc.localDescription.toJSON() });
+      S._remKinds = remKinds;
+      // Diagnostico no servidor se o P2P nao fechar em 6.5 s (mostra se foi mDNS, NAT, 4G, etc.)
+      rtcDiagT = setTimeout(() => {
+        if (S.pc === pc && (!S.dc || S.dc.readyState !== 'open')) {
+          send({ t: 'diag', what: 'rtc', why: `ice=${pc.iceConnectionState} gather=${pc.iceGatheringState} loc=[${[...locKinds]}] rem=[${[...remKinds]}] rtt=${S.rtt}ms`, n: gen, legacy: LEGACY, nav: navTag() });
+        }
+      }, 6500);
+    } else if (m.cand && S.pc) {
+      S._remKinds?.add(candKind(m.cand));
+      await S.pc.addIceCandidate(m.cand);
+    }
   }).catch(() => {});
 }
 

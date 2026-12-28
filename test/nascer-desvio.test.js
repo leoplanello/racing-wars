@@ -21,8 +21,10 @@ function check(g, name, bad) {
   const T = g.track, det = mandatory(g);
   for (const c of g.cars) {
     const s = T.wrapS(c.progress), old = det.find((b) => s > b.sFrom && s < b.sTo);
-    if (old) bad.push(`${name}: pista antiga em ${s | 0} (desvio ${old.sFrom | 0}-${old.sTo | 0})`);
-    else if (g.wetAt(c.x, c.z, c.y) || g.routes.flooded(s)) bad.push(`${name}: agua em ${s | 0}`);
+    const onBr = old ? (g.routes.on ? g.routes.under(c, 3) : T.branchAt(c.x, c.z, 3)) : null;
+    const onDetour = !!(onBr && g.routes.isRoute(onBr.b));
+    if (old && !onDetour) bad.push(`${name}: pista antiga em ${s | 0} (desvio ${old.sFrom | 0}-${old.sTo | 0})`);
+    else if (g.wetAt(c.x, c.z, c.y) || (!onDetour && g.routes.flooded(s))) bad.push(`${name}: agua em ${s | 0}`);
     else if (g.blockedAhead(c.x, c.z, c.h, c.y)) bad.push(`${name}: obstaculo em ${s | 0}`);
   }
 }
@@ -47,4 +49,25 @@ for (const id of MAPS) test(`nascer com o trajeto mudado: ${id}`, async () => {
   }
   assert.ok(births > 0);
   assert.equal(bad.length, 0, `${bad.length} em ${births} largadas: ` + [...new Set(bad)].slice(0, 12).join(' | '));
+});
+
+test('camera e spawn seguem a rota alternativa (desvio oficial) assim que a grande destruicao e acionada', async () => {
+  for (const id of ['rio', 'europa', 'fazenda']) {
+    const track = buildTrack((await import(`../sim/tracks/${id}.js`)).default);
+    const g = world(track, [0], true);
+    const det = mandatory(g);
+    assert.ok(det.length > 0, `${id} tem desvio obrigatorio ativo`);
+    const b = det[0];
+    const mid = (b.sFrom + b.sTo) / 2;
+    g.startRound(track.length + mid);
+    assert.ok(g.camera.detours.includes(b), `${id}: camera inclui o desvio oficial`);
+    const r = g.camera.route(track, track.length + mid);
+    const bp = track.branchPoint(b, 0.5);
+    assert.ok(Math.hypot(r.x - bp.x, r.z - bp.z) < 2, `${id}: camera.route segue o desvio e nao a pista original`);
+    const onDetourCount = g.cars.filter((c) => {
+      const h = g.routes.on ? g.routes.under(c, 3) : track.branchAt(c.x, c.z, 3);
+      return !!(h && g.routes.isRoute(h.b));
+    }).length;
+    assert.ok(onDetourCount > 0, `${id}: carros nascem dentro do desvio oficial (${onDetourCount}/${g.cars.length})`);
+  }
 });

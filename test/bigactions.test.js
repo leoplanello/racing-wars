@@ -42,12 +42,23 @@ test('ponte: cargas em sequencia, desaba, e quem esta nela despenca com credito 
   assert.equal(dead.by, a.id);
 });
 
-test('a grade de largada nunca nasce no trecho derrubado', () => {
+test('a grade de largada nasce no desvio oficial (nunca no trecho derrubado)', () => {
   const g = mk(4);
   const t = g.big.sites[1];
   t.state = 'down';
   assert.equal(g.big.blockedAt(t.s), true);
+  // com desvio ativo, a grade nasce sobre o desvio oficial
+  g.startRound(t.s);
+  for (const c of g.cars) {
+    const h = g.track.branchAt(c.x, c.z, 3);
+    assert.ok(h && h.b === t.br, 'carro nasceu no desvio oficial');
+    assert.equal(c.place, 'route');
+  }
+  // sem desvio, a grade nunca nasce sobre o trecho derrubado
+  const prevBr = t.br;
+  t.br = null;
   assert.equal(g.gridClear(t.s, 4), false);
+  t.br = prevBr;
 });
 
 test('com a ponte no chao os bots seguem pelo desvio e completam a volta sem morrer no vao', () => {

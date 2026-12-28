@@ -120,9 +120,31 @@ export class Routes {
   flooded(s) { return this.on && (this.floodT >= 0 || this.damArmed()) && this.track.elevAt(s) < (this.track.def.flood ?? 0) + 0.4; }
   damArmed() { return !!this.sites?.some((s) => s.kind === 'dam' && s.state !== 'ready'); }
 
-  /** Desvios em uso (rota oficial agora): a camera da TV, as setas e a eliminacao seguem por eles. */
+  /** Desvios em uso (rota oficial agora): a camera da TV, o spawn, as setas e a eliminacao seguem por eles. */
   detours(out) {
-    if (this.on) { for (const b of this.track.branches) if (b.route && this.exists(b)) out.push(b); } else for (const s of this.sites || []) if (s.br && s.state === 'down') out.push(s.br);
+    if (this.on) { for (const b of this.track.branches) if (b.route && this.exists(b)) out.push(b); }
+    else for (const s of this.sites || []) if (s.br && s.state !== 'ready' && s.state !== 'gone') out.push(s.br);
+    return out;
+  }
+  /** Ponto da rota oficial no progresso `prog` (desvio obrigatorio ativo se `s` cai dentro dele; senao, pista principal). */
+  pointAt(prog, out = {}) {
+    const T = this.track, s = T.wrapS(prog);
+    const det = this.detours(this._pt ? ((this._pt.length = 0), this._pt) : (this._pt = []));
+    for (const b of det) {
+      if (s > b.sFrom && s < b.sTo) {
+        const f = (s - b.sFrom) / (b.sTo - b.sFrom);
+        const q = T.branchPoint(b, f, this._pq || (this._pq = {}));
+        const y = b.y ? b.y[Math.round(f * (b.y.length - 1))] : (T.terrain ? T.terrain.heightAt(q.x, q.z) : T.elevAt(prog));
+        out.x = q.x; out.z = q.z; out.y = y;
+        out.tx = q.tx; out.tz = q.tz; out.nx = -q.tz; out.nz = q.tx;
+        out.hw = b.hw; out.br = b; out.f = f;
+        return out;
+      }
+    }
+    const p = T.pointAt(prog);
+    out.x = p.x; out.z = p.z; out.y = T.elevAt(prog);
+    out.tx = p.tx; out.tz = p.tz; out.nx = p.nx; out.nz = p.nz;
+    out.hw = T.hwAt(p.idx); out.br = null; out.f = 0;
     return out;
   }
   /** 1.5.0: `s` da pista principal esta no pedaco que o desvio oficial pulou, antes da estrutura caida (depois dela a pista vale de novo)? */

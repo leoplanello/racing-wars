@@ -322,25 +322,27 @@ export function buildDetails(track, { low = false } = {}) {
   const signs = [];
   const city = arrowBuildings(track), inBuilding = (x, z) => city.some((b) => { const ex = x - b.x, ez = z - b.z, c = Math.cos(b.yaw), n = Math.sin(b.yaw); return Math.abs(ex * c + ez * n) < b.w / 2 + 1.5 && Math.abs(-ex * n + ez * c) < b.depth / 2 + 1.5; }); // predios do Rio e da Europa
   {
-    const k = 6, curv = new Float32Array(N), turn = new Float32Array(N);
+    const half = 3, k = half * 2, curv = new Float32Array(N), turn = new Float32Array(N);
     for (let i = 0; i < N; i++) {
-      const j = (i + k) % N;
-      const dot = Math.max(-1, Math.min(1, TXs[i] * TXs[j] + TZs[i] * TZs[j]));
+      const a = (i - half + N) % N, b = (i + half) % N;
+      const dot = Math.max(-1, Math.min(1, TXs[a] * TXs[b] + TZs[a] * TZs[b]));
       curv[i] = Math.acos(dot) / (k * track.ds);
-      turn[i] = TXs[i] * TZs[j] - TZs[i] * TXs[j]; // = T'.N
+      turn[i] = TXs[a] * TZs[b] - TZs[a] * TXs[b]; // = T'.N centrado em i
     }
     const thr = track.theme?.kind === 'volcano' ? 1 / 160 : 1 / 70;
     let i = 0;
     while (i < N) {
       if (curv[i] < thr || BRIDGE[i]) { i++; continue; }
-      let j = i, gap = 0;
-      while (j < N && gap < 6) { if (curv[j] >= thr && !BRIDGE[j]) gap = 0; else gap++; j++; }
-      const len = j - i;
-      let swing = 0; for (let q = i; q < j; q++) { const a = q % N, b = (q + 1) % N; swing += Math.abs(Math.atan2(TXs[a] * TZs[b] - TZs[a] * TXs[b], TXs[a] * TXs[b] + TZs[a] * TZs[b])); }
+      let j = i, last = i, gap = 0;
+      while (j < N && gap < 6) { if (curv[j] >= thr && !BRIDGE[j]) { gap = 0; last = j; } else gap++; j++; }
+      const len = last - i + 1;
+      let swing = 0; for (let q = i; q <= last; q++) { const a = q % N, b = (q + 1) % N; swing += Math.abs(Math.atan2(TXs[a] * TZs[b] - TZs[a] * TXs[b], TXs[a] * TXs[b] + TZs[a] * TZs[b])); }
       if (swing < Math.PI / 9) { i = j; continue; } // curva suave (menos de 20 graus no trecho todo): sem placa
       const n = Math.max(2, Math.min(5, Math.floor((len * track.ds) / 12)));
       for (let m = 0; m < n; m++) {
-        const kk = (i + Math.floor(((m + 0.5) / n) * len)) % N;
+        // placas na parte de tras da curva (de 30% a 95% do arco real), nunca antes de a pista comecar a virar
+        const frac = n === 1 ? 0.6 : 0.3 + (m / (n - 1)) * 0.65;
+        const kk = (i + Math.floor(frac * len)) % N;
         // N = (-tz, tx) fica a direita de quem olha de frente para a placa; a curva vira para N quando T'.N = tx*tz' - tz*tx' > 0
         const toN = turn[kk] > 0 ? 1 : -1;
         const out = -toN; // lado de fora da curva

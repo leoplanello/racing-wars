@@ -50,9 +50,13 @@ for (const id of IDS) {
     for (const { what, a, s0, out: o, to } of list) {
       const why = [];
       track.nearest(a.x, a.z, -1, nr);
-      const before = ((s0 - nr.s + L * 1.5) % L) - L / 2; // + = antes da curva
-      if (before < 4 || before > 36) why.push(`${Math.round(before)} u antes da curva (de 4 a 36)`);
-      if (nr.dist > track.edgeAt(nr.idx) + 1) why.push(`${Math.round(nr.dist)} u fora da rua de chegada`);
+      const along = ((nr.s - s0 + L * 1.5) % L) - L / 2; // + = depois do comeco da curva/boca
+      if (to) {
+        if (along < -24 || along > 12) why.push(`desvio a ${Math.round(along)} u da boca (de -24 a 12)`);
+      } else {
+        if (along < -16 || along > 34) why.push(`bloqueio a ${Math.round(along)} u do comeco da curva (de -16 a 34)`);
+      }
+      if (nr.dist > track.edgeAt(nr.idx) + 1) why.push(`${Math.round(nr.dist)} u fora da rua`);
       if (Math.abs(((nr.s - a.s + L * 1.5) % L) - L / 2) > 6) why.push('perto de outro trecho da pista');
       const p = track.pointAt(a.s), turn = a.dx * p.nx + a.dz * p.nz, lat = (a.x - p.x) * p.nx + (a.z - p.z) * p.nz;
       if (a.ahead) {
@@ -61,7 +65,7 @@ for (const id of IDS) {
         if (Math.abs(lat) > 1) why.push('"siga em frente" fora do meio da rua');
       } else {
         if (Math.abs(turn) < 0.75) why.push(`virada so ${Math.round((Math.asin(Math.abs(turn)) * 180) / Math.PI)} graus: de lado para quem chega`);
-        if (lat * Math.sign(turn) < -0.5) why.push('do lado contrario da curva');
+        if (lat * Math.sign(turn) > 0.5) why.push('do lado de dentro da curva/desvio (no meio do caminho)');
         const ex = to ? to.x - p.x : o.tx, ez = to ? to.z - p.z : o.tz, side = Math.sign(ex * p.nx + ez * p.nz);
         if (side && side !== Math.sign(turn)) why.push('aponta para o lado errado');
         if (o && Math.abs(o.tx * p.nx + o.tz * p.nz) > 0.8 && a.dx * o.tx + a.dz * o.tz < Math.cos((40 * Math.PI) / 180)) why.push('longe da direcao da saida');

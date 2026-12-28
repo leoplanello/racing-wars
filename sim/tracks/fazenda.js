@@ -14,8 +14,8 @@ const at = R.at, u = (d) => d / R.length;
 const near = (x, z) => R.points.reduce((b, p, i) => (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(R.points[b][0] - x, R.points[b][1] - z) ? i : b), 0);
 
 // ---- salto do acude para os girassois: rampa grande com arco limpo e caixas alcancaveis no voo (sim/car.js, `leap`)
-const LIP = at(826, -225), TOP = 30, SHORE = 5, GAP = 212, LEAP = { from: LIP, to: LIP + u(GAP), speed: 48, cap: 60, vy: 19, g: 10 };
-const airY = (d) => { const t = d / LEAP.speed; return TOP + LEAP.vy * t - (LEAP.g / 2) * t * t; };
+const LIP = at(826, -225), TOP = 30, RISE = 8, RAMP_LEN = 46, SHORE = 5, GAP = 212, LEAP = { from: LIP, to: LIP + u(GAP), speed: 48, cap: 60, vy: 19, g: 10 };
+const airY = (d) => { const t = d / LEAP.speed; return (TOP + RISE) + LEAP.vy * t - (LEAP.g / 2) * t * t; };
 
 // Estado das acoes grandes, na ordem de `bigActions`. As cinco primeiras sao dos pilotos; as outras, do sorteio (sim/luck.js).
 const AVIAO = 0, SILO = 1, TORRE = 2, VAGOES = 3, PONTE = 4, BOIADA = 5, COLHEDORAS = 6, CARRETA = 7, IRRIGACAO = 8, TREM = 9;
@@ -136,6 +136,7 @@ export default {
   ],
   unmarked: [{ from: at(-262, 74), to: at(-500, -292) }, { from: LIP + u(170), to: at(420, -46) }, { from: at(-462, -606), to: at(-140, -825) }],
   climbEase: 0.35, routes: true, luck: true, leap: LEAP,
+  hills: [{ from: LIP, to: LIP, height: RISE, rise: RAMP_LEN, fall: 0, add: true }], // rampa grande do salto para os girassois
   landing: { from: LIP, to: at(440, -58), limit: 60 },
   bridges: [{ from: at(800, -520), to: at(960, -520), overpass: true, surface: 1 }],
   riverHalf: 13, bridgeDepth: -3, bridgeWater: false, deckHeight: 0, bridgeDeathCause: 'fall',

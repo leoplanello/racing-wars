@@ -2,8 +2,12 @@
 import { decodeHostInput, HOST_INPUT, PAD_INPUT } from '/shared/protocol.js';
 import { wsUrl } from '/shared/wsurl.js';
 
-// STUN publico gratuito; sem TURN: se o P2P nao fechar, o input segue pelo WebSocket (relay).
-export const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+// STUN publicos gratuitos (multiplos para nao travar se um falhar em redes moveis); sem TURN: fallback via WebSocket.
+export const ICE = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
 
 export class HostNet {
   constructor(h) {
@@ -59,16 +63,20 @@ export class HostNet {
     ws.onerror = () => ws.close();
   }
 
-  /** Canal direto celular -> tela (sem passar pelo servidor): so input, sem ordem nem retransmissao. */
-  rtcOpen(id) {
+  /** Canal direto celular -> tela (sem passar pelo servidor): canal 'input' dedicado a 4 bytes + canal 'view' para 3D. */
+  rtcOpen(id, attempt = 0) {
     if (typeof RTCPeerConnection === 'undefined') return;
     this.rtcClose(id);
-    const pc = new RTCPeerConnection({ iceServers: ICE });
-    const peer = { pc, chain: Promise.resolve(), dc: null };
+    const pc = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2 });
+    const peer = { pc, chain: Promise.resolve(), dc: null, viewDc: null, remoteSet: false, pendingCands: [], retryT: 0, attempt };
     this.peers.set(id, peer);
     const dc = pc.createDataChannel('input', { ordered: false, maxRetransmits: 0 });
     dc.binaryType = 'arraybuffer';
     peer.dc = dc;
+    // Canal separado para estado 3D (host -> celular): rajadas de mundo nunca disputam fila SCTP com comandos de direcao
+    const viewDc = pc.createDataChannel('view', { ordered: false, maxRetransmits: 0 });
+    viewDc.binaryType = 'arraybuffer';
+    peer.viewDc = viewDc;
     const pkt = new Uint8Array(5);
     pkt[0] = HOST_INPUT;
     pkt[1] = id;
@@ -78,29 +86,71 @@ export class HostNet {
       pkt.set(b.subarray(1), 2);
       this.h.onInput(decodeHostInput(pkt, this.rec));
     };
+    const scheduleRetry = () => {
+      if (this.peers.get(id) !== peer || peer.retryT || attempt >= 4) return;
+      const delay = [5000, 12000, 25000, 45000][attempt] || 45000;
+      peer.retryT = setTimeout(() => {
+        peer.retryT = 0;
+        if (this.peers.get(id) === peer && !this.hasDirect(id)) this.rtcOpen(id, attempt + 1);
+      }, delay);
+    };
+    // Se o P2P nao fechar em 6 s (Wi-Fi/mDNS/Android), tenta de novo para nao ficar preso no relay
+    peer.initT = setTimeout(() => {
+      if (this.peers.get(id) === peer && !this.hasDirect(id)) scheduleRetry();
+    }, 6000);
+    dc.onopen = () => { clearTimeout(peer.initT); clearTimeout(peer.retryT); peer.retryT = 0; peer.attempt = 0; };
+    pc.oniceconnectionstatechange = () => {
+      const st = pc.iceConnectionState;
+      if (this.peers.get(id) !== peer) return;
+      if (st === 'failed' || st === 'disconnected' || st === 'closed') scheduleRetry();
+    };
     pc.onicecandidate = (e) => e.candidate && this.sendTo(id, { t: 'rtc', cand: e.candidate.toJSON() });
     pc.createOffer()
       .then((o) => pc.setLocalDescription(o))
       .then(() => this.sendTo(id, { t: 'rtc', sdp: pc.localDescription.toJSON() }))
-      .catch(() => {});
+      .catch(() => scheduleRetry());
   }
   rtcSignal(id, m) {
     const peer = this.peers.get(id);
     if (!peer) return;
-    // em fila: a resposta precisa entrar antes dos candidatos
-    peer.chain = peer.chain.then(() => (m.sdp ? peer.pc.setRemoteDescription(m.sdp) : m.cand ? peer.pc.addIceCandidate(m.cand) : null)).catch(() => {});
+    // Guarda candidatos que chegarem antes da resposta SDP (muito comum em celulares Android)
+    if (m.cand && !peer.remoteSet) { peer.pendingCands.push(m.cand); return; }
+    peer.chain = peer.chain.then(async () => {
+      if (m.sdp) {
+        await peer.pc.setRemoteDescription(m.sdp);
+        peer.remoteSet = true;
+        while (peer.pendingCands.length) {
+          const c = peer.pendingCands.shift();
+          try { await peer.pc.addIceCandidate(c); } catch {}
+        }
+      } else if (m.cand) {
+        await peer.pc.addIceCandidate(m.cand);
+      }
+    }).catch(() => {});
   }
   rtcClose(id) {
-    this.peers.get(id)?.pc.close();
+    const p = this.peers.get(id);
+    if (!p) return;
+    clearTimeout(p.initT);
+    clearTimeout(p.retryT);
+    try { p.pc.close(); } catch {}
     this.peers.delete(id);
   }
 
-  /** Canal direto aberto com este celular? (a camera de kart do celular so usa o canal direto, nunca o servidor) */
-  hasDirect(id) { return this.peers.get(id)?.dc?.readyState === 'open'; }
-  /** Binario pelo canal direto (estado da corrida para a camera do celular); descarta se o canal estiver cheio. */
+  /** Canal direto aberto e saudavel com este celular? */
+  hasDirect(id) {
+    const p = this.peers.get(id);
+    if (!p || p.dc?.readyState !== 'open') return false;
+    const ice = p.pc?.iceConnectionState;
+    return !ice || ice === 'connected' || ice === 'completed' || ice === 'checking' || ice === 'new';
+  }
+  /** WebSocket do host livre de congestionamento? (evita acumular pacotes 3D e atrasar o controle) */
+  wsClear(maxBytes = 16384) { return !!(this.ws && this.ws.readyState === 1 && this.ws.bufferedAmount <= maxBytes); }
+  /** Binario pelo canal direto (estado da corrida para a camera do celular); usa o canal 'view' dedicado quando aberto. */
   sendDirect(id, buf) {
-    const dc = this.peers.get(id)?.dc;
-    if (!dc || dc.readyState !== 'open' || dc.bufferedAmount > 64 * 1024) return false;
+    const p = this.peers.get(id);
+    const dc = p?.viewDc?.readyState === 'open' ? p.viewDc : p?.dc;
+    if (!dc || dc.readyState !== 'open' || dc.bufferedAmount > 32 * 1024) return false;
     try { dc.send(buf); return true; } catch { return false; }
   }
 

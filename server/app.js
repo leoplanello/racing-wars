@@ -211,7 +211,7 @@ export function start(port = 3000, opts = {}) {
     });
   });
 
-  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024, perMessageDeflate: false });
 
   function newCode() {
     for (;;) {
@@ -238,6 +238,7 @@ export function start(port = 3000, opts = {}) {
   }
 
   wss.on('connection', (ws, req) => {
+    req.socket?.setNoDelay?.(true); // desliga Nagle: pacotes de 4/5 bytes de controle saem na hora
     const ip = clientIp(req);
     const country = /^[A-Z]{2}$/.test(String(req.headers['cf-ipcountry'] || '')) ? req.headers['cf-ipcountry'] : '';
     const ua = String(req.headers['user-agent'] || '').slice(0, 300);
@@ -247,11 +248,14 @@ export function start(port = 3000, opts = {}) {
     let room = null;
     let dev = null; // dispositivo (se for celular)
     let isHost = false;
+    const relayPkt = Buffer.allocUnsafe(5);
+    relayPkt[0] = HOST_INPUT;
 
     ws.on('message', (data, isBinary) => {
       if (isBinary) {
         if (dev && room && data.length === 4 && data[0] === PAD_INPUT && room.host && room.host.readyState === 1) {
-          room.host.send(Buffer.from([HOST_INPUT, dev.id, data[1], data[2], data[3]]), { binary: true });
+          relayPkt[1] = dev.id; relayPkt[2] = data[1]; relayPkt[3] = data[2]; relayPkt[4] = data[3];
+          room.host.send(relayPkt, { binary: true });
         }
         return;
       }

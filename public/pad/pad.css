@@ -5,10 +5,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 :root { --gold: #ffd60a; --gold-d: #b98f00; --ink: #070a12; }
 .view { position: fixed; inset: 0; }
 
-#pad { display: flex; flex-direction: column; }
+#pad { display: flex; flex-direction: column; touch-action: none; }
 #hdr { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 14px; padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 8px calc(14px + env(safe-area-inset-left)); z-index: 5; pointer-events: none; font-weight: 800; text-shadow: 0 2px 0 #0007; }
 #pts { margin-left: auto; font-size: 20px; }
 #ping { font-size: 14px; color: #4dff88; }
+#btn3d { pointer-events: auto; background: #0005; border: 1px solid #ffffff38; color: #fff; font: 800 12px var(--font); border-radius: 8px; padding: 4px 8px; }
+#btn3d.off { color: #ffffff88; border-color: #ffffff22; }
 #pausebtn { pointer-events: auto; background: #ffd60a; color: #221a00; border: 0; font: 900 16px var(--font); border-radius: 10px; padding: 6px 14px; box-shadow: 0 3px 0 #b98f00; }
 #pausebtn.pressed { transform: translateY(2px); box-shadow: 0 1px 0 #b98f00; }
 #editp { pointer-events: auto; background: #0004; border: 0; color: #fff; font: 800 15px var(--font); border-radius: 8px; padding: 4px 10px; }
@@ -28,14 +30,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #fshint p { margin: 0 0 10px; }
 #fshint button { background: #ffd60a; color: #111; border: 0; border-radius: 8px; padding: 8px 18px; font-weight: 700; font-size: 16px; }
 #fs { pointer-events: auto; background: #0004; border: 0; color: #fff; font-size: 22px; border-radius: 8px; padding: 2px 8px; }
-#drive { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: calc(44px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
-#act { flex: 0 0 38%; border-radius: 22px; background: #ffffff26; border: 4px solid #ffffff55; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; position: relative; }
+#drive { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: calc(44px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); touch-action: none; contain: layout style paint; }
+#act { flex: 0 0 38%; border-radius: 22px; background: #ffffff26; border: 4px solid #ffffff55; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; position: relative; touch-action: none; contain: layout style paint; }
 #act.pressed { background: #ffffff66; transform: scale(.985); }
 .hint { font-weight: 900; font-size: 18px; letter-spacing: 3px; color: #ffffff90; }
-#ico { font-size: 70px; line-height: 1; filter: drop-shadow(0 4px 0 #0005); }
+#ico { font-size: 70px; line-height: 1; }
 #itl { font-weight: 900; font-size: 20px; letter-spacing: 2px; text-shadow: 0 2px 0 #0007; }
-#arrows { flex: 1; display: flex; gap: 10px; }
-.arrow { flex: 1; border-radius: 22px; background: #00000030; border: 4px solid #ffffff44; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 900; color: #ffffffcc; text-shadow: 0 4px 0 #0006; }
+#arrows { flex: 1; display: flex; gap: 10px; touch-action: none; }
+.arrow { flex: 1; border-radius: 22px; background: #00000030; border: 4px solid #ffffff44; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 900; color: #ffffffcc; text-shadow: 0 4px 0 #0006; touch-action: none; contain: layout style paint; }
 .arrow.pressed { background: #ffffff55; color: #fff; }
 #revhint { position: absolute; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #ffffff77; pointer-events: none; }
 #menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; padding: calc(4vh + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(3vh + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
@@ -161,21 +163,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 @keyframes cutpulse { from { opacity: 1; } to { opacity: .65; } }
 
 /* 1.0.0: botao especial no meio, entre as setas. Anel de 3 tercos = 3 pontos de estilo */
-#trapbtn { flex: 0 0 auto; align-self: stretch; height: auto; aspect-ratio: 1; max-width: 38vw; position: relative; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2a2f38, #12151a 70%); box-shadow: 0 6px 0 #0007, inset 0 0 0 3px #ffffff1c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #ffffffaa; transition: transform .08s; }
+#trapbtn { flex: 0 0 auto; align-self: stretch; height: auto; aspect-ratio: 1; max-width: 38vw; position: relative; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #2a2f38, #12151a 70%); box-shadow: 0 6px 0 #0007, inset 0 0 0 3px #ffffff1c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #ffffffaa; transition: transform .08s; touch-action: none; contain: layout style paint; }
 @supports not (aspect-ratio: 1) { #trapbtn { width: 28vw; } }
 #arrows { min-height: 0; }
 #trapbtn .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #trapbtn .ring circle { fill: none; stroke-width: 7; stroke-linecap: round; }
 #trapbtn .ring .rb { stroke: #ffffff22; }
-#trapbtn .ring .rf { stroke: #ffb000; transition: stroke-dasharray .25s; filter: drop-shadow(0 0 3px #ffb000aa); }
+#trapbtn .ring .rf { stroke: #ffb000; }
 #trapico { width: 36%; height: 36%; display: block; }
 #trapico .ic { width: 100%; height: 100%; display: block; }
 #trapn { font: 900 clamp(14px, 4vw, 22px)/1 system-ui, sans-serif; color: #fff; }
 #traphint { font: 800 clamp(9px, 2.4vw, 12px)/1 system-ui, sans-serif; letter-spacing: .12em; opacity: .8; }
 #trapbtn.ready #traphint { max-width: 76%; text-align: center; line-height: 1.1; letter-spacing: .04em; text-transform: uppercase; } /* legenda da acao: ate 3 palavras, quebra em 2 linhas */
-#trapbtn.ready { color: #ffb000; background: radial-gradient(circle at 50% 40%, #5a3d00, #1d1400 70%); animation: special 0.7s ease-in-out infinite alternate; }
+#trapbtn.ready { color: #ffb000; background: radial-gradient(circle at 50% 40%, #5a3d00, #1d1400 70%); box-shadow: 0 6px 0 #0007, 0 0 18px 4px #ffb00088; animation: special 0.7s ease-in-out infinite alternate; }
 #trapbtn.ready #traphint { color: #ffd34d; opacity: 1; }
-@keyframes special { from { box-shadow: 0 6px 0 #0007, 0 0 0 0 #ffb00088; } to { box-shadow: 0 6px 0 #0007, 0 0 22px 6px #ffb00088; } }
+@keyframes special { from { transform: scale(1); } to { transform: scale(1.045); } }
 #trapbtn.pressed { transform: scale(.94); }
 /* icones SVG: sempre do tamanho da caixa, nunca vazam do botao */
 .ic { width: 1em; height: 1em; display: inline-block; vertical-align: -.14em; flex: 0 0 auto; }

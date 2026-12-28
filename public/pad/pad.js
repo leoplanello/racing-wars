@@ -96,8 +96,16 @@ $('paintgrid').addEventListener('click', (e) => {
 let clientId = store('rw-cid');
 if (!clientId) { clientId = Math.random().toString(36).slice(2) + Date.now().toString(36); store('rw-cid', clientId); }
 
-const S = { ws: null, room: '', joined: false, mode: 'join', master: false, retry: 0, steer: 0, fire: false, seq: 0, rtt: 0, timer: 0, rev: false, live: false, dl: 0, rt: 0, pongAt: 0 };
+const S = { ws: null, room: '', joined: false, mode: 'join', master: false, retry: 0, steer: 0, fire: false, seq: 0, rtt: 0, timer: 0, rev: false, live: false, dl: 0, rt: 0, pongAt: 0, iceOk: false, lastPktAt: 0, lastSentAt: 0, lastSteerB: 999, lastBtns: -1, ui: {} };
 const buf = new Uint8Array(4);
+let lastVibAt = 0;
+function vibSafe(p) {
+  if (!navigator.vibrate) return;
+  const now = performance.now();
+  if (now - lastVibAt < 80) return;
+  lastVibAt = now;
+  try { navigator.vibrate(p); } catch {}
+}
 
 // ------------------------------------------------------------------ rede
 // Entrar ou voltar a uma sala tem prazo: sem estado da TV em RESUME_MS (sala fechada, TV fora, servidor mudo), volta a tela de entrar.
@@ -150,9 +158,9 @@ function connect() {
         break;
       case 'role': S.master = m.master; showPause(); break;
       case 'st': S.live = true; clearTimeout(S.dl); S.dl = 0; applyState(m); break;
-      case 'vib': if (navigator.vibrate) navigator.vibrate(m.p); break;
-      case 'style': // ganhou estilo: a mesma placa da TV sobe do botao especial
-        { const el = $('spop'); el.textContent = m.text; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+      case 'vib': vibSafe(m.p); break;
+      case 'style': // ganhou estilo: a mesma placa da TV sobe do botao especial (sem forced reflow)
+        { const el = $('spop'); el.textContent = m.text; el.classList.remove('on'); requestAnimationFrame(() => el.classList.add('on')); }
         break;
       case 'cutWarn': // ficou para tras: volte ao quadro em N s
         { const w = $('cutwarn'); clearTimeout(w._t); w.hidden = !(m.left > 0); if (m.left > 0) { w.textContent = (m.off ? "VOLTE PARA A PISTA! " : "VOLTE PARA A TELA! ") + m.left; w._t = setTimeout(() => { w.hidden = true; }, 1300); } }
@@ -182,19 +190,32 @@ const send = (o) => { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringif
 function applyState(m) {
   S.last = m;
   S.master = m.master;
-  document.body.style.background = m.color;
-  document.documentElement.style.setProperty('--bg', m.color);
-  $('who').textContent = m.name;
-  $('pts').textContent = m.pts !== undefined && m.mode !== 'menu' && m.mode !== 'wait' && m.mode !== 'dead' ? `${m.pts} pts` : '';
+  const u = S.ui;
+  if (u.color !== m.color) {
+    u.color = m.color;
+    document.body.style.background = m.color;
+    document.documentElement.style.setProperty('--bg', m.color);
+  }
+  if (u.name !== m.name) { u.name = m.name; $('who').textContent = m.name; }
+  const ptsTxt = m.pts !== undefined && m.mode !== 'menu' && m.mode !== 'wait' && m.mode !== 'dead' ? `${m.pts} pts` : '';
+  if (u.pts !== ptsTxt) { u.pts = ptsTxt; $('pts').textContent = ptsTxt; }
   if (m.mode === 'drive') {
-    $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
+    const entering = S.mode !== 'drive';
+    if (entering) {
+      $('drive').hidden = false; $('menu').hidden = true; $('msg').hidden = true; $('skull').hidden = true; $('editp').hidden = true; closeProfile();
+    }
     const [label, id] = (m.item || '').split('|');
     if ($('ico').dataset.k !== (id || '')) { $('ico').dataset.k = id || ''; $('ico').innerHTML = id ? icon(id) : ''; }
-    $('itl').textContent = label || '';
-    $('firehint').textContent = m.item ? 'TOQUE PARA USAR' : 'SEM PODER';
-    $('act').style.opacity = m.item ? 1 : 0.6;
-    document.body.classList.toggle('nosty', !!m.nosty); // pista sem estilo: sem o botao do meio
-    $('trapbtn').classList.toggle('ready', !!m.trap); // arvore ao alcance e barra cheia: botao aceso
+    const lbl = label || '';
+    if (u.itl !== lbl) { u.itl = lbl; $('itl').textContent = lbl; }
+    const fhint = m.item ? 'TOQUE PARA USAR' : 'SEM PODER';
+    if (u.fhint !== fhint) { u.fhint = fhint; $('firehint').textContent = fhint; }
+    const op = m.item ? '1' : '0.6';
+    if (u.op !== op) { u.op = op; $('act').style.opacity = op; }
+    const nosty = !!m.nosty;
+    if (u.nosty !== nosty) { u.nosty = nosty; document.body.classList.toggle('nosty', nosty); invalidateZones(); } // pista sem estilo: sem o botao do meio
+    const trapOn = !!m.trap;
+    if (u.trapOn !== trapOn) { u.trapOn = trapOn; $('trapbtn').classList.toggle('ready', trapOn); } // arvore ao alcance e barra cheia: botao aceso
     // anel do botao especial: 3 pontos de estilo, cada terco enche aos poucos
     const b = Math.max(0, Math.min(3, m.bar || 0));
     if (S.ringB !== b) {
@@ -203,12 +224,12 @@ function applyState(m) {
       for (const c of $('trapbtn').querySelectorAll('.rf')) { const f = Math.max(0, Math.min(1, b - +c.dataset.k)); c.setAttribute('stroke-dasharray', `${(L * f).toFixed(1)} 999`); c.style.opacity = f > 0.02 ? 1 : 0; }
       $('trapn').textContent = Math.floor(b) + '/3';
     }
-    $('traphint').textContent = m.trap ? (m.act || (m.trap === 'big' ? 'DERRUBAR!' : 'TOQUE!')) : 'ESTILO'; // legenda da acao (Plano 4.0)
+    const thint = m.trap ? (m.act || (m.trap === 'big' ? 'DERRUBAR!' : 'TOQUE!')) : 'ESTILO';
+    if (u.thint !== thint) { u.thint = thint; $('traphint').textContent = thint; } // legenda da acao (Plano 4.0)
     const tk = m.trap === 'tree' ? 'tree' : m.trap === 'big' ? 'bridge' : 'blast'; // o que o botao vai acionar: arvore ou explosivo
     if ($('trapico').dataset.k !== tk) { $('trapico').dataset.k = tk; $('trapico').innerHTML = icon(tk); }
     S.mode = 'drive';
-    showPause();
-    homeSync();
+    if (entering) { invalidateZones(); showPause(); homeSync(); }
   } else if (m.mode === 'menu') {
     showMode('menu', m);
   } else if (m.mode === 'dead') {
@@ -237,7 +258,9 @@ function showMode(kind, m) {
   S.mode = kind;
   showPause();
   homeSync();
-  S.steer = 0; S.fire = false; S.rev = false; S.trap = false; S.held = { L: false, R: false }; touches.clear();
+  S.steer = 0; S.fire = false; S.rev = false; S.trap = false; S.lastTrap = false; S.lastRev = false; S.held = { L: false, R: false }; touches.clear();
+  prevBtn.L = prevBtn.R = prevBtn.A = prevBtn.T = false;
+  $('btnL').classList.remove('pressed'); $('btnR').classList.remove('pressed'); $('act').classList.remove('pressed'); $('trapbtn').classList.remove('pressed');
   if (kind === 'menu') {
     $('mtitle').textContent = m.title || '';
     const info = m.info;
@@ -256,67 +279,120 @@ function showMode(kind, m) {
 // ------------------------------------------------------------------ toque
 // Layout: faixa de cima = ACAO (item); embaixo, metade esquerda = seta ESQUERDA, direita = seta DIREITA.
 // As duas setas juntas = FREIO e, parado, RE em linha reta. Zonas grandes, por posicao (da para jogar sem olhar).
-const touches = new Map(); // id -> 'L' | 'R' | 'A'
+const touches = new Map(); // id -> 'L' | 'R' | 'A' | 'T'
 let lastFire = false;
+const prevBtn = { L: false, R: false, A: false, T: false };
+let ZONES = null;
+function invalidateZones() { ZONES = null; }
+addEventListener('resize', invalidateZones, { passive: true });
+addEventListener('orientationchange', invalidateZones, { passive: true });
+
+function measureZones() {
+  const r = $('drive').getBoundingClientRect();
+  const actBottom = $('act').getBoundingClientRect().bottom + 4;
+  const tb = $('trapbtn').getBoundingClientRect();
+  const hasTrap = tb.width > 0 && tb.height > 0;
+  ZONES = {
+    midX: r.left + r.width / 2,
+    actBottom,
+    hasTrap,
+    tL: tb.left - 4, tR: tb.right + 4, tT: tb.top - 4, tB: tb.bottom + 4,
+  };
+  return ZONES;
+}
 
 function zoneAt(x, y) {
-  const r = $('drive').getBoundingClientRect();
-  const actBottom = $('act').getBoundingClientRect().bottom;
-  const tb = $('trapbtn').getBoundingClientRect();
-  if (x >= tb.left - 4 && x <= tb.right + 4 && y >= tb.top - 4 && y <= tb.bottom + 4) return 'T';
-  if (y < actBottom + 4) return 'A';
-  return x < r.left + r.width / 2 ? 'L' : 'R';
+  const z = ZONES || measureZones();
+  if (z.hasTrap && x >= z.tL && x <= z.tR && y >= z.tT && y <= z.tB) return 'T';
+  if (y < z.actBottom) return 'A';
+  return x < z.midX ? 'L' : 'R';
 }
 
 function readTouches() {
   let L = false, R = false, A = false, T = false;
   for (const z of touches.values()) { if (z === 'L') L = true; else if (z === 'R') R = true; else if (z === 'T') T = true; else A = true; }
   S.trap = T;
-  $('trapbtn').classList.toggle('pressed', T);
+  if (T !== prevBtn.T) { prevBtn.T = T; $('trapbtn').classList.toggle('pressed', T); }
   S.held = { L, R };
   S.rev = L && R; // freia na hora e, parado, da re (sim/car.js); no comeco vale a ultima seta tocada, para a troca rapida nao perder a curva
   if (L && !S.wasL) S.lastDir = -1; if (R && !S.wasR) S.lastDir = 1; S.wasL = L; S.wasR = R;
   // direcao direta: a suavizacao fica so na simulacao (CAR.steerIn); rampa aqui so atrasava
-  S.steer = S.rev ? (S.lastDir || 0) : (R ? 1 : 0) - (L ? 1 : 0);
+  const nextSteer = S.rev ? (S.lastDir || 0) : (R ? 1 : 0) - (L ? 1 : 0);
+  const changed = nextSteer !== S.steer || A !== S.fire || T !== (S.lastTrap || false) || S.rev !== (S.lastRev || false);
+  S.steer = nextSteer;
   S.fire = A;
-  $('btnL').classList.toggle('pressed', L);
-  $('btnR').classList.toggle('pressed', R);
-  $('act').classList.toggle('pressed', A);
-  if (A && !lastFire && navigator.vibrate) navigator.vibrate(8);
+  S.lastTrap = T;
+  S.lastRev = S.rev;
+  if (L !== prevBtn.L) { prevBtn.L = L; $('btnL').classList.toggle('pressed', L); }
+  if (R !== prevBtn.R) { prevBtn.R = R; $('btnR').classList.toggle('pressed', R); }
+  if (A !== prevBtn.A) { prevBtn.A = A; $('act').classList.toggle('pressed', A); }
+  if (A && !lastFire) vibSafe(8);
   lastFire = A;
+  if (changed) V.view?.noteInput?.();
+  return changed;
 }
 
-function sendInput() {
+function sendInput(heartbeat = false) {
   if (!S.ws || S.ws.readyState !== 1 || !S.joined) return;
   const buttons = (S.fire ? BTN_FIRE : 0) | (document.hidden ? BTN_AWAY : 0) | (S.rev ? BTN_REV : 0) | (S.trap ? BTN_TRAP : 0);
+  const steerB = Math.round(Math.max(-1, Math.min(1, S.steer)) * 127) & 0xff;
+  const changed = steerB !== S.lastSteerB || buttons !== S.lastBtns;
+  const now = performance.now();
+  const dcReady = !!(S.dc && S.dc.readyState === 'open' && S.iceOk);
+  // Em heartbeat sem mudanca: no P2P reenvia a cada ~40ms (UDP pode perder); no WS (TCP confiavel) so a cada 120ms e pula se houver fila
+  if (heartbeat && !changed) {
+    const minGap = dcReady ? 35 : 120;
+    if (now - S.lastSentAt < minGap) return;
+    if (!dcReady && S.ws.bufferedAmount > 2048) return;
+  }
+  S.lastSteerB = steerB;
+  S.lastBtns = buttons;
+  S.lastSentAt = now;
   const pkt = encodeInput(S.steer, buttons, S.seq++, buf);
-  if (S.dc?.readyState === 'open') {
-    try { S.dc.send(pkt); return; } catch {}
+  if (dcReady && S.dc.bufferedAmount <= 512) {
+    try {
+      S.dc.send(pkt);
+      // Em mudanca de comando com P2P sem trafego recente (Wi-Fi instavel), espelha no WS; o host deduplica por seq
+      if (changed && S.lastPktAt && now - S.lastPktAt > 600 && S.ws.bufferedAmount <= 1024) S.ws.send(pkt);
+      return;
+    } catch {}
   }
   S.ws.send(pkt);
 }
 
 
 function touchStart(e) {
-  // o botao de pausa fica fora das zonas de direcao (o preventDefault abaixo engoliria o clique)
+  // os botoes do cabecalho ficam fora das zonas de direcao (o preventDefault abaixo engoliria o clique)
   if (e.target.closest?.('#pausebtn')) { e.preventDefault(); pressPause(); return; }
+  if (e.target.closest?.('#btn3d')) return;
   if (S.mode !== 'drive') return;
   e.preventDefault();
   for (const t of e.changedTouches) touches.set(t.identifier, zoneAt(t.clientX, t.clientY));
-  readTouches();
-  sendInput();
+  if (readTouches()) sendInput(false);
 }
 function touchMove(e) {
   if (S.mode !== 'drive') return;
   e.preventDefault();
-  for (const t of e.changedTouches) if (touches.has(t.identifier)) touches.set(t.identifier, zoneAt(t.clientX, t.clientY));
-  readTouches();
-  sendInput();
+  let moved = false;
+  for (const t of e.changedTouches) {
+    const prev = touches.get(t.identifier);
+    if (prev === undefined) continue;
+    const next = zoneAt(t.clientX, t.clientY);
+    if (next !== prev) { touches.set(t.identifier, next); moved = true; }
+  }
+  // Celulares Samsung/Xiaomi disparam touchmove a 120-240 Hz mesmo sem trocar de zona: nao envia nada se o comando nao mudou
+  if (moved && readTouches()) sendInput(false);
 }
 function touchEnd(e) {
   for (const t of e.changedTouches) touches.delete(t.identifier);
-  readTouches();
-  if (S.mode === 'drive') { e.preventDefault(); sendInput(); }
+  // Reconcilia com e.touches: gestos de borda/3 dedos (MIUI/OneUI) podem omitir um touchcancel e travar a seta
+  if (e.touches && touches.size) {
+    const alive = new Set();
+    for (const t of e.touches) alive.add(t.identifier);
+    for (const id of [...touches.keys()]) if (typeof id === 'number' && !alive.has(id)) touches.delete(id);
+  }
+  const changed = readTouches();
+  if (S.mode === 'drive') { e.preventDefault(); if (changed) sendInput(false); }
 }
 const opt = { passive: false };
 document.addEventListener('touchstart', touchStart, opt);
@@ -405,29 +481,55 @@ fsSync();
 matchMedia('(display-mode: fullscreen), (display-mode: standalone)').addEventListener?.('change', fsSync);
 
 // ------------------------------------------------------------------ P2P
-// A tela abre um canal direto (WebRTC) para o input; a sinalizacao passa pelo WebSocket. Sem canal, usa o WebSocket.
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+// A tela abre canais diretos (WebRTC): 'input' para os comandos de 4 bytes e 'view' para o 3D. Sem canal, usa o WebSocket.
+const ICE = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
 let rtcChain = Promise.resolve();
+let rtcPendingCands = [];
 function onRtc(m) {
+  if (m.cand && (!S.pc || !S.pc.remoteDescription)) {
+    rtcPendingCands.push(m.cand);
+    return;
+  }
   rtcChain = rtcChain.then(async () => {
     if (m.sdp) {
       S.pc?.close();
       S.dc = null;
-      const pc = new RTCPeerConnection({ iceServers: ICE });
+      const pc = new RTCPeerConnection({ iceServers: ICE, iceCandidatePoolSize: 2 });
       S.pc = pc;
+      S.iceOk = false;
+      const syncLink = () => {
+        if (S.pc !== pc) return;
+        const st = pc.iceConnectionState;
+        S.iceOk = st === 'connected' || st === 'completed' || st === 'checking' || st === 'new';
+        if (st === 'disconnected' || st === 'failed' || st === 'closed') { S.dc = null; S.iceOk = false; }
+        $('ping').lastChild.textContent = S.dc && S.iceOk ? ' P2P' : ' servidor';
+      };
+      pc.oniceconnectionstatechange = syncLink;
+      pc.onconnectionstatechange = syncLink;
       pc.onicecandidate = (e) => e.candidate && send({ t: 'rtc', cand: e.candidate.toJSON() });
       pc.ondatachannel = (e) => {
         const dc = e.channel;
-        const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; $('ping').lastChild.textContent = S.dc ? ' P2P' : ' servidor'; } };
-        dc.onopen = dc.onclose = mark;
         dc.binaryType = 'arraybuffer';
+        if (dc.label !== 'view') {
+          const mark = () => { if (S.pc === pc) { S.dc = dc.readyState === 'open' ? dc : null; if (S.dc) S.iceOk = true; syncLink(); } };
+          dc.onopen = dc.onclose = mark;
+        }
         dc.onmessage = (ev) => { // estado da corrida (camera de kart): carros em binario, poderes/carcacas/arvores em JSON
+          S.lastPktAt = performance.now();
           if (!V.view) return;
           if (typeof ev.data !== 'string') V.view.push(ev.data);
-          else { try { const m = JSON.parse(ev.data); if (m.t === 'w') V.view.world(m); } catch {} }
+          else { try { const msg = JSON.parse(ev.data); if (msg.t === 'w') V.view.world(msg); } catch {} }
         };
       };
       await pc.setRemoteDescription(m.sdp);
+      while (rtcPendingCands.length) {
+        const c = rtcPendingCands.shift();
+        try { await pc.addIceCandidate(c); } catch {}
+      }
       await pc.setLocalDescription(await pc.createAnswer());
       send({ t: 'rtc', sdp: pc.localDescription.toJSON() });
     } else if (m.cand && S.pc) await S.pc.addIceCandidate(m.cand);
@@ -622,8 +724,8 @@ else if (params.has('scan')) startScan(); // veio do botao "Escanear" da pagina 
 
 // heartbeat de entrada + ping
 // reenvio periodico: o canal P2P nao retransmite, entao um pacote perdido se corrige no proximo
-setInterval(() => { if (S.joined && S.mode === 'drive') sendInput(); }, 33);
-setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(); }, 500);
+setInterval(() => { if (S.joined && S.mode === 'drive') sendInput(true); }, 33);
+setInterval(() => { if (S.joined && S.mode !== 'drive') sendInput(true); }, 500);
 setInterval(() => send({ t: 'ping', ts: performance.now() }), 2000);
 document.addEventListener('pointerdown', () => { if (S.parked && S.room) { S.parked = false; S.retry = 0; arm(); showMode('wait', { title: 'Reconectando…' }); connect(); } });
 document.addEventListener('visibilitychange', () => {
@@ -654,7 +756,23 @@ addEventListener('pointerdown', keepAwake, { passive: true }); // o iOS so conce
 // 1.2.3: ligada a corrida toda, escurecida para o olho ficar na TV; clareia e ganha borda vermelha so fora da pista
 // (o host decide: sim/kartshow.js). ?no3d desliga; ?3d liga tambem fora da corrida
 const FORCE3D = /[?&]3d\b/.test(location.search);
-const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search), key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0, fails: 0, retryT: 0, lite: false, raceKey: '', warned: new Set() };
+let userNo3d = !FORCE3D && store('rw-no3d') === '1';
+const V = { view: null, loading: false, failed: /[?&]no3d\b/.test(location.search) || userNo3d, key: '', on: false, test: 0, scale: 1, t0: 0, shown: false, hideT: 0, fails: 0, retryT: 0, lite: false, raceKey: '', warned: new Set() };
+function sync3dBtn() {
+  const b = $('btn3d');
+  if (!b) return;
+  b.classList.toggle('off', V.failed);
+  b.textContent = V.failed ? '3D OFF' : '3D';
+}
+$('btn3d')?.addEventListener('click', () => {
+  userNo3d = !V.failed;
+  store('rw-no3d', userNo3d ? '1' : '0');
+  V.failed = userNo3d;
+  sync3dBtn();
+  if (V.failed) { if (V.view || V.on) view3dOff(); }
+  else if (S.last) scheduleView3d(S.last);
+});
+sync3dBtn();
 // Plano 4.0: no celular de verdade a camera caia e so voltava recarregando a pagina (contexto WebGL perdido ao bloquear a tela
 // ou trocar de app, erro de carga, erro no desenho). Agora tenta de novo com tela nova e mais leve, e avisa o servidor do motivo.
 const RETRY_MS = [1500, 4000, 10000, 20000, 40000, 60000]; // 1.6.5: depois do ultimo, tenta a cada 60 s (nunca desiste)
@@ -692,6 +810,7 @@ function view3dOff(reason) {
   }
   V.view = null; V.on = false; V.key = ''; V.shown = false; clearTimeout(V.hideT); V.hideT = 0;
   document.body.classList.remove('v3d');
+  invalidateZones();
   $('v3d').hidden = true;
   send({ t: 'view3d', on: false });
 }
@@ -710,8 +829,12 @@ function loadPhone3d() {
 let view3dTimer = 0;
 function scheduleView3d(m) {
   // Flags leves visuais (borda vermelha/cine) aplicam na hora; carga e montagem 3D rodam apos o paint do controle
-  document.body.classList.toggle('offtrack', m.mode === 'drive' && !!m.v3d?.off);
-  document.body.classList.toggle('cine', !!m.v3d?.cine && m.mode !== 'dead');
+  const off = m.mode === 'drive' && !!m.v3d?.off;
+  const cine = !!m.v3d?.cine && m.mode !== 'dead';
+  document.body.classList.toggle('offtrack', off);
+  document.body.classList.toggle('cine', cine);
+  // Quando o jogador esta na TV (tela 93% escura), reduz o ritmo do 3D para o toque nunca disputar CPU/GPU
+  V.view?.setDimmed?.(!FORCE3D && !off && !cine);
   if (view3dTimer) return;
   view3dTimer = setTimeout(() => {
     view3dTimer = 0;
@@ -767,9 +890,11 @@ function show3d(want) {
   if (want) { clearTimeout(V.hideT); V.hideT = 0; }
   if (want && !V.shown) {
     V.shown = true; V.shownAt = Date.now();
+    V.view.setDimmed?.(!FORCE3D && !document.body.classList.contains('offtrack') && !document.body.classList.contains('cine'));
     V.view.start();
     $('v3d').hidden = false;
     document.body.classList.add('v3d');
+    invalidateZones();
     if (!V.test) { V.test = 1; V.t0 = performance.now(); setTimeout(qualityTest, 1500); }
   } else if (!want && V.shown && !V.hideT) { // 1.2: arma uma vez (antes cada mensagem nova reiniciava o prazo e ela podia nunca sumir)
     V.hideT = setTimeout(() => {
@@ -778,6 +903,7 @@ function show3d(want) {
       V.view?.stop();
       $('v3d').hidden = true;
       document.body.classList.remove('v3d');
+      invalidateZones();
     }, 250);
   }
 }
@@ -786,6 +912,7 @@ function show3d(want) {
 function qualityTest() {
   if (!V.view) return;
   if (!V.shown) { V.test = 0; return; } // escondeu antes do fim: mede na proxima vez
+  if (V.view.isDimmed) { setTimeout(qualityTest, 2000); return; } // no modo escuro o ritmo e reduzido de proposito; mede quando abrir
   const fps = V.view.fps(1500), fresh = performance.now() - V.view.lastPacket < 1000;
   if (!fresh) { setTimeout(qualityTest, 1000); return; } // ainda sem estado: espera
   if (fps >= 30) { V.test = 2; console.info('camera de kart: ' + fps.toFixed(0) + ' FPS, escala ' + V.scale + ', degraus ' + (V.steps || 0)); return; }

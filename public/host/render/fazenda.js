@@ -317,15 +317,81 @@ export function buildFazenda(track, parent, { fast = false, low = false } = {}) 
     if (p.length) mesh(join(p), V);
   }
 
-  // ---------------------------------------------------------------- rampa do salto em cavaletes de madeira
+  // ---------------------------------------------------------------- rampa grande do salto para os girassois (cavaletes de madeira, balanco e setas)
   {
-    const lp = def.leap, sl = lp.from * L, p = [], q = track.pointAt(sl), e = track.edgeAt(q.idx), yaw = Math.atan2(q.tz, q.tx), Y = track.elevAt(sl - 1), pos = [], uv = [], idx = []; let n = 0;
-    for (let s = sl - 46; s <= sl + 0.01; s += 2) { const o = track.pointAt(Math.min(s, sl - 0.6)), y = track.elevAt(Math.min(s, sl - 0.6)); for (const k of [-1, 1]) { pos.push(o.x + o.nx * k * (e + 0.6), y + 0.12, o.z + o.nz * k * (e + 0.6)); uv.push(s / 5, (k * e) / 5); } if (n++) { const a = n * 2 - 4; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, plank);
-    const rl = []; for (let s = sl - 46; s < sl; s += 2.4) { const o = track.pointAt(s); for (const k of [-1, 1]) rl.push({ x: o.x + o.nx * k * (e + 0.8), z: o.z + o.nz * k * (e + 0.8), y: track.elevAt(s) + 0.1, yaw: Math.atan2(o.tz, o.tx), c: 0xc89a60 }); } inst(railUp, V, rl, { cast: false });
-    const R = [], qy = (a) => ({ x: q.x + q.nx * a, z: q.z + q.nz * a }); // frente: pilares, travessas e X ate a agua
-    for (let d = 0; d <= 18; d += 6) for (let a = -e; a <= e + 0.1; a += e / 3) { const o = qy(a), x = o.x - q.tx * d, z = o.z - q.tz * d, g0 = Math.min(gy(x + q.tx * (d ? 0 : 6), z + q.tz * (d ? 0 : 6)), gy(x, z)); R.push({ x, z, y: g0 - 1, yaw, sx: 0.7, sy: Math.max(0.5, track.elevAt(sl - Math.max(0.6, d)) - g0 + 0.9), sz: 0.7, c: d ? WOODD : WOOD }); }
-    for (let y = 4; y < Y; y += 5) R.push({ x: q.x, z: q.z, y: Y - y, yaw, sx: 0.5, sy: 0.6, sz: e * 2 + 1, c: WOOD }); inst(unit, PL, R); inst(unit, PL, [{ x: q.x, z: q.z, y: Y - 0.7, yaw, sx: 1, sy: 0.8, sz: e * 2 + 1.6, c: 0xf2c230 }]);
+    const lp = def.leap, h = def.hills?.[0], rise = h?.rise ?? 46, OUT = 6, len = rise + OUT;
+    const sl = lp.from * L, q = track.pointAt(sl - 0.5), e = track.edgeAt(q.idx) + 0.8, yaw = Math.atan2(q.tz, q.tx);
+    const yLip = track.elevAt(sl - 0.5), slope = Math.max(0.15, (yLip - track.elevAt(sl - 4.5)) / 4);
+    const pt = (d) => {
+      if (d <= rise - 0.5) {
+        const s = sl - rise + d, o = track.pointAt(s);
+        return { x: o.x, z: o.z, tx: o.tx, tz: o.tz, nx: o.nx, nz: o.nz, y: track.elevAt(s) };
+      }
+      const ex = d - (rise - 0.5);
+      return { x: q.x + q.tx * ex, z: q.z + q.tz * ex, tx: q.tx, tz: q.tz, nx: q.nx, nz: q.nz, y: yLip + slope * ex };
+    };
+    const pos = [], uv = [], idx = [], STEPS = 26;
+    for (let k = 0; k <= STEPS; k++) {
+      const d = (k / STEPS) * len, o = pt(d);
+      for (const s of [-1, 1]) { pos.push(o.x + o.nx * s * e, o.y + 0.14, o.z + o.nz * s * e); uv.push(s > 0 ? 1 : 0, d / len); }
+      if (k) { const a = k * 2 - 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const deckGeo = new THREE.BufferGeometry();
+    deckGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    deckGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    deckGeo.setIndex(idx); deckGeo.computeVertexNormals();
+    const rampMap = tex(512, 1024, (c) => {
+      const r = makeRng(73); c.fillStyle = '#9a7048'; c.fillRect(0, 0, 512, 1024);
+      for (let y = 0; y < 1024; y += 22) {
+        const v = r(); c.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.05 + v * 0.2})` : `rgba(255,235,200,${(v - 0.5) * 0.18})`;
+        c.fillRect(0, y, 512, 20); c.fillStyle = 'rgba(42,24,12,.55)'; c.fillRect(0, y + 20, 512, 2);
+      }
+      for (const x of [118, 196, 316, 394]) { c.fillStyle = 'rgba(24,20,18,.24)'; c.fillRect(x - 14, 0, 28, 1024); } // marcas de pneu
+      c.strokeStyle = 'rgba(248,200,36,.95)'; c.lineWidth = 36; c.lineCap = 'round'; c.lineJoin = 'round';
+      for (const y of [210, 440, 670]) { c.beginPath(); c.moveTo(116, y + 105); c.lineTo(256, y); c.lineTo(396, y + 105); c.stroke(); }
+      for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#f4c828' : '#23201d'; c.fillRect(k * 32, 0, 32, 42); } // faixa de decolagem
+      c.fillStyle = '#5a3a20'; c.fillRect(0, 0, 14, 1024); c.fillRect(498, 0, 14, 1024);
+    });
+    mesh(deckGeo, new THREE.MeshStandardMaterial({ map: rampMap, roughness: 0.88, side: THREE.DoubleSide }));
+    // guarda-corpos laterais, vigas longitudinais e cavaletes de madeira ate o chao/acude
+    const rl = [], R = [];
+    for (let d = 0; d <= len - 0.5; d += 2.2) {
+      const o = pt(d), oy = Math.atan2(o.tz, o.tx);
+      for (const s of [-1, 1]) rl.push({ x: o.x + o.nx * s * (e + 0.35), z: o.z + o.nz * s * (e + 0.35), y: o.y + 0.1, yaw: oy, c: 0xc89a60 });
+    }
+    inst(railUp, V, rl, { cast: false });
+    // vigas longitudinais sob o tabuleiro (acompanham a curva ate o balanco)
+    for (let d = 4; d <= len; d += 3) {
+      const o = pt(d - 1.5), oy = Math.atan2(o.tz, o.tx);
+      for (const a of [-e * 0.92, -e * 0.34, e * 0.34, e * 0.92]) R.push({ x: o.x + o.nx * a, z: o.z + o.nz * a, y: o.y - 1.2, yaw: oy, sx: 3.3, sy: 1.25, sz: 0.65, c: WOODD });
+    }
+    // torres de cavaletes (pilares pesados + travessas horizontais a cada nivel)
+    for (const d of [len - 1, len - 7, len - 14, len - 22, len - 30, len - 38]) {
+      const o = pt(d), oy = Math.atan2(o.tz, o.tx);
+      let minG = o.y;
+      for (const a of [-e * 0.92, -e * 0.34, e * 0.34, e * 0.92]) {
+        const x = o.x + o.nx * a, z = o.z + o.nz * a, g0 = Math.min(gy(x, z), d > rise - 2 ? gy(x + o.tx * 5, z + o.tz * 5) : gy(x, z));
+        const H = Math.max(0.6, o.y - g0 + 0.8);
+        minG = Math.min(minG, g0);
+        R.push({ x, z, y: g0 - 1.5, yaw: oy, sx: 0.9, sy: H + 1.4, sz: 0.9, c: d >= len - 2 ? WOOD : WOODD });
+      }
+      for (let y = o.y - 4.5; y > minG + 1; y -= 5.5) R.push({ x: o.x, z: o.z, y, yaw: oy, sx: 0.6, sy: 0.65, sz: e * 2 + 0.8, c: WOOD });
+    }
+    // testeira listrada na ponta do balanco + postes sinalizadores de salto nos dois cantos
+    const tip = pt(len), tipY = tip.y;
+    for (let k = 0; k < 10; k++) R.push({ x: tip.x + tip.nx * (-e + (k + 0.5) * (e / 5)), z: tip.z + tip.nz * (-e + (k + 0.5) * (e / 5)), y: tipY - 1.1, yaw, sx: 0.7, sy: 1.25, sz: e / 5, c: k % 2 ? 0xf4c828 : 0x23201d });
+    for (const s of [-1, 1]) {
+      const px = tip.x + tip.nx * s * (e + 0.65), pz = tip.z + tip.nz * s * (e + 0.65);
+      R.push({ x: px, z: pz, y: tipY - 0.8, yaw, sx: 0.45, sy: 5.2, sz: 0.45, c: 0xc83224 });
+      R.push({ x: px, z: pz, y: tipY + 2.8, yaw, sx: 0.55, sy: 1.1, sz: 0.55, c: 0xf4c828 });
+    }
+    inst(unit, PL, R);
+    // contraventamentos em X na fachada da torre frontal (cavalete principal)
+    const xb = [], f0 = pt(len - 1), gFront = Math.min(gy(f0.x, f0.z), gy(f0.x + q.tx * 6, f0.z + q.tz * 6));
+    for (let y = f0.y - 4.5; y > gFront + 3; y -= 5.5) for (const a of [-e * 0.63, 0, e * 0.63]) for (const sg of [-1, 1]) {
+      xb.push(P(box(0.35, 0.35, Math.hypot(e * 0.6, 5.5)), WOOD, 0, y - 2.75, a, sg * Math.atan2(5.5, e * 0.6)));
+    }
+    if (xb.length) mesh(join(xb), V, f0.x, 0, f0.z, yaw);
   }
 
   // ---------------------------------------------------------------- ferrovia: lastro, dormentes, trilhos, cancelas, desvio com vagoes e boca do tunel

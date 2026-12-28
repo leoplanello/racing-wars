@@ -52,12 +52,13 @@ test('1.8.0: caixas do salto da Fazenda ficam na altura real do voo (alcancaveis
   const track = buildTrack(fazenda);
   const g = new Game([{ id: 0, name: 'A', color: 0 }], { track, seed: 1 });
   const lp = fazenda.leap;
+  const lipY = track.elevAt(lp.from * track.length - 0.5);
   const airBoxes = g.items.boxes.filter((b) => b.h > 0);
   assert.ok(airBoxes.length >= 8, 'ha caixas aereas no salto');
   for (const b of airBoxes) {
     const ds = ((b.s - lp.from * track.length) % track.length + track.length) % track.length;
     const t = ds / lp.speed;
-    const expectedY = 30 + lp.vy * t - (lp.g / 2) * t * t;
+    const expectedY = lipY + lp.vy * t - (lp.g / 2) * t * t;
     const boxY = b.gy + b.h;
     assert.ok(Math.abs(boxY - expectedY) < 2.5, `caixa a ${ds.toFixed(0)}u fora do arco: boxY=${boxY.toFixed(1)} vs voo=${expectedY.toFixed(1)}`);
   }

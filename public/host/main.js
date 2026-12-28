@@ -430,21 +430,32 @@ function kartTick() {
   }
 }
 // estado da corrida para os celulares com a camera de kart ligada: ~20x/s
-let viewBuf = null;
+let viewBuf = null, viewTick = 0;
 setInterval(() => {
   kartTick();
   const g = S.game;
   if (!g || g.track.map || (S.phase !== 'game' && S.phase !== 'intro')) return;
-  let built = false;
+  viewTick++;
+  let built = false, b64 = null;
+  const wsOk = net.wsClear(16384);
   for (const d of S.devices.values()) {
     if (!d.connected || !d.view3d) continue;
     if (!built) { viewBuf = encodeViewState(g.cars, g.time || 0, viewBuf); built = true; }
-    if (net.hasDirect(d.id)) net.sendDirect(d.id, viewBuf);
-    else net.sendTo(d.id, { t: 'vs', b: btoa(String.fromCharCode(...new Uint8Array(viewBuf))) }); // sem canal direto: pelo servidor (~6 KB/s)
+    if (net.hasDirect(d.id)) { net.sendDirect(d.id, viewBuf); continue; }
+    // sem canal direto (WebSocket TCP): evita saturar o socket compartilhado com o controle quando o celular esta escuro (na TV)
+    if (!wsOk) continue;
+    const focused = !!d.kart?.off || !!S.cine;
+    if (!focused && viewTick % 2 !== 0) continue; // ~10 Hz no escuro via WS; 20 Hz fora da pista ou cena
+    if (b64 === null) b64 = btoa(String.fromCharCode(...new Uint8Array(viewBuf)));
+    net.sendTo(d.id, { t: 'vs', b: b64 });
   }
   if (built && ++worldTick % 2 === 0) { // ~10x/s: poderes, carcacas, arvores e explosoes (so o que mudou; tudo a cada 1 s)
     const msg = worldSnap(g, worldTick % 20 === 0);
-    for (const d of S.devices.values()) if (d.connected && d.view3d) { if (net.hasDirect(d.id)) net.sendDirect(d.id, msg); else net.sendTo(d.id, JSON.parse(msg)); }
+    let parsed = null;
+    for (const d of S.devices.values()) if (d.connected && d.view3d) {
+      if (net.hasDirect(d.id)) net.sendDirect(d.id, msg);
+      else if (wsOk && (d.kart?.off || S.cine || worldTick % 4 === 0)) net.sendTo(d.id, parsed || (parsed = JSON.parse(msg)));
+    }
   }
 }, 50);
 // O canal direto nao reenvia o que se perde: por isso o envio completo a cada segundo.

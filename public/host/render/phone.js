@@ -42,7 +42,10 @@ const emptyItems = () => ({ boxes: [], claws: [], lasers: [], mines: [], missile
 
 /** `opts.onError(e)`: o desenho quebrou (o pad derruba e tenta de novo, em vez de ficar parado no ultimo quadro). */
 export function createPhoneView(canvas, opts = {}) {
-  const sc = createScene(canvas, 'high');
+  // Em celular: sem sombras em tempo real nem MSAA (economiza ~65% da GPU em Samsung/Xiaomi e mantem o toque sem delay)
+  const mobile = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent));
+  const qMode = mobile ? 'low' : 'high';
+  const sc = createScene(canvas, qMode);
   const actors = new Actors(sc.scene, { shadows: sc.shadows });
   const fx = new FX(sc.scene);
   const kc = new KartCamera(), fwd = { x: 0, y: 0, z: 0 };
@@ -51,6 +54,7 @@ export function createPhoneView(canvas, opts = {}) {
   const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   let world = null, track = null, game = null, trackId = '', carsKey = '', me = -1;
   let lastPkt = 0, raf = 0, last = 0, running = false, clock = null;
+  let dimmed = false, lastDraw = 0, inputUntil = 0, stepMs = 8, slowFrames = 0, autoScaled = false, ultraLight = false, dimmedFrames = 0;
   const hiddenProps = new Set(), heldCritters = new Map(); // garra: objeto pego some do cenario; bicho/pessoa preso (id da TV -> id daqui)
   // perigos: o celular roda a mesma simulacao (mesma semente, relogio do computador); sem carros, so o visual
   let hz = null, hzSeed = null, traps = null, trapsView = null, hostT = 0, hostAt = 0, lapBest = 0;
@@ -76,7 +80,7 @@ export function createPhoneView(canvas, opts = {}) {
       trackId = info.track;
       track = buildTrack(DEFS[trackId]);
       sc.applyTheme(track.theme);
-      world = buildWorld(track, 'high');
+      world = buildWorld(track, qMode);
       sc.scene.add(world.group);
       sc.setWorld(world.group);
       routes = track.def.routes ? new Routes(track) : null; routesKey = ''; moodTo = 0; mood = -1;
@@ -221,16 +225,16 @@ export function createPhoneView(canvas, opts = {}) {
         if (Math.abs(moodTo - mood) > 0.002) { mood = mood < 0 ? moodTo : mood + (moodTo - mood) * Math.min(1, dt); if (world.eu) world.eu.mood = mood; sc.setMood(mood); }
         (world.eu || world.faz).sync(routes);
       });
-      part('cenario', () => world.update(now / 1000, game.cars));
+      if (!dimmed || (++dimmedFrames % 3 === 0)) part('cenario', () => world.update(now / 1000, game.cars));
       if (hz) part('perigos', () => {
         const t = hostT + Math.min(0.25, (now - hostAt) / 1000);
         if (t < (hz.lastT ?? 0)) hz.update(0, null); // rodada nova
         hz.lapBest = lapBest; hzGame.time = t; hzGame.events.length = 0;
         hz.update(t, hzGame);
-        world.hazards?.update(game, now / 1000, fx);
+        if (!dimmed) world.hazards?.update(game, now / 1000, fx);
       });
-      if (trapsView) part('acoes pequenas', () => trapsView.update(dt, now / 1000));
-      part('efeitos', () => fx.update(dt, sc.renderer.domElement.height / (2 * Math.tan((kartFovV(sc.size.w / sc.size.h, 1) * Math.PI) / 360))));
+      if (!dimmed && trapsView) part('acoes pequenas', () => trapsView.update(dt, now / 1000));
+      if (!dimmed) part('efeitos', () => fx.update(dt, sc.renderer.domElement.height / (2 * Math.tan((kartFovV(sc.size.w / sc.size.h, 1) * Math.PI) / 360))));
       sc.setSunShadow(true);
       sc.renderViews([{ id: me, rect: { x: 0, y: 0, w: sc.size.w, h: sc.size.h }, fov: kartFovV(sc.size.w / sc.size.h, 1), x: cam.x, y: cam.y, z: cam.z, fx: fwd.x, fy: fwd.y, fz: fwd.z, sunAt: { x: mine.x, y: mine.y || 0, z: mine.z } }]);
     }
@@ -254,7 +258,29 @@ export function createPhoneView(canvas, opts = {}) {
   function loop(now) {
     if (!running) return;
     raf = requestAnimationFrame(loop);
+    // Com a tela escura (jogador olhando para a TV): em aparelhos lentos pausa totalmente (0% CPU/GPU); nos demais ~10 FPS e cede apos toque
+    if (dimmed) {
+      if (ultraLight && lastDraw > 0) return;
+      if (now < inputUntil) return;
+      const gap = stepMs > 32 ? 250 : 100;
+      if (now - lastDraw < gap) return;
+    } else if (ultraLight && now - lastDraw < 32) {
+      return; // em celular muito fraco, limita a ~30 FPS mesmo fora da pista para o toque continuar liso
+    }
+    const t0 = performance.now();
     try { step(now); } catch (e) { running = false; cancelAnimationFrame(raf); if (opts.onError) opts.onError(e); else throw e; return; }
+    const dtMs = performance.now() - t0;
+    stepMs = stepMs * 0.85 + dtMs * 0.15;
+    lastDraw = now;
+    // Protecao rapida da main thread: reduz resolucao na hora; se continuar pesado, entra em modo ultra-leve (0 FPS no escuro)
+    if (dtMs > 26) {
+      if (++slowFrames >= 6 && !autoScaled) {
+        autoScaled = true;
+        sc.setMaxDpr(0.55);
+      } else if (slowFrames >= 14 && stepMs > 42 && !ultraLight) {
+        ultraLight = true;
+      }
+    } else if (slowFrames > 0) slowFrames--;
     frames.push(now);
     if (frames.length > 240) frames.splice(0, 120);
   }
@@ -278,8 +304,13 @@ export function createPhoneView(canvas, opts = {}) {
     push,
     world: worldMsg,
     // ao aparecer: camera e relogio recomecam atras do carro (escondida, nada andava; antes vinha voando do lugar antigo)
-    start() { if (!running) { running = true; last = 0; clock = null; kc.ready = false; raf = requestAnimationFrame(loop); } },
+    start() { if (!running) { running = true; last = 0; lastDraw = 0; clock = null; kc.ready = false; raf = requestAnimationFrame(loop); } },
     stop() { running = false; cancelAnimationFrame(raf); },
+    /** Modo escuro (jogador na TV): reduz o ritmo do 3D para o toque nunca sofrer atraso; acorda na hora fora da pista/cena. */
+    setDimmed(v) { const next = !!v; if (dimmed && !next) { lastDraw = 0; inputUntil = 0; } dimmed = next; },
+    get isDimmed() { return dimmed; },
+    /** Toque recente no controle: adia o proximo quadro 3D no modo escuro para o evento e a rede rodarem livres. */
+    noteInput() { if (dimmed) inputUntil = performance.now() + 80; },
     /** FPS medio dos ultimos `ms` (a partir dos carimbos dos quadros). */
     fps(ms = 1500) {
       const now = performance.now(), recent = frames.filter((t) => now - t <= ms);

@@ -15,6 +15,7 @@ Várias pessoas e agentes publicam este jogo. No ar fica sempre a versão mais r
 - `npm run smoke`: teste de rede com host e 30 celulares falsos (MAX_PLAYERS)
 
 ## Convenções
+- 1.8.4: rampa grande do salto para os girassóis na Fazenda (`sim/tracks/fazenda.js`, `public/host/render/fazenda.js`); otimização completa anti-delay no controle mobile (Samsung/Xiaomi): cache de zonas de toque sem reflow, deduplicação de `touchmove` 120-240 Hz, reconciliação de toques presos, diff de DOM, `TCP_NODELAY` + `perMessageDeflate: false` no servidor, WebRTC com múltiplos STUN, fila de candidatos ICE, reconexão automática P2P e canal dedicado `view` para 3D, backpressure no WebSocket, 3D leve (`low`) no celular com throttle/pausa no modo escuro + prioridade ao toque + botão `3D` no topo.
 - 1.8.3: pontos de estilo por destruição (`creditDestruction` em `sim/style.js`: objetos quebráveis, cercas, placas, postes, explosivos e cenário derrubado por poderes com teto por explosão) e atropelamentos (`creditRunOver`: pessoas e bichos). Testes em `test/style.test.js`.
 - 1.8.2: Rio com ladeira mais larga, casas e mato fora da linha de visão; prédios da Europa sólidos em todas as faces; `test/render-build.test.js` monta os 16 mapas em Node.
 - 1.8.1: o jogo voltou a abrir no ar (`arrows.js` pedia `../../../sim/`, que no endereço versionado dava 404) e o Rio voltou a montar (variável fora do escopo nas setas). `npm test` não monta o cenário: rode `node tools/check-load.mjs` antes de publicar mudança de render.

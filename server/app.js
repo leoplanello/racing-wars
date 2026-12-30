@@ -103,6 +103,9 @@ export function resolveFile(urlPath) {
   return full;
 }
 
+// Cookie comum dos sites leoplanello.com (dzp): deixa o Leo Central pôr sala e mapa no cartão de quem jogou.
+const visitorOf = (req) => /(?:^|;\s*)dzp=([a-f0-9]{24})(?:;|$)/.exec(req.headers.cookie || '')?.[1] || '';
+
 // Espera o nome chegar (o controle manda o perfil logo depois de entrar) antes de avisar o Leo Central.
 const NOTIFY_DELAY_MS = 5000;
 // Celular que cai e volta nesse prazo (tela bloqueada, Wi-Fi) nao gera aviso de saida.
@@ -120,6 +123,8 @@ export function start(port = 3000, opts = {}) {
     if (includeKbd) out.push({ nome: 'Teclado (Host)', ua: r.hostUa || '', pais: r.hostCountry || '' });
     return out;
   };
+  const com = (ids) => (ids.some(Boolean) ? { visitors: ids.filter(Boolean) } : {});
+  const quemEsta = (r) => [r.hostVisitor, ...[...r.devices.values()].filter((x) => x.ws).map((x) => x.visitor)];
   function avisarEntrada(r, d, country) {
     d.desde = Date.now();
     d.saiu = false;
@@ -131,6 +136,7 @@ export function start(port = 3000, opts = {}) {
       pais: country,
       ua: d.ua || '',
       lista: listaJogadores(r),
+      ...com([d.visitor]),
     }), notifyDelay);
     t.unref?.();
   }
@@ -242,6 +248,7 @@ export function start(port = 3000, opts = {}) {
     const ip = clientIp(req);
     const country = /^[A-Z]{2}$/.test(String(req.headers['cf-ipcountry'] || '')) ? req.headers['cf-ipcountry'] : '';
     const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+    const visitor = visitorOf(req);
     ws.isAlive = true;
     ws.on('pong', () => (ws.isAlive = true));
     const since = Date.now();
@@ -276,12 +283,13 @@ export function start(port = 3000, opts = {}) {
             ws.close();
             return;
           }
-          r = { code: m.code && !rooms.has(m.code) && /^[A-Z]{4}$/.test(m.code) ? m.code : newCode(), host: null, hostUa: ua, hostCountry: country, openedAt: Date.now(), races: 0, activeRace: null, devices: new Map(), masterId: -1 };
+          r = { code: m.code && !rooms.has(m.code) && /^[A-Z]{4}$/.test(m.code) ? m.code : newCode(), host: null, hostUa: ua, hostCountry: country, hostVisitor: visitor, openedAt: Date.now(), races: 0, activeRace: null, devices: new Map(), masterId: -1 };
           rooms.set(r.code, r);
-          notify({ evento: 'sala_aberta', sala: r.code, pais: country, ua });
+          notify({ evento: 'sala_aberta', sala: r.code, pais: country, ua, ...com([visitor]) });
         }
         r.host = ws;
         r.hostUa = ua || r.hostUa;
+        r.hostVisitor = visitor || r.hostVisitor;
         r.hostCountry = country || r.hostCountry;
         r.hostGone = 0;
         room = r;
@@ -321,6 +329,7 @@ export function start(port = 3000, opts = {}) {
           r.devices.set(id, d);
         }
         if (ua) d.ua = ua;
+        if (visitor) d.visitor = visitor;
         if (country) d.country = country;
         if (name) d.name = name;
         d.paint = cleanPaint(m.paint);
@@ -361,6 +370,7 @@ export function start(port = 3000, opts = {}) {
               bots: room.activeRace.bots,
               hostUa: room.hostUa || '',
               lista: listaJogadores(room, room.activeRace.kbd),
+              ...com(quemEsta(room)),
             });
           } else if (d.ev === 'race_end') {
             room.races = (room.races || 0) + 1;
@@ -380,6 +390,7 @@ export function start(port = 3000, opts = {}) {
               bots: Number(d.bots) || 0,
               hostUa: room.hostUa || '',
               lista: listaJogadores(room, kbd),
+              ...com(quemEsta(room)),
             });
           }
         }
@@ -432,6 +443,7 @@ export function start(port = 3000, opts = {}) {
             ua: d.ua || '',
             pais: d.country || '',
             lista: listaJogadores(r),
+            ...com([d.visitor]),
           });
         }, leaveGrace);
         d.saida.unref?.();
@@ -472,10 +484,11 @@ export function start(port = 3000, opts = {}) {
             bots: r.activeRace.bots,
             hostUa: r.hostUa || '',
             lista: listaJogadores(r, r.activeRace.kbd),
+            ...com(quemEsta(r)),
           });
           r.activeRace = null;
         }
-        notify({ evento: 'sala_fechada', sala: r.code, ua: r.hostUa || '', minutos: (r.hostGone - r.openedAt) / 60000, partidas: r.races || 0 });
+        notify({ evento: 'sala_fechada', sala: r.code, ua: r.hostUa || '', minutos: (r.hostGone - r.openedAt) / 60000, partidas: r.races || 0, ...com([r.hostVisitor]) });
         // a sala acabou: quem ainda estiver preso nela volta para a tela de entrar
         for (const d of r.devices.values()) send(d.ws, { t: 'err', reason: 'noroom' });
         rooms.delete(code);

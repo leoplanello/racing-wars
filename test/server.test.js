@@ -146,13 +146,14 @@ test('Leo Central: aviso de sala, entrada, saida, mapa e dispositivos; reconexao
     pad.terminate();
     const volta = await abrir({ 'cf-ipcountry': 'BR', 'user-agent': liviaUa });
     m = msg(volta); volta.send(JSON.stringify({ t: 'join', room: code, clientId: 'c1', name: 'Livia' })); await m;
-    const outro = await abrir({ 'user-agent': leoUa });
+    const outro = await abrir({ 'user-agent': leoUa, cookie: `x=1; dzp=${'b'.repeat(24)}` });
     m = msg(outro); outro.send(JSON.stringify({ t: 'join', room: code, clientId: 'c2', name: 'Leo' })); await m;
     await new Promise((r) => setTimeout(r, 150));
     assert.equal(avisos[2].evento, 'entrou');
     assert.equal(avisos[2].nome, 'Leo');
     assert.equal(avisos[2].ua, leoUa);
     assert.equal(avisos[2].lista.length, 2);
+    assert.deepEqual(avisos[2].visitors, ['b'.repeat(24)]); // cookie comum vai junto, para o cartão da pessoa
 
     // Telemetria de inicio e fim de mapa enviada pelo host
     host.send(JSON.stringify({ t: 'telemetry', data: { ev: 'race_start', mapa: 'Death Mountain', modo: 'Sobrevivência', bots: 2, kbd: false } }));

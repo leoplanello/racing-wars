@@ -15,6 +15,7 @@ Várias pessoas e agentes publicam este jogo. No ar fica sempre a versão mais r
 - `npm run smoke`: teste de rede com host e 30 celulares falsos (MAX_PLAYERS)
 
 ## Convenções
+- 1.8.11: os avisos ao Leo Central levam `visitors` (cookie `dzp` de quem está na sala) para o cartão de cada pessoa.
 - 1.8.10: no Rio, explodir o Baile funk (`laje` com `launch`) só pode ser acionado perto do submarino na orla (não mais na favela/laje), com o ícone vermelho 3D posicionado sobre o submarino.
 - 1.8.9: câmera e spawn/reagrupamento/respawn na rota oficial alternativa (`sim/routes.js`: `detours()` inclui desvios desde o toque e `pointAt(prog)` devolve a posição/altura/largura no desvio ativo; `sim/game.js`: `placeOnRoute`, `gridClear`, `startRound`, `regroup`, `respawn` e `raceKeep` nascem dentro do desvio oficial em vez de devolver os carros para a pista original fechada).
 - 1.8.8: posicionamento das setas virtuais (`render/arrows.js`) e placas de curva (`render/details.js`): setas de bloqueio no fundo/lado de fora da curva deixando a reta de chegada livre, setas de desvio na altura da boca deslocadas para o lado oposto (sobre o trecho que fecha) com checagem de ponta contra prédios, e placas de curva centradas na parte de trás da curva.

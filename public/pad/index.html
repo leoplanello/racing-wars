@@ -112,6 +112,8 @@
 <script>
   // Versao moderna (modulo + importmap) ou compativel (legacy.js de tools/legacy.js) para celulares antigos
   (function () {
+    var C2D = window.CanvasRenderingContext2D; // celular antigo sem roundRect: cantos retos
+    if (C2D && !C2D.prototype.roundRect) C2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
     var src = document.getElementById('rw-pad').src, s = document.createElement('script');
     var modern = false;
     try { modern = !!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')) && !/[?&]legacy\b/.test(location.search); } catch (e) {}

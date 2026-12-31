@@ -76,6 +76,8 @@
   // Script classico (roda ate em TV antiga): decide entre tela do celular, versao moderna (modulos + importmap)
   // e versao compativel (public/host/legacy.js, gerada por tools/legacy.js) e mostra o motivo se nada abrir.
   (function () {
+    var C2D = window.CanvasRenderingContext2D; // TVs com Chrome antigo (antes do 99) nao tem roundRect: cantos retos
+    if (C2D && !C2D.prototype.roundRect) C2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
     var ua = navigator.userAgent, de = document.documentElement;
     var tv = /SmartTV|SMART-TV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|VIDAA|Roku|PhilipsTV|Hisense|DTV/i.test(ua);
     if (tv) de.className += ' tv';

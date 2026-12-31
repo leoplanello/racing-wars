@@ -124,15 +124,20 @@ export class Actors {
 
   /** Um lote de carcacas por carroceria em uso, criado com a frota para nao travar no primeiro spawn. */
   buildHulks(game) {
-    for (const kind of new Set(game.cars.map(kindOf))) {
-      const lot = new THREE.InstancedMesh(hulkGeometry(kind), this.hulkMat, WRECKS.max);
-      lot.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      lot.setColorAt(0, this.hulkColor);
-      lot.castShadow = lot.receiveShadow = true;
-      lot.count = 0;
-      this.hulkLots.set(kind, lot);
-      this.root.add(lot);
-    }
+    for (const kind of new Set(game.cars.map(kindOf))) this.hulkLot(kind);
+  }
+
+  hulkLot(kind) {
+    let lot = this.hulkLots.get(kind);
+    if (lot) return lot;
+    lot = new THREE.InstancedMesh(hulkGeometry(kind), this.hulkMat, WRECKS.max);
+    lot.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    lot.setColorAt(0, this.hulkColor);
+    lot.castShadow = lot.receiveShadow = true;
+    lot.count = 0;
+    this.hulkLots.set(kind, lot);
+    this.root.add(lot);
+    return lot;
   }
 
   /** Carcacas de rodadas passadas (game.hulks): um lote por carroceria, escuras com um resto da pintura. */
@@ -141,7 +146,7 @@ export class Actors {
     for (const lot of lots.values()) lot.count = 0;
     for (const h of game.hulks) {
       const kind = kindOf(h);
-      const lot = lots.get(kind);
+      const lot = this.hulkLot(kind); // a carcaca pode ser de um carro que nao esta mais na frota
       pose.position.set(h.x, h.y, h.z);
       pose.quaternion.set(h.q[0], h.q[1], h.q[2], h.q[3]);
       pose.scale.setScalar(CAR_SCALE * (h.state === 'falling' ? Math.max(0.05, 1 - h.fall * 0.5) : 1));

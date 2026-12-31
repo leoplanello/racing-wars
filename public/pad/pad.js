@@ -462,7 +462,8 @@ const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenE
 let installPrompt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
 function fsHint() {
-  if (installPrompt) { installPrompt.prompt(); installPrompt = null; return; }
+  // prompt() exige um toque ainda valido (a tentativa de tela cheia o consome): sem ele, mostra a dica e guarda o convite
+  if (installPrompt && navigator.userActivation?.isActive !== false) { installPrompt.prompt(); installPrompt = null; return; }
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('fstext').innerHTML = ios
     ? 'No iPhone, o controle só abre em tela cheia pela tela de início. Toque em Compartilhar ' + icon('share') + ' na barra do Safari, depois em <b>Adicionar à Tela de Início</b>. Abra o Racing Wars pelo ícone novo e digite o código da sala.'
